@@ -4414,11 +4414,14 @@ pre {
   overflow-wrap: anywhere;
 }
 .rule-row-actions {
+  display: grid;
+  grid-template-columns: 41px 25px 25px 43px 25px;
+  justify-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
 .rule-row-actions .toggle {
-  margin-right: 7px;
+  justify-self: start;
 }
 .rule-row-actions .icon-button {
   width: 25px;
