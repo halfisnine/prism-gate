@@ -56,7 +56,7 @@ func TestCredentialBoundariesAndConflicts(t *testing.T) {
 		{"bad cursor", "/api/admin/releases?cursor=-1", "GET", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 400},
 		{"noncanonical cursor", "/api/admin/releases?cursor=%2B1", "GET", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 400},
 		{"repeated page size", "/api/admin/releases?limit=1&limit=2", "GET", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 400},
-		{"write not mocked", "/api/admin/draft", "PATCH", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 501},
+		{"unsupported write not mocked", "/api/admin/draft/validate", "POST", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 501},
 		{"not inference ready", "/readyz", "GET", nil, 503},
 		{"alive", "/healthz", "GET", nil, 200},
 	}
@@ -127,6 +127,73 @@ func TestRuntimeUsesCachedSampleAndStaticAssets(t *testing.T) {
 		status, _ := request(t, s, "GET", p, nil)
 		if status != http.StatusTemporaryRedirect {
 			t.Fatalf("%s did not redirect to the admin frontend", p)
+		}
+	}
+}
+
+func TestSettingsWritesAndAuditPermissions(t *testing.T) {
+	s, c := fixture(t)
+	handler := s.Handler()
+	call := func(method, path, body, key string) (int, string) {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		if key != "" {
+			r.Header.Set("Authorization", "Bearer "+key)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	for _, key := range []string{"", c.Auth.UpstreamKeys[0].Value} {
+		status, _ := call("GET", "/api/admin/audits", "", key)
+		if status != 401 {
+			t.Fatal("audit permissions", status)
+		}
+	}
+	valid := `{"draft_revision":1,"settings":{"attempt_policy":{"mode":"limited","max_attempts":4},"timeouts":{"connect_seconds":5,"first_response_seconds":180,"stream_idle_seconds":120,"total_seconds":1200},"error_rules":[]}}`
+	status, body := call("PATCH", "/api/admin/draft", valid, c.Auth.AdminKey)
+	if status != 200 {
+		t.Fatal(status, body)
+	}
+	status, _ = call("PATCH", "/api/admin/draft", valid, c.Auth.AdminKey)
+	if status != 409 {
+		t.Fatal("stale write", status)
+	}
+	invalid := strings.Replace(valid, `"total_seconds":1200`, `"total_seconds":0`, 1)
+	status, _ = call("PATCH", "/api/admin/draft", invalid, c.Auth.AdminKey)
+	if status != 422 {
+		t.Fatal("invalid settings", status)
+	}
+	for _, body := range []string{`{"unknown":"never-echo-this"}`, valid + ` {}`} {
+		status, response := call("PATCH", "/api/admin/draft", body, c.Auth.AdminKey)
+		if status != 400 || strings.Contains(response, "never-echo-this") {
+			t.Fatal(status, response)
+		}
+	}
+	status, body = call("GET", "/api/admin/audits?limit=1", "", c.Auth.AdminKey)
+	if status != 200 || !strings.Contains(body, `"action":"settings.update"`) || !strings.Contains(body, `"draft_revision":2`) {
+		t.Fatal(status, body)
+	}
+	status, _ = call("GET", "/api/admin/audits?limit=101", "", c.Auth.AdminKey)
+	if status != 400 {
+		t.Fatal("invalid audit page", status)
+	}
+}
+
+func TestManagementBodyAndMessageBounds(t *testing.T) {
+	s, c := fixture(t)
+	for _, tc := range []struct {
+		body   string
+		status int
+	}{
+		{strings.Repeat(" ", (1<<20)+1), 413},
+		{`{"draft_revision":1,"settings":{"attempt_policy":{"mode":"limited","max_attempts":3},"timeouts":{"connect_seconds":5,"first_response_seconds":180,"stream_idle_seconds":120,"total_seconds":900},"error_rules":[{"id":"r1","name":"test","enabled":true,"source":"downstream","match":{"category":"quota"},"response":{"message":"` + strings.Repeat("x", 1025) + `"}}]}}`, 422},
+	} {
+		r := httptest.NewRequest("PATCH", "/api/admin/draft", strings.NewReader(tc.body))
+		r.Header.Set("Authorization", "Bearer "+c.Auth.AdminKey)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Fatal(w.Code, w.Body.String())
 		}
 	}
 }

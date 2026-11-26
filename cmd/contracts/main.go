@@ -1,0 +1,190 @@
+// Command contracts generates JSON Schema and TypeScript from the Go DTOs.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"reflect"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/halfisnine/prism-gate/internal/domain"
+)
+
+type generator struct {
+	definitions map[string]any
+	types       map[string]reflect.Type
+}
+
+var moneyType = reflect.TypeOf(domain.Money(0))
+var timeType = reflect.TypeOf(time.Time{})
+var enums = map[reflect.Type][]any{
+	reflect.TypeOf(domain.Protocol("")):        {domain.Chat, domain.Responses, domain.Messages, domain.Gemini},
+	reflect.TypeOf(domain.Adapter("")):         {domain.NewAPI, domain.Sub2API, domain.Compatible},
+	reflect.TypeOf(domain.RoutingStrategy("")): {domain.RoundRobin, domain.Weighted},
+	reflect.TypeOf(domain.AttemptMode("")):     {domain.Limited, domain.All},
+	reflect.TypeOf(domain.BillingType("")):     {domain.TokenBilling, domain.RequestBilling},
+	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback},
+}
+
+func (g *generator) schema(t reflect.Type) any {
+	if t.Kind() == reflect.Pointer {
+		return map[string]any{"anyOf": []any{g.schema(t.Elem()), map[string]any{"type": "null"}}}
+	}
+	if t == timeType {
+		return map[string]any{"type": "string", "format": "date-time"}
+	}
+	if t.Name() != "" && t.PkgPath() != "" {
+		name := t.Name()
+		if _, ok := g.definitions[name]; !ok {
+			g.definitions[name] = nil
+			g.types[name] = t
+			var schema any
+			switch {
+			case t == moneyType:
+				schema = map[string]any{"type": "string", "pattern": `^(0|[1-9][0-9]*)(\.[0-9]{1,9})?$`, "maxLength": 20, "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden."}
+			case enums[t] != nil:
+				schema = map[string]any{"type": "string", "enum": enums[t]}
+			case t.Name() == "DraftRevision" || t.Name() == "StateRevision" || t.Name() == "VersionID":
+				schema = map[string]any{"type": "integer", "minimum": 1, "maximum": domain.MaxRevision}
+			default:
+				schema = g.underlying(t)
+			}
+			g.definitions[name] = schema
+		}
+		return map[string]any{"$ref": "#/$defs/" + name}
+	}
+	return g.underlying(t)
+}
+func (g *generator) underlying(t reflect.Type) any {
+	switch t.Kind() {
+	case reflect.String:
+		return map[string]any{"type": "string"}
+	case reflect.Bool:
+		return map[string]any{"type": "boolean"}
+	case reflect.Int, reflect.Int64:
+		return map[string]any{"type": "integer"}
+	case reflect.Slice:
+		return map[string]any{"type": "array", "items": g.schema(t.Elem())}
+	case reflect.Map:
+		return map[string]any{"type": "object", "additionalProperties": g.schema(t.Elem())}
+	case reflect.Struct:
+		props := map[string]any{}
+		required := []string{}
+		g.fields(t, func(f reflect.StructField, name string, optional bool) {
+			props[name] = g.schema(f.Type)
+			if !optional {
+				required = append(required, name)
+			}
+		})
+		return map[string]any{"type": "object", "additionalProperties": false, "properties": props, "required": required}
+	default:
+		panic("unsupported contract type " + t.String())
+	}
+}
+func (g *generator) fields(t reflect.Type, emit func(reflect.StructField, string, bool)) {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if f.Anonymous {
+			g.fields(f.Type, emit)
+			continue
+		}
+		tag := strings.Split(f.Tag.Get("json"), ",")
+		if tag[0] == "" || tag[0] == "-" {
+			continue
+		}
+		emit(f, tag[0], len(tag) > 1 && tag[1] == "omitempty")
+	}
+}
+func (g *generator) ts(t reflect.Type) string {
+	if t.Kind() == reflect.Pointer {
+		return g.ts(t.Elem()) + " | null"
+	}
+	if t == timeType {
+		return "string"
+	}
+	if t.Name() != "" && t.PkgPath() != "" {
+		return t.Name()
+	}
+	return g.tsUnderlying(t)
+}
+func (g *generator) tsUnderlying(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Int, reflect.Int64:
+		return "number"
+	case reflect.Slice:
+		return "Array<" + g.ts(t.Elem()) + ">"
+	case reflect.Map:
+		return "Record<string, " + g.ts(t.Elem()) + ">"
+	case reflect.Struct:
+		var b strings.Builder
+		b.WriteString("{\n")
+		g.fields(t, func(f reflect.StructField, name string, optional bool) {
+			suffix := ""
+			if optional {
+				suffix = "?"
+			}
+			fmt.Fprintf(&b, "  %s%s: %s;\n", name, suffix, g.ts(f.Type))
+		})
+		b.WriteString("}")
+		return b.String()
+	default:
+		panic("unsupported TypeScript type")
+	}
+}
+func generated() map[string][]byte {
+	g := &generator{definitions: map[string]any{}, types: map[string]reflect.Type{}}
+	for _, v := range []any{domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ValidationError{}} {
+		g.schema(reflect.TypeOf(v))
+	}
+	schema, _ := json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": g.definitions}, "", "  ")
+	var b strings.Builder
+	b.WriteString("// Generated by go run ./cmd/contracts. Do not edit.\n")
+	names := []string{}
+	for name := range g.types {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		t := g.types[name]
+		var body string
+		switch {
+		case t == moneyType:
+			body = "string"
+		case enums[t] != nil:
+			parts := []string{}
+			for _, v := range enums[t] {
+				raw, _ := json.Marshal(v)
+				parts = append(parts, string(raw))
+			}
+			body = strings.Join(parts, " | ")
+		default:
+			body = g.tsUnderlying(t)
+		}
+		fmt.Fprintf(&b, "export type %s = %s;\n", name, body)
+	}
+	return map[string][]byte{"docs/business.schema.json": append(schema, '\n'), "web/src/contracts.ts": []byte(b.String())}
+}
+func main() {
+	check := flag.Bool("check", false, "verify generated files without writing")
+	flag.Parse()
+	for path, data := range generated() {
+		if *check {
+			existing, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(existing, data) {
+				fmt.Fprintln(os.Stderr, "stale contract:", path)
+				os.Exit(1)
+			}
+		} else if err := os.WriteFile(path, data, 0644); err != nil {
+			panic(err)
+		}
+	}
+}

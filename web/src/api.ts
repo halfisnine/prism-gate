@@ -21,25 +21,7 @@ export async function get<T>(path: string, key: string): Promise<T> {
     );
   return body.data as T;
 }
-export type Draft = {
-  revision: number;
-  base_version_id: number;
-  config: {
-    channels: unknown[];
-    keys: unknown[];
-    models: unknown[];
-    prices: unknown[];
-    settings: {
-      attempt_policy: { mode: string; max_attempts: number };
-      timeouts: {
-        connect_seconds: number;
-        first_response_seconds: number;
-        stream_idle_seconds: number;
-        total_seconds: number;
-      };
-    };
-  };
-};
+export type { Draft, Release } from "./contracts";
 export type Runtime = {
   version: string;
   go_version: string;
@@ -55,4 +37,3 @@ export type Runtime = {
   inference_ready: boolean;
   max_request_duration_seconds: number;
 };
-export type Release = { id: number; created_at: string; note: string };

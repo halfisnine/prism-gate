@@ -65,7 +65,10 @@ test("真实状态缓存、持久初始版本、手机导航与未实现接口",
   expect(first.data.sampled_at).toBe(second.data.sampled_at);
   expect(first.data.capabilities.inference).toBe(false);
   expect((await request.get("/readyz")).status()).toBe(503);
-  const write = await request.patch("/api/admin/draft", { headers, data: {} });
+  const write = await request.post("/api/admin/draft/validate", {
+    headers,
+    data: {},
+  });
   expect(write.status()).toBe(501);
   await page.getByRole("button", { name: "打开导航" }).click();
   await page.getByRole("link", { name: "草稿与发布", exact: true }).click();
@@ -74,4 +77,60 @@ test("真实状态缓存、持久初始版本、手机导航与未实现接口",
   ).toBeVisible();
   await page.getByRole("button", { name: "退出", exact: true }).click();
   await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
+});
+
+test("设置写入仅改草稿，事务审计可查，冲突和校验失败无副作用", async ({
+  page,
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${admin}` };
+  const draft = (
+    await (await request.get("/api/admin/draft", { headers })).json()
+  ).data;
+  const settings = {
+    ...draft.config.settings,
+    timeouts: { ...draft.config.settings.timeouts, total_seconds: 1200 },
+  };
+  const changed = await request.patch("/api/admin/draft", {
+    headers,
+    data: { draft_revision: draft.revision, settings },
+  });
+  expect(changed.status()).toBe(200);
+  expect((await changed.json()).data.revision).toBe(draft.revision + 1);
+  expect(
+    (
+      await request.patch("/api/admin/draft", {
+        headers,
+        data: { draft_revision: draft.revision, settings },
+      })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (
+      await request.patch("/api/admin/draft", {
+        headers,
+        data: {
+          draft_revision: draft.revision + 1,
+          settings: {
+            ...settings,
+            timeouts: { ...settings.timeouts, total_seconds: 0 },
+          },
+        },
+      })
+    ).status(),
+  ).toBe(422);
+  const audits = (
+    await (await request.get("/api/admin/audits", { headers })).json()
+  ).data;
+  expect(audits.items).toHaveLength(1);
+  expect(audits.items[0].action).toBe("settings.update");
+  const current = (
+    await (await request.get("/api/admin/draft", { headers })).json()
+  ).data;
+  expect(current.revision).toBe(draft.revision + 1);
+  expect(current.base_version_id).toBe(1);
+  await page.goto("/admin/#settings");
+  await page.getByLabel("管理员 Key").fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByText("1200 秒", { exact: true })).toBeVisible();
 });

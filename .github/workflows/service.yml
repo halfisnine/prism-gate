@@ -37,6 +37,7 @@ jobs:
         run: npm --prefix web ci && npm --prefix web run build
       - name: Verify modules and formatting
         run: |
+          .dev/run go run ./cmd/contracts -check
           .dev/run go mod verify
           .dev/run go fmt ./...
           git diff --exit-code -- cmd internal web/embed.go go.mod go.sum

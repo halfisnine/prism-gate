@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
-  title: PrismGate 管理基础 API
-  version: 0.1.0-foundation
+  title: PrismGate 管理 API
+  version: 0.2.0-management-core
   description: |
-    第一阶段实际提供的只读管理接口。尚无配置写入、请求日志、推理转发或集群能力。
-    所有管理接口需要管理员 Bearer；两个上游 Key 均不能访问。
-    JSON 成功包裹 data，失败包裹 error。时间为 UTC RFC3339；revision 为正整数。
-    Money、DraftWriteGuard、StateWriteGuard 是后续管理写入的预留契约，尚无可调用操作。
+    已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
+    渠道/Key/模型写入、发布、推理与集群尚未开放。
+    Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
+    金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
+    金额变更 values 中缺字段保持、null 清空、"0" 明确零价；该价格操作尚未开放。
 servers:
   - url: /
 security:
@@ -39,7 +40,7 @@ paths:
       operationId: getDraft
       responses:
         "200":
-          description: SQLite 中持久化的草稿；第一阶段所有实体数组为空
+          description: SQLite 中持久化的正式业务草稿；实体写入按后续issue开放
           content:
             application/json:
               schema:
@@ -50,11 +51,41 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
     patch:
-      operationId: unavailableDraftWrite
-      description: 明确拒绝，尚未实现写入；本接口不接受或保存任何业务字段
+      operationId: patchDraftSettings
+      description: 只更新全局设置，保存草稿并同事务记录审计，不发布
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/SettingsPatch" }
       responses:
+        "200":
+          description: 新草稿和 revision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Draft" }
+        "400":
+          description: invalid_request；格式、未知字段或枚举无效
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: revision_conflict；零写入
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: body_too_large；请求最多1MiB
+        "422":
+          description: validation_failed；含字段错误，不回显原值
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/releases:
     get:
@@ -85,6 +116,29 @@ paths:
                         maxItems: 100
                         items: { $ref: "#/components/schemas/Release" }
                       next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/InvalidPagination" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/audits:
+    get:
+      operationId: listAudits
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string, pattern: "^[1-9][0-9]*$" }
+      responses:
+        "200":
+          description: 最近审计，按ID降序，元数据不含秘密或正文；末页游标为null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/AuditPage" }
         "400": { $ref: "#/components/responses/InvalidPagination" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -209,9 +263,16 @@ components:
                   invalid_pagination,
                   not_found,
                   method_not_allowed,
+                  revision_conflict,
+                  validation_failed,
+                  invalid_request,
+                  body_too_large,
                 ]
             message:
               { type: string, description: 中文显示消息，客户端分支使用 code }
+            fields:
+              type: array
+              items: { $ref: "./business.schema.json#/$defs/FieldError" }
     Revision:
       type: integer
       format: int64
@@ -219,54 +280,9 @@ components:
       maximum: 9007199254740991
       description: 正整数；后续条件更新使用，不与时间或配置版本 ID 混用
     Draft:
-      type: object
-      required: [revision, base_version_id, config]
-      properties:
-        revision: { $ref: "#/components/schemas/Revision" }
-        base_version_id: { $ref: "#/components/schemas/Revision" }
-        config:
-          type: object
-          required: [channels, keys, models, prices, settings]
-          properties:
-            channels: { $ref: "#/components/schemas/EmptyEntities" }
-            keys: { $ref: "#/components/schemas/EmptyEntities" }
-            models: { $ref: "#/components/schemas/EmptyEntities" }
-            prices: { $ref: "#/components/schemas/EmptyEntities" }
-            settings:
-              type: object
-              required: [attempt_policy, timeouts]
-              properties:
-                attempt_policy:
-                  type: object
-                  required: [mode, max_attempts]
-                  properties:
-                    mode: { const: limited }
-                    max_attempts: { const: 3 }
-                timeouts:
-                  type: object
-                  required:
-                    [
-                      connect_seconds,
-                      first_response_seconds,
-                      stream_idle_seconds,
-                      total_seconds,
-                    ]
-                  properties:
-                    connect_seconds: { const: 5 }
-                    first_response_seconds: { const: 180 }
-                    stream_idle_seconds: { const: 120 }
-                    total_seconds: { const: 900 }
-    EmptyEntities:
-      type: array
-      maxItems: 0
-      description: 第一阶段只允许初始空集合；后续实体 DTO 尚未冻结，不能使用静态原型 Config 代替
+      $ref: "./business.schema.json#/$defs/Draft"
     Release:
-      type: object
-      required: [id, created_at, note]
-      properties:
-        id: { $ref: "#/components/schemas/Revision" }
-        created_at: { type: string, format: date-time }
-        note: { type: string }
+      $ref: "./business.schema.json#/$defs/Release"
     Runtime:
       type: object
       required:
@@ -310,14 +326,7 @@ components:
             request_logs: { const: false }
             cluster: { const: false }
     Money:
-      x-implementation: planned-phase-2
-      type: [string, "null"]
-      maxLength: 40
-      pattern: '^(0|[1-9][0-9]*)(\.[0-9]+)?$'
-      description: |
-        后续价格写入预留：有界、非负 USD 十进制字符串；null 表示未填写，"0" 为明确零价。
-        不接受 JSON number、负数、科学计数、空字符串。Token 单位每百万，按次价单位每次。
-        存储和计算使用精确十进制；有效位及取整策略在第二阶段实体实现时冻结。
+      $ref: "./business.schema.json#/$defs/Money"
     DraftWriteGuard:
       x-implementation: planned-phase-2
       type: object

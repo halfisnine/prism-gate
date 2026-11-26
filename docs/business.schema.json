@@ -1,0 +1,865 @@
+{
+  "$defs": {
+    "Adapter": {
+      "enum": [
+        "newapi",
+        "sub2api",
+        "openai_compatible"
+      ],
+      "type": "string"
+    },
+    "AttemptMode": {
+      "enum": [
+        "limited",
+        "all"
+      ],
+      "type": "string"
+    },
+    "AttemptPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/$defs/AttemptMode"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "AuditAction": {
+      "enum": [
+        "config.publish",
+        "key.enable",
+        "key.disable",
+        "key.import",
+        "ip.rebind",
+        "channel.create",
+        "channel.update",
+        "channel.delete",
+        "key.retire",
+        "settings.update",
+        "model.update",
+        "price.update",
+        "config.rollback"
+      ],
+      "type": "string"
+    },
+    "AuditDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "after_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after_ip": {
+          "type": "string"
+        },
+        "before_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before_ip": {
+          "type": "string"
+        },
+        "created": {
+          "type": "integer"
+        },
+        "duplicate": {
+          "type": "integer"
+        },
+        "invalid": {
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "AuditPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AuditRecord"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "AuditRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/AuditAction"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/AuditDetails"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "entity_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "state_revision": {
+          "$ref": "#/$defs/StateRevision"
+        },
+        "version_id": {
+          "$ref": "#/$defs/VersionID"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "action",
+        "entity_id",
+        "details"
+      ],
+      "type": "object"
+    },
+    "BillingType": {
+      "enum": [
+        "token",
+        "request"
+      ],
+      "type": "string"
+    },
+    "BusinessConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "items": {
+            "$ref": "#/$defs/Channel"
+          },
+          "type": "array"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/KeyConfig"
+          },
+          "type": "array"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/Model"
+          },
+          "type": "array"
+        },
+        "prices": {
+          "items": {
+            "$ref": "#/$defs/Price"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        }
+      },
+      "required": [
+        "schema_version",
+        "channels",
+        "keys",
+        "models",
+        "prices",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "Channel": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        },
+        "attempt_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttemptPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "error_rules": {
+          "items": {
+            "$ref": "#/$defs/ErrorRule"
+          },
+          "type": "array"
+        },
+        "header_remove": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "header_set": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "ip_rewrite": {
+          "$ref": "#/$defs/IPRewrite"
+        },
+        "name": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "quota_error_response": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuotaResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "route_identity_id": {
+          "type": "string"
+        },
+        "timeouts": {
+          "$ref": "#/$defs/TimeoutOverrides"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "adapter",
+        "base_url",
+        "enabled",
+        "protocols",
+        "header_set",
+        "header_remove",
+        "ip_rewrite",
+        "timeouts",
+        "error_rules"
+      ],
+      "type": "object"
+    },
+    "Draft": {
+      "additionalProperties": false,
+      "properties": {
+        "base_version_id": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "config": {
+          "$ref": "#/$defs/BusinessConfig"
+        },
+        "revision": {
+          "$ref": "#/$defs/DraftRevision"
+        }
+      },
+      "required": [
+        "revision",
+        "base_version_id",
+        "config"
+      ],
+      "type": "object"
+    },
+    "DraftRevision": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ErrorMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "codes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "contains": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "local_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "statuses": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "ErrorRule": {
+      "additionalProperties": false,
+      "properties": {
+        "builtin": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/ErrorMatch"
+        },
+        "name": {
+          "type": "string"
+        },
+        "response": {
+          "$ref": "#/$defs/RuleResponse"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "enabled",
+        "source",
+        "match",
+        "response"
+      ],
+      "type": "object"
+    },
+    "FieldError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "code"
+      ],
+      "type": "object"
+    },
+    "IPRewrite": {
+      "additionalProperties": false,
+      "properties": {
+        "addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "bindings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "headers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "headers",
+        "addresses",
+        "bindings"
+      ],
+      "type": "object"
+    },
+    "KeyConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "secret_ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "channel_id",
+        "name",
+        "note",
+        "secret_ref"
+      ],
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/TargetRoute"
+          },
+          "type": "array"
+        },
+        "routing_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
+        }
+      },
+      "required": [
+        "id",
+        "public_name",
+        "channel_id",
+        "protocols",
+        "routing_strategy",
+        "routes"
+      ],
+      "type": "object"
+    },
+    "Money": {
+      "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden.",
+      "maxLength": 20,
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,9})?$",
+      "type": "string"
+    },
+    "Price": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "cache_read_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "free_confirmed": {
+          "type": "boolean"
+        },
+        "input_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "output_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "usd_per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model_id",
+        "billing_type",
+        "input_usd_per_million",
+        "output_usd_per_million",
+        "cache_read_usd_per_million",
+        "cache_write_usd_per_million",
+        "usd_per_request",
+        "free_confirmed"
+      ],
+      "type": "object"
+    },
+    "PriceChange": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "model_id",
+        "values"
+      ],
+      "type": "object"
+    },
+    "Protocol": {
+      "enum": [
+        "openai_chat",
+        "openai_responses",
+        "anthropic_messages",
+        "gemini"
+      ],
+      "type": "string"
+    },
+    "QuotaResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "Release": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "note"
+      ],
+      "type": "object"
+    },
+    "ReleasePage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Release"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "RoutingStrategy": {
+      "enum": [
+        "round_robin",
+        "weighted"
+      ],
+      "type": "string"
+    },
+    "RuleResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_policy": {
+          "$ref": "#/$defs/AttemptPolicy"
+        },
+        "error_rules": {
+          "items": {
+            "$ref": "#/$defs/ErrorRule"
+          },
+          "type": "array"
+        },
+        "timeouts": {
+          "$ref": "#/$defs/Timeouts"
+        }
+      },
+      "required": [
+        "attempt_policy",
+        "timeouts",
+        "error_rules"
+      ],
+      "type": "object"
+    },
+    "SettingsPatch": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "StateRevision": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "TargetRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "downstream_name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "target_route_id": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "target_route_id",
+        "downstream_name",
+        "enabled",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "TimeoutOverrides": {
+      "additionalProperties": false,
+      "properties": {
+        "connect_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_response_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stream_idle_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "Timeouts": {
+      "additionalProperties": false,
+      "properties": {
+        "connect_seconds": {
+          "type": "integer"
+        },
+        "first_response_seconds": {
+          "type": "integer"
+        },
+        "stream_idle_seconds": {
+          "type": "integer"
+        },
+        "total_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "connect_seconds",
+        "first_response_seconds",
+        "stream_idle_seconds",
+        "total_seconds"
+      ],
+      "type": "object"
+    },
+    "ValidationError": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FieldError"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
+    },
+    "VersionID": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

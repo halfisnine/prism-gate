@@ -108,12 +108,28 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet {
+		if r.Method == http.MethodPatch && r.URL.Path == "/api/admin/draft" {
+			s.patchSettings(w, r)
+			return
+		}
 		writeError(w, 501, "feature_not_implemented", "当前阶段尚未实现配置写入操作。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	switch r.URL.Path {
+	case "/api/admin/audits":
+		q, err := pageQuery(r, 20)
+		if err != nil {
+			writeError(w, 400, "invalid_pagination", "分页参数无效。")
+			return
+		}
+		page, err := s.repo.Audits(ctx, q)
+		if err != nil {
+			s.managementError(w, err)
+			return
+		}
+		data(w, page)
 	case "/api/admin/session":
 		data(w, map[string]any{"role": "admin", "upstream_slots": []string{"upstream-a", "upstream-b"}})
 	case "/api/admin/draft":

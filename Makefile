@@ -1,4 +1,4 @@
-.PHONY: deps frontend format check check-backlog build smoke test-ui
+.PHONY: deps frontend format contracts check check-backlog build smoke test-ui
 
 deps:
 	npm --prefix web ci
@@ -10,7 +10,11 @@ frontend:
 format:
 	.dev/run go fmt ./...
 
+contracts:
+	.dev/run go run ./cmd/contracts
+
 check: frontend
+	.dev/run go run ./cmd/contracts -check
 	.dev/run go vet ./...
 	CGO_ENABLED=1 .dev/run go test -race -count=1 ./...
 

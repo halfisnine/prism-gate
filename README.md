@@ -6,15 +6,15 @@
 
 ## 当前进度
 
-已完成第一阶段的可运行基础：严格启动配置、两个上游凭证与管理员凭证隔离、SQLite 初始化和版本/草稿持久化、只读管理 API，以及嵌入 Go 二进制的正式后台。正式后台连接真实受保护接口，登录凭证仅保留在页面内存。
+已完成第一阶段的可运行基础，并正在验收 PG-001 的业务契约和事务审计扩展：严格启动配置、两个上游凭证与管理员凭证隔离、SQLite 初始化和版本/草稿持久化、只读管理 API，以及嵌入 Go 二进制的正式后台。正式后台连接真实受保护接口，登录凭证仅保留在页面内存。
 
-**当前尚不能接推理流量。** 配置编辑、发布/回滚、Key 即时操作、下游转发、错误规则、请求日志、PostgreSQL 集群及正式 Docker Compose 部署仍按后续阶段实现。推理接口明确返回 `501`，`/readyz` 返回 `503`，不会用模拟成功代替实现。
+**当前尚不能接推理流量。** 当前仅新增全局设置的草稿写 API 与审计查询；完整配置编辑、发布/回滚、Key 即时操作、下游转发、错误规则、请求日志、PostgreSQL 集群及正式 Docker Compose 部署仍按后续阶段实现。推理接口明确返回 `501`，`/readyz` 返回 `503`，不会用模拟成功代替实现。
 
 - [PRD.md](PRD.md)：需求与验收场景。
 - [DESIGN.md](DESIGN.md)：完整目标设计；未标为完成的能力仍待实现。
 - [ALIGNMENT.md](ALIGNMENT.md)：原型对齐、已知差异和五阶段开发顺序。
 - [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
-- [docs/openapi.yaml](docs/openapi.yaml)：已实现管理读取接口及明确标识的后续契约。
+- [docs/openapi.yaml](docs/openapi.yaml)：已实现管理接口，引用 Go 生成的业务 schema；见 [PG-001 实现证据](docs/evidence/PG-001.md)。
 - [docs/issues/README.md](docs/issues/README.md)：合并后的 15 项 issue，保留原有全部功能、142 条验收标准及旧/新编号对照。
 - [web/](web/)：正式 React 后台，使用真实 API。
 - [prototype/](prototype/)：独立的静态交互原型，只用于对齐页面和操作流程。

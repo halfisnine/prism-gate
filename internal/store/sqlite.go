@@ -116,12 +116,12 @@ func openDB(ctx context.Context, path, sync string) (*sql.DB, error) {
 }
 
 func (s *SQLite) migrate(ctx context.Context) error {
-	for _, db := range []*sql.DB{s.config, s.logs} {
+	for index, db := range []*sql.DB{s.config, s.logs} {
 		var version int
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 1 {
+		if version > 2 || index == 1 && version > 1 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -134,6 +134,8 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		`CREATE TABLE IF NOT EXISTS app_meta (id INTEGER PRIMARY KEY CHECK(id=1), active_version_id INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, note TEXT NOT NULL, config_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS config_drafts (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, base_version_id INTEGER NOT NULL, config_json TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS operation_audits (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, event_json TEXT NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS idx_operation_audits_time ON operation_audits(created_at,id)`,
 	} {
 		if _, err = tx.ExecContext(ctx, stmt); err != nil {
 			return err
@@ -152,7 +154,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_drafts VALUES (1, 1, 1, ?)`, string(data)); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 2`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
@@ -168,7 +170,7 @@ func (s *SQLite) Draft(ctx context.Context) (domain.Draft, error) {
 	if err != nil {
 		return d, err
 	}
-	err = json.Unmarshal([]byte(raw), &d.Config)
+	d.Config, err = domain.DecodeConfig([]byte(raw))
 	return d, err
 }
 func (s *SQLite) ActiveVersion(ctx context.Context) (int64, error) {
@@ -192,7 +194,7 @@ func (s *SQLite) Releases(ctx context.Context, before int64, limit int) (domain.
 			return page, err
 		}
 		if len(page.Items) == limit {
-			cursor := strconv.FormatInt(page.Items[len(page.Items)-1].ID, 10)
+			cursor := strconv.FormatInt(int64(page.Items[len(page.Items)-1].ID), 10)
 			page.NextCursor = &cursor
 			break
 		}

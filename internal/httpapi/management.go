@@ -1,0 +1,89 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/halfisnine/prism-gate/internal/domain"
+)
+
+func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
+	q := domain.PageQuery{Limit: defaultLimit}
+	values := r.URL.Query()
+	if raw, ok := values["limit"]; ok {
+		if len(raw) != 1 {
+			return q, errors.New("invalid limit")
+		}
+		v, err := strconv.Atoi(raw[0])
+		if err != nil || v < 1 || v > 100 {
+			return q, errors.New("invalid limit")
+		}
+		q.Limit = v
+	}
+	if raw, ok := values["cursor"]; ok {
+		if len(raw) != 1 {
+			return q, errors.New("invalid cursor")
+		}
+		v, err := strconv.ParseInt(raw[0], 10, 64)
+		if err != nil || v < 1 || strconv.FormatInt(v, 10) != raw[0] {
+			return q, errors.New("invalid cursor")
+		}
+		q.Before = v
+	}
+	return q, nil
+}
+func (s *Server) managementError(w http.ResponseWriter, err error) {
+	var validation *domain.ValidationError
+	switch {
+	case errors.Is(err, domain.ErrConflict):
+		writeError(w, 409, "revision_conflict", "配置已被修改，请刷新后重试。")
+	case errors.Is(err, domain.ErrNotFound):
+		writeError(w, 404, "not_found", "配置项不存在。")
+	case errors.As(err, &validation):
+		writeJSON(w, 422, map[string]any{"error": map[string]any{"code": "validation_failed", "message": "配置校验失败。", "fields": validation.Fields}})
+	default:
+		s.storageError(w)
+	}
+}
+func readManagementJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeError(w, 413, "body_too_large", "请求正文过大或无法读取。")
+		return false
+	}
+	if domain.DecodeStrict(raw, dst) != nil {
+		writeError(w, 400, "invalid_request", "JSON 字段或格式无效。")
+		return false
+	}
+	return true
+}
+func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
+	var req domain.SettingsPatch
+	if !readManagementJSON(w, r, &req) {
+		return
+	}
+	if req.DraftRevision < 1 || int64(req.DraftRevision) >= domain.MaxRevision {
+		writeError(w, 422, "validation_failed", "草稿 revision 无效。")
+		return
+	}
+	if err := req.Settings.Validate(int(s.config.Limits.MaxRequestDuration.Seconds())); err != nil {
+		s.managementError(w, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	draft, err := s.repo.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		c.Settings = req.Settings
+		return []domain.AuditEvent{{Action: domain.AuditSettings, EntityID: "settings"}}, nil
+	})
+	if err != nil {
+		s.managementError(w, err)
+		return
+	}
+	data(w, draft)
+}
