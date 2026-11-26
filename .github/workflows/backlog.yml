@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/issues/**'
       - 'scripts/check-backlog.py'
+      - 'scripts/render-issues.py'
       - 'PRD.md'
       - 'DESIGN.md'
       - 'ALIGNMENT.md'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'docs/issues/**'
       - 'scripts/check-backlog.py'
+      - 'scripts/render-issues.py'
       - 'PRD.md'
       - 'DESIGN.md'
       - 'ALIGNMENT.md'
