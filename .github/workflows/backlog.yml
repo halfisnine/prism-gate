@@ -1,0 +1,33 @@
+name: Issue backlog checks
+
+on:
+  push:
+    paths:
+      - 'docs/issues/**'
+      - 'scripts/check-backlog.py'
+      - 'PRD.md'
+      - 'DESIGN.md'
+      - 'ALIGNMENT.md'
+      - '.github/workflows/backlog.yml'
+  pull_request:
+    paths:
+      - 'docs/issues/**'
+      - 'scripts/check-backlog.py'
+      - 'PRD.md'
+      - 'DESIGN.md'
+      - 'ALIGNMENT.md'
+      - '.github/workflows/backlog.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  traceability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-backlog.py

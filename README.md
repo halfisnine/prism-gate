@@ -15,6 +15,7 @@
 - [ALIGNMENT.md](ALIGNMENT.md)：原型对齐、已知差异和五阶段开发顺序。
 - [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
 - [docs/openapi.yaml](docs/openapi.yaml)：已实现管理读取接口及明确标识的后续契约。
+- [docs/issues/README.md](docs/issues/README.md)：33 项 issue 的范围、依赖、逐项验收标准及模型费用控制规则。
 - [web/](web/)：正式 React 后台，使用真实 API。
 - [prototype/](prototype/)：独立的静态交互原型，只用于对齐页面和操作流程。
 - [REVIEW.md](REVIEW.md)：历史设计评审及处理状态。

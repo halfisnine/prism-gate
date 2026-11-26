@@ -1,4 +1,4 @@
-.PHONY: deps frontend format check build smoke test-ui
+.PHONY: deps frontend format check check-backlog build smoke test-ui
 
 deps:
 	npm --prefix web ci
@@ -13,6 +13,9 @@ format:
 check: frontend
 	.dev/run go vet ./...
 	CGO_ENABLED=1 .dev/run go test -race -count=1 ./...
+
+check-backlog:
+	python3 scripts/check-backlog.py
 
 build: frontend
 	.dev/run go build -trimpath -buildvcs=false -o /artifacts/prismgate ./cmd/prismgate
