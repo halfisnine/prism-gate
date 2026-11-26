@@ -7,10 +7,11 @@ ROOT=Path(__file__).resolve().parents[1]
 D=ROOT/'docs/issues'
 b=json.loads((D/'backlog.json').read_text())
 outputs={}
+status_names={'verified_existing_baseline':'既有范围已验收（7007d29）','verified':'已独立验收','planned':'计划中，尚未实现验收','implemented_pending_independent_acceptance':'实现及自测完成，待独立验收','needs_fix':'验收发现待修复','blocked_external':'外部证据阻塞'}
 for i in b['issues']:
- verified=i['status']=='verified_existing_baseline'
+ verified=i['status'] in {'verified_existing_baseline','verified'}
  lines=[f'# {i["id"]} · {i["title"]}', '', '清单版本：V3。验收编号包含 V3；历史证据中的无 V3 编号不能直接当作本版编号。', '',
- f'状态：{"既有范围已验收，代码基线7007d29；沿用范围见下方证据" if verified else "计划中，尚未实现验收"}。当前开发已按用户要求停止；本轮只重写清单。', '',
+ f'状态：{status_names[i["status"]]}。用户已恢复开发；严格逐项验收后推进。', '',
  '## 交付目标', '', i['goal'], '', '## 开始条件与输入', '',
  '前置任务：'+('、'.join(i['dependencies']) or '无')+'。前置任务必须先开发、自测并独立验收通过。', '', i['setup'], '',
  '## 本项验收边界', '', i['boundary'], '',
@@ -30,18 +31,20 @@ for i in b['issues']:
  else:lines+=['本项未拆出额外的延期子标准；最终整体验证仍由PG-015执行。']
  lines+=['', '## 独立验收与关闭', '',
  '主线程完成开发及相关程序测试后，只提交本项AC、必要接口/文件、变更基线和精简证据给验收代理。常规核对优先gpt-6-luna/medium；状态、重试、会话和集群按实际风险选择gpt-6.1-sol/high。代理不得要求未列为本项AC的未来功能提前实现。缺陷修复后复用同一代理做增量复验。', '',
- '仅本项全部必需AC通过、独立验收通过后，才能进入下一个issue；外部必需证据缺失保持blocked_external。本轮清单评审通过也不自动恢复开发。']
- if verified:
+ '仅本项全部必需AC通过、独立验收通过后，才能进入下一个issue；外部必需证据缺失保持blocked_external。按照用户授权完成本项后自动推进下一项。']
+ if i['status']=='verified_existing_baseline':
   lines+=['', '既有证据：[PG-001实现验收记录](../evidence/PG-001.md)。V3-AC01～11分别对应该记录的原AC01～11；本次只澄清既有能力边界，没有新增实现结论。30天清理和真实业务生产端审计仍由上方后续责任验收。']
+ if i.get('evidence_path'):
+  lines+=['',f'实现证据：[{i["id"]}]({i["evidence_path"]})。']
  outputs[i['id']+'.md']='\n'.join(lines)+'\n'
 lines=['# PrismGate 当前执行清单 · V3', '', '日期：2026-11-26。共15项。旧清单已移除，历史仅保留在Git中；此目录只使用本版。', '',
- '**开发已停止，当前只重写和评审issue。** PG-002尚无业务代码修改。未经用户后续指示，不自动恢复开发。PG-001既有代码和基线7007d29的实际验收证据保留。', '',
+ '**用户已恢复开发，当前从PG-002逐项推进。** 每项完成开发、自测和独立验收后才进入下一项。PG-001既有代码和基线7007d29的实际验收证据保留。', '',
  '## 使用顺序', '',
  '一次只执行一个issue：开发 → 程序测试 → 修复 → 子代理独立验收 → 必要增量复验 → 记录通过 → 下一个。当前活动版本为V3，AC编号形如PG-002-V3-AC01；不要把历史无V3编号当成本版验收项。', '',
  '每项正文给出交付目标、已具备输入、当期AC、证据层级和后续集成责任。声明接口或服务级fixture只能证明对应基础能力；真实业务审计、实际下游调用、流式提交、跨节点行为都有各自明确门槛。', '',
  '| 任务 | 交付 | 前置依赖 | AC数 | 状态 |', '| --- | --- | --- | --- | --- |']
 for i in b['issues']:
- lines.append(f'| [{i["id"]}]({i["id"]}.md) | {i["title"]} | {"、".join(i["dependencies"]) or "无"} | {len(i["acceptance"])} | {"既有范围已验收" if i["status"]=="verified_existing_baseline" else "待开发"} |')
+ lines.append(f'| [{i["id"]}]({i["id"]}.md) | {i["title"]} | {"、".join(i["dependencies"]) or "无"} | {len(i["acceptance"])} | {status_names[i["status"]]} |')
 lines+=['', '## 防止验收范围混淆', '',
  '- 基础审计在PG-001；业务入口自动审计分别随渠道/Key、状态/IP、模型报价、发布及规则保存交付。',
  '- 发布前的草稿隔离先用真实持久数据证明；实际流量隔离在PG-006接通后验证。',

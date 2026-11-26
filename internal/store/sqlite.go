@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/cipher"
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
@@ -18,8 +19,10 @@ import (
 )
 
 type SQLite struct {
-	config, logs *sql.DB
-	unlock       func()
+	config, logs   *sql.DB
+	unlock         func()
+	aead           cipher.AEAD
+	fingerprintKey []byte
 }
 
 var _ Repository = (*SQLite)(nil)
@@ -81,6 +84,9 @@ func OpenSQLite(ctx context.Context, dir string) (*SQLite, error) {
 	if s.logs, err = openDB(ctx, filepath.Join(dir, "logs.sqlite"), "NORMAL"); err != nil {
 		return nil, err
 	}
+	if err = s.initCrypto(master); err != nil {
+		return nil, err
+	}
 	if err = s.migrate(ctx); err != nil {
 		return nil, err
 	}
@@ -121,7 +127,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 3 || index == 1 && version > 1 {
+		if version > 4 || index == 1 && version > 1 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -144,6 +150,9 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if err = migrateAuditClock(ctx, tx); err != nil {
 		return err
 	}
+	if err = s.migrateSecrets(ctx, tx); err != nil {
+		return err
+	}
 	data, err := json.Marshal(domain.EmptyConfig())
 	if err != nil {
 		return err
@@ -157,7 +166,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_drafts VALUES (1, 1, 1, ?)`, string(data)); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 3`); err != nil {
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 4`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

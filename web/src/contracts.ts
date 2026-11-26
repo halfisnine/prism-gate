@@ -5,8 +5,9 @@ export type AttemptPolicy = {
   mode: AttemptMode;
   max_attempts?: number;
 };
-export type AuditAction = "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "settings.update" | "model.update" | "price.update" | "config.rollback";
+export type AuditAction = "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback";
 export type AuditDetails = {
+  retired?: number;
   before_enabled?: boolean | null;
   after_enabled?: boolean | null;
   before_ip?: string;
@@ -54,6 +55,23 @@ export type Channel = {
   quota_error_response?: QuotaResponse | null;
   route_identity_id?: string;
 };
+export type ChannelPage = {
+  items: Array<Channel>;
+  next_cursor: string | null;
+  draft_revision: DraftRevision;
+};
+export type ChannelWrite = {
+  draft_revision: DraftRevision;
+  name: string;
+  adapter: Adapter;
+  base_url: string;
+  enabled: boolean;
+  protocols: Array<Protocol>;
+  attempt_policy?: AttemptPolicy | null;
+  timeouts: TimeoutOverrides;
+  error_rules: Array<ErrorRule>;
+  quota_error_response?: QuotaResponse | null;
+};
 export type Draft = {
   revision: DraftRevision;
   base_version_id: VersionID;
@@ -86,12 +104,60 @@ export type IPRewrite = {
   addresses: Array<string>;
   bindings: Record<string, string>;
 };
+export type ImportItem = {
+  line: number;
+  status: string;
+  key_id?: string;
+  code?: string;
+};
+export type ImportResult = {
+  draft_revision: DraftRevision;
+  items: Array<ImportItem>;
+  created: number;
+  duplicate: number;
+  invalid: number;
+};
 export type KeyConfig = {
   id: string;
   channel_id: string;
   name: string;
   note: string;
   secret_ref: string;
+};
+export type KeyEdit = {
+  draft_revision: DraftRevision;
+  name: string;
+  note: string;
+};
+export type KeyImport = {
+  draft_revision: DraftRevision;
+  channel_id: string;
+  format: string;
+  content: string;
+  name?: string;
+  note?: string;
+};
+export type KeyPage = {
+  items: Array<KeyView>;
+  next_cursor: string | null;
+  draft_revision: DraftRevision;
+};
+export type KeyReplace = {
+  draft_revision: DraftRevision;
+  name: string;
+  note: string;
+  credential: string;
+};
+export type KeyView = {
+  id: string;
+  channel_id: string;
+  name: string;
+  note: string;
+  credential_configured: boolean;
+  enabled: boolean;
+  state_revision: StateRevision;
+  draft_member: boolean;
+  published_member: boolean;
 };
 export type Model = {
   id: string;
@@ -130,6 +196,22 @@ export type Release = {
 export type ReleasePage = {
   items: Array<Release>;
   next_cursor: string | null;
+};
+export type ReplacementResult = {
+  draft_revision: DraftRevision;
+  new_key_id: string;
+  retired: RetirementResult;
+};
+export type RetirementResult = {
+  draft_revision: DraftRevision;
+  key_id: string;
+  active_reference: boolean;
+  version_references: number;
+  conversation_references: number | null;
+  secrets_retained: boolean;
+};
+export type RevisionRequest = {
+  draft_revision: DraftRevision;
 };
 export type RoutingStrategy = "round_robin" | "weighted";
 export type RuleResponse = {

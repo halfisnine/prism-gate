@@ -1,0 +1,202 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/halfisnine/prism-gate/internal/domain"
+)
+
+func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
+	path := strings.TrimPrefix(r.URL.Path, "/api/admin/")
+	if path != "capabilities" && path != "channels" && !strings.HasPrefix(path, "channels/") && path != "keys" && !strings.HasPrefix(path, "keys/") {
+		return false
+	}
+	if r.Method != http.MethodGet {
+		select {
+		case s.managementSlots <- struct{}{}:
+			defer func() { <-s.managementSlots }()
+		default:
+			writeError(w, 429, "management_busy", "管理操作繁忙，请稍后重试。")
+			return true
+		}
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Second))
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	if r.Method == http.MethodGet {
+		switch path {
+		case "capabilities":
+			data(w, map[string]any{"max_channels": domain.MaxChannels, "max_import_items": domain.MaxImportItems, "max_management_body_bytes": 1 << 20, "management_concurrency": cap(s.managementSlots), "max_request_duration_seconds": int(s.config.Limits.MaxRequestDuration.Seconds()), "adapters": []domain.Adapter{domain.NewAPI, domain.Sub2API, domain.Compatible}, "configurable_protocols": []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, "channel_write": true, "key_write": true, "header_ip_write": false, "inference": false})
+			return true
+		case "channels":
+			s.listChannels(ctx, w, r)
+			return true
+		case "keys":
+			q, err := pageQuery(r, 50)
+			if err != nil {
+				writeError(w, 400, "invalid_pagination", "分页参数无效。")
+				return true
+			}
+			page, err := s.repo.Keys(ctx, r.URL.Query().Get("channel_id"), r.URL.Query().Get("status"), q)
+			if err != nil {
+				s.managementError(w, err)
+			} else {
+				data(w, page)
+			}
+			return true
+		}
+	}
+	if path == "channels" && r.Method == http.MethodPost {
+		var req domain.ChannelWrite
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		result, err := s.repo.WriteChannel(ctx, "", req, int(s.config.Limits.MaxRequestDuration.Seconds()))
+		if err != nil {
+			s.managementError(w, err)
+		} else {
+			data(w, result)
+		}
+		return true
+	}
+	if path == "keys/import" && r.Method == http.MethodPost {
+		var req domain.KeyImport
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		result, err := s.repo.ImportKeys(ctx, req)
+		if err != nil {
+			s.managementError(w, err)
+		} else {
+			data(w, result)
+		}
+		return true
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) >= 2 && domain.ValidID(parts[1]) {
+		id := parts[1]
+		if len(parts) == 2 && parts[0] == "channels" {
+			switch r.Method {
+			case http.MethodPatch:
+				var req domain.ChannelWrite
+				if !readManagementJSON(w, r, &req) {
+					return true
+				}
+				result, err := s.repo.WriteChannel(ctx, id, req, int(s.config.Limits.MaxRequestDuration.Seconds()))
+				if err != nil {
+					s.managementError(w, err)
+				} else {
+					data(w, result)
+				}
+				return true
+			case http.MethodDelete:
+				var req domain.RevisionRequest
+				if !readManagementJSON(w, r, &req) {
+					return true
+				}
+				result, err := s.repo.DeleteChannel(ctx, id, req.DraftRevision)
+				if err != nil {
+					s.managementError(w, err)
+				} else {
+					data(w, result)
+				}
+				return true
+			}
+		}
+		if parts[0] == "keys" {
+			if len(parts) == 2 && r.Method == http.MethodPatch {
+				var req domain.KeyEdit
+				if !readManagementJSON(w, r, &req) {
+					return true
+				}
+				result, err := s.repo.EditKey(ctx, id, req)
+				if err != nil {
+					s.managementError(w, err)
+				} else {
+					data(w, result)
+				}
+				return true
+			}
+			if len(parts) == 2 && r.Method == http.MethodDelete {
+				var req domain.RevisionRequest
+				if !readManagementJSON(w, r, &req) {
+					return true
+				}
+				result, err := s.repo.RetireKey(ctx, id, req.DraftRevision)
+				if err != nil {
+					s.managementError(w, err)
+				} else {
+					data(w, result)
+				}
+				return true
+			}
+			if len(parts) == 3 && parts[2] == "replace" && r.Method == http.MethodPost {
+				var req domain.KeyReplace
+				if !readManagementJSON(w, r, &req) {
+					return true
+				}
+				result, err := s.repo.ReplaceKey(ctx, id, req)
+				if err != nil {
+					s.managementError(w, err)
+				} else {
+					data(w, result)
+				}
+				return true
+			}
+		}
+	}
+	writeError(w, 404, "not_found", "接口不存在。")
+	return true
+}
+func (s *Server) listChannels(ctx context.Context, w http.ResponseWriter, r *http.Request) {
+	limit, offset := 50, 0
+	values := r.URL.Query()
+	if raw, ok := values["limit"]; ok {
+		v, err := strconv.Atoi(raw[0])
+		if len(raw) != 1 || err != nil || v < 1 || v > 100 {
+			writeError(w, 400, "invalid_pagination", "分页参数无效。")
+			return
+		}
+		limit = v
+	}
+	draft, err := s.repo.Draft(ctx)
+	if err != nil {
+		s.managementError(w, err)
+		return
+	}
+	if raw, ok := values["cursor"]; ok {
+		if len(raw) != 1 {
+			writeError(w, 400, "invalid_pagination", "游标无效。")
+			return
+		}
+		rev, pos, ok := strings.Cut(raw[0], ".")
+		v, err := strconv.ParseInt(rev, 10, 64)
+		offset, _ = strconv.Atoi(pos)
+		if !ok || err != nil || v < 1 || offset < 1 || strconv.FormatInt(v, 10) != rev || strconv.Itoa(offset) != pos {
+			writeError(w, 400, "invalid_pagination", "游标无效。")
+			return
+		}
+		if domain.DraftRevision(v) != draft.Revision {
+			s.managementError(w, domain.ErrConflict)
+			return
+		}
+	}
+	if offset > len(draft.Config.Channels) {
+		writeError(w, 400, "invalid_pagination", "游标无效。")
+		return
+	}
+	end := offset + limit
+	if end > len(draft.Config.Channels) {
+		end = len(draft.Config.Channels)
+	}
+	page := domain.ChannelPage{Items: draft.Config.Channels[offset:end], DraftRevision: draft.Revision}
+	if end < len(draft.Config.Channels) {
+		cursor := strconv.FormatInt(int64(draft.Revision), 10) + "." + strconv.Itoa(end)
+		page.NextCursor = &cursor
+	}
+	data(w, page)
+}

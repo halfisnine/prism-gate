@@ -94,6 +94,16 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	draft, err := s.repo.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		for _, ch := range c.Channels {
+			effective := req.Settings
+			if ch.AttemptPolicy != nil {
+				effective.AttemptPolicy = *ch.AttemptPolicy
+			}
+			effective.Timeouts = ch.Timeouts.Resolve(effective.Timeouts)
+			if err := effective.Validate(int(s.config.Limits.MaxRequestDuration.Seconds())); err != nil {
+				return nil, err
+			}
+		}
 		c.Settings = req.Settings
 		return []domain.AuditEvent{{Action: domain.AuditSettings, EntityID: "settings"}}, nil
 	})

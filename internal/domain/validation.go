@@ -122,10 +122,10 @@ func oneOf(value string, values ...string) bool {
 	return false
 }
 func (a AuditEvent) Validate() error {
-	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback)) {
+	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback)) {
 		return errors.New("invalid audit event")
 	}
-	if a.DraftRevision < 0 || int64(a.DraftRevision) > MaxRevision || a.StateRevision < 0 || int64(a.StateRevision) > MaxRevision || a.VersionID < 0 || int64(a.VersionID) > MaxRevision || a.Details.Created < 0 || a.Details.Duplicate < 0 || a.Details.Invalid < 0 {
+	if a.DraftRevision < 0 || int64(a.DraftRevision) > MaxRevision || a.StateRevision < 0 || int64(a.StateRevision) > MaxRevision || a.VersionID < 0 || int64(a.VersionID) > MaxRevision || a.Details.Created < 0 || a.Details.Duplicate < 0 || a.Details.Invalid < 0 || a.Details.Retired < 0 {
 		return errors.New("invalid audit metadata")
 	}
 	for _, ip := range []string{a.Details.BeforeIP, a.Details.AfterIP} {

@@ -12,7 +12,8 @@ D=ROOT/'docs/issues'
 def check():
     b=json.loads((D/'backlog.json').read_text())
     assert b['version']==3
-    assert b['development']=='paused_by_user' and b['resume_requires_user_instruction'] is True
+    assert b['development'] in {'active','paused_by_user'}
+    assert b['resume_requires_user_instruction'] == (b['development']=='paused_by_user')
     issues=b['issues']; by_id={i['id']:i for i in issues}
     assert len(issues)==15 and set(by_id)=={f'PG-{n:03}' for n in range(1,16)}
     all_ac={a['id']:i['id'] for i in issues for a in i['acceptance']}

@@ -17,14 +17,15 @@ import (
 )
 
 type Server struct {
-	config   bootstrap.Config
-	repo     store.Repository
-	auth     credentials
-	started  time.Time
-	draining atomic.Bool
-	assets   fs.FS
-	version  string
-	sample   atomic.Pointer[resourceSample]
+	managementSlots chan struct{}
+	config          bootstrap.Config
+	repo            store.Repository
+	auth            credentials
+	started         time.Time
+	draining        atomic.Bool
+	assets          fs.FS
+	version         string
+	sample          atomic.Pointer[resourceSample]
 }
 type resourceSample struct {
 	Heap       uint64
@@ -33,7 +34,7 @@ type resourceSample struct {
 }
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
-	s := &Server{config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s := &Server{managementSlots: make(chan struct{}, 2), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
 	s.sampleResources()
 	return s
 }
@@ -105,6 +106,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.draining.Load() {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
+		return
+	}
+	if s.manageEntities(w, r) {
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -191,7 +195,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		metrics := s.sample.Load()
-		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": false, "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": false, "inference": false, "request_logs": false, "cluster": false}})
+		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": false, "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": false, "request_logs": false, "cluster": false}})
 	default:
 		writeError(w, 404, "not_found", "接口不存在。")
 	}

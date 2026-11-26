@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.2.0-management-core
+  version: 0.3.0-channel-key-management
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    渠道/Key/模型写入、发布、推理与集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型写入、发布、推理与集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价；该价格操作尚未开放。
@@ -13,6 +13,272 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /api/admin/capabilities:
+    get:
+      operationId: managementCapabilities
+      description: 返回启动超时上限、200渠道上限、1000项导入上限及可配置协议；协议声明不代表真实站点已验证。
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: object }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/channels:
+    parameters:
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: cursor, schema: { type: string }, description: 列表返回的revision.offset游标；草稿变化后返回409 }
+    get:
+      operationId: listChannels
+      description: 读取有界渠道列表。
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ChannelPage" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: createChannel
+      description: 创建渠道并事务记录审计；请求只含基础/调度/错误字段，头与IP由后续接口开放。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ChannelWrite" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/channels/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateChannel
+      description: 整体更新渠道基础字段；保留尚未编辑的头/IP及生成的身份字段。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ChannelWrite" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: deleteChannel
+      description: 有草稿模型或Key引用时拒绝删除；历史活动版本不改动。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/keys:
+    parameters:
+      - { in: query, name: channel_id, schema: { type: string } }
+      - { in: query, name: status, schema: { enum: [enabled, disabled] } }
+      - { in: query, name: cursor, schema: { type: string }, description: 返回的不透明递增游标 }
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+    get:
+      operationId: listKeys
+      description: 读取配置标识、当前状态及草稿/活动成员关系；不返回凭证或秘密引用。
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/KeyPage" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/keys/import:
+    post:
+      operationId: importKeys
+      description: single为单条，lines为每行一个，file为客户端读取UTF8文本文件后提交content；1MiB请求/1000非空行，空行忽略，其余逐项created/duplicate/invalid。同渠道包含保留身份在内去重，跨渠道独立；全重复/无效仍产生操作审计和新revision。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyImport" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ImportResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/keys/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: editKey
+      description: 修改草稿名称和备注，不修改凭证或运行状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyEdit" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: retireKey
+      description: 草稿退役，保留秘密/状态和旧版本引用；conversation_references=null表示会话子系统尚不可确认，不代表0。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/RetirementResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/keys/{id}/replace:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    post:
+      operationId: replaceKey
+      description: 原子创建全新Key身份并退役旧草稿身份；旧凭证及状态保持，重复凭证拒绝。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyReplace" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ReplacementResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 草稿revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/session:
     get:
       operationId: adminSession
@@ -329,7 +595,7 @@ components:
           required: [admin_read, config_write, inference, request_logs, cluster]
           properties:
             admin_read: { const: true }
-            config_write: { const: false }
+            config_write: { const: true }
             inference: { const: false }
             request_logs: { const: false }
             cluster: { const: false }

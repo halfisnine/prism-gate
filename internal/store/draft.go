@@ -14,6 +14,9 @@ import (
 // MutateDraft commits the draft and its audit events together. The callback must
 // only operate on this transaction's in-memory configuration, never perform IO.
 func (s *SQLite) MutateDraft(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig) ([]domain.AuditEvent, error)) (domain.Draft, error) {
+	return s.mutateDraftTx(ctx, expected, func(c *domain.BusinessConfig, _ *sql.Tx) ([]domain.AuditEvent, error) { return mutate(c) })
+}
+func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig, *sql.Tx) ([]domain.AuditEvent, error)) (domain.Draft, error) {
 	var d domain.Draft
 	if expected < 1 || int64(expected) >= domain.MaxRevision {
 		return d, domain.ErrConflict
@@ -34,11 +37,11 @@ func (s *SQLite) MutateDraft(ctx context.Context, expected domain.DraftRevision,
 	if err != nil {
 		return d, err
 	}
-	events, err := mutate(&d.Config)
+	events, err := mutate(&d.Config, tx)
 	if err != nil {
 		return d, err
 	}
-	if len(events) == 0 || len(events) > 1000 {
+	if len(events) == 0 || len(events) > domain.MaxImportItems+1 {
 		return d, errors.New("draft mutation requires bounded audit events")
 	}
 	encoded, err := json.Marshal(d.Config)

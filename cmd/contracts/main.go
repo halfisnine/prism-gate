@@ -28,7 +28,7 @@ var enums = map[reflect.Type][]any{
 	reflect.TypeOf(domain.RoutingStrategy("")): {domain.RoundRobin, domain.Weighted},
 	reflect.TypeOf(domain.AttemptMode("")):     {domain.Limited, domain.All},
 	reflect.TypeOf(domain.BillingType("")):     {domain.TokenBilling, domain.RequestBilling},
-	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback},
+	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditKeyUpdate, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback},
 }
 
 func (g *generator) schema(t reflect.Type) any {
@@ -142,7 +142,7 @@ func (g *generator) tsUnderlying(t reflect.Type) string {
 }
 func generated() map[string][]byte {
 	g := &generator{definitions: map[string]any{}, types: map[string]reflect.Type{}}
-	for _, v := range []any{domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ValidationError{}} {
+	for _, v := range []any{domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
 		g.schema(reflect.TypeOf(v))
 	}
 	schema, _ := json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": g.definitions}, "", "  ")

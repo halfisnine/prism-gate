@@ -41,6 +41,7 @@
         "channel.update",
         "channel.delete",
         "key.retire",
+        "key.update",
         "settings.update",
         "model.update",
         "price.update",
@@ -84,6 +85,9 @@
           "type": "integer"
         },
         "invalid": {
+          "type": "integer"
+        },
+        "retired": {
           "type": "integer"
         }
       },
@@ -292,6 +296,102 @@
       ],
       "type": "object"
     },
+    "ChannelPage": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Channel"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "draft_revision"
+      ],
+      "type": "object"
+    },
+    "ChannelWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        },
+        "attempt_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttemptPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "error_rules": {
+          "items": {
+            "$ref": "#/$defs/ErrorRule"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "quota_error_response": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuotaResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeouts": {
+          "$ref": "#/$defs/TimeoutOverrides"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "name",
+        "adapter",
+        "base_url",
+        "enabled",
+        "protocols",
+        "timeouts",
+        "error_rules"
+      ],
+      "type": "object"
+    },
     "Draft": {
       "additionalProperties": false,
       "properties": {
@@ -435,6 +535,59 @@
       ],
       "type": "object"
     },
+    "ImportItem": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ImportResult": {
+      "additionalProperties": false,
+      "properties": {
+        "created": {
+          "type": "integer"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "duplicate": {
+          "type": "integer"
+        },
+        "invalid": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ImportItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items",
+        "created",
+        "duplicate",
+        "invalid"
+      ],
+      "type": "object"
+    },
     "KeyConfig": {
       "additionalProperties": false,
       "properties": {
@@ -460,6 +613,154 @@
         "name",
         "note",
         "secret_ref"
+      ],
+      "type": "object"
+    },
+    "KeyEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "name",
+        "note"
+      ],
+      "type": "object"
+    },
+    "KeyImport": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "format": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "channel_id",
+        "format",
+        "content"
+      ],
+      "type": "object"
+    },
+    "KeyPage": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/KeyView"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "draft_revision"
+      ],
+      "type": "object"
+    },
+    "KeyReplace": {
+      "additionalProperties": false,
+      "properties": {
+        "credential": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "name",
+        "note",
+        "credential"
+      ],
+      "type": "object"
+    },
+    "KeyView": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "credential_configured": {
+          "type": "boolean"
+        },
+        "draft_member": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "published_member": {
+          "type": "boolean"
+        },
+        "state_revision": {
+          "$ref": "#/$defs/StateRevision"
+        }
+      },
+      "required": [
+        "id",
+        "channel_id",
+        "name",
+        "note",
+        "credential_configured",
+        "enabled",
+        "state_revision",
+        "draft_member",
+        "published_member"
       ],
       "type": "object"
     },
@@ -679,6 +980,77 @@
       "required": [
         "items",
         "next_cursor"
+      ],
+      "type": "object"
+    },
+    "ReplacementResult": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "new_key_id": {
+          "type": "string"
+        },
+        "retired": {
+          "$ref": "#/$defs/RetirementResult"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "new_key_id",
+        "retired"
+      ],
+      "type": "object"
+    },
+    "RetirementResult": {
+      "additionalProperties": false,
+      "properties": {
+        "active_reference": {
+          "type": "boolean"
+        },
+        "conversation_references": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "secrets_retained": {
+          "type": "boolean"
+        },
+        "version_references": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "key_id",
+        "active_reference",
+        "version_references",
+        "conversation_references",
+        "secrets_retained"
+      ],
+      "type": "object"
+    },
+    "RevisionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        }
+      },
+      "required": [
+        "draft_revision"
       ],
       "type": "object"
     },

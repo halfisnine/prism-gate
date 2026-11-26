@@ -167,6 +167,7 @@ const (
 	AuditChannelUpdate AuditAction = "channel.update"
 	AuditChannelDelete AuditAction = "channel.delete"
 	AuditKeyRetire     AuditAction = "key.retire"
+	AuditKeyUpdate     AuditAction = "key.update"
 	AuditSettings      AuditAction = "settings.update"
 	AuditModel         AuditAction = "model.update"
 	AuditPrice         AuditAction = "price.update"
@@ -175,6 +176,7 @@ const (
 
 // Audits only accept this small, typed metadata set; no arbitrary JSON or secrets.
 type AuditDetails struct {
+	Retired       int    `json:"retired,omitempty"`
 	BeforeEnabled *bool  `json:"before_enabled,omitempty"`
 	AfterEnabled  *bool  `json:"after_enabled,omitempty"`
 	BeforeIP      string `json:"before_ip,omitempty"`

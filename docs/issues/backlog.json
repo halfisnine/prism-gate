@@ -2,8 +2,8 @@
   "version": 3,
   "date": "2026-11-26",
   "source_commit": "24a1b52",
-  "development": "paused_by_user",
-  "resume_requires_user_instruction": true,
+  "development": "active",
+  "resume_requires_user_instruction": false,
   "phases": {
     "1": "工程与契约",
     "2": "管理与持久化",
@@ -122,7 +122,7 @@
       "dependencies": [
         "PG-001"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "实现渠道和Key管理API、凭证加密、导入与配置退役，供后续正式页面调用。",
       "setup": "PG-001仓储/鉴权/审计接口；以测试装配器写入一份活动配置作为不变对照，不依赖发布API或转发器。",
       "verification": "真实管理HTTP+SQLite重启、密文检查、revision冲突及事务故障注入。",
@@ -212,7 +212,8 @@
           "owner": "PG-011-V3-AC07",
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
-      ]
+      ],
+      "evidence_path": "../evidence/PG-002.md"
     },
     {
       "id": "PG-003",
@@ -3548,5 +3549,6 @@
       ]
     }
   ],
-  "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2"
+  "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
+  "active_issue": "PG-002"
 }
