@@ -1,0 +1,1318 @@
+{
+  "source_commit": "df557cf",
+  "source_issue_count": 33,
+  "target_issue_count": 15,
+  "source_ac_count": 142,
+  "items": [
+    {
+      "legacy_id": "PG-001",
+      "legacy_title": "复核已实现的服务基础与只读后台",
+      "new_id": "PG-001",
+      "legacy_dependencies": [],
+      "scope_sha256": "4dced9449d6ba462001a898b50d2a7eb0a9f5c67c31400d19b845ebdade69396",
+      "normalized_scope_sha256": "4dced9449d6ba462001a898b50d2a7eb0a9f5c67c31400d19b845ebdade69396",
+      "acceptance": [
+        {
+          "old_id": "PG-001-AC01",
+          "new_id": "PG-001-AC01",
+          "original_sha256": "2a75c662933b4cccdcd0af6591ce3b8b782e881434f8b8430d8e35768906fee1",
+          "normalized_sha256": "2a75c662933b4cccdcd0af6591ce3b8b782e881434f8b8430d8e35768906fee1"
+        },
+        {
+          "old_id": "PG-001-AC02",
+          "new_id": "PG-001-AC02",
+          "original_sha256": "0272e63681783372a342f5060e5d6864325676c81d7b9c5358420493c2c627e7",
+          "normalized_sha256": "0272e63681783372a342f5060e5d6864325676c81d7b9c5358420493c2c627e7"
+        },
+        {
+          "old_id": "PG-001-AC03",
+          "new_id": "PG-001-AC03",
+          "original_sha256": "773f57f217ca46bc36814716dc3e1e032d7fee22feb080036f5e210d51f65db9",
+          "normalized_sha256": "773f57f217ca46bc36814716dc3e1e032d7fee22feb080036f5e210d51f65db9"
+        },
+        {
+          "old_id": "PG-001-AC04",
+          "new_id": "PG-001-AC04",
+          "original_sha256": "da1d4fb4699713707a11ab30ada47555631687092f92019995ed0752484ab9c4",
+          "normalized_sha256": "da1d4fb4699713707a11ab30ada47555631687092f92019995ed0752484ab9c4"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-002",
+      "legacy_title": "冻结业务 DTO、精确金额与迁移及审计基础契约",
+      "new_id": "PG-001",
+      "legacy_dependencies": [
+        "PG-001"
+      ],
+      "scope_sha256": "0890588aecbb0b23b686f4da0d0ff924fce7270ab3613fa1ab62110d2e4d54f9",
+      "normalized_scope_sha256": "0890588aecbb0b23b686f4da0d0ff924fce7270ab3613fa1ab62110d2e4d54f9",
+      "acceptance": [
+        {
+          "old_id": "PG-002-AC01",
+          "new_id": "PG-001-AC05",
+          "original_sha256": "1518a6338c462de3ed6ca8bb5f704304b1bcc62afb827a02ce71df7287495d61",
+          "normalized_sha256": "1518a6338c462de3ed6ca8bb5f704304b1bcc62afb827a02ce71df7287495d61"
+        },
+        {
+          "old_id": "PG-002-AC02",
+          "new_id": "PG-001-AC06",
+          "original_sha256": "e7e1312485bbfcafdce2b73ab8e2c9814ee4fdaca6ef895bb9a107be35da4489",
+          "normalized_sha256": "e7e1312485bbfcafdce2b73ab8e2c9814ee4fdaca6ef895bb9a107be35da4489"
+        },
+        {
+          "old_id": "PG-002-AC03",
+          "new_id": "PG-001-AC07",
+          "original_sha256": "2f36256614c2cd8481607e2d2f43d0aecd3bf87de87d19c9ddc0c71320ce2ee0",
+          "normalized_sha256": "2f36256614c2cd8481607e2d2f43d0aecd3bf87de87d19c9ddc0c71320ce2ee0"
+        },
+        {
+          "old_id": "PG-002-AC04",
+          "new_id": "PG-001-AC08",
+          "original_sha256": "ebdcc23f513893c2e299d1f75a03a6b223ec98071b5af83bcf0a5d80c0fb15f5",
+          "normalized_sha256": "ebdcc23f513893c2e299d1f75a03a6b223ec98071b5af83bcf0a5d80c0fb15f5"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-003",
+      "legacy_title": "渠道草稿与全局/渠道调度超时配置",
+      "new_id": "PG-002",
+      "legacy_dependencies": [
+        "PG-002"
+      ],
+      "scope_sha256": "33815917f9d4f7564a2cc2ea2526fc2ecb1924b67304f00df1df961d903a3e25",
+      "normalized_scope_sha256": "33815917f9d4f7564a2cc2ea2526fc2ecb1924b67304f00df1df961d903a3e25",
+      "acceptance": [
+        {
+          "old_id": "PG-003-AC01",
+          "new_id": "PG-002-AC01",
+          "original_sha256": "f5b682bd22dcb50427ac2c0a816e2732400a42630a3bb0f86f18790fce20c5bc",
+          "normalized_sha256": "f5b682bd22dcb50427ac2c0a816e2732400a42630a3bb0f86f18790fce20c5bc"
+        },
+        {
+          "old_id": "PG-003-AC02",
+          "new_id": "PG-002-AC02",
+          "original_sha256": "7be0f3fc052db48704d9725d698eb5124d50ede0981de9981be18230e78e8071",
+          "normalized_sha256": "7be0f3fc052db48704d9725d698eb5124d50ede0981de9981be18230e78e8071"
+        },
+        {
+          "old_id": "PG-003-AC03",
+          "new_id": "PG-002-AC03",
+          "original_sha256": "42f6d8975404dfde7659ab481596c2e5d75b4c9c489d1c717e5dc2217cd91883",
+          "normalized_sha256": "42f6d8975404dfde7659ab481596c2e5d75b4c9c489d1c717e5dc2217cd91883"
+        },
+        {
+          "old_id": "PG-003-AC04",
+          "new_id": "PG-002-AC04",
+          "original_sha256": "c2b0d6c89f1f61a62b0ba3927622ee157272869b64000208c51bbfbcebb22809",
+          "normalized_sha256": "cf7a31f81a78c1fcdcbba93e97beb848f8d13e2e3bd6c09ef2f0caedd67ef0f3"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-004",
+      "legacy_title": "下游 Key 加密保存、导入与配置退役",
+      "new_id": "PG-002",
+      "legacy_dependencies": [
+        "PG-002",
+        "PG-003"
+      ],
+      "scope_sha256": "8940856d7618db6053ae8868cb2392391fea3c4a57ad6f7035f9f1a50aefb05b",
+      "normalized_scope_sha256": "8940856d7618db6053ae8868cb2392391fea3c4a57ad6f7035f9f1a50aefb05b",
+      "acceptance": [
+        {
+          "old_id": "PG-004-AC01",
+          "new_id": "PG-002-AC05",
+          "original_sha256": "b891f44c52a1ef20c51bb1dbc17411d296f355f28b6d5d99072f175b31b1aa53",
+          "normalized_sha256": "b891f44c52a1ef20c51bb1dbc17411d296f355f28b6d5d99072f175b31b1aa53"
+        },
+        {
+          "old_id": "PG-004-AC02",
+          "new_id": "PG-002-AC06",
+          "original_sha256": "87c3e7ba90a72c26b7a9e5d0be2c9b3337b7dcaf75848e92426d7dc5968e267d",
+          "normalized_sha256": "87c3e7ba90a72c26b7a9e5d0be2c9b3337b7dcaf75848e92426d7dc5968e267d"
+        },
+        {
+          "old_id": "PG-004-AC03",
+          "new_id": "PG-002-AC07",
+          "original_sha256": "59655f03f71d4fbbcbbaf099491015a9538f5eed0b8a0f808edab88c33cc07d4",
+          "normalized_sha256": "59655f03f71d4fbbcbbaf099491015a9538f5eed0b8a0f808edab88c33cc07d4"
+        },
+        {
+          "old_id": "PG-004-AC04",
+          "new_id": "PG-002-AC08",
+          "original_sha256": "595765c095ec1102f4a090af4961298e3b0366e0a33db6e614ff364fb52f3413",
+          "normalized_sha256": "0f65aa809768f7f926349463e6fff332104881d110f17a3857e68b815fb03011"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-005",
+      "legacy_title": "单渠道多目标模型映射配置",
+      "new_id": "PG-003",
+      "legacy_dependencies": [
+        "PG-003"
+      ],
+      "scope_sha256": "59865b8a51bf314b1a5230a1b909942bffc11245a59618df7913693406310913",
+      "normalized_scope_sha256": "59865b8a51bf314b1a5230a1b909942bffc11245a59618df7913693406310913",
+      "acceptance": [
+        {
+          "old_id": "PG-005-AC01",
+          "new_id": "PG-003-AC01",
+          "original_sha256": "7d250aec83a5faeaeaaf220e7b006bec1483366e05529b71ad17ec7450da11f6",
+          "normalized_sha256": "7d250aec83a5faeaeaaf220e7b006bec1483366e05529b71ad17ec7450da11f6"
+        },
+        {
+          "old_id": "PG-005-AC02",
+          "new_id": "PG-003-AC02",
+          "original_sha256": "614e6d6cab14037ee850008384fc810d77b4536b0971894f616f66189494bbe1",
+          "normalized_sha256": "614e6d6cab14037ee850008384fc810d77b4536b0971894f616f66189494bbe1"
+        },
+        {
+          "old_id": "PG-005-AC03",
+          "new_id": "PG-003-AC03",
+          "original_sha256": "960713c57374979e206a06191a27a53541945346c002d98459aabe5282105f2b",
+          "normalized_sha256": "960713c57374979e206a06191a27a53541945346c002d98459aabe5282105f2b"
+        },
+        {
+          "old_id": "PG-005-AC04",
+          "new_id": "PG-003-AC04",
+          "original_sha256": "3ccb060254fb6147de61a72c56133f96ca04a04418a79757ac0090838fd9e518",
+          "normalized_sha256": "3ccb060254fb6147de61a72c56133f96ca04a04418a79757ac0090838fd9e518"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-006",
+      "legacy_title": "对上游报价及批量精确调价服务",
+      "new_id": "PG-003",
+      "legacy_dependencies": [
+        "PG-002",
+        "PG-005"
+      ],
+      "scope_sha256": "3de2483f8c6f635a436453fd1ee2c7d792d4acb721cc94e604b9b085541acd74",
+      "normalized_scope_sha256": "3de2483f8c6f635a436453fd1ee2c7d792d4acb721cc94e604b9b085541acd74",
+      "acceptance": [
+        {
+          "old_id": "PG-006-AC01",
+          "new_id": "PG-003-AC05",
+          "original_sha256": "9d90800cfabb5a5d8117f0e94ef46ae88df1f8bfb8918b542a546ed99c40085f",
+          "normalized_sha256": "9d90800cfabb5a5d8117f0e94ef46ae88df1f8bfb8918b542a546ed99c40085f"
+        },
+        {
+          "old_id": "PG-006-AC02",
+          "new_id": "PG-003-AC06",
+          "original_sha256": "8175ac90e3e4d5d9adf784310c9c62676c69969820c7bd2fa2268a980e84a7e8",
+          "normalized_sha256": "8175ac90e3e4d5d9adf784310c9c62676c69969820c7bd2fa2268a980e84a7e8"
+        },
+        {
+          "old_id": "PG-006-AC03",
+          "new_id": "PG-003-AC07",
+          "original_sha256": "a4bea7e7ae42536bfe1ba91ab74f1381d39169469ea8b06e6f15fd58f438da35",
+          "normalized_sha256": "a4bea7e7ae42536bfe1ba91ab74f1381d39169469ea8b06e6f15fd58f438da35"
+        },
+        {
+          "old_id": "PG-006-AC04",
+          "new_id": "PG-003-AC08",
+          "original_sha256": "90d21167cdcc484c020a8bfbc2678e6a84944429bf7578be2d8ee6e199be4f5e",
+          "normalized_sha256": "e95f2b2f463924e5ae691f87f3f64c0a66d2ac487ae048d3c159153644891543"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-007",
+      "legacy_title": "渠道请求头规则与固定 IP 分配",
+      "new_id": "PG-004",
+      "legacy_dependencies": [
+        "PG-003",
+        "PG-004"
+      ],
+      "scope_sha256": "b762d11904d3dc96d8af3c3088af0e08e390078e2f51a0eadec52cf161638537",
+      "normalized_scope_sha256": "b762d11904d3dc96d8af3c3088af0e08e390078e2f51a0eadec52cf161638537",
+      "acceptance": [
+        {
+          "old_id": "PG-007-AC01",
+          "new_id": "PG-004-AC01",
+          "original_sha256": "c1b5a4dfcbb518b605dcbb305197deb4c846a9fa7aa25753f20723614c024a21",
+          "normalized_sha256": "c1b5a4dfcbb518b605dcbb305197deb4c846a9fa7aa25753f20723614c024a21"
+        },
+        {
+          "old_id": "PG-007-AC02",
+          "new_id": "PG-004-AC02",
+          "original_sha256": "321367362d5813d29f2af9b2f20726b64ffc13b12377a9083c2015b53c2e5414",
+          "normalized_sha256": "321367362d5813d29f2af9b2f20726b64ffc13b12377a9083c2015b53c2e5414"
+        },
+        {
+          "old_id": "PG-007-AC03",
+          "new_id": "PG-004-AC03",
+          "original_sha256": "353855a4eda5be4c039d8be56f63e856dbd660d4c058819b6569ebf25c70b3fb",
+          "normalized_sha256": "353855a4eda5be4c039d8be56f63e856dbd660d4c058819b6569ebf25c70b3fb"
+        },
+        {
+          "old_id": "PG-007-AC04",
+          "new_id": "PG-004-AC04",
+          "original_sha256": "3e3865232b769466ab8ee2e9f2f9cbd81ab1542e2f7ac0d74d584668836d44ac",
+          "normalized_sha256": "3e3865232b769466ab8ee2e9f2f9cbd81ab1542e2f7ac0d74d584668836d44ac"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-008",
+      "legacy_title": "草稿校验、原子发布/回滚与版本快照缓存",
+      "new_id": "PG-005",
+      "legacy_dependencies": [
+        "PG-003",
+        "PG-004",
+        "PG-005",
+        "PG-006",
+        "PG-007",
+        "PG-010"
+      ],
+      "scope_sha256": "12028dc9345286085073dc6b00742e4707c47c777c6cf77f64765215a2ec876b",
+      "normalized_scope_sha256": "12028dc9345286085073dc6b00742e4707c47c777c6cf77f64765215a2ec876b",
+      "acceptance": [
+        {
+          "old_id": "PG-008-AC01",
+          "new_id": "PG-005-AC01",
+          "original_sha256": "0d81abf1b33c6509775e07e0140321339d7c98f44562979eeb5af42f408c162e",
+          "normalized_sha256": "0d81abf1b33c6509775e07e0140321339d7c98f44562979eeb5af42f408c162e"
+        },
+        {
+          "old_id": "PG-008-AC02",
+          "new_id": "PG-005-AC02",
+          "original_sha256": "1601245c5ff06dbf9aeeee1c1aa298bb4451f9faf9afce2b036b9bc2cc89fc52",
+          "normalized_sha256": "1601245c5ff06dbf9aeeee1c1aa298bb4451f9faf9afce2b036b9bc2cc89fc52"
+        },
+        {
+          "old_id": "PG-008-AC03",
+          "new_id": "PG-005-AC03",
+          "original_sha256": "aeb6eae90550143a3650fac92cd129bbe15144209f3594ce0698eb616df0dc5b",
+          "normalized_sha256": "aeb6eae90550143a3650fac92cd129bbe15144209f3594ce0698eb616df0dc5b"
+        },
+        {
+          "old_id": "PG-008-AC04",
+          "new_id": "PG-005-AC04",
+          "original_sha256": "c99303149c3f8c10760a49b278b197c308096d7a44f6f8d955a91abcd1d54027",
+          "normalized_sha256": "8f726d41f609877fd84efeb0226d90f5d30b769cdd8c58f74da68534c7575f91"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-009",
+      "legacy_title": "Key 即时状态 CAS、手动启停与迟到欠费保护",
+      "new_id": "PG-004",
+      "legacy_dependencies": [
+        "PG-004",
+        "PG-010"
+      ],
+      "scope_sha256": "390e540e2260637b55f07cf616e84913b5e9e4f82e7e61f324475ae418d8aa9e",
+      "normalized_scope_sha256": "390e540e2260637b55f07cf616e84913b5e9e4f82e7e61f324475ae418d8aa9e",
+      "acceptance": [
+        {
+          "old_id": "PG-009-AC01",
+          "new_id": "PG-004-AC05",
+          "original_sha256": "249446c028ba81819c2262b95e4a062203233909ea62d503fb79ebbb69a8a41e",
+          "normalized_sha256": "249446c028ba81819c2262b95e4a062203233909ea62d503fb79ebbb69a8a41e"
+        },
+        {
+          "old_id": "PG-009-AC02",
+          "new_id": "PG-004-AC06",
+          "original_sha256": "957c65f0507bb0264cfeac65bd74289000b05200315b863d1842c4d082f80054",
+          "normalized_sha256": "957c65f0507bb0264cfeac65bd74289000b05200315b863d1842c4d082f80054"
+        },
+        {
+          "old_id": "PG-009-AC03",
+          "new_id": "PG-004-AC07",
+          "original_sha256": "5786962fc95c0b37a0360bae965e1deab10b455a7a4fc34a75dcc2e141cd163b",
+          "normalized_sha256": "5786962fc95c0b37a0360bae965e1deab10b455a7a4fc34a75dcc2e141cd163b"
+        },
+        {
+          "old_id": "PG-009-AC04",
+          "new_id": "PG-004-AC08",
+          "original_sha256": "e0bdeb9f34e7c616528c593e79b1b61419eea5264513b6ed15588b0006927521",
+          "normalized_sha256": "e0bdeb9f34e7c616528c593e79b1b61419eea5264513b6ed15588b0006927521"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-010",
+      "legacy_title": "操作审计持久化及有界查询",
+      "new_id": "PG-001",
+      "legacy_dependencies": [
+        "PG-002"
+      ],
+      "scope_sha256": "4fba4e4e84dfbc973976ddff2c97c6a89fd041664c2e726227fb19413d8757f1",
+      "normalized_scope_sha256": "4fba4e4e84dfbc973976ddff2c97c6a89fd041664c2e726227fb19413d8757f1",
+      "acceptance": [
+        {
+          "old_id": "PG-010-AC01",
+          "new_id": "PG-001-AC09",
+          "original_sha256": "174956ef3016dd6a2af6861a4910f5f140a32ca5162bf39332b873beb6cca14f",
+          "normalized_sha256": "174956ef3016dd6a2af6861a4910f5f140a32ca5162bf39332b873beb6cca14f"
+        },
+        {
+          "old_id": "PG-010-AC02",
+          "new_id": "PG-001-AC10",
+          "original_sha256": "ec398d7ebde58109fa7b55211b55bcf6cd80dd8854685068fdc56196926a790c",
+          "normalized_sha256": "ec398d7ebde58109fa7b55211b55bcf6cd80dd8854685068fdc56196926a790c"
+        },
+        {
+          "old_id": "PG-010-AC03",
+          "new_id": "PG-001-AC11",
+          "original_sha256": "b61422dc3c5f8417a2bf3e2184b0fb522c9c8178cd5ad7dc93fd6294356d23d1",
+          "normalized_sha256": "bc2a36fde594ababd5a08588fc93fcaa6cf932d01a52358bddb2ba4ae7455202"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-011",
+      "legacy_title": "正式渠道页面与请求头/IP 抽屉",
+      "new_id": "PG-004",
+      "legacy_dependencies": [
+        "PG-003",
+        "PG-007"
+      ],
+      "scope_sha256": "9860780e6cc00a821de65e69156b3b49257801bf41ace4f17e6e8e48deef5705",
+      "normalized_scope_sha256": "9860780e6cc00a821de65e69156b3b49257801bf41ace4f17e6e8e48deef5705",
+      "acceptance": [
+        {
+          "old_id": "PG-011-AC01",
+          "new_id": "PG-004-AC09",
+          "original_sha256": "95e34ee89d8a9b96d3a213ce2257237c8c97150b139fce40023c4513753c87e8",
+          "normalized_sha256": "95e34ee89d8a9b96d3a213ce2257237c8c97150b139fce40023c4513753c87e8"
+        },
+        {
+          "old_id": "PG-011-AC02",
+          "new_id": "PG-004-AC10",
+          "original_sha256": "6c6ca2aaddff90fbbe01f03633f0438ead77eb7e1271f0f1d2e2274478f46929",
+          "normalized_sha256": "6c6ca2aaddff90fbbe01f03633f0438ead77eb7e1271f0f1d2e2274478f46929"
+        },
+        {
+          "old_id": "PG-011-AC03",
+          "new_id": "PG-004-AC11",
+          "original_sha256": "d9ce5b8840aaf73d4d8d099fc6cba58c681f436b0d525af36c2dedb953b8bcb8",
+          "normalized_sha256": "d9ce5b8840aaf73d4d8d099fc6cba58c681f436b0d525af36c2dedb953b8bcb8"
+        },
+        {
+          "old_id": "PG-011-AC04",
+          "new_id": "PG-004-AC12",
+          "original_sha256": "3fd31547b4fbf5ca71ae20e22e36b8e9528d6fd55700f8503bd458bb651db62c",
+          "normalized_sha256": "3fd31547b4fbf5ca71ae20e22e36b8e9528d6fd55700f8503bd458bb651db62c"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-012",
+      "legacy_title": "正式 Key 池页面、导入及状态运维",
+      "new_id": "PG-004",
+      "legacy_dependencies": [
+        "PG-004",
+        "PG-007",
+        "PG-009"
+      ],
+      "scope_sha256": "b1c6368f8a2a795cddfc99da436dc42d52fb52fbfb96676243748aaf5ae15241",
+      "normalized_scope_sha256": "9c7f80cb4d10f8ef145573c0881dac047a94b9ab0d7a1ff5ebe6960e7070c81c",
+      "acceptance": [
+        {
+          "old_id": "PG-012-AC01",
+          "new_id": "PG-004-AC13",
+          "original_sha256": "aafd1170934c73de87a0c412340ffd8e1b4ee657d07e48465dfb8453051a0e04",
+          "normalized_sha256": "aafd1170934c73de87a0c412340ffd8e1b4ee657d07e48465dfb8453051a0e04"
+        },
+        {
+          "old_id": "PG-012-AC02",
+          "new_id": "PG-004-AC14",
+          "original_sha256": "a7108db27cea5138d723fe99d38521a4af4d770ecf3482578ee60f4c5b9e4c92",
+          "normalized_sha256": "a7108db27cea5138d723fe99d38521a4af4d770ecf3482578ee60f4c5b9e4c92"
+        },
+        {
+          "old_id": "PG-012-AC03",
+          "new_id": "PG-004-AC15",
+          "original_sha256": "a953f10aed5e059286e2badeb6325db754762dd32ee889c498ca732b53bf0489",
+          "normalized_sha256": "a6fb519e373141e8aa80dbea39c5de87b0eed1872d46a100498fb0f78ac0aa74"
+        },
+        {
+          "old_id": "PG-012-AC04",
+          "new_id": "PG-004-AC16",
+          "original_sha256": "2a549f7be5173fd517025ed29156b7df3e550da0a453d0d4de5163a7f7e660cb",
+          "normalized_sha256": "2a549f7be5173fd517025ed29156b7df3e550da0a453d0d4de5163a7f7e660cb"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-013",
+      "legacy_title": "正式模型/报价页面与批量调价交互",
+      "new_id": "PG-003",
+      "legacy_dependencies": [
+        "PG-005",
+        "PG-006"
+      ],
+      "scope_sha256": "ab3e1aaaa766a13bbbc9f906e2f68269d4a32adfb15a005b9f6a451e4970c17d",
+      "normalized_scope_sha256": "ab3e1aaaa766a13bbbc9f906e2f68269d4a32adfb15a005b9f6a451e4970c17d",
+      "acceptance": [
+        {
+          "old_id": "PG-013-AC01",
+          "new_id": "PG-003-AC09",
+          "original_sha256": "eaa1f201c3c0346509477cd26be03682755f1faa16edbc9678413d8afbf80b52",
+          "normalized_sha256": "eaa1f201c3c0346509477cd26be03682755f1faa16edbc9678413d8afbf80b52"
+        },
+        {
+          "old_id": "PG-013-AC02",
+          "new_id": "PG-003-AC10",
+          "original_sha256": "d5c5d925958ed85723f90ef7466b2faae26b805111604ffb00fbabf9e7576a7d",
+          "normalized_sha256": "d5c5d925958ed85723f90ef7466b2faae26b805111604ffb00fbabf9e7576a7d"
+        },
+        {
+          "old_id": "PG-013-AC03",
+          "new_id": "PG-003-AC11",
+          "original_sha256": "cef3f27e356c7e894eba29eb5ef326e8e58839c2109091408b4fa036634ce8b0",
+          "normalized_sha256": "cef3f27e356c7e894eba29eb5ef326e8e58839c2109091408b4fa036634ce8b0"
+        },
+        {
+          "old_id": "PG-013-AC04",
+          "new_id": "PG-003-AC12",
+          "original_sha256": "8496c1f0a852b18c290006c6fabb26423d810b4bd203ebcacfdcbcaa3bac97e8",
+          "normalized_sha256": "8496c1f0a852b18c290006c6fabb26423d810b4bd203ebcacfdcbcaa3bac97e8"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-014",
+      "legacy_title": "正式草稿/发布及系统设置页面",
+      "new_id": "PG-005",
+      "legacy_dependencies": [
+        "PG-003",
+        "PG-008"
+      ],
+      "scope_sha256": "5c11ef78d150d58d3548672f4aaf1a9a9bd85e33af70b7d5c14b4bf887c8f133",
+      "normalized_scope_sha256": "5c11ef78d150d58d3548672f4aaf1a9a9bd85e33af70b7d5c14b4bf887c8f133",
+      "acceptance": [
+        {
+          "old_id": "PG-014-AC01",
+          "new_id": "PG-005-AC05",
+          "original_sha256": "8d12e10a131749dd5259bbad52e84ab1288d2b6d53534bc25b99ad762c44d9a6",
+          "normalized_sha256": "8d12e10a131749dd5259bbad52e84ab1288d2b6d53534bc25b99ad762c44d9a6"
+        },
+        {
+          "old_id": "PG-014-AC02",
+          "new_id": "PG-005-AC06",
+          "original_sha256": "17404ec02988602e3acaff0b8a8eb862157fa750add42be0f6844bdb646a567b",
+          "normalized_sha256": "17404ec02988602e3acaff0b8a8eb862157fa750add42be0f6844bdb646a567b"
+        },
+        {
+          "old_id": "PG-014-AC03",
+          "new_id": "PG-005-AC07",
+          "original_sha256": "e159281dbcfedbcd7bd5d1318efa865a37dfb2f2b41b5b082e19eb8c61d08fef",
+          "normalized_sha256": "e159281dbcfedbcd7bd5d1318efa865a37dfb2f2b41b5b082e19eb8c61d08fef"
+        },
+        {
+          "old_id": "PG-014-AC04",
+          "new_id": "PG-005-AC08",
+          "original_sha256": "3b1d220ed7ccba1d7c36437b1e55702888ac8ef8d4c7b7d44882b1bcb413afd6",
+          "normalized_sha256": "7633fcee3da4d346c97d0cc7af5b2722abc810bcc84a3ddaf5b2a5e3209e0d34"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-015",
+      "legacy_title": "Chat 非流式传输与资源/认证/头边界",
+      "new_id": "PG-006",
+      "legacy_dependencies": [
+        "PG-008",
+        "PG-004"
+      ],
+      "scope_sha256": "c2c6b8dbf8c2458883ff27928d761a41cf2179ff986944f203f21fe52ae3e05a",
+      "normalized_scope_sha256": "c2c6b8dbf8c2458883ff27928d761a41cf2179ff986944f203f21fe52ae3e05a",
+      "acceptance": [
+        {
+          "old_id": "PG-015-AC01",
+          "new_id": "PG-006-AC01",
+          "original_sha256": "5f19ac3fa4a1df0f34e0927759634e3f8101ec287e9c9421f466368a163d1938",
+          "normalized_sha256": "5f19ac3fa4a1df0f34e0927759634e3f8101ec287e9c9421f466368a163d1938"
+        },
+        {
+          "old_id": "PG-015-AC02",
+          "new_id": "PG-006-AC02",
+          "original_sha256": "2ddf8386cda60b42ac2bf8188b98fd3cb2ab8580c0b0714b918966d831c037c1",
+          "normalized_sha256": "2ddf8386cda60b42ac2bf8188b98fd3cb2ab8580c0b0714b918966d831c037c1"
+        },
+        {
+          "old_id": "PG-015-AC03",
+          "new_id": "PG-006-AC03",
+          "original_sha256": "36f039b5fa95b188123c301a5543722263bd337557e5e5bce806f62189c30611",
+          "normalized_sha256": "36f039b5fa95b188123c301a5543722263bd337557e5e5bce806f62189c30611"
+        },
+        {
+          "old_id": "PG-015-AC04",
+          "new_id": "PG-006-AC04",
+          "original_sha256": "e26364f868c24fee7499e1fc5ecbe493d34a74b656bea45b5c41064d1168ea37",
+          "normalized_sha256": "e26364f868c24fee7499e1fc5ecbe493d34a74b656bea45b5c41064d1168ea37"
+        },
+        {
+          "old_id": "PG-015-AC05",
+          "new_id": "PG-006-AC05",
+          "original_sha256": "86cc7e6843fa05b17a7ba8182396864a7435a8cb401b79ff1c5b196656a880df",
+          "normalized_sha256": "86cc7e6843fa05b17a7ba8182396864a7435a8cb401b79ff1c5b196656a880df"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-016",
+      "legacy_title": "并发安全目标 RR/SWRR 与渠道 Key RR",
+      "new_id": "PG-006",
+      "legacy_dependencies": [
+        "PG-015",
+        "PG-005",
+        "PG-009"
+      ],
+      "scope_sha256": "a2b0a72a7a66ff3b3d29da5b362b25eb51a5a4b929c918c228fe0e35e34f0525",
+      "normalized_scope_sha256": "a2b0a72a7a66ff3b3d29da5b362b25eb51a5a4b929c918c228fe0e35e34f0525",
+      "acceptance": [
+        {
+          "old_id": "PG-016-AC01",
+          "new_id": "PG-006-AC06",
+          "original_sha256": "5efc11a2ce21cd5b28d14a5d520e3ba5d72c7647475c770c17c08acd6fd35f23",
+          "normalized_sha256": "5efc11a2ce21cd5b28d14a5d520e3ba5d72c7647475c770c17c08acd6fd35f23"
+        },
+        {
+          "old_id": "PG-016-AC02",
+          "new_id": "PG-006-AC07",
+          "original_sha256": "1504f49acbcfd3ed85fbf7cd975665818623cc2aef2b57ae4122915a1cb4761e",
+          "normalized_sha256": "1504f49acbcfd3ed85fbf7cd975665818623cc2aef2b57ae4122915a1cb4761e"
+        },
+        {
+          "old_id": "PG-016-AC03",
+          "new_id": "PG-006-AC08",
+          "original_sha256": "1baed46bd7ca94484a0934e2c060d35f4d290fc435bade6f6cde769a730082cd",
+          "normalized_sha256": "1baed46bd7ca94484a0934e2c060d35f4d290fc435bade6f6cde769a730082cd"
+        },
+        {
+          "old_id": "PG-016-AC04",
+          "new_id": "PG-006-AC09",
+          "original_sha256": "ad8bef9bb644bb2670efe63339df2a04c3ef135a2e96d6b4dd663b376c10d6a7",
+          "normalized_sha256": "ad8bef9bb644bb2670efe63339df2a04c3ef135a2e96d6b4dd663b376c10d6a7"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-017",
+      "legacy_title": "NewAPI/Sub2API 适配器与明确欠费样本分类",
+      "new_id": "PG-007",
+      "legacy_dependencies": [
+        "PG-002"
+      ],
+      "scope_sha256": "876e6387825f0b32959c6891279f45085eead062c3a76cd0855502d908423607",
+      "normalized_scope_sha256": "876e6387825f0b32959c6891279f45085eead062c3a76cd0855502d908423607",
+      "acceptance": [
+        {
+          "old_id": "PG-017-AC01",
+          "new_id": "PG-007-AC01",
+          "original_sha256": "bdb3f0a80be087245c95b60effc32da513943dabc3d714db5fcdcefac5d5ba77",
+          "normalized_sha256": "bdb3f0a80be087245c95b60effc32da513943dabc3d714db5fcdcefac5d5ba77"
+        },
+        {
+          "old_id": "PG-017-AC02",
+          "new_id": "PG-007-AC02",
+          "original_sha256": "76149011af47352e7f341a48896d1afcb3432a3aea2972609164b02464f441dd",
+          "normalized_sha256": "76149011af47352e7f341a48896d1afcb3432a3aea2972609164b02464f441dd"
+        },
+        {
+          "old_id": "PG-017-AC03",
+          "new_id": "PG-007-AC03",
+          "original_sha256": "6756b88a6087876e76718c028dab38cf1a71a5f85a4f73f21c6bb842b6f46a24",
+          "normalized_sha256": "6756b88a6087876e76718c028dab38cf1a71a5f85a4f73f21c6bb842b6f46a24"
+        },
+        {
+          "old_id": "PG-017-AC04",
+          "new_id": "PG-007-AC04",
+          "original_sha256": "732433f7eb99d493d4ef70f56c999089f6a6f35fcb9a0d4e2826b1900d1a1370",
+          "normalized_sha256": "732433f7eb99d493d4ef70f56c999089f6a6f35fcb9a0d4e2826b1900d1a1370"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-018",
+      "legacy_title": "欠费换 Key、固定候选与单次请求总预算",
+      "new_id": "PG-007",
+      "legacy_dependencies": [
+        "PG-015",
+        "PG-016",
+        "PG-017",
+        "PG-009"
+      ],
+      "scope_sha256": "f4c9466e81612523e6ac9e3c5660ad3b2a41f12065c170ed04c0cba86e11daa0",
+      "normalized_scope_sha256": "f4c9466e81612523e6ac9e3c5660ad3b2a41f12065c170ed04c0cba86e11daa0",
+      "acceptance": [
+        {
+          "old_id": "PG-018-AC01",
+          "new_id": "PG-007-AC05",
+          "original_sha256": "233c8860fdab930a4802af7003c1fe35a06b5f790822fc79bd21a2958886bdd6",
+          "normalized_sha256": "233c8860fdab930a4802af7003c1fe35a06b5f790822fc79bd21a2958886bdd6"
+        },
+        {
+          "old_id": "PG-018-AC02",
+          "new_id": "PG-007-AC06",
+          "original_sha256": "a9731b1c961cc37b6019db48c31f64fdc1f4e8c901c8a84922ae1ac2427c32be",
+          "normalized_sha256": "a9731b1c961cc37b6019db48c31f64fdc1f4e8c901c8a84922ae1ac2427c32be"
+        },
+        {
+          "old_id": "PG-018-AC03",
+          "new_id": "PG-007-AC07",
+          "original_sha256": "b3d60aa4d9cd4441b313b00d4df35663a843e17f2e626464e6f51917391c217d",
+          "normalized_sha256": "b3d60aa4d9cd4441b313b00d4df35663a843e17f2e626464e6f51917391c217d"
+        },
+        {
+          "old_id": "PG-018-AC04",
+          "new_id": "PG-007-AC08",
+          "original_sha256": "55b7d2debc16ec5b1fea342628299c7f1d6e7e1a58fecf5961ddb7af4ad122f1",
+          "normalized_sha256": "55b7d2debc16ec5b1fea342628299c7f1d6e7e1a58fecf5961ddb7af4ad122f1"
+        },
+        {
+          "old_id": "PG-018-AC05",
+          "new_id": "PG-007-AC09",
+          "original_sha256": "ac813df1ab4b976b119db776da6ac565f08d6ea1f0a95bc7f571aa91eb9887cd",
+          "normalized_sha256": "5a815e7ee646535b5321b74c67bbd3307b6f5afcb18859f6a538908292d93bac"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-019",
+      "legacy_title": "最终错误响应规则、编辑器与无副作用预览",
+      "new_id": "PG-008",
+      "legacy_dependencies": [
+        "PG-003",
+        "PG-017",
+        "PG-018"
+      ],
+      "scope_sha256": "aa284b4a0c98a93d3819beedfc01019ec87f22904a6119b665b72ba76a77e816",
+      "normalized_scope_sha256": "aa284b4a0c98a93d3819beedfc01019ec87f22904a6119b665b72ba76a77e816",
+      "acceptance": [
+        {
+          "old_id": "PG-019-AC01",
+          "new_id": "PG-008-AC01",
+          "original_sha256": "7b5e667fd97d185372fa46702fc5f73350fdbee617a099ae5561bd0718286b20",
+          "normalized_sha256": "7b5e667fd97d185372fa46702fc5f73350fdbee617a099ae5561bd0718286b20"
+        },
+        {
+          "old_id": "PG-019-AC02",
+          "new_id": "PG-008-AC02",
+          "original_sha256": "e938b19e419e0545169f9d2281149ad18ee5e75ba1a41be2c00551bd0b379343",
+          "normalized_sha256": "e938b19e419e0545169f9d2281149ad18ee5e75ba1a41be2c00551bd0b379343"
+        },
+        {
+          "old_id": "PG-019-AC03",
+          "new_id": "PG-008-AC03",
+          "original_sha256": "beabb0b5c6c4ab43d1b63de86ed0b569cd98666bd5379649d3f32b9dc271a7da",
+          "normalized_sha256": "beabb0b5c6c4ab43d1b63de86ed0b569cd98666bd5379649d3f32b9dc271a7da"
+        },
+        {
+          "old_id": "PG-019-AC04",
+          "new_id": "PG-008-AC04",
+          "original_sha256": "fba4f3bc1a56556f8ea71a66cfced01a89fa9d811f5e597e8690a49cb748a661",
+          "normalized_sha256": "7f9722e3baaed111553e5154df3e024bc0d2797986ca4ab254e742a3e7423073"
+        },
+        {
+          "old_id": "PG-019-AC05",
+          "new_id": "PG-008-AC05",
+          "original_sha256": "a8384402ecddb4464c098dc3b8981a4cdbd0f64687a2d5d6801dbf9e214e4f61",
+          "normalized_sha256": "a8384402ecddb4464c098dc3b8981a4cdbd0f64687a2d5d6801dbf9e214e4f61"
+        },
+        {
+          "old_id": "PG-019-AC06",
+          "new_id": "PG-008-AC06",
+          "original_sha256": "8df9b07d83a71bba98b7df667ece88f18652fb5cce57f013a41bb616f7358c39",
+          "normalized_sha256": "8df9b07d83a71bba98b7df667ece88f18652fb5cce57f013a41bb616f7358c39"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-020",
+      "legacy_title": "异步请求/尝试日志与有界原始失败快照",
+      "new_id": "PG-009",
+      "legacy_dependencies": [
+        "PG-015",
+        "PG-018",
+        "PG-019",
+        "PG-010"
+      ],
+      "scope_sha256": "1a208f781c5d66cf54d0fb671606ba2fc3c692626079ba131cfb2ae9e07f28c5",
+      "normalized_scope_sha256": "1a208f781c5d66cf54d0fb671606ba2fc3c692626079ba131cfb2ae9e07f28c5",
+      "acceptance": [
+        {
+          "old_id": "PG-020-AC01",
+          "new_id": "PG-009-AC01",
+          "original_sha256": "8f796982ffffcd0fc86b784fbb8f09d6fc8b9783569aaa1a65ab37f68ccd991a",
+          "normalized_sha256": "8f796982ffffcd0fc86b784fbb8f09d6fc8b9783569aaa1a65ab37f68ccd991a"
+        },
+        {
+          "old_id": "PG-020-AC02",
+          "new_id": "PG-009-AC02",
+          "original_sha256": "c41a1a2cc0250eb4cdaa4915e0852710bfa9ed4d62dbc98a18587fa128932405",
+          "normalized_sha256": "c41a1a2cc0250eb4cdaa4915e0852710bfa9ed4d62dbc98a18587fa128932405"
+        },
+        {
+          "old_id": "PG-020-AC03",
+          "new_id": "PG-009-AC03",
+          "original_sha256": "36f735e58bf0e7e70d80cf0ade7cda9d7dfd5eaa9631c3687898fddb3605a4ed",
+          "normalized_sha256": "36f735e58bf0e7e70d80cf0ade7cda9d7dfd5eaa9631c3687898fddb3605a4ed"
+        },
+        {
+          "old_id": "PG-020-AC04",
+          "new_id": "PG-009-AC04",
+          "original_sha256": "cc3f604fd577ced3cd9e8dbf7e952d3986434ecb1240c7e72fd0a9afe114635a",
+          "normalized_sha256": "cc3f604fd577ced3cd9e8dbf7e952d3986434ecb1240c7e72fd0a9afe114635a"
+        },
+        {
+          "old_id": "PG-020-AC05",
+          "new_id": "PG-009-AC05",
+          "original_sha256": "28c3aa151f58fbb753260ee6e3ac95782ce5eb99423380a8545d87d6cb492a0b",
+          "normalized_sha256": "28c3aa151f58fbb753260ee6e3ac95782ce5eb99423380a8545d87d6cb492a0b"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-021",
+      "legacy_title": "真实运行概览、请求日志与日志带入规则测试",
+      "new_id": "PG-009",
+      "legacy_dependencies": [
+        "PG-020",
+        "PG-019"
+      ],
+      "scope_sha256": "f16c07d57f30eea33d90a2dab697d0ed5b7481e4940190bc08f1264e57feae01",
+      "normalized_scope_sha256": "f16c07d57f30eea33d90a2dab697d0ed5b7481e4940190bc08f1264e57feae01",
+      "acceptance": [
+        {
+          "old_id": "PG-021-AC01",
+          "new_id": "PG-009-AC06",
+          "original_sha256": "620b57aaadc165b1005dd43cb3c6085de1779d02e6c88325f70fbab4d2985895",
+          "normalized_sha256": "620b57aaadc165b1005dd43cb3c6085de1779d02e6c88325f70fbab4d2985895"
+        },
+        {
+          "old_id": "PG-021-AC02",
+          "new_id": "PG-009-AC07",
+          "original_sha256": "c927142e68692d40dce330c49a3a1ac3ddc2c64b0f8ec7b7e90d531357b36633",
+          "normalized_sha256": "c927142e68692d40dce330c49a3a1ac3ddc2c64b0f8ec7b7e90d531357b36633"
+        },
+        {
+          "old_id": "PG-021-AC03",
+          "new_id": "PG-009-AC08",
+          "original_sha256": "f107d9439c76ac135beb785f31672cc7bea70aad4fbdab9516308f04eba7465c",
+          "normalized_sha256": "f107d9439c76ac135beb785f31672cc7bea70aad4fbdab9516308f04eba7465c"
+        },
+        {
+          "old_id": "PG-021-AC04",
+          "new_id": "PG-009-AC09",
+          "original_sha256": "00a2d6a8ef404a0504101da308ad8831477bb7ad8cb4d9d60559aa3773f09c78",
+          "normalized_sha256": "00a2d6a8ef404a0504101da308ad8831477bb7ad8cb4d9d60559aa3773f09c78"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-022",
+      "legacy_title": "SSE 首事件检查、提交边界与长流取消",
+      "new_id": "PG-010",
+      "legacy_dependencies": [
+        "PG-018",
+        "PG-019",
+        "PG-020"
+      ],
+      "scope_sha256": "f47b8b090c15cbc8564a43f714c1aa3d3e72c69abef836626b2737dade5fabdf",
+      "normalized_scope_sha256": "f47b8b090c15cbc8564a43f714c1aa3d3e72c69abef836626b2737dade5fabdf",
+      "acceptance": [
+        {
+          "old_id": "PG-022-AC01",
+          "new_id": "PG-010-AC01",
+          "original_sha256": "b7a4f218c4a004eee7a1c5846162775a808d3b3017530a13d0c444fc8a46c8ed",
+          "normalized_sha256": "b7a4f218c4a004eee7a1c5846162775a808d3b3017530a13d0c444fc8a46c8ed"
+        },
+        {
+          "old_id": "PG-022-AC02",
+          "new_id": "PG-010-AC02",
+          "original_sha256": "4a71520c6bbb05c3386c80e50c940f135f12c0c7f0db40da87e86387eab3bb74",
+          "normalized_sha256": "4a71520c6bbb05c3386c80e50c940f135f12c0c7f0db40da87e86387eab3bb74"
+        },
+        {
+          "old_id": "PG-022-AC03",
+          "new_id": "PG-010-AC03",
+          "original_sha256": "c1ada6f5e8a492cfeafb91482b343608f0955e7a3e79fcfb97c2838ace962da5",
+          "normalized_sha256": "afe5cf5aa3d601b23a2842a81f3e7bd9ed4c4121fe2237dc142bba84e534c6e2"
+        },
+        {
+          "old_id": "PG-022-AC04",
+          "new_id": "PG-010-AC04",
+          "original_sha256": "362b3a03a2b288e13359f22ab69d3f6c9a34126d49494463a0a8c8edbd099634",
+          "normalized_sha256": "362b3a03a2b288e13359f22ab69d3f6c9a34126d49494463a0a8c8edbd099634"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-023",
+      "legacy_title": "Responses 持久会话关联与稳定下游身份",
+      "new_id": "PG-011",
+      "legacy_dependencies": [
+        "PG-008",
+        "PG-009",
+        "PG-016",
+        "PG-022"
+      ],
+      "scope_sha256": "0aca9f25c7d1e7981fc7a6b3add8abfa3adb0181dd93fed7be016701a099b2d9",
+      "normalized_scope_sha256": "0aca9f25c7d1e7981fc7a6b3add8abfa3adb0181dd93fed7be016701a099b2d9",
+      "acceptance": [
+        {
+          "old_id": "PG-023-AC01",
+          "new_id": "PG-011-AC01",
+          "original_sha256": "8c4b3e244edbd373c21a0aae8d7f9f7d763e7451251a8e318da9bcd512309b0c",
+          "normalized_sha256": "8c4b3e244edbd373c21a0aae8d7f9f7d763e7451251a8e318da9bcd512309b0c"
+        },
+        {
+          "old_id": "PG-023-AC02",
+          "new_id": "PG-011-AC02",
+          "original_sha256": "359cff2433ac088c67351b88e22d0db90ba7758253cd0811b47c474aedf980f2",
+          "normalized_sha256": "359cff2433ac088c67351b88e22d0db90ba7758253cd0811b47c474aedf980f2"
+        },
+        {
+          "old_id": "PG-023-AC03",
+          "new_id": "PG-011-AC03",
+          "original_sha256": "44d9866c833b5458a6b21ddffceb740211200655596c9b327d7fe4d7ae30de7b",
+          "normalized_sha256": "44d9866c833b5458a6b21ddffceb740211200655596c9b327d7fe4d7ae30de7b"
+        },
+        {
+          "old_id": "PG-023-AC04",
+          "new_id": "PG-011-AC04",
+          "original_sha256": "f95b5da8e210a698444f91ed7b06d860dc1065c66fdf197a98fcaa8a6c1f7ba2",
+          "normalized_sha256": "f95b5da8e210a698444f91ed7b06d860dc1065c66fdf197a98fcaa8a6c1f7ba2"
+        },
+        {
+          "old_id": "PG-023-AC05",
+          "new_id": "PG-011-AC05",
+          "original_sha256": "16d0389f7a0ceb574e5d8be12e6a838fede62b0be3a24b04dacb221fe25bff9f",
+          "normalized_sha256": "c816255646046ef067f9de3690245802b1699de45901d7d76d3e704b0ff6642b"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-024",
+      "legacy_title": "Anthropic Messages 与 Gemini 原生生成协议",
+      "new_id": "PG-010",
+      "legacy_dependencies": [
+        "PG-015",
+        "PG-017",
+        "PG-022"
+      ],
+      "scope_sha256": "f3b6aff9592c8516b6a7e0a4e45b2c8fe36e3e341cdfb36756f7e3ce49b8fa9c",
+      "normalized_scope_sha256": "f3b6aff9592c8516b6a7e0a4e45b2c8fe36e3e341cdfb36756f7e3ce49b8fa9c",
+      "acceptance": [
+        {
+          "old_id": "PG-024-AC01",
+          "new_id": "PG-010-AC05",
+          "original_sha256": "97e4b154af0ee3bb62e1f0df456c23930b972199fb7958f847c5c3e49a3ac2d5",
+          "normalized_sha256": "97e4b154af0ee3bb62e1f0df456c23930b972199fb7958f847c5c3e49a3ac2d5"
+        },
+        {
+          "old_id": "PG-024-AC02",
+          "new_id": "PG-010-AC06",
+          "original_sha256": "40b4e6658f788ba16fdc276cc9111661f3b31bc0963bad15ffdcdc1d9709dabc",
+          "normalized_sha256": "40b4e6658f788ba16fdc276cc9111661f3b31bc0963bad15ffdcdc1d9709dabc"
+        },
+        {
+          "old_id": "PG-024-AC03",
+          "new_id": "PG-010-AC07",
+          "original_sha256": "8b8191c2286e4a7cdd1917a731a8e6870adf4292bd0a0dc0b43459262d4fc819",
+          "normalized_sha256": "8b8191c2286e4a7cdd1917a731a8e6870adf4292bd0a0dc0b43459262d4fc819"
+        },
+        {
+          "old_id": "PG-024-AC04",
+          "new_id": "PG-010-AC08",
+          "original_sha256": "f4a9eb2a4cfe358e7b3f51e00694b02a4e5d26e995721a7942de1212006801d7",
+          "normalized_sha256": "f4a9eb2a4cfe358e7b3f51e00694b02a4e5d26e995721a7942de1212006801d7"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-025",
+      "legacy_title": "管理拨测、模型发现及模型/报价同步",
+      "new_id": "PG-012",
+      "legacy_dependencies": [
+        "PG-005",
+        "PG-006",
+        "PG-008",
+        "PG-015",
+        "PG-017"
+      ],
+      "scope_sha256": "f4385c4a0134a26c1ea855baa68ea2355638c6f3c70a42a629f0fa29e6023198",
+      "normalized_scope_sha256": "f4385c4a0134a26c1ea855baa68ea2355638c6f3c70a42a629f0fa29e6023198",
+      "acceptance": [
+        {
+          "old_id": "PG-025-AC01",
+          "new_id": "PG-012-AC01",
+          "original_sha256": "392b25be9e797534bcfa47289b59da6fb6851f90b84dfae4ac37a0359e674c6c",
+          "normalized_sha256": "392b25be9e797534bcfa47289b59da6fb6851f90b84dfae4ac37a0359e674c6c"
+        },
+        {
+          "old_id": "PG-025-AC02",
+          "new_id": "PG-012-AC02",
+          "original_sha256": "2e9c94f90f58728cd46b4a457e5e441456c8b2a56255e3aa899ae78e653bf661",
+          "normalized_sha256": "2e9c94f90f58728cd46b4a457e5e441456c8b2a56255e3aa899ae78e653bf661"
+        },
+        {
+          "old_id": "PG-025-AC03",
+          "new_id": "PG-012-AC03",
+          "original_sha256": "3756533aba599dde52ee35300c5205c17389a805364884c980cad84a894cd541",
+          "normalized_sha256": "3756533aba599dde52ee35300c5205c17389a805364884c980cad84a894cd541"
+        },
+        {
+          "old_id": "PG-025-AC04",
+          "new_id": "PG-012-AC04",
+          "original_sha256": "42b16612b5c1f67d2f793023050ebd97b8dc13888ef797358e4b8c53c8ff5977",
+          "normalized_sha256": "42b16612b5c1f67d2f793023050ebd97b8dc13888ef797358e4b8c53c8ff5977"
+        },
+        {
+          "old_id": "PG-025-AC05",
+          "new_id": "PG-012-AC05",
+          "original_sha256": "b2f543b27265ef4ecdb9b5a6c400fd5d123dc3c965ff24145900a56b18d13b9c",
+          "normalized_sha256": "b2f543b27265ef4ecdb9b5a6c400fd5d123dc3c965ff24145900a56b18d13b9c"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-026",
+      "legacy_title": "指定客户端及上游重试边界端到端验证",
+      "new_id": "PG-012",
+      "legacy_dependencies": [
+        "PG-018",
+        "PG-022",
+        "PG-023",
+        "PG-024",
+        "PG-025"
+      ],
+      "scope_sha256": "1dc00501c4dcc7d4d9ba2a47abf35fe1965131fe195b474db6c155fd71607b7b",
+      "normalized_scope_sha256": "1dc00501c4dcc7d4d9ba2a47abf35fe1965131fe195b474db6c155fd71607b7b",
+      "acceptance": [
+        {
+          "old_id": "PG-026-AC01",
+          "new_id": "PG-012-AC06",
+          "original_sha256": "06e3eab8a4aea803201ad008618c9dcc6d76174020b1a91234fbf2c6b55218ca",
+          "normalized_sha256": "06e3eab8a4aea803201ad008618c9dcc6d76174020b1a91234fbf2c6b55218ca"
+        },
+        {
+          "old_id": "PG-026-AC02",
+          "new_id": "PG-012-AC07",
+          "original_sha256": "18df7148f646c53bc808a28e456378c1bfa45cf791db17c3d43f97412fe1ecbb",
+          "normalized_sha256": "18df7148f646c53bc808a28e456378c1bfa45cf791db17c3d43f97412fe1ecbb"
+        },
+        {
+          "old_id": "PG-026-AC03",
+          "new_id": "PG-012-AC08",
+          "original_sha256": "b487ae4974d1f2fe46b187231a25908af7b252363abe0a220783e6a82f26ae98",
+          "normalized_sha256": "b487ae4974d1f2fe46b187231a25908af7b252363abe0a220783e6a82f26ae98"
+        },
+        {
+          "old_id": "PG-026-AC04",
+          "new_id": "PG-012-AC09",
+          "original_sha256": "7e66b86193462586795fccca4545798310dbbc69a60df1efa8dcb4eb0e2f1827",
+          "normalized_sha256": "7e66b86193462586795fccca4545798310dbbc69a60df1efa8dcb4eb0e2f1827"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-027",
+      "legacy_title": "PostgreSQL 共享仓储、迁移与双后端契约",
+      "new_id": "PG-013",
+      "legacy_dependencies": [
+        "PG-002",
+        "PG-008",
+        "PG-009",
+        "PG-010",
+        "PG-020",
+        "PG-023"
+      ],
+      "scope_sha256": "92abe853147e7e0391418be5441be4830eb6db7f3778a7fc2be2a796efe7c97b",
+      "normalized_scope_sha256": "92abe853147e7e0391418be5441be4830eb6db7f3778a7fc2be2a796efe7c97b",
+      "acceptance": [
+        {
+          "old_id": "PG-027-AC01",
+          "new_id": "PG-013-AC01",
+          "original_sha256": "3546ea7f22cbff9c40c862a91210fbdab122bf448b0172d501165e3dcaecea25",
+          "normalized_sha256": "3546ea7f22cbff9c40c862a91210fbdab122bf448b0172d501165e3dcaecea25"
+        },
+        {
+          "old_id": "PG-027-AC02",
+          "new_id": "PG-013-AC02",
+          "original_sha256": "5d666e80b06de8a3a2314f705f9230f6d67cb423462d7429d5ce29e80136f752",
+          "normalized_sha256": "5d666e80b06de8a3a2314f705f9230f6d67cb423462d7429d5ce29e80136f752"
+        },
+        {
+          "old_id": "PG-027-AC03",
+          "new_id": "PG-013-AC03",
+          "original_sha256": "fe57be3ae3e96fd6f2ef18f3c9b23c59d8ffc3e42db4f4953f2004d057719a66",
+          "normalized_sha256": "fe57be3ae3e96fd6f2ef18f3c9b23c59d8ffc3e42db4f4953f2004d057719a66"
+        },
+        {
+          "old_id": "PG-027-AC04",
+          "new_id": "PG-013-AC04",
+          "original_sha256": "ec07b1b0e2d2210e88534a736f990c940a44d736c9086ae8c289cab2b558aefd",
+          "normalized_sha256": "ec07b1b0e2d2210e88534a736f990c940a44d736c9086ae8c289cab2b558aefd"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-028",
+      "legacy_title": "多实例活动版本、Key 状态与凭证维护轮换",
+      "new_id": "PG-013",
+      "legacy_dependencies": [
+        "PG-027"
+      ],
+      "scope_sha256": "731bc01011ac72043f7d3a42ece17d680d8c7d2d9f91a0a754587108896bffe3",
+      "normalized_scope_sha256": "731bc01011ac72043f7d3a42ece17d680d8c7d2d9f91a0a754587108896bffe3",
+      "acceptance": [
+        {
+          "old_id": "PG-028-AC01",
+          "new_id": "PG-013-AC05",
+          "original_sha256": "0f68121ccfff6b2edb94660d9cf682190546f01293c00e28a639e46750a1997b",
+          "normalized_sha256": "0f68121ccfff6b2edb94660d9cf682190546f01293c00e28a639e46750a1997b"
+        },
+        {
+          "old_id": "PG-028-AC02",
+          "new_id": "PG-013-AC06",
+          "original_sha256": "567879550d946c3cd7c031b777aa2de7e8e99a09aa1dcf2e5a96d7c6c6a3f4cd",
+          "normalized_sha256": "567879550d946c3cd7c031b777aa2de7e8e99a09aa1dcf2e5a96d7c6c6a3f4cd"
+        },
+        {
+          "old_id": "PG-028-AC03",
+          "new_id": "PG-013-AC07",
+          "original_sha256": "7221aa0b851f3b6e67d1eb9acff6a371aec01fe9614548f7cbb992b954ae8792",
+          "normalized_sha256": "7221aa0b851f3b6e67d1eb9acff6a371aec01fe9614548f7cbb992b954ae8792"
+        },
+        {
+          "old_id": "PG-028-AC04",
+          "new_id": "PG-013-AC08",
+          "original_sha256": "d6cededabd230ac94ced86f04366f168741090a42f4b3401072469f3db86dc3a",
+          "normalized_sha256": "d6cededabd230ac94ced86f04366f168741090a42f4b3401072469f3db86dc3a"
+        },
+        {
+          "old_id": "PG-028-AC05",
+          "new_id": "PG-013-AC09",
+          "original_sha256": "283aeb0e3f0146d3ad0bbded7b918f7d72ce1169f2994da515940337cbde6e36",
+          "normalized_sha256": "283aeb0e3f0146d3ad0bbded7b918f7d72ce1169f2994da515940337cbde6e36"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-029",
+      "legacy_title": "旧版本、IP 与秘密跨节点保守保留",
+      "new_id": "PG-013",
+      "legacy_dependencies": [
+        "PG-007",
+        "PG-008",
+        "PG-023",
+        "PG-028"
+      ],
+      "scope_sha256": "9bb1cc86d672d405a4e8fb07e0123882b5938257dab0cb94f06a3f85b24fa897",
+      "normalized_scope_sha256": "9bb1cc86d672d405a4e8fb07e0123882b5938257dab0cb94f06a3f85b24fa897",
+      "acceptance": [
+        {
+          "old_id": "PG-029-AC01",
+          "new_id": "PG-013-AC10",
+          "original_sha256": "382a775fc69b6190df633809e1c700905a261ea4f54317ef1a75d22768877025",
+          "normalized_sha256": "382a775fc69b6190df633809e1c700905a261ea4f54317ef1a75d22768877025"
+        },
+        {
+          "old_id": "PG-029-AC02",
+          "new_id": "PG-013-AC11",
+          "original_sha256": "c04a0d722f679946335ffdcec2798f537e10eab2eb0bcb395b262f1a5388e455",
+          "normalized_sha256": "c04a0d722f679946335ffdcec2798f537e10eab2eb0bcb395b262f1a5388e455"
+        },
+        {
+          "old_id": "PG-029-AC03",
+          "new_id": "PG-013-AC12",
+          "original_sha256": "a804b3071b0311537c0b4a4d291f2ab1a220dab74bbd02f2839e2dac8c476b82",
+          "normalized_sha256": "a804b3071b0311537c0b4a4d291f2ab1a220dab74bbd02f2839e2dac8c476b82"
+        },
+        {
+          "old_id": "PG-029-AC04",
+          "new_id": "PG-013-AC13",
+          "original_sha256": "0776a401ef1cf560877c2e61cf962b5dd4173ae439ca3060b00cc1a556f5daa7",
+          "normalized_sha256": "0776a401ef1cf560877c2e61cf962b5dd4173ae439ca3060b00cc1a556f5daa7"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-030",
+      "legacy_title": "存储健康、日志保留清理与一致备份恢复",
+      "new_id": "PG-014",
+      "legacy_dependencies": [
+        "PG-020",
+        "PG-010",
+        "PG-029",
+        "PG-027"
+      ],
+      "scope_sha256": "9ef84a593041e8188f216ff3fc69d892e9fee655997624ac0f7905d92c455e91",
+      "normalized_scope_sha256": "9ef84a593041e8188f216ff3fc69d892e9fee655997624ac0f7905d92c455e91",
+      "acceptance": [
+        {
+          "old_id": "PG-030-AC01",
+          "new_id": "PG-014-AC01",
+          "original_sha256": "e44e8cb58f19bef938ce57bdc7dfca498927954e2cbd541e42b5d7d0eacbf9d7",
+          "normalized_sha256": "5f417de86b75076625a37ee98184bfc51e8d7d3702daf1d210277ba71e1e8b2a"
+        },
+        {
+          "old_id": "PG-030-AC02",
+          "new_id": "PG-014-AC02",
+          "original_sha256": "02435adf0d23ac2973062ad421574b7de653c00d496e3dc9ff131a15bb7cfc90",
+          "normalized_sha256": "02435adf0d23ac2973062ad421574b7de653c00d496e3dc9ff131a15bb7cfc90"
+        },
+        {
+          "old_id": "PG-030-AC03",
+          "new_id": "PG-014-AC03",
+          "original_sha256": "5e05b361f26d78e06cd4079993086d45cc49fc78487fb09f019db365e2515b58",
+          "normalized_sha256": "5e05b361f26d78e06cd4079993086d45cc49fc78487fb09f019db365e2515b58"
+        },
+        {
+          "old_id": "PG-030-AC04",
+          "new_id": "PG-014-AC04",
+          "original_sha256": "aaa8780b9e15e7ecddfa4be188794ae4688ceee2613615d9d41ee058679638bf",
+          "normalized_sha256": "aaa8780b9e15e7ecddfa4be188794ae4688ceee2613615d9d41ee058679638bf"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-031",
+      "legacy_title": "轻量系统状态与低资源压力验收",
+      "new_id": "PG-014",
+      "legacy_dependencies": [
+        "PG-021",
+        "PG-028",
+        "PG-030"
+      ],
+      "scope_sha256": "faee8cb0b3deabf8a49b155059816df80b2db925d09617f392dba69f169dad32",
+      "normalized_scope_sha256": "faee8cb0b3deabf8a49b155059816df80b2db925d09617f392dba69f169dad32",
+      "acceptance": [
+        {
+          "old_id": "PG-031-AC01",
+          "new_id": "PG-014-AC05",
+          "original_sha256": "3262c72e99338a987a9f893110fe4b02828a8e7645f19a738667e89248a78252",
+          "normalized_sha256": "3262c72e99338a987a9f893110fe4b02828a8e7645f19a738667e89248a78252"
+        },
+        {
+          "old_id": "PG-031-AC02",
+          "new_id": "PG-014-AC06",
+          "original_sha256": "bc9ae32e1e9d65dbc1a28e46513d58c239d72042be1e589e4860fe91c680ad45",
+          "normalized_sha256": "bc9ae32e1e9d65dbc1a28e46513d58c239d72042be1e589e4860fe91c680ad45"
+        },
+        {
+          "old_id": "PG-031-AC03",
+          "new_id": "PG-014-AC07",
+          "original_sha256": "e6e1db69ac56d78c181c9ff525e4dddaf28f6550a1c5834dd8583a1f582a5bc9",
+          "normalized_sha256": "e6e1db69ac56d78c181c9ff525e4dddaf28f6550a1c5834dd8583a1f582a5bc9"
+        },
+        {
+          "old_id": "PG-031-AC04",
+          "new_id": "PG-014-AC08",
+          "original_sha256": "1e9f4c6dc0d3b797a6259d12f8229a4679486e50f3c1a3211039545543dc136a",
+          "normalized_sha256": "1e9f4c6dc0d3b797a6259d12f8229a4679486e50f3c1a3211039545543dc136a"
+        },
+        {
+          "old_id": "PG-031-AC05",
+          "new_id": "PG-014-AC09",
+          "original_sha256": "7400fad9083060e36463e12711c855bd02e9a67114bffeffe7ee19941130c6c6",
+          "normalized_sha256": "7400fad9083060e36463e12711c855bd02e9a67114bffeffe7ee19941130c6c6"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-032",
+      "legacy_title": "生产镜像、Compose、Nginx 与优雅发布",
+      "new_id": "PG-015",
+      "legacy_dependencies": [
+        "PG-001",
+        "PG-018",
+        "PG-022",
+        "PG-028",
+        "PG-029",
+        "PG-030"
+      ],
+      "scope_sha256": "e483b8eced9fd2c6be0dcb784d4f008ec93f53d089837b4607ec79e60e16192d",
+      "normalized_scope_sha256": "e483b8eced9fd2c6be0dcb784d4f008ec93f53d089837b4607ec79e60e16192d",
+      "acceptance": [
+        {
+          "old_id": "PG-032-AC01",
+          "new_id": "PG-015-AC01",
+          "original_sha256": "00436908d3f07e593db054e2641d175c0f3eba24e628852a63e125b34861e54d",
+          "normalized_sha256": "00436908d3f07e593db054e2641d175c0f3eba24e628852a63e125b34861e54d"
+        },
+        {
+          "old_id": "PG-032-AC02",
+          "new_id": "PG-015-AC02",
+          "original_sha256": "3f565dc5ed0c2f983fda366c8ff9c083f2da0ede9af410d5d0abdc2cab20e2a0",
+          "normalized_sha256": "3f565dc5ed0c2f983fda366c8ff9c083f2da0ede9af410d5d0abdc2cab20e2a0"
+        },
+        {
+          "old_id": "PG-032-AC03",
+          "new_id": "PG-015-AC03",
+          "original_sha256": "a8deeb366cb8faf9a2fa9460d51ea74ea26ed28959bdf8d7a71812ceb9ab7c53",
+          "normalized_sha256": "a8deeb366cb8faf9a2fa9460d51ea74ea26ed28959bdf8d7a71812ceb9ab7c53"
+        },
+        {
+          "old_id": "PG-032-AC04",
+          "new_id": "PG-015-AC04",
+          "original_sha256": "a8fe9ef8df63be23d6db1391c7f1ecfccf7cb96b62868a6368551c63aa18909d",
+          "normalized_sha256": "a8fe9ef8df63be23d6db1391c7f1ecfccf7cb96b62868a6368551c63aa18909d"
+        },
+        {
+          "old_id": "PG-032-AC05",
+          "new_id": "PG-015-AC05",
+          "original_sha256": "39923e344a25bef8c1220a0fb9b84aab88dafa437a48d7a717f49f6b94211ea9",
+          "normalized_sha256": "39923e344a25bef8c1220a0fb9b84aab88dafa437a48d7a717f49f6b94211ea9"
+        }
+      ]
+    },
+    {
+      "legacy_id": "PG-033",
+      "legacy_title": "首期整体验收：双节点故障及交付门禁",
+      "new_id": "PG-015",
+      "legacy_dependencies": [
+        "PG-026",
+        "PG-028",
+        "PG-029",
+        "PG-030",
+        "PG-031",
+        "PG-032"
+      ],
+      "scope_sha256": "cabc039588de3f2eb23de4ad88ac70770aab3afc6716dda3e5dae03798024a47",
+      "normalized_scope_sha256": "cabc039588de3f2eb23de4ad88ac70770aab3afc6716dda3e5dae03798024a47",
+      "acceptance": [
+        {
+          "old_id": "PG-033-AC01",
+          "new_id": "PG-015-AC06",
+          "original_sha256": "f7950ee8eb83a331a45646f2ea9bf22f1139fb221360733697a5e38982557c33",
+          "normalized_sha256": "f7950ee8eb83a331a45646f2ea9bf22f1139fb221360733697a5e38982557c33"
+        },
+        {
+          "old_id": "PG-033-AC02",
+          "new_id": "PG-015-AC07",
+          "original_sha256": "b64c59a7f03d7081b97efc0823891b12b6c494c5df87dd2a8ad2b604e4816aff",
+          "normalized_sha256": "b64c59a7f03d7081b97efc0823891b12b6c494c5df87dd2a8ad2b604e4816aff"
+        },
+        {
+          "old_id": "PG-033-AC03",
+          "new_id": "PG-015-AC08",
+          "original_sha256": "861defea7841121f0253c865741d449daa4af7473f616f268e9d6bb365a16620",
+          "normalized_sha256": "861defea7841121f0253c865741d449daa4af7473f616f268e9d6bb365a16620"
+        },
+        {
+          "old_id": "PG-033-AC04",
+          "new_id": "PG-015-AC09",
+          "original_sha256": "a3bf8baabc5e2d173a759c60de16057eb731646d1fd019f24d30e33199679bdb",
+          "normalized_sha256": "a3bf8baabc5e2d173a759c60de16057eb731646d1fd019f24d30e33199679bdb"
+        },
+        {
+          "old_id": "PG-033-AC05",
+          "new_id": "PG-015-AC10",
+          "original_sha256": "70e53efb0d467161854e5dbb0397a06fc90468c876659ef129412bac18ec87eb",
+          "normalized_sha256": "70e53efb0d467161854e5dbb0397a06fc90468c876659ef129412bac18ec87eb"
+        }
+      ]
+    }
+  ]
+}
