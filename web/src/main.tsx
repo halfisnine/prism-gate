@@ -1,0 +1,396 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Activity,
+  Database,
+  FileText,
+  GitBranch,
+  KeyRound,
+  Layers3,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Network,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
+import "./styles.css";
+
+const pages = [
+  { id: "overview", name: "运行概览", icon: LayoutDashboard },
+  { id: "channels", name: "渠道管理", icon: Network },
+  { id: "keys", name: "Key 池", icon: KeyRound },
+  { id: "models", name: "模型与报价", icon: Layers3 },
+  { id: "logs", name: "请求日志", icon: FileText },
+  { id: "releases", name: "草稿与发布", icon: GitBranch },
+  { id: "settings", name: "系统设置", icon: Settings2 },
+  { id: "runtime", name: "系统状态", icon: Activity },
+];
+const activePage = () =>
+  pages.some((p) => p.id === location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "overview";
+type State = { draft: Draft; runtime: Runtime; releases: Release[] };
+function Brand() {
+  return (
+    <div className="brand">
+      <span className="brand-mark">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 8 32 30H8ZM20 8v22M8 30l18-11" />
+        </svg>
+      </span>
+      <span>
+        PrismGate<small>棱镜网关</small>
+      </span>
+    </div>
+  );
+}
+function App() {
+  const [credential, setCredential] = useState("");
+  const [input, setInput] = useState("");
+  const [state, setState] = useState<State | null>(null);
+  const [page, setPage] = useState(activePage);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    const handler = () => {
+      setPage(activePage());
+      setMenu(false);
+    };
+    window.addEventListener("hashchange", handler);
+    return () => window.removeEventListener("hashchange", handler);
+  }, []);
+  async function load(key: string) {
+    await get("session", key);
+    const [draft, runtime, releases] = await Promise.all([
+      get<Draft>("draft", key),
+      get<Runtime>("runtime", key),
+      get<{ items: Release[] }>("releases", key),
+    ]);
+    setState({ draft, runtime, releases: releases.items });
+  }
+  async function login(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      await load(input);
+      setCredential(input);
+      setInput("");
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "无法连接服务，请检查连接后重试。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const logout = () => {
+    setCredential("");
+    setInput("");
+    setState(null);
+    setError("");
+  };
+  async function refresh() {
+    setBusy(true);
+    setError("");
+    try {
+      await load(credential);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) logout();
+      setError(e instanceof Error ? e.message : "读取失败。");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!credential || !state)
+    return (
+      <main className="login-screen">
+        <section className="login-card">
+          <Brand />
+          <div className="login-heading">
+            <ShieldCheck size={25} />
+            <h1>管理员登录</h1>
+            <p>使用配置文件中的管理员 Key 进入控制台。</p>
+          </div>
+          <form onSubmit={login}>
+            <label htmlFor="admin-key">管理员 Key</label>
+            <input
+              id="admin-key"
+              type="password"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              required
+            />
+            <p className="hint">仅保留在当前页面内存中，刷新后需重新输入。</p>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy ? "正在验证…" : "登录"}
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  const current = pages.find((p) => p.id === page)!;
+  const { draft, runtime, releases } = state;
+  return (
+    <div className="shell">
+      {menu && (
+        <button
+          aria-label="关闭导航遮罩"
+          className="overlay"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <aside className={`sidebar ${menu ? "open" : ""}`}>
+        <Brand />
+        <nav>
+          {pages.map((p, i) => (
+            <div key={p.id}>
+              {(i === 0 || i === 4) && (
+                <div className="nav-label">
+                  {i === 0 ? "工作空间" : "管理与运维"}
+                </div>
+              )}
+              <a href={`#${p.id}`} className={page === p.id ? "selected" : ""}>
+                <p.icon size={18} />
+                {p.name}
+              </a>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-status">
+          <span className="dot" />
+          管理服务已连接<small>单实例 · SQLite</small>
+        </div>
+      </aside>
+      <div className="main-shell">
+        <header>
+          <button
+            className="menu-button"
+            aria-label={menu ? "关闭导航" : "打开导航"}
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X size={19} /> : <Menu size={19} />}
+          </button>
+          <span>
+            控制台 <span className="breadcrumb">›</span>{" "}
+            <strong>{current.name}</strong>
+          </span>
+          <button onClick={logout} className="logout">
+            <LogOut size={15} />
+            退出
+          </button>
+        </header>
+        <main className="page">
+          <div className="page-head">
+            <div>
+              <h1>{current.name}</h1>
+              <p>连接本实例的真实管理数据。</p>
+            </div>
+            <button className="button" disabled={busy} onClick={refresh}>
+              <RefreshCw size={14} />
+              {busy ? "读取中…" : "刷新"}
+            </button>
+          </div>
+          <div className="notice">
+            当前已接通管理基础服务，配置编辑和推理转发尚未开放。
+          </div>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {page === "overview" && (
+            <>
+              <div className="stats">
+                {[
+                  ["草稿渠道", draft.config.channels.length],
+                  ["草稿 Key", draft.config.keys.length],
+                  ["对外模型", draft.config.models.length],
+                  ["已发布版本", `v${runtime.active_version_id}`],
+                ].map(([label, value]) => (
+                  <section className="card stat" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </section>
+                ))}
+              </div>
+              <section className="card">
+                <h2>当前状态</h2>
+                <dl>
+                  <div>
+                    <dt>管理服务</dt>
+                    <dd>已连接</dd>
+                  </div>
+                  <div>
+                    <dt>推理服务</dt>
+                    <dd>尚未实现</dd>
+                  </div>
+                  <div>
+                    <dt>请求统计</dt>
+                    <dd>暂不可用</dd>
+                  </div>
+                  <div>
+                    <dt>配置存储</dt>
+                    <dd>SQLite · 本地持久化</dd>
+                  </div>
+                </dl>
+              </section>
+            </>
+          )}
+          {(["channels", "keys", "models"] as string[]).includes(page) && (
+            <section className="card empty">
+              <current.icon size={30} />
+              <h2>
+                {page === "channels"
+                  ? "暂无渠道"
+                  : page === "keys"
+                    ? "暂无 Key"
+                    : "暂无模型与报价"}
+              </h2>
+              <p>当前数据库为空。配置管理功能将在下一阶段接入。</p>
+            </section>
+          )}
+          {page === "logs" && (
+            <section className="card empty">
+              <FileText size={30} />
+              <h2>请求日志尚未开放</h2>
+              <p>转发与日志采集接入后，将在这里展示真实请求记录。</p>
+            </section>
+          )}
+          {page === "releases" && (
+            <section className="card">
+              <h2>配置版本</h2>
+              <p className="hint">
+                草稿 revision {draft.revision} · 基准 v{draft.base_version_id}
+                ；当前仅支持读取。
+              </p>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>版本</th>
+                      <th>创建时间</th>
+                      <th>说明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {releases.map((r) => (
+                      <tr key={r.id}>
+                        <td>v{r.id}</td>
+                        <td>
+                          {new Date(r.created_at).toLocaleString("zh-CN")}
+                        </td>
+                        <td>{r.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          {page === "settings" && (
+            <section className="card">
+              <h2>全局默认策略</h2>
+              <p className="hint">
+                以下为数据库当前草稿中的初始值，编辑功能尚未开放。
+              </p>
+              <dl>
+                <div>
+                  <dt>最多尝试 Key 数</dt>
+                  <dd>
+                    {draft.config.settings.attempt_policy.max_attempts}{" "}
+                    个（含首次）
+                  </dd>
+                </div>
+                <div>
+                  <dt>连接超时</dt>
+                  <dd>{draft.config.settings.timeouts.connect_seconds} 秒</dd>
+                </div>
+                <div>
+                  <dt>首个有效响应</dt>
+                  <dd>
+                    {draft.config.settings.timeouts.first_response_seconds} 秒
+                  </dd>
+                </div>
+                <div>
+                  <dt>流式无数据</dt>
+                  <dd>
+                    {draft.config.settings.timeouts.stream_idle_seconds} 秒
+                  </dd>
+                </div>
+                <div>
+                  <dt>请求总时长</dt>
+                  <dd>{draft.config.settings.timeouts.total_seconds} 秒</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+          {page === "runtime" && (
+            <section className="card">
+              <h2>
+                <Database size={17} />
+                实例状态
+              </h2>
+              <dl>
+                <div>
+                  <dt>服务版本</dt>
+                  <dd>{runtime.version}</dd>
+                </div>
+                <div>
+                  <dt>Go 版本</dt>
+                  <dd>{runtime.go_version}</dd>
+                </div>
+                <div>
+                  <dt>运行方式</dt>
+                  <dd>
+                    {runtime.mode} · {runtime.database}
+                  </dd>
+                </div>
+                <div>
+                  <dt>运行时间</dt>
+                  <dd>{runtime.uptime_seconds} 秒</dd>
+                </div>
+                <div>
+                  <dt>Go 堆分配</dt>
+                  <dd>{(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB</dd>
+                </div>
+                <div>
+                  <dt>协程数</dt>
+                  <dd>{runtime.goroutines}</dd>
+                </div>
+                <div>
+                  <dt>资源采样时间</dt>
+                  <dd>
+                    {new Date(runtime.sampled_at).toLocaleString("zh-CN")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>推理就绪</dt>
+                  <dd>否 · 当前阶段未实现转发</dd>
+                </div>
+              </dl>
+              <p className="hint">
+                资源每 30
+                秒采样，刷新读取缓存，不触发重新采集。堆分配不等于进程总内存。
+              </p>
+            </section>
+          )}
+          <footer>PrismGate · 正式开发版 · 管理基础服务</footer>
+        </main>
+      </div>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

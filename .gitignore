@@ -1,9 +1,21 @@
 .ci-check.*/
+.tools/
+.dev-data/
+/bin/
+.cache/
+/build/
+.dev/private/
+/config.yaml
+/config.yml
+/config.json
 
 # Local dependencies, browser downloads and generated builds
 **/node_modules/
 **/.browser-assets/
 **/dist/
+!web/dist/
+web/dist/*
+!web/dist/.keep
 **/test-results/
 **/playwright-report/
 prototype/artifacts/

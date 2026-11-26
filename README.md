@@ -1,24 +1,63 @@
 # PrismGate · 棱镜网关
 
-轻量模型网关的需求、详细设计与中文管理后台交互原型。目标部署环境为低资源 VPS，支持单实例及共享数据库的多实例部署。
+面向低资源 VPS 的多协议模型网关，使用 Go 服务与 React/TypeScript 中文后台，目标支持单实例及共享数据库的多实例部署。
 
 仓库：https://github.com/halfisnine/prism-gate
 
-## 当前交付
+## 当前进度
 
-- [PRD.md](PRD.md)：已确认的需求和验收场景。
-- [DESIGN.md](DESIGN.md)：待实现的后端、数据、协议、运维和接口设计。
+已完成第一阶段的可运行基础：严格启动配置、两个上游凭证与管理员凭证隔离、SQLite 初始化和版本/草稿持久化、只读管理 API，以及嵌入 Go 二进制的正式后台。正式后台连接真实受保护接口，登录凭证仅保留在页面内存。
+
+**当前尚不能接推理流量。** 配置编辑、发布/回滚、Key 即时操作、下游转发、错误规则、请求日志、PostgreSQL 集群及正式 Docker Compose 部署仍按后续阶段实现。推理接口明确返回 `501`，`/readyz` 返回 `503`，不会用模拟成功代替实现。
+
+- [PRD.md](PRD.md)：需求与验收场景。
+- [DESIGN.md](DESIGN.md)：完整目标设计；未标为完成的能力仍待实现。
+- [ALIGNMENT.md](ALIGNMENT.md)：原型对齐、已知差异和五阶段开发顺序。
+- [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
+- [docs/openapi.yaml](docs/openapi.yaml)：已实现管理读取接口及明确标识的后续契约。
+- [web/](web/)：正式 React 后台，使用真实 API。
+- [prototype/](prototype/)：独立的静态交互原型，只用于对齐页面和操作流程。
 - [REVIEW.md](REVIEW.md)：历史设计评审及处理状态。
-- [ALIGNMENT.md](ALIGNMENT.md)：文档与原型对齐结果、演示差异及正式开发顺序。
-- [prototype/](prototype/)：React/TypeScript 静态交互原型与浏览器验收。
 
-当前已实现的是前端原型；Go 网关、数据库、真实下游转发、集群一致性和 Docker 服务端镜像尚未实现。原型中的请求、凭证、价格和资源数据均为演示值，刷新恢复初始状态，不访问真实下游。
+## 开发与构建
 
-当前可进入正式开发：需求及主要界面已对齐，先建立工程与接口契约，再逐步实现后端和正式后台。`prototype/` 保留为界面参考，不当作已经接好后端的生产前端；正式前端放入 `web/` 并通过真实管理 API 获取数据。具体依赖和验收条件见对齐记录。
+Go 使用 Docker 中固定版本 **1.26.10**，无需在宿主机安装 Go。工具镜像摘要固定，缓存与产物仅使用本项目目录；详细说明见 [.dev/README.md](.dev/README.md)。Node.js 使用 22。
 
-## 本地构建与预览
+```bash
+# 首次先按 .dev/toolchains.lock.json 拉取工具镜像；已缓存时无需重复拉取
+.dev/run go version
+make deps
+make check
+make build
+```
 
-使用 Node.js 22：
+`build/dev/prismgate` 包含正式后台，可直接运行，不需要 Node.js 作为运行依赖。工具容器的 2 CPU / 2 GiB 是开发构建限额，不是应用运行要求。
+
+```bash
+mkdir -p .dev/private
+build/dev/prismgate init-config --config .dev/private/config.yaml
+# 在该文件中设置 server.listen，例如 127.0.0.1:4181
+build/dev/prismgate serve --config .dev/private/config.yaml
+```
+
+浏览器访问 `http://127.0.0.1:4181/admin/`，输入生成文件中 `auth.admin_key` 的值。`init-config` 生成三份不同的随机凭证，文件权限为 `0600`；不会覆盖已有文件，也不会把凭证打印到终端。相对数据目录以配置文件所在目录为基准。
+
+默认监听 `:8080`，默认使用 SQLite。指定 PostgreSQL 会明确拒绝启动，直到集群存储阶段完成；不能让多个实例共用或复制 SQLite 文件来模拟集群。
+
+前端独立开发可使用 `npm --prefix web run dev`，默认 `127.0.0.1:4182/admin/`，API 代理到 `127.0.0.1:4181`。
+
+## 验证
+
+```bash
+make check       # 前端类型/构建、Go vet、Go race 测试
+make smoke       # 构建真实二进制并验证初始化、鉴权、锁、重启和 SIGTERM
+npm --prefix web exec -- playwright install chromium
+make test-ui     # 真实服务 + 临时 SQLite + 浏览器；默认测试端口 4183
+```
+
+已有浏览器可通过 `PRISMGATE_BROWSER_PATH` 指定；测试端口可通过 `PRISMGATE_UI_TEST_PORT` 指定。测试数据位于 `.dev/private/` 的临时目录，用后清理，不借用生产数据库。
+
+## 静态原型
 
 ```bash
 npm --prefix prototype ci
@@ -26,21 +65,12 @@ npm --prefix prototype run build
 npm --prefix prototype run preview
 ```
 
-访问 `http://localhost:4178`。构建产物 `prototype/dist/index.html` 自包含脚本与样式，也可离线打开。详细体验路径见 [原型说明](prototype/README.md)。
+默认访问 `http://localhost:4178`；原型构建产物 `prototype/dist/index.html` 可离线打开。原型仍使用演示数据，和正式后台分别构建、分别验收，详细体验路径见 [原型说明](prototype/README.md)。原型浏览器测试命令为 `CI=true npm --prefix prototype run test:ui`，可用 `PRISMGATE_TEST_PORT` 指定端口。
 
-## 浏览器验收
+## 提交与 CI
 
-```bash
-npm --prefix prototype exec -- playwright install chromium
-CI=true npm --prefix prototype run test:ui
-```
+功能分支使用 `codex/` 前缀。需求变化同步更新 PRD、设计和交付记录；提交、推送、GitHub 构建、镜像发布和生产部署分别记录。
 
-CI 模式会自动启动预览服务，端口默认为 4178；可通过 `PRISMGATE_TEST_PORT` 指定独立验收端口，避免与已打开的预览冲突。其他模式可先运行预览，再执行 `npm --prefix prototype run test:ui`；使用已有浏览器时可设置 `PRISMGATE_BROWSER_PATH`。Linux 缺少系统依赖时使用 Playwright 的 `install --with-deps chromium`。
+[Service foundation checks](.github/workflows/service.yml) 配置 Go 检查、正式前端构建、进程检查和真实 API 浏览器验收，成功后上传基础服务二进制。[Prototype checks](.github/workflows/prototype.yml) 单独验证并上传静态原型。当前两者均不发布服务镜像、不执行部署；实际 GitHub 执行结果须以推送后的工作流为准。
 
-## 提交与构建
-
-以本仓库作为后续开发入口。功能修改在 `codex/` 前缀分支完成，提交后通过 Pull Request 审阅并合入 `main`。需求变化同时更新 PRD、设计与原型；不以静态原型验收代替后端和真实客户端联调。
-
-[Prototype checks](.github/workflows/prototype.yml) 在 push、Pull Request 或手动触发时安装依赖、执行类型检查及构建、运行浏览器验收。成功后上传 `prismgate-prototype` HTML 构建产物，失败时上传浏览器诊断；该流程不部署服务器，也不发布服务端镜像。
-
-本地 `node_modules`、浏览器下载、构建产物、截图和测试结果不提交；实际配置、凭证和运行数据库由 `.gitignore` 排除。CI 从源码重新构建，GitHub Actions 是否成功以仓库实际运行结果为准。
+依赖、缓存、浏览器、构建产物、测试结果和私有开发配置不提交。

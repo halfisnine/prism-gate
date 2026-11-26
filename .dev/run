@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+dev_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+project_dir=$(CDPATH= cd -- "$dev_dir/.." && pwd)
+case "${1:-}" in
+  go) shift ;;
+  *) echo 'Usage: .dev/run go <args>' >&2; exit 2 ;;
+esac
+image=$(python3 - "$dev_dir/toolchains.lock.json" "${PRISMGATE_DEV_IMAGE_SOURCE:-domestic}" <<'PY'
+import json,sys
+source=sys.argv[2]
+if source not in ('domestic','official'):
+    raise SystemExit('PRISMGATE_DEV_IMAGE_SOURCE must be domestic or official')
+print(json.load(open(sys.argv[1]))['go'][source])
+PY
+)
+mkdir -p "$project_dir/.cache/dev/modules" "$project_dir/.cache/dev/go-build" "$project_dir/build/dev"
+exec docker run --rm --pull=never --platform linux/amd64 \
+  --cpus=2 --memory=2g --memory-swap=2g \
+  --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$project_dir,target=/workspace" \
+  --mount "type=bind,source=$project_dir/.cache/dev,target=/cache" \
+  --mount "type=bind,source=$project_dir/build/dev,target=/artifacts" \
+  --workdir /workspace \
+  --env GOTOOLCHAIN=local --env GOWORK=off --env GOFLAGS=-p=2 \
+  --env GOMAXPROCS=2 --env GOMEMLIMIT=1500MiB \
+  --env GOCACHE=/cache/go-build --env GOMODCACHE=/cache/modules \
+  --env "GOPROXY=${GOPROXY:-https://goproxy.cn,direct}" --env GOSUMDB=sum.golang.org \
+  --env "CGO_ENABLED=${CGO_ENABLED:-0}" \
+  --entrypoint go "$image" "$@"

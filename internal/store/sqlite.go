@@ -1,0 +1,218 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/halfisnine/prism-gate/internal/domain"
+	_ "modernc.org/sqlite"
+)
+
+type SQLite struct {
+	config, logs *sql.DB
+	unlock       func()
+}
+
+var _ Repository = (*SQLite)(nil)
+
+func OpenSQLite(ctx context.Context, dir string) (*SQLite, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	unlock, err := lockDirectory(dir)
+	if err != nil {
+		return nil, err
+	}
+	s := &SQLite{unlock: unlock}
+	failed := true
+	defer func() {
+		if failed {
+			_ = s.Close()
+		}
+	}()
+	// Never replace a missing data key when reopening an existing configuration DB.
+	masterPath := filepath.Join(dir, "master.key")
+	master, err := os.ReadFile(masterPath)
+	if errors.Is(err, os.ErrNotExist) {
+		if _, dbErr := os.Stat(filepath.Join(dir, "config.sqlite")); dbErr == nil {
+			return nil, errors.New("master.key missing for existing configuration database")
+		}
+		master = make([]byte, 32)
+		if _, err = rand.Read(master); err != nil {
+			return nil, err
+		}
+		f, e := os.OpenFile(masterPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if e != nil {
+			return nil, e
+		}
+		_, e = f.Write(master)
+		if e == nil {
+			e = f.Sync()
+		}
+		closeErr := f.Close()
+		if e != nil || closeErr != nil {
+			return nil, errors.New("cannot persist data master key")
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	if len(master) != 32 {
+		return nil, errors.New("master.key must contain exactly 32 bytes")
+	}
+	info, err := os.Stat(masterPath)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode().Perm()&0077 != 0 {
+		return nil, errors.New("master.key permissions must exclude group and other users")
+	}
+	if s.config, err = openDB(ctx, filepath.Join(dir, "config.sqlite"), "FULL"); err != nil {
+		return nil, err
+	}
+	if s.logs, err = openDB(ctx, filepath.Join(dir, "logs.sqlite"), "NORMAL"); err != nil {
+		return nil, err
+	}
+	if err = s.migrate(ctx); err != nil {
+		return nil, err
+	}
+	failed = false
+	return s, nil
+}
+
+func openDB(ctx context.Context, path, sync string) (*sql.DB, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err = f.Close(); err != nil {
+		return nil, err
+	}
+	u := url.URL{Scheme: "file", Path: path}
+	q := u.Query()
+	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(ON)", "busy_timeout(2000)", "synchronous(" + sync + ")", "cache_size(-2048)", "mmap_size(0)", "wal_autocheckpoint(256)"} {
+		q.Add("_pragma", p)
+	}
+	u.RawQuery = q.Encode()
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	if err = db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("initialize SQLite: %w", err)
+	}
+	return db, nil
+}
+
+func (s *SQLite) migrate(ctx context.Context) error {
+	for _, db := range []*sql.DB{s.config, s.logs} {
+		var version int
+		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+			return err
+		}
+		if version > 1 {
+			return errors.New("database schema is newer than this application")
+		}
+	}
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, stmt := range []string{
+		`CREATE TABLE IF NOT EXISTS app_meta (id INTEGER PRIMARY KEY CHECK(id=1), active_version_id INTEGER NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, note TEXT NOT NULL, config_json TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS config_drafts (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, base_version_id INTEGER NOT NULL, config_json TEXT NOT NULL)`,
+	} {
+		if _, err = tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	data, err := json.Marshal(domain.EmptyConfig())
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_versions VALUES (1, ?, ?, ?)`, time.Now().UTC().Format(time.RFC3339Nano), "初始空配置", string(data)); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO app_meta VALUES (1, 1)`); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_drafts VALUES (1, 1, 1, ?)`, string(data)); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 1`); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	_, err = s.logs.ExecContext(ctx, `PRAGMA user_version = 1`)
+	return err
+}
+func (s *SQLite) Draft(ctx context.Context) (domain.Draft, error) {
+	var d domain.Draft
+	var raw string
+	err := s.config.QueryRowContext(ctx, `SELECT revision,base_version_id,config_json FROM config_drafts WHERE id=1`).Scan(&d.Revision, &d.BaseVersionID, &raw)
+	if err != nil {
+		return d, err
+	}
+	err = json.Unmarshal([]byte(raw), &d.Config)
+	return d, err
+}
+func (s *SQLite) ActiveVersion(ctx context.Context) (int64, error) {
+	var id int64
+	err := s.config.QueryRowContext(ctx, `SELECT active_version_id FROM app_meta WHERE id=1`).Scan(&id)
+	return id, err
+}
+func (s *SQLite) Releases(ctx context.Context, before int64, limit int) (domain.ReleasePage, error) {
+	page := domain.ReleasePage{Items: []domain.Release{}}
+	if limit < 1 || limit > 100 || before < 0 {
+		return page, errors.New("invalid release pagination")
+	}
+	rows, err := s.config.QueryContext(ctx, `SELECT id,created_at,note FROM config_versions WHERE (? = 0 OR id < ?) ORDER BY id DESC LIMIT ?`, before, before, limit+1)
+	if err != nil {
+		return page, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r domain.Release
+		if err = rows.Scan(&r.ID, &r.CreatedAt, &r.Note); err != nil {
+			return page, err
+		}
+		if len(page.Items) == limit {
+			cursor := strconv.FormatInt(page.Items[len(page.Items)-1].ID, 10)
+			page.NextCursor = &cursor
+			break
+		}
+		page.Items = append(page.Items, r)
+	}
+	return page, rows.Err()
+}
+func (s *SQLite) Ping(ctx context.Context) error {
+	return errors.Join(s.config.PingContext(ctx), s.logs.PingContext(ctx))
+}
+func (s *SQLite) Close() error {
+	var errs []error
+	for _, db := range []*sql.DB{s.config, s.logs} {
+		if db != nil {
+			errs = append(errs, db.Close())
+		}
+	}
+	if s.unlock != nil {
+		s.unlock()
+		s.unlock = nil
+	}
+	return errors.Join(errs...)
+}

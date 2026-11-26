@@ -1,0 +1,335 @@
+openapi: 3.1.0
+info:
+  title: PrismGate 管理基础 API
+  version: 0.1.0-foundation
+  description: |
+    第一阶段实际提供的只读管理接口。尚无配置写入、请求日志、推理转发或集群能力。
+    所有管理接口需要管理员 Bearer；两个上游 Key 均不能访问。
+    JSON 成功包裹 data，失败包裹 error。时间为 UTC RFC3339；revision 为正整数。
+    Money、DraftWriteGuard、StateWriteGuard 是后续管理写入的预留契约，尚无可调用操作。
+servers:
+  - url: /
+security:
+  - AdminBearer: []
+paths:
+  /api/admin/session:
+    get:
+      operationId: adminSession
+      responses:
+        "200":
+          description: 验证管理员；不会生成 Cookie 或持久会话
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [role, upstream_slots]
+                    properties:
+                      role: { const: admin }
+                      upstream_slots:
+                        type: array
+                        items: { enum: [upstream-a, upstream-b] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/draft:
+    get:
+      operationId: getDraft
+      responses:
+        "200":
+          description: SQLite 中持久化的草稿；第一阶段所有实体数组为空
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Draft" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      operationId: unavailableDraftWrite
+      description: 明确拒绝，尚未实现写入；本接口不接受或保存任何业务字段
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/releases:
+    get:
+      operationId: listReleases
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          description: 使用上页 next_cursor；缺省为第一页。客户端应原样传回，不推算游标。
+          schema: { type: string, pattern: "^[1-9][0-9]*$" }
+      responses:
+        "200":
+          description: 版本按 ID 降序；next_cursor 为 null 表示结束
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 100
+                        items: { $ref: "#/components/schemas/Release" }
+                      next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/InvalidPagination" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/overview:
+    get:
+      operationId: getOverview
+      responses:
+        "200":
+          description: 真实草稿数量和活动版本；尚无请求指标
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required:
+                      [
+                        active_version_id,
+                        draft_revision,
+                        draft_channel_count,
+                        draft_model_count,
+                        draft_key_count,
+                        request_metrics,
+                      ]
+                    properties:
+                      active_version_id:
+                        { $ref: "#/components/schemas/Revision" }
+                      draft_revision: { $ref: "#/components/schemas/Revision" }
+                      draft_channel_count: { type: integer, minimum: 0 }
+                      draft_model_count: { type: integer, minimum: 0 }
+                      draft_key_count: { type: integer, minimum: 0 }
+                      request_metrics: { type: "null" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/runtime:
+    get:
+      operationId: getRuntime
+      responses:
+        "200":
+          description: 资源每 30 秒缓存采样；堆分配不等于 RSS，不包含配置凭证和 DSN
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Runtime" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /healthz:
+    get:
+      operationId: liveness
+      security: []
+      responses:
+        "200":
+          description: HTTP 进程存活，不表示数据库或推理可用
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { const: ok }
+  /readyz:
+    get:
+      operationId: readiness
+      security: []
+      responses:
+        "503":
+          description: 第一阶段推理始终未就绪；不能接正式推理流量
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { const: not_ready }
+components:
+  securitySchemes:
+    AdminBearer:
+      type: http
+      scheme: bearer
+      description: 仅管理员 Key；不接受 query key、x-api-key 或 x-goog-api-key
+  responses:
+    Unauthorized:
+      description: 缺失、错误、角色错误或相互冲突的凭证；含 WWW-Authenticate
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: storage_unavailable 或 draining
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotImplemented:
+      description: feature_not_implemented；不会模拟写入成功
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InvalidPagination:
+      description: invalid_pagination；非法 limit 或 cursor
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                [
+                  unauthorized,
+                  draining,
+                  storage_unavailable,
+                  feature_not_implemented,
+                  invalid_pagination,
+                  not_found,
+                  method_not_allowed,
+                ]
+            message:
+              { type: string, description: 中文显示消息，客户端分支使用 code }
+    Revision:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+      description: 正整数；后续条件更新使用，不与时间或配置版本 ID 混用
+    Draft:
+      type: object
+      required: [revision, base_version_id, config]
+      properties:
+        revision: { $ref: "#/components/schemas/Revision" }
+        base_version_id: { $ref: "#/components/schemas/Revision" }
+        config:
+          type: object
+          required: [channels, keys, models, prices, settings]
+          properties:
+            channels: { $ref: "#/components/schemas/EmptyEntities" }
+            keys: { $ref: "#/components/schemas/EmptyEntities" }
+            models: { $ref: "#/components/schemas/EmptyEntities" }
+            prices: { $ref: "#/components/schemas/EmptyEntities" }
+            settings:
+              type: object
+              required: [attempt_policy, timeouts]
+              properties:
+                attempt_policy:
+                  type: object
+                  required: [mode, max_attempts]
+                  properties:
+                    mode: { const: limited }
+                    max_attempts: { const: 3 }
+                timeouts:
+                  type: object
+                  required:
+                    [
+                      connect_seconds,
+                      first_response_seconds,
+                      stream_idle_seconds,
+                      total_seconds,
+                    ]
+                  properties:
+                    connect_seconds: { const: 5 }
+                    first_response_seconds: { const: 180 }
+                    stream_idle_seconds: { const: 120 }
+                    total_seconds: { const: 900 }
+    EmptyEntities:
+      type: array
+      maxItems: 0
+      description: 第一阶段只允许初始空集合；后续实体 DTO 尚未冻结，不能使用静态原型 Config 代替
+    Release:
+      type: object
+      required: [id, created_at, note]
+      properties:
+        id: { $ref: "#/components/schemas/Revision" }
+        created_at: { type: string, format: date-time }
+        note: { type: string }
+    Runtime:
+      type: object
+      required:
+        [
+          version,
+          go_version,
+          mode,
+          database,
+          database_tls,
+          uptime_seconds,
+          heap_alloc_bytes,
+          goroutines,
+          active_version_id,
+          sampled_at,
+          admin_ready,
+          inference_ready,
+          max_request_duration_seconds,
+          capabilities,
+        ]
+      properties:
+        version: { type: string }
+        go_version: { type: string }
+        mode: { const: standalone }
+        database: { const: sqlite }
+        database_tls: { const: false }
+        uptime_seconds: { type: integer, minimum: 0 }
+        heap_alloc_bytes: { type: integer, minimum: 0 }
+        goroutines: { type: integer, minimum: 0 }
+        active_version_id: { $ref: "#/components/schemas/Revision" }
+        sampled_at: { type: string, format: date-time }
+        admin_ready: { const: true }
+        inference_ready: { const: false }
+        max_request_duration_seconds: { type: integer, minimum: 900 }
+        capabilities:
+          type: object
+          required: [admin_read, config_write, inference, request_logs, cluster]
+          properties:
+            admin_read: { const: true }
+            config_write: { const: false }
+            inference: { const: false }
+            request_logs: { const: false }
+            cluster: { const: false }
+    Money:
+      x-implementation: planned-phase-2
+      type: [string, "null"]
+      maxLength: 40
+      pattern: '^(0|[1-9][0-9]*)(\.[0-9]+)?$'
+      description: |
+        后续价格写入预留：有界、非负 USD 十进制字符串；null 表示未填写，"0" 为明确零价。
+        不接受 JSON number、负数、科学计数、空字符串。Token 单位每百万，按次价单位每次。
+        存储和计算使用精确十进制；有效位及取整策略在第二阶段实体实现时冻结。
+    DraftWriteGuard:
+      x-implementation: planned-phase-2
+      type: object
+      required: [draft_revision]
+      properties:
+        draft_revision: { $ref: "#/components/schemas/Revision" }
+      description: 后续草稿更新必须校验 revision；冲突返回 409，无部分写入
+    StateWriteGuard:
+      x-implementation: planned-phase-2
+      type: object
+      required: [key_id, expected_state_revision]
+      properties:
+        key_id: { type: string }
+        expected_state_revision: { $ref: "#/components/schemas/Revision" }
+      description: 后续 Key 即时状态更新独立于草稿，不受版本回滚影响
