@@ -89,10 +89,10 @@
         "PG-001-AC11"
       ],
       "risk": "normal",
-      "status": "planned",
+      "status": "verified",
       "github_number": null,
       "file": "PG-001.md",
-      "progress_note": "服务基础与只读后台已实现；本合并 issue 的业务契约、迁移及审计仍待开发，整单未验收。"
+      "progress_note": "基线7007d29通过gpt-6-luna/medium独立增量验收；证据docs/evidence/PG-001.md，后续生产端审计门槛保留。"
     },
     {
       "id": "PG-002",
