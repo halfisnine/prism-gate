@@ -15,7 +15,6 @@ import {
   Box,
   Check,
   CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -817,15 +816,6 @@ function App() {
             PrismGate<small>棱镜网关</small>
           </span>
         </button>
-        <div className="workspace">
-          <span className="workspace-icon">
-            <Box size={17} />
-          </span>
-          <div>
-            默认工作空间<small>Production workspace</small>
-          </div>
-          <ChevronDown size={14} />
-        </div>
         <nav>
           {nav.map((g) => (
             <div className="nav-group" key={g.group}>

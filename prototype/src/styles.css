@@ -198,38 +198,8 @@ small {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.workspace {
-  margin: 30px 6px 25px;
-  border: 1px solid var(--line);
-  padding: 11px 9px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-}
-.workspace-icon {
-  display: grid;
-  place-items: center;
-  background: #f2f5f3;
-  border-radius: 5px;
-  width: 28px;
-  height: 30px;
-  color: #769082;
-}
-.workspace > div {
-  flex: 1;
-  font-weight: 550;
-}
-.workspace small {
-  display: block;
-  font-size: 9px;
-  color: #9ba59e;
-  margin-top: 4px;
-  font-weight: 400;
-}
-.workspace > svg {
-  color: #9ba59e;
+.sidebar > nav {
+  margin-top: 28px;
 }
 .nav-group {
   margin-bottom: 23px;
@@ -2509,10 +2479,6 @@ pre {
   .nav-item.selected:before {
     left: -12px;
   }
-  .workspace {
-    margin-left: 2px;
-    margin-right: 2px;
-  }
   .stat-card {
     padding: 17px 15px;
   }
@@ -2584,17 +2550,6 @@ pre {
   }
   .brand small {
     font-size: 9px;
-  }
-  .workspace {
-    font-size: 10px;
-    padding: 9px 7px;
-    gap: 6px;
-  }
-  .workspace small {
-    font-size: 8px;
-  }
-  .workspace-icon {
-    width: 24px;
   }
   .nav-item {
     font-size: 11px;
