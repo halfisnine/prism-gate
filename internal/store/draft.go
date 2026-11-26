@@ -81,7 +81,8 @@ func appendAudit(ctx context.Context, tx *sql.Tx, event domain.AuditEvent) error
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO operation_audits(created_at,event_json) VALUES (?,?)`, time.Now().UTC().Format(time.RFC3339Nano), string(raw))
+	stamp := time.Now().UTC()
+	_, err = tx.ExecContext(ctx, `INSERT INTO operation_audits(created_at,created_ns,event_json) VALUES (?,?,?)`, stamp.Format(time.RFC3339Nano), stamp.UnixNano(), string(raw))
 	return err
 }
 func (s *SQLite) Audits(ctx context.Context, q domain.PageQuery) (domain.AuditPage, error) {
@@ -89,7 +90,24 @@ func (s *SQLite) Audits(ctx context.Context, q domain.PageQuery) (domain.AuditPa
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return page, errors.New("invalid audit pagination")
 	}
-	rows, err := s.config.QueryContext(ctx, `SELECT id,created_at,event_json FROM operation_audits WHERE (?=0 OR id<?) ORDER BY id DESC LIMIT ?`, q.Before, q.Before, q.Limit+1)
+	query := `SELECT id,created_at,event_json FROM operation_audits`
+	args := []any{}
+	if !q.Since.IsZero() || !q.Until.IsZero() {
+		query += ` INDEXED BY idx_operation_audits_ns`
+	}
+	query += ` WHERE (?=0 OR id<?)`
+	args = append(args, q.Before, q.Before)
+	if !q.Since.IsZero() {
+		query += ` AND created_ns>=?`
+		args = append(args, q.Since.UnixNano())
+	}
+	if !q.Until.IsZero() {
+		query += ` AND created_ns<=?`
+		args = append(args, q.Until.UnixNano())
+	}
+	query += ` ORDER BY id DESC LIMIT ?`
+	args = append(args, q.Limit+1)
+	rows, err := s.config.QueryContext(ctx, query, args...)
 	if err != nil {
 		return page, err
 	}

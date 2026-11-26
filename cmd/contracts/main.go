@@ -46,7 +46,7 @@ func (g *generator) schema(t reflect.Type) any {
 			var schema any
 			switch {
 			case t == moneyType:
-				schema = map[string]any{"type": "string", "pattern": `^(0|[1-9][0-9]*)(\.[0-9]{1,9})?$`, "maxLength": 20, "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden."}
+				schema = map[string]any{"type": "string", "pattern": domain.MoneyJSONPattern(), "maxLength": 20, "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden."}
 			case enums[t] != nil:
 				schema = map[string]any{"type": "string", "enum": enums[t]}
 			case t.Name() == "DraftRevision" || t.Name() == "StateRevision" || t.Name() == "VersionID":

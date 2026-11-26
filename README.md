@@ -15,7 +15,7 @@
 - [ALIGNMENT.md](ALIGNMENT.md)：原型对齐、已知差异和五阶段开发顺序。
 - [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
 - [docs/openapi.yaml](docs/openapi.yaml)：已实现管理接口，引用 Go 生成的业务 schema；见 [PG-001 实现证据](docs/evidence/PG-001.md)。
-- [docs/issues/README.md](docs/issues/README.md)：合并后的 15 项 issue，保留原有全部功能、142 条验收标准及旧/新编号对照。
+- [docs/issues/README.md](docs/issues/README.md)：合并后的 15 项 issue，保留原有全部功能、142条源要求，现细化为144条执行AC及旧/新编号对照。
 - [web/](web/)：正式 React 后台，使用真实 API。
 - [prototype/](prototype/)：独立的静态交互原型，只用于对齐页面和操作流程。
 - [REVIEW.md](REVIEW.md)：历史设计评审及处理状态。

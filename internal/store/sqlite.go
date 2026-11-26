@@ -121,7 +121,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 2 || index == 1 && version > 1 {
+		if version > 3 || index == 1 && version > 1 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -141,6 +141,9 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			return err
 		}
 	}
+	if err = migrateAuditClock(ctx, tx); err != nil {
+		return err
+	}
 	data, err := json.Marshal(domain.EmptyConfig())
 	if err != nil {
 		return err
@@ -154,7 +157,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_drafts VALUES (1, 1, 1, ?)`, string(data)); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 2`); err != nil {
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 3`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

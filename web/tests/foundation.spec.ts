@@ -124,6 +124,18 @@ test("设置写入仅改草稿，事务审计可查，冲突和校验失败无�
   ).data;
   expect(audits.items).toHaveLength(1);
   expect(audits.items[0].action).toBe("settings.update");
+  const stamp = encodeURIComponent(audits.items[0].created_at);
+  const exact = await request.get(
+    `/api/admin/audits?from=${stamp}&to=${stamp}`,
+    { headers },
+  );
+  expect(exact.status()).toBe(200);
+  expect((await exact.json()).data.items).toHaveLength(1);
+  expect(
+    (
+      await request.get("/api/admin/audits?from=bad-time", { headers })
+    ).status(),
+  ).toBe(400);
   const current = (
     await (await request.get("/api/admin/draft", { headers })).json()
   ).data;

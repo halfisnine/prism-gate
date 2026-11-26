@@ -78,6 +78,9 @@ def check():
     actual = {p.stem for p in DIRECTORY.glob("PG-*.md")}
     assert actual == set(by_id), "orphan or missing issue file"
     migration = json.loads((DIRECTORY / "migration.json").read_text())
+    clarification = json.loads((DIRECTORY / "clarifications.json").read_text())
+    changes = {item["current_ac_id"]: item for item in clarification["changes"]}
+    supplemental = clarification["additional_acceptance"]
     legacy_items = migration["items"]
     legacy_map = {item["legacy_id"]: item for item in legacy_items}
     assert len(legacy_items) == len(legacy_map) == 33, "lost/duplicate original issue"
@@ -100,9 +103,18 @@ def check():
             old_acs.add(ac["old_id"])
             mapped_acs.add(ac["new_id"])
             assert ac["new_id"] in new_text
-            assert hashlib.sha256(new_text[ac["new_id"]].encode()).hexdigest() == ac["normalized_sha256"], f'{ac["old_id"]}: acceptance changed during merge'
+            actual_digest = hashlib.sha256(new_text[ac["new_id"]].encode()).hexdigest()
+            if actual_digest != ac["normalized_sha256"]:
+                change = changes.get(ac["new_id"])
+                assert change and change["legacy_ac_id"] == ac["old_id"], "untracked acceptance change"
+                assert hashlib.sha256(change["original_text"].encode()).hexdigest() == ac["normalized_sha256"], "original requirement lost"
+                assert new_text[ac["new_id"]] == change["revised_text"] and change["reason"]
+                assert change["required_followups"] and set(change["required_followups"]) <= ac_ids, "missing production acceptance gate"
             assert f'| {ac["old_id"]} | [{ac["new_id"]}]' in migration_doc, "missing AC migration row"
-    assert len(old_acs) == len(mapped_acs) == 142 and mapped_acs == ac_ids, "lost or added AC during merge"
+    assert len(old_acs) == len(mapped_acs) == 142, "source requirement lost"
+    assert not mapped_acs.intersection(supplemental) and mapped_acs | set(supplemental) == ac_ids, "untracked additional AC"
+    for ac, text in supplemental.items():
+        assert new_text[ac] == text, "production acceptance changed"
     for item in issues:
         order = {section["legacy_id"]: position for position, section in enumerate(item["sections"])}
         for legacy_id, position in order.items():
@@ -115,7 +127,7 @@ def check():
             for dependency in entry["legacy_dependencies"]
         } - {item["id"]}
         assert set(item["dependencies"]) == required, f'{item["id"]}: merged dependency lost'
-    print(f"PASS: {len(issues)} issues, {len(ac_ids)} unchanged ACs, 33/33 functional scopes preserved, dependency DAG, PRD 41/41, alignment 12/12, pages 8/8; structure only, not implementation acceptance.")
+    print(f"PASS: {len(issues)} issues, {len(ac_ids)} execution ACs, 142/142 source requirements and 33/33 scopes preserved, dependency DAG, PRD 41/41, alignment 12/12, pages 8/8; structure only, not implementation acceptance.")
 
 
 if __name__ == "__main__":

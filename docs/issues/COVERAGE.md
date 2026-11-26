@@ -79,3 +79,5 @@
 | 系统状态 | [PG-001](PG-001.md)、[PG-014](PG-014.md) |
 
 完整功能范围和子项保留见各 issue，旧编号追溯见 MIGRATION.md；不只以矩阵中的代表性 AC 代替整单其他要求。
+
+审计职责澄清：见 [ACCEPTANCE_OWNERSHIP.md](ACCEPTANCE_OWNERSHIP.md)，保留原文并明确公共能力与真实业务入口各自的门槛。

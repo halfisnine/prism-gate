@@ -6,7 +6,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
 )
@@ -168,5 +170,41 @@ func TestInterruptedMigrationRollsBackAndCanRetry(t *testing.T) {
 	draft, err := reopened.Draft(ctx)
 	if err != nil || draft.Revision != 1 {
 		t.Fatal("migration retry lost draft", draft, err)
+	}
+}
+
+func TestAuditClockMigrationAndIndexedTimeRange(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	repo, err := OpenSQLite(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{`DROP TABLE operation_audits`, `CREATE TABLE operation_audits(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,event_json TEXT NOT NULL)`, `PRAGMA user_version=2`} {
+		if _, err = repo.config.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw := `{"action":"settings.update","entity_id":"settings","draft_revision":1,"details":{}}`
+	for _, at := range []string{"2026-11-26T00:00:00Z", "2026-11-26T00:00:00.1Z", "2026-11-26T00:00:00.100000001Z"} {
+		if _, err = repo.config.Exec(`INSERT INTO operation_audits(created_at,event_json) VALUES (?,?)`, at, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo.Close()
+	repo, err = OpenSQLite(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	boundary, _ := time.Parse(time.RFC3339Nano, "2026-11-26T00:00:00.1Z")
+	page, err := repo.Audits(ctx, domain.PageQuery{Limit: 20, Since: boundary, Until: boundary})
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != 2 {
+		t.Fatal("nanosecond boundary is wrong", page, err)
+	}
+	var a, b, c int
+	var plan string
+	if err = repo.config.QueryRow(`EXPLAIN QUERY PLAN SELECT id FROM operation_audits INDEXED BY idx_operation_audits_ns WHERE created_ns>=? AND created_ns<=?`, boundary.UnixNano(), boundary.UnixNano()).Scan(&a, &b, &c, &plan); err != nil || !strings.Contains(plan, "idx_operation_audits_ns") {
+		t.Fatal("time index not used", plan, err)
 	}
 }

@@ -129,6 +129,14 @@ paths:
         - name: cursor
           in: query
           schema: { type: string, pattern: "^[1-9][0-9]*$" }
+        - name: from
+          in: query
+          description: 含边界的UTC时间，RFC3339，支持纳秒；与to一起使用时from不得更晚
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: 含边界的RFC3339时间
+          schema: { type: string, format: date-time }
       responses:
         "200":
           description: 最近审计，按ID降序，元数据不含秘密或正文；末页游标为null

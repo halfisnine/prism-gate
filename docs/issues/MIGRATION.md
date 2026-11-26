@@ -190,3 +190,5 @@
 | PG-033-AC05 | [PG-015-AC10](PG-015.md) |
 
 本次合并未新增模型调用。初版独立审查发现和修订仍见 REVIEW.md；该审查不自动变成新合并结构的再次独立审查。
+
+审计职责澄清：见 [ACCEPTANCE_OWNERSHIP.md](ACCEPTANCE_OWNERSHIP.md)，保留原文并明确公共能力与真实业务入口各自的门槛。

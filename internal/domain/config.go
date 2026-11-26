@@ -203,6 +203,8 @@ type AuditPage struct {
 type PageQuery struct {
 	Before int64
 	Limit  int
+	Since  time.Time
+	Until  time.Time
 }
 
 type SettingsPatch struct {

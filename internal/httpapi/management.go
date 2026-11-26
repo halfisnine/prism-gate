@@ -34,6 +34,22 @@ func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
 		}
 		q.Before = v
 	}
+	for name, dst := range map[string]*time.Time{"from": &q.Since, "to": &q.Until} {
+		if raw, ok := values[name]; ok {
+			if len(raw) != 1 {
+				return q, errors.New("invalid audit time")
+			}
+			value, err := time.Parse(time.RFC3339Nano, raw[0])
+			if err != nil || !time.Unix(0, value.UnixNano()).Equal(value) {
+				return q, errors.New("invalid audit time")
+			}
+			*dst = value.UTC()
+		}
+	}
+	if !q.Since.IsZero() && !q.Until.IsZero() && q.Since.After(q.Until) {
+		return q, errors.New("invalid audit time range")
+	}
+
 	return q, nil
 }
 func (s *Server) managementError(w http.ResponseWriter, err error) {

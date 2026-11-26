@@ -2,7 +2,9 @@ package domain
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
+	"regexp"
 	"testing"
 )
 
@@ -65,6 +67,20 @@ func TestPricePresenceAndStrictContract(t *testing.T) {
 		var patch SettingsPatch
 		if DecodeStrict([]byte(raw), &patch) == nil {
 			t.Fatal("invalid request accepted")
+		}
+	}
+}
+
+func TestMoneySchemaMatchesParser(t *testing.T) {
+	pattern := regexp.MustCompile(MoneyJSONPattern())
+	values := []string{"0", "0.000000001", "1.0000000000", "01", "-1", "1e2", "9999999999.000000000", "9223372036.854775807", "9223372036.854775808", "9223372036.9", "9223372036.85", "9223372036.86", "9223372036.854775800", "9223372035.999999999"}
+	for i := int64(-200); i < 200; i++ {
+		values = append(values, fmt.Sprintf("9223372036.%09d", 854775807+i))
+	}
+	for _, value := range values {
+		_, err := ParseMoney(value)
+		if pattern.MatchString(value) != (err == nil) {
+			t.Fatalf("schema/parser disagree for %q", value)
 		}
 	}
 }
