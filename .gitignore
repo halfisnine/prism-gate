@@ -1,0 +1,29 @@
+.ci-check.*/
+
+# Local dependencies, browser downloads and generated builds
+**/node_modules/
+**/.browser-assets/
+**/dist/
+**/test-results/
+**/playwright-report/
+prototype/artifacts/
+
+# Local deployment data and credentials
+.env
+.env.*
+!.env.example
+/data/
+/logs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/
+*.log
