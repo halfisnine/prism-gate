@@ -127,7 +127,7 @@ func (f *entityFixture) count(table string) int {
 
 func TestChannelManagementValidationAndDraftIsolation(t *testing.T) {
 	f := entitySetup(t)
-	for _, u := range []string{"ftp://example.com", "https://u:pw@example.com", "https://example.com?KEY=x", "https://example.com?access_token=x", "https://example.com?%61pi_key=x", "https://example.com?bad=%GG", "https://", "https://example.com/#fragment"} {
+	for _, u := range []string{"ftp://example.com", "https://u:pw@example.com", "https://example.com?KEY=x", "https://example.com?access_token=x", "https://example.com?%61pi_key=x", "https://example.com?bad=%GG", "https://example.com?signature=abc", "https://example.com?sig=abc", "https://example.com?client_id=abc", "https://example.com?X-Amz-Credential=abc", "https://example.com?X-Amz-Signature=abc", "https://example.com?%73ig=abc", "https://", "https://example.com/#fragment"} {
 		c := channelInput()
 		c.BaseURL = u
 		f.call("POST", "channels", domain.ChannelWrite{DraftRevision: 1, ChannelInput: c}, 422, nil)

@@ -62,7 +62,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     post:
       operationId: createChannel
-      description: 创建渠道并事务记录审计；请求只含基础/调度/错误字段，头与IP由后续接口开放。
+      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。请求只含基础/调度/错误字段，头与IP由后续接口开放。
       requestBody:
         required: true
         content:

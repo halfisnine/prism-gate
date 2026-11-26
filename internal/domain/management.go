@@ -122,8 +122,7 @@ func (c ChannelInput) Validate(settings Settings, maxSeconds int) error {
 		return Invalid("base_url", "invalid_query")
 	}
 	for k := range query {
-		k = strings.ToLower(strings.ReplaceAll(k, "-", "_"))
-		if strings.Contains(k, "key") || strings.Contains(k, "token") || strings.Contains(k, "auth") || strings.Contains(k, "secret") || strings.Contains(k, "password") {
+		if credentialQueryName(k) {
 			return Invalid("base_url", "credential_query")
 		}
 	}
@@ -184,4 +183,20 @@ func (c ChannelInput) Apply(dst *Channel) {
 	if dst.ErrorRules == nil {
 		dst.ErrorRules = []ErrorRule{}
 	}
+}
+
+// Base URLs are versioned configuration, so common bearer, OAuth and signed-URL
+// credential fields belong in dedicated secret storage, never query parameters.
+func credentialQueryName(name string) bool {
+	name = strings.ToLower(strings.ReplaceAll(name, "-", "_"))
+	for _, marker := range []string{"key", "token", "auth", "secret", "password", "signature", "credential", "passwd", "bearer"} {
+		if strings.Contains(name, marker) {
+			return true
+		}
+	}
+	switch name {
+	case "sig", "client_id", "clientid", "pwd", "jwt", "hmac", "session", "session_id", "sessionid", "ticket", "code":
+		return true
+	}
+	return false
 }
