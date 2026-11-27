@@ -166,6 +166,7 @@ func TestPublicationInvalidPricesReferencesAndDiscard(t *testing.T) {
 	raw, _ := json.Marshal(bad.Config)
 	f.exec(`UPDATE config_drafts SET config_json=? WHERE id=1`, string(raw))
 	f.call("POST", "draft/publish", domain.PublishRequest{ExpectedDraftRevision: bad.Revision, ExpectedActiveVersion: 2}, 422, nil)
+	f.call("POST", "draft/publish", domain.PublishRequest{ExpectedDraftRevision: bad.Revision, ExpectedActiveVersion: 1}, 409, nil)
 }
 
 func TestRollbackRevalidatesRetainedReferences(t *testing.T) {

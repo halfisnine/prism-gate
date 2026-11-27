@@ -173,17 +173,15 @@ func TestConcurrentVersionLoadSingleFlightAndCancellation(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { _, err := m.AcquireVersion(ctx, 1); done <- err }()
 	<-repo.entered
+	m.mu.Lock()
+	canceledFlight := m.flights[1]
+	m.mu.Unlock()
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	// Synchronize with loader cleanup instead of assuming canceled IO has finished.
-	m.mu.Lock()
-	f := m.flights[1]
-	m.mu.Unlock()
-	if f != nil {
-		<-f.done
-	}
+	<-canceledFlight.done
 	used, count = m.Stats()
 	if used != 0 || count != 0 {
 		t.Fatal("cancel leaked reservation", used, count)
@@ -224,7 +222,7 @@ func TestPublishOverlappingVersionLoadKeepsSingleEntry(t *testing.T) {
 	repo.versions[2] = repo.versions[1]
 	repo.entered = make(chan struct{}, 1)
 	repo.release = make(chan struct{})
-	m := New(repo, 16<<20, 3600)
+	m := New(repo, Estimate(repo.versions[1]), 3600)
 	result := make(chan *Handle, 1)
 	errs := make(chan error, 1)
 	go func() { h, err := m.AcquireVersion(ctx, 2); result <- h; errs <- err }()
@@ -278,5 +276,69 @@ func TestOverlappingUnknownCommitCannotInstallStaleActive(t *testing.T) {
 	used, count := m.Stats()
 	if used != Estimate(repo.versions[2]) || count != 1 {
 		t.Fatal("stale snapshot leaked", used, count)
+	}
+}
+
+func TestSharedLoadSurvivesFirstWaiterCancellation(t *testing.T) {
+	repo := memorySetup()
+	repo.entered = make(chan struct{}, 1)
+	repo.release = make(chan struct{})
+	m := New(repo, 16<<20, 3600)
+	first, cancel := context.WithCancel(context.Background())
+	firstErr := make(chan error, 1)
+	go func() {
+		h, err := m.AcquireVersion(first, 1)
+		if h != nil {
+			h.Release()
+		}
+		firstErr <- err
+	}()
+	<-repo.entered
+	second := make(chan *Handle, 1)
+	secondErr := make(chan error, 1)
+	go func() { h, err := m.AcquireVersion(context.Background(), 1); second <- h; secondErr <- err }()
+	deadline := time.Now().Add(time.Second)
+	for {
+		m.mu.Lock()
+		n := m.flights[1].waiters
+		m.mu.Unlock()
+		if n == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("second waiter not joined")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	if err := <-firstErr; !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	close(repo.release)
+	h := <-second
+	if err := <-secondErr; err != nil || h == nil {
+		t.Fatal("valid waiter canceled", err)
+	}
+	h.Release()
+	used, count := m.Stats()
+	if used != 0 || count != 0 {
+		t.Fatal("shared load leaked", used, count)
+	}
+	if repo.loads != 1 {
+		t.Fatal("shared load duplicated", repo.loads)
+	}
+}
+func TestActiveConflictPrecedesInvalidCandidateAndBudget(t *testing.T) {
+	repo := memorySetup()
+	repo.draft.Config.Settings.Timeouts.Total = 0
+	for _, budget := range []int64{0, 16 << 20} {
+		m := New(repo, budget, 3600)
+		_, err := m.Publish(context.Background(), domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 2})
+		if !errors.Is(err, domain.ErrConflict) {
+			t.Fatal("active conflict masked", budget, err)
+		}
+		if repo.active != 1 {
+			t.Fatal("conflict published")
+		}
 	}
 }

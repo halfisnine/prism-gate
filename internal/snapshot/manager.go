@@ -48,6 +48,7 @@ type entry struct {
 }
 type flight struct {
 	done    chan struct{}
+	cancel  context.CancelFunc
 	waiters int
 	ready   bool
 	entry   *entry
@@ -138,34 +139,55 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	return s, nil
 }
 func (m *Manager) load(ctx context.Context, id domain.VersionID, f *flight) {
+	defer f.cancel()
 	raw, err := m.repo.VersionConfig(ctx, id)
 	var s *Snapshot
-	if err == nil {
-		s, err = m.prepare(raw)
+	// Publication may have installed the same immutable version while IO was pending.
+	// Reuse it before reserving budget or compiling a duplicate object.
+	m.mu.Lock()
+	existing := m.entries[id]
+	if existing != nil && err == nil {
+		existing.refs++
+		f.entry = existing
+	}
+	m.mu.Unlock()
+	if f.entry == nil && err == nil {
+		if err = ctx.Err(); err == nil {
+			s, err = m.prepare(raw)
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	f.err = err
-	f.ready = true
-	if err == nil {
-		s.version = id
-		e := m.entries[id]
-		if e != nil {
-			m.used -= s.size
+	if f.entry == nil {
+		// A publication may also have won the race during preparation.
+		if e := m.entries[id]; e != nil && (err == nil || errors.Is(err, ErrBudget)) {
+			if s != nil {
+				m.used -= s.size
+			}
 			e.refs++
-		} else {
-			e = &entry{snapshot: s, refs: 1}
+			f.entry = e
+			err = nil
+		} else if err == nil {
+			s.version = id
+			e := &entry{snapshot: s, refs: 1}
 			m.entries[id] = e
-		}
-		f.entry = e
-		if f.waiters == 0 {
-			m.releaseLocked(e)
+			f.entry = e
 		}
 	}
-	delete(m.flights, id)
+	f.err = err
+	f.ready = true
+	if f.waiters == 0 && f.entry != nil {
+		m.releaseLocked(f.entry)
+	}
+	if m.flights[id] == f {
+		delete(m.flights, id)
+	}
 	close(f.done)
 }
 func (m *Manager) AcquireVersion(ctx context.Context, id domain.VersionID) (*Handle, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
 	if e := m.entries[id]; e != nil {
 		h := m.handleLocked(e)
@@ -174,10 +196,11 @@ func (m *Manager) AcquireVersion(ctx context.Context, id domain.VersionID) (*Han
 	}
 	f := m.flights[id]
 	if f == nil {
-		f = &flight{done: make(chan struct{})}
+		loadctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		f = &flight{done: make(chan struct{}), cancel: cancel}
 		m.flights[id] = f
 		f.waiters++
-		go m.load(ctx, id, f)
+		go m.load(loadctx, id, f)
 	} else {
 		f.waiters++
 	}
@@ -197,8 +220,17 @@ func (m *Manager) AcquireVersion(ctx context.Context, id domain.VersionID) (*Han
 			h = m.handleLocked(f.entry)
 		}
 	}
-	if f.ready && f.entry != nil && f.waiters == 0 {
-		m.releaseLocked(f.entry)
+	if f.waiters == 0 {
+		if f.ready {
+			if f.entry != nil {
+				m.releaseLocked(f.entry)
+			}
+		} else {
+			f.cancel()
+			if m.flights[id] == f {
+				delete(m.flights, id)
+			}
+		}
 	}
 	return h, err
 }
@@ -264,6 +296,13 @@ func (m *Manager) Publish(ctx context.Context, req domain.PublishRequest) (domai
 		return result, err
 	}
 	if d.Revision != req.ExpectedDraftRevision {
+		return result, domain.ErrConflict
+	}
+	active, err := m.repo.ActiveVersion(ctx)
+	if err != nil {
+		return result, err
+	}
+	if domain.VersionID(active) != req.ExpectedActiveVersion {
 		return result, domain.ErrConflict
 	}
 	candidate := d.Config
