@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
 )
 
 func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
@@ -55,6 +56,8 @@ func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
 func (s *Server) managementError(w http.ResponseWriter, err error) {
 	var validation *domain.ValidationError
 	switch {
+	case errors.Is(err, snapshot.ErrBudget):
+		writeError(w, 503, "snapshot_budget_exhausted", "配置快照内存预算不足，请等待在途版本释放后重试。")
 	case errors.Is(err, domain.ErrConflict):
 		writeError(w, 409, "revision_conflict", "配置已被修改，请刷新后重试。")
 	case errors.Is(err, domain.ErrNotFound):

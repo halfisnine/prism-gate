@@ -551,7 +551,7 @@
         "PG-003",
         "PG-004"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "实现配置验证、不可变快照、草稿发布/放弃/回滚及对应正式页面。",
       "setup": "完整配置管理服务与状态服务；测试程序可持有快照引用来模拟在途使用，不需要尚未实现的HTTP推理器。",
       "verification": "真实发布/回滚HTTP+数据库故障恢复；并发快照引用测试；正式浏览器。",
@@ -686,7 +686,8 @@
           "owner": "PG-006-V3-AC10",
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
-      ]
+      ],
+      "evidence_path": "../evidence/PG-005.md"
     },
     {
       "id": "PG-006",

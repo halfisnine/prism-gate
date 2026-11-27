@@ -14,10 +14,12 @@ import (
 
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/keystate"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"github.com/halfisnine/prism-gate/internal/store"
 )
 
 type Server struct {
+	snapshots       *snapshot.Manager
 	states          *keystate.Service
 	managementSlots chan struct{}
 	config          bootstrap.Config
@@ -36,7 +38,7 @@ type resourceSample struct {
 }
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
-	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
 	s.sampleResources()
 	return s
 }
@@ -113,6 +115,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.draining.Load() {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
+		return
+	}
+	if s.managePublication(w, r) {
 		return
 	}
 	if s.manageModels(w, r) {

@@ -32,6 +32,7 @@
     },
     "AuditAction": {
       "enum": [
+        "config.discard",
         "config.publish",
         "key.enable",
         "key.disable",
@@ -87,8 +88,14 @@
         "invalid": {
           "type": "integer"
         },
+        "previous_version": {
+          "$ref": "#/$defs/VersionID"
+        },
         "retired": {
           "type": "integer"
+        },
+        "source_version": {
+          "$ref": "#/$defs/VersionID"
         }
       },
       "required": [],
@@ -538,6 +545,53 @@
       ],
       "type": "object"
     },
+    "ConfigDifference": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "section",
+        "id",
+        "name",
+        "action",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "DiscardRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_active_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "expected_draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        }
+      },
+      "required": [
+        "expected_draft_revision",
+        "expected_active_version"
+      ],
+      "type": "object"
+    },
     "Draft": {
       "additionalProperties": false,
       "properties": {
@@ -555,6 +609,29 @@
         "revision",
         "base_version_id",
         "config"
+      ],
+      "type": "object"
+    },
+    "DraftDifference": {
+      "additionalProperties": false,
+      "properties": {
+        "active_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ConfigDifference"
+          },
+          "type": "array"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "active_version",
+        "changes"
       ],
       "type": "object"
     },
@@ -1459,6 +1536,48 @@
         "gemini"
       ],
       "type": "string"
+    },
+    "PublicationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "draft": {
+          "$ref": "#/$defs/Draft"
+        },
+        "source_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "version_id": {
+          "$ref": "#/$defs/VersionID"
+        }
+      },
+      "required": [
+        "version_id",
+        "draft"
+      ],
+      "type": "object"
+    },
+    "PublishRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_active_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "expected_draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "note": {
+          "type": "string"
+        },
+        "source_version": {
+          "$ref": "#/$defs/VersionID"
+        }
+      },
+      "required": [
+        "expected_draft_revision",
+        "expected_active_version",
+        "note"
+      ],
+      "type": "object"
     },
     "QuotaResponse": {
       "additionalProperties": false,

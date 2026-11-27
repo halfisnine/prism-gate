@@ -1,0 +1,309 @@
+// Package snapshot holds only the active configuration and explicitly retained versions.
+package snapshot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"github.com/halfisnine/prism-gate/internal/domain"
+	"sync"
+)
+
+var ErrBudget = errors.New("configuration snapshot budget exhausted")
+
+type Repository interface {
+	ActiveVersion(context.Context) (int64, error)
+	VersionConfig(context.Context, domain.VersionID) (string, error)
+	Draft(context.Context) (domain.Draft, error)
+	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
+}
+type Snapshot struct {
+	version domain.VersionID
+	config  domain.BusinessConfig
+	raw     string
+	size    int64
+	keys    map[string]bool
+	models  map[string]int
+}
+
+func (s *Snapshot) Version() domain.VersionID { return s.version }
+func (s *Snapshot) HasKey(id string) bool     { return s.keys[id] }
+func (s *Snapshot) ConfigCopy() (domain.BusinessConfig, error) {
+	return domain.DecodeConfig([]byte(s.raw))
+}
+func (s *Snapshot) Model(name string) (domain.Model, bool) {
+	index, ok := s.models[name]
+	if !ok {
+		return domain.Model{}, false
+	}
+	m := s.config.Models[index]
+	m.Routes = append([]domain.TargetRoute{}, m.Routes...)
+	m.Protocols = append([]domain.Protocol{}, m.Protocols...)
+	return m, true
+}
+
+type entry struct {
+	snapshot *Snapshot
+	refs     int
+}
+type flight struct {
+	done    chan struct{}
+	waiters int
+	ready   bool
+	entry   *entry
+	err     error
+}
+type Handle struct {
+	Snapshot *Snapshot
+	release  func()
+	once     sync.Once
+}
+
+func (h *Handle) Release() {
+	if h != nil {
+		h.once.Do(h.release)
+	}
+}
+
+type Manager struct {
+	repo       Repository
+	maxSeconds int
+	budget     int64
+	gate       sync.RWMutex
+	mu         sync.Mutex
+	used       int64
+	active     domain.VersionID
+	epoch      uint64
+	entries    map[domain.VersionID]*entry
+	flights    map[domain.VersionID]*flight
+	writer     chan struct{}
+}
+
+func New(repo Repository, budget int64, maxSeconds int) *Manager {
+	return &Manager{repo: repo, budget: budget, maxSeconds: maxSeconds, entries: map[domain.VersionID]*entry{}, flights: map[domain.VersionID]*flight{}, writer: make(chan struct{}, 1)}
+}
+func (m *Manager) Stats() (int64, int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.used, len(m.entries)
+}
+func (m *Manager) releaseLocked(e *entry) {
+	e.refs--
+	if e.refs == 0 {
+		if m.entries[e.snapshot.version] == e {
+			delete(m.entries, e.snapshot.version)
+		}
+		m.used -= e.snapshot.size
+	}
+}
+func (m *Manager) handleLocked(e *entry) *Handle {
+	e.refs++
+	return &Handle{Snapshot: e.snapshot, release: func() { m.mu.Lock(); defer m.mu.Unlock(); m.releaseLocked(e) }}
+}
+
+// Estimate reserves raw bytes, decoded objects, indexes, and conservative allocation overhead.
+func Estimate(raw string) int64 { return int64(len(raw))*6 + 4096 }
+func (m *Manager) prepare(raw string) (*Snapshot, error) {
+	size := Estimate(raw)
+	m.mu.Lock()
+	if size > m.budget-m.used {
+		m.mu.Unlock()
+		return nil, ErrBudget
+	}
+	m.used += size
+	m.mu.Unlock()
+	failed := true
+	defer func() {
+		if failed {
+			m.mu.Lock()
+			m.used -= size
+			m.mu.Unlock()
+		}
+	}()
+	c, err := domain.DecodeConfig([]byte(raw))
+	if err != nil {
+		return nil, err
+	}
+	if err = domain.ValidateConfig(c, m.maxSeconds); err != nil {
+		return nil, err
+	}
+	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}}
+	for _, k := range c.Keys {
+		s.keys[k.ID] = true
+	}
+	for i, model := range c.Models {
+		s.models[model.PublicName] = i
+	}
+	failed = false
+	return s, nil
+}
+func (m *Manager) load(ctx context.Context, id domain.VersionID, f *flight) {
+	raw, err := m.repo.VersionConfig(ctx, id)
+	var s *Snapshot
+	if err == nil {
+		s, err = m.prepare(raw)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f.err = err
+	f.ready = true
+	if err == nil {
+		s.version = id
+		e := m.entries[id]
+		if e != nil {
+			m.used -= s.size
+			e.refs++
+		} else {
+			e = &entry{snapshot: s, refs: 1}
+			m.entries[id] = e
+		}
+		f.entry = e
+		if f.waiters == 0 {
+			m.releaseLocked(e)
+		}
+	}
+	delete(m.flights, id)
+	close(f.done)
+}
+func (m *Manager) AcquireVersion(ctx context.Context, id domain.VersionID) (*Handle, error) {
+	m.mu.Lock()
+	if e := m.entries[id]; e != nil {
+		h := m.handleLocked(e)
+		m.mu.Unlock()
+		return h, nil
+	}
+	f := m.flights[id]
+	if f == nil {
+		f = &flight{done: make(chan struct{})}
+		m.flights[id] = f
+		f.waiters++
+		go m.load(ctx, id, f)
+	} else {
+		f.waiters++
+	}
+	m.mu.Unlock()
+	select {
+	case <-f.done:
+	case <-ctx.Done():
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f.waiters--
+	var h *Handle
+	err := ctx.Err()
+	if err == nil && f.ready {
+		err = f.err
+		if err == nil {
+			h = m.handleLocked(f.entry)
+		}
+	}
+	if f.ready && f.entry != nil && f.waiters == 0 {
+		m.releaseLocked(f.entry)
+	}
+	return h, err
+}
+func (m *Manager) AcquireActive(ctx context.Context) (*Handle, error) {
+	for {
+		m.gate.RLock()
+		m.mu.Lock()
+		if e := m.entries[m.active]; m.active != 0 && e != nil {
+			h := m.handleLocked(e)
+			m.mu.Unlock()
+			m.gate.RUnlock()
+			return h, nil
+		}
+		epoch := m.epoch
+		m.mu.Unlock()
+		m.gate.RUnlock()
+		id, err := m.repo.ActiveVersion(ctx)
+		if err != nil {
+			return nil, err
+		}
+		h, err := m.AcquireVersion(ctx, domain.VersionID(id))
+		if err != nil {
+			return nil, err
+		}
+		m.gate.Lock()
+		m.mu.Lock()
+		if m.epoch != epoch {
+			m.mu.Unlock()
+			m.gate.Unlock()
+			h.Release()
+			continue
+		}
+		if m.active == 0 {
+			m.active = domain.VersionID(id)
+			m.entries[m.active].refs++
+		}
+		current := m.active
+		m.mu.Unlock()
+		m.gate.Unlock()
+		if current == domain.VersionID(id) {
+			return h, nil
+		}
+		h.Release()
+	}
+}
+func (m *Manager) dropActiveLocked() {
+	m.epoch++
+	if e := m.entries[m.active]; e != nil {
+		m.releaseLocked(e)
+	}
+	m.active = 0
+}
+func (m *Manager) Publish(ctx context.Context, req domain.PublishRequest) (domain.PublicationResult, error) {
+	var result domain.PublicationResult
+	select {
+	case m.writer <- struct{}{}:
+		defer func() { <-m.writer }()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
+	d, err := m.repo.Draft(ctx)
+	if err != nil {
+		return result, err
+	}
+	if d.Revision != req.ExpectedDraftRevision {
+		return result, domain.ErrConflict
+	}
+	candidate := d.Config
+	if req.SourceVersion != 0 {
+		raw, e := m.repo.VersionConfig(ctx, req.SourceVersion)
+		if e != nil {
+			return result, e
+		}
+		candidate, e = domain.DecodeConfig([]byte(raw))
+		if e != nil {
+			return result, e
+		}
+	}
+	raw, err := json.Marshal(candidate)
+	if err != nil {
+		return result, err
+	}
+	s, err := m.prepare(string(raw))
+	if err != nil {
+		return result, err
+	}
+	m.gate.Lock()
+	defer m.gate.Unlock()
+	result, err = m.repo.PublishConfig(ctx, req, s.config, m.maxSeconds)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil {
+		m.used -= s.size
+		// A failed commit can have an unknown outcome. Reload the authoritative pointer.
+		m.dropActiveLocked()
+		return result, err
+	}
+	m.dropActiveLocked()
+	s.version = result.VersionID
+	if e := m.entries[s.version]; e != nil {
+		e.refs++
+		m.used -= s.size
+	} else {
+		m.entries[s.version] = &entry{snapshot: s, refs: 1}
+	}
+	m.active = s.version
+	return result, nil
+}

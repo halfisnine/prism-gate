@@ -158,6 +158,7 @@ type ReleasePage struct {
 type AuditAction string
 
 const (
+	AuditDiscard       AuditAction = "config.discard"
 	AuditPublish       AuditAction = "config.publish"
 	AuditEnable        AuditAction = "key.enable"
 	AuditDisable       AuditAction = "key.disable"
@@ -176,14 +177,16 @@ const (
 
 // Audits only accept this small, typed metadata set; no arbitrary JSON or secrets.
 type AuditDetails struct {
-	Retired       int    `json:"retired,omitempty"`
-	BeforeEnabled *bool  `json:"before_enabled,omitempty"`
-	AfterEnabled  *bool  `json:"after_enabled,omitempty"`
-	BeforeIP      string `json:"before_ip,omitempty"`
-	AfterIP       string `json:"after_ip,omitempty"`
-	Created       int    `json:"created,omitempty"`
-	Duplicate     int    `json:"duplicate,omitempty"`
-	Invalid       int    `json:"invalid,omitempty"`
+	PreviousVersion VersionID `json:"previous_version,omitempty"`
+	SourceVersion   VersionID `json:"source_version,omitempty"`
+	Retired         int       `json:"retired,omitempty"`
+	BeforeEnabled   *bool     `json:"before_enabled,omitempty"`
+	AfterEnabled    *bool     `json:"after_enabled,omitempty"`
+	BeforeIP        string    `json:"before_ip,omitempty"`
+	AfterIP         string    `json:"after_ip,omitempty"`
+	Created         int       `json:"created,omitempty"`
+	Duplicate       int       `json:"duplicate,omitempty"`
+	Invalid         int       `json:"invalid,omitempty"`
 }
 type AuditEvent struct {
 	Action        AuditAction   `json:"action"`

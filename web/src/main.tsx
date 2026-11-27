@@ -20,6 +20,8 @@ import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
 import { ModelsWorkspace } from "./models";
 import { ChannelsWorkspace } from "./channels";
 import { KeysWorkspace } from "./keys";
+import { ReleasesWorkspace } from "./releases";
+import { SettingsWorkspace } from "./settings";
 import "./styles.css";
 
 const pages = [
@@ -156,7 +158,7 @@ function App() {
       </main>
     );
   const current = pages.find((p) => p.id === page)!;
-  const { draft, runtime, releases } = state;
+  const { draft, runtime } = state;
   return (
     <div className="shell">
       {menu && (
@@ -228,7 +230,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            配置保存为草稿；推理转发与发布将在对应功能完成后开放。
+            业务配置先保存草稿并统一发布；Key启停立即生效。推理转发尚未开放。
           </div>
           {error && (
             <div className="error" role="alert">
@@ -314,72 +316,27 @@ function App() {
             </section>
           )}
           {page === "releases" && (
-            <section className="card">
-              <h2>配置版本</h2>
-              <p className="hint">
-                草稿 revision {draft.revision} · 基准 v{draft.base_version_id}
-                ；当前仅支持读取。
-              </p>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>版本</th>
-                      <th>创建时间</th>
-                      <th>说明</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {releases.map((r) => (
-                      <tr key={r.id}>
-                        <td>v{r.id}</td>
-                        <td>
-                          {new Date(r.created_at).toLocaleString("zh-CN")}
-                        </td>
-                        <td>{r.note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+            <ReleasesWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={(next) =>
+                setState((prev) => (prev ? { ...prev, draft: next } : prev))
+              }
+              onUnauthorized={logout}
+              onDirtyChange={setModelsDirty}
+              onPublished={refresh}
+            />
           )}
           {page === "settings" && (
-            <section className="card">
-              <h2>全局默认策略</h2>
-              <p className="hint">
-                以下为数据库当前草稿中的初始值，编辑功能尚未开放。
-              </p>
-              <dl>
-                <div>
-                  <dt>最多尝试 Key 数</dt>
-                  <dd>
-                    {draft.config.settings.attempt_policy.max_attempts}{" "}
-                    个（含首次）
-                  </dd>
-                </div>
-                <div>
-                  <dt>连接超时</dt>
-                  <dd>{draft.config.settings.timeouts.connect_seconds} 秒</dd>
-                </div>
-                <div>
-                  <dt>首个有效响应</dt>
-                  <dd>
-                    {draft.config.settings.timeouts.first_response_seconds} 秒
-                  </dd>
-                </div>
-                <div>
-                  <dt>流式无数据</dt>
-                  <dd>
-                    {draft.config.settings.timeouts.stream_idle_seconds} 秒
-                  </dd>
-                </div>
-                <div>
-                  <dt>请求总时长</dt>
-                  <dd>{draft.config.settings.timeouts.total_seconds} 秒</dd>
-                </div>
-              </dl>
-            </section>
+            <SettingsWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={(next) =>
+                setState((prev) => (prev ? { ...prev, draft: next } : prev))
+              }
+              onUnauthorized={logout}
+              onDirtyChange={setModelsDirty}
+            />
           )}
           {page === "runtime" && (
             <section className="card">

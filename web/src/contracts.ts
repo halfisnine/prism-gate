@@ -5,8 +5,10 @@ export type AttemptPolicy = {
   mode: AttemptMode;
   max_attempts?: number;
 };
-export type AuditAction = "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback";
+export type AuditAction = "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback";
 export type AuditDetails = {
+  previous_version?: VersionID;
+  source_version?: VersionID;
   retired?: number;
   before_enabled?: boolean | null;
   after_enabled?: boolean | null;
@@ -98,10 +100,26 @@ export type ChannelWrite = {
   error_rules: Array<ErrorRule>;
   quota_error_response?: QuotaResponse | null;
 };
+export type ConfigDifference = {
+  section: string;
+  id: string;
+  name: string;
+  action: string;
+  fields: Array<string>;
+};
+export type DiscardRequest = {
+  expected_draft_revision: DraftRevision;
+  expected_active_version: VersionID;
+};
 export type Draft = {
   revision: DraftRevision;
   base_version_id: VersionID;
   config: BusinessConfig;
+};
+export type DraftDifference = {
+  draft_revision: DraftRevision;
+  active_version: VersionID;
+  changes: Array<ConfigDifference>;
 };
 export type DraftRevision = number;
 export type ErrorMatch = {
@@ -280,6 +298,17 @@ export type PricesWrite = {
   items: Array<PricePatch>;
 };
 export type Protocol = "openai_chat" | "openai_responses" | "anthropic_messages" | "gemini";
+export type PublicationResult = {
+  version_id: VersionID;
+  source_version?: VersionID;
+  draft: Draft;
+};
+export type PublishRequest = {
+  expected_draft_revision: DraftRevision;
+  expected_active_version: VersionID;
+  source_version?: VersionID;
+  note: string;
+};
 export type QuotaResponse = {
   enabled: boolean;
   message?: string;

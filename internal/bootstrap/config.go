@@ -45,6 +45,7 @@ type Config struct {
 		MaxRequestDuration   time.Duration `yaml:"max_request_duration"`
 		ParseMemoryBytes     int64         `yaml:"parse_memory_bytes"`
 		TemporaryBytes       int64         `yaml:"temporary_bytes"`
+		SnapshotBytes        int64         `yaml:"snapshot_bytes"`
 		LogsDatabaseBytes    int64         `yaml:"logs_database_bytes"`
 	} `yaml:"limits"`
 	Shutdown struct {
@@ -66,6 +67,7 @@ func Defaults() Config {
 	c.Limits.MaxRequestDuration = time.Hour
 	c.Limits.ParseMemoryBytes = 32 << 20
 	c.Limits.TemporaryBytes = 128 << 20
+	c.Limits.SnapshotBytes = 16 << 20
 	c.Limits.LogsDatabaseBytes = 512 << 20
 	c.Shutdown.DrainTimeout = 120 * time.Second
 	c.Shutdown.LogFlushTimeout = 5 * time.Second
@@ -143,7 +145,7 @@ func (c Config) Validate() error {
 		}
 		seenKey[digest] = true
 	}
-	if c.Limits.InferenceConcurrency < 1 || c.Limits.AdmissionQueue < 0 || c.Limits.AdmissionWait <= 0 || c.Limits.RequestBodyBytes < 1 || c.Limits.ResponseBodyBytes < 1 || c.Limits.MaxRequestDuration < 900*time.Second || c.Limits.ParseMemoryBytes < 1 || c.Limits.TemporaryBytes < 1 || c.Limits.LogsDatabaseBytes < 1 {
+	if c.Limits.InferenceConcurrency < 1 || c.Limits.AdmissionQueue < 0 || c.Limits.AdmissionWait <= 0 || c.Limits.RequestBodyBytes < 1 || c.Limits.ResponseBodyBytes < 1 || c.Limits.MaxRequestDuration < 900*time.Second || c.Limits.ParseMemoryBytes < 1 || c.Limits.TemporaryBytes < 1 || c.Limits.LogsDatabaseBytes < 1 || c.Limits.SnapshotBytes < 1 {
 		return errors.New("invalid resource limits; max_request_duration must allow the initial 900s business default")
 	}
 	if c.Shutdown.DrainTimeout <= 0 || c.Shutdown.LogFlushTimeout <= 0 {

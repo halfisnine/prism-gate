@@ -1,0 +1,229 @@
+package domain
+
+import (
+	"encoding/json"
+	"reflect"
+	"sort"
+	"strings"
+	"unicode/utf8"
+)
+
+type PublishRequest struct {
+	ExpectedDraftRevision DraftRevision `json:"expected_draft_revision"`
+	ExpectedActiveVersion VersionID     `json:"expected_active_version"`
+	SourceVersion         VersionID     `json:"source_version,omitempty"`
+	Note                  string        `json:"note"`
+}
+type DiscardRequest struct {
+	ExpectedDraftRevision DraftRevision `json:"expected_draft_revision"`
+	ExpectedActiveVersion VersionID     `json:"expected_active_version"`
+}
+type PublicationResult struct {
+	VersionID     VersionID `json:"version_id"`
+	SourceVersion VersionID `json:"source_version,omitempty"`
+	Draft         Draft     `json:"draft"`
+}
+type ConfigDifference struct {
+	Section string   `json:"section"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Action  string   `json:"action"`
+	Fields  []string `json:"fields"`
+}
+type DraftDifference struct {
+	DraftRevision DraftRevision      `json:"draft_revision"`
+	ActiveVersion VersionID          `json:"active_version"`
+	Changes       []ConfigDifference `json:"changes"`
+}
+
+func ValidateConfig(c BusinessConfig, maxSeconds int) error {
+	if c.SchemaVersion != 1 && c.SchemaVersion != 2 {
+		return Invalid("schema_version", "unsupported")
+	}
+	raw, err := json.Marshal(c)
+	if err != nil || len(raw) > MaxConfigBytes {
+		return Invalid("config", "too_large")
+	}
+	if err = c.Settings.Validate(maxSeconds); err != nil {
+		return err
+	}
+	if len(c.Channels) > MaxChannels || len(c.Models) > MaxModels {
+		return Invalid("config", "too_many")
+	}
+	channels := map[string]Channel{}
+	identities := map[string]bool{}
+	keys := map[string]KeyConfig{}
+	models := map[string]bool{}
+	names := map[string]bool{}
+	routes := map[string]bool{}
+	prices := map[string]bool{}
+	for _, ch := range c.Channels {
+		if !ValidID(ch.ID) || channels[ch.ID].ID != "" || !ValidID(ch.RouteIdentityID) || identities[ch.RouteIdentityID] {
+			return Invalid("channels", "duplicate_or_invalid_id")
+		}
+		in := ChannelInput{Name: ch.Name, Adapter: ch.Adapter, BaseURL: ch.BaseURL, Enabled: ch.Enabled, Protocols: ch.Protocols, AttemptPolicy: ch.AttemptPolicy, Timeouts: ch.Timeouts, ErrorRules: ch.ErrorRules, QuotaErrorResponse: ch.QuotaErrorResponse}
+		if err = in.Validate(c.Settings, maxSeconds); err != nil {
+			return err
+		}
+		if _, _, err = NormalizeHeaderRules(ch.HeaderSet, ch.HeaderRemove); err != nil {
+			return err
+		}
+		ip, e := NormalizeIPInput(IPInput{Enabled: ch.IPRewrite.Enabled, Headers: ch.IPRewrite.Headers, Addresses: ch.IPRewrite.Addresses})
+		if e != nil {
+			return e
+		}
+		if !reflect.DeepEqual(ip.Addresses, ch.IPRewrite.Addresses) {
+			return Invalid("ip_addresses", "not_normalized")
+		}
+		pool := map[string]bool{}
+		for _, a := range ip.Addresses {
+			pool[a] = true
+		}
+		used := map[string]bool{}
+		for id, a := range ch.IPRewrite.Bindings {
+			if !ValidID(id) || !pool[a] || used[a] {
+				return Invalid("ip_bindings", "invalid_or_duplicate")
+			}
+			used[a] = true
+		}
+		channels[ch.ID] = ch
+		identities[ch.RouteIdentityID] = true
+	}
+	for _, k := range c.Keys {
+		if !ValidID(k.ID) || keys[k.ID].ID != "" || channels[k.ChannelID].ID == "" || !ValidID(k.SecretRef) || !validKeyName(k) {
+			return Invalid("keys", "invalid_or_duplicate")
+		}
+		keys[k.ID] = k
+	}
+	for _, ch := range c.Channels {
+		for id := range ch.IPRewrite.Bindings {
+			if k, ok := keys[id]; ok && k.ChannelID != ch.ID {
+				return Invalid("ip_bindings", "channel_mismatch")
+			}
+		}
+	}
+	for _, m := range c.Models {
+		ch, ok := channels[m.ChannelID]
+		if !ok || !ValidID(m.ID) || models[m.ID] || names[m.PublicName] {
+			return Invalid("models", "invalid_reference_or_duplicate")
+		}
+		if err = (ModelInput{PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}).Validate(ch); err != nil {
+			return err
+		}
+		for _, r := range m.Routes {
+			if !ValidID(r.ID) || routes[r.ID] {
+				return Invalid("target_route_id", "duplicate_or_invalid_id")
+			}
+			routes[r.ID] = true
+		}
+		models[m.ID] = true
+		names[m.PublicName] = true
+	}
+	for _, p := range c.Prices {
+		if !models[p.ModelID] || prices[p.ModelID] {
+			return Invalid("prices", "invalid_reference_or_duplicate")
+		}
+		if err = p.ValidatePublish(); err != nil {
+			return err
+		}
+		prices[p.ModelID] = true
+	}
+	for id := range models {
+		if !prices[id] {
+			return Invalid("prices", "missing_price")
+		}
+	}
+	return nil
+}
+func validKeyName(k KeyConfig) bool {
+	return ValidName(k.Name, 128) && len(k.Note) <= 1024 && utf8.ValidString(k.Note) && !strings.ContainsRune(k.Note, 0)
+}
+func Differences(before, after BusinessConfig) []ConfigDifference {
+	out := []ConfigDifference{}
+	compare := func(section string, old, new map[string]map[string]any, names map[string]string) {
+		ids := map[string]bool{}
+		for id := range old {
+			ids[id] = true
+		}
+		for id := range new {
+			ids[id] = true
+		}
+		ordered := []string{}
+		for id := range ids {
+			ordered = append(ordered, id)
+		}
+		sort.Strings(ordered)
+		for _, id := range ordered {
+			a, aok := old[id]
+			b, bok := new[id]
+			if reflect.DeepEqual(a, b) {
+				continue
+			}
+			action := "修改"
+			if !aok {
+				action = "新增"
+			}
+			if !bok {
+				action = "删除"
+			}
+			fields := []string{}
+			all := map[string]bool{}
+			for k := range a {
+				all[k] = true
+			}
+			for k := range b {
+				all[k] = true
+			}
+			for k := range all {
+				if !reflect.DeepEqual(a[k], b[k]) {
+					fields = append(fields, k)
+				}
+			}
+			sort.Strings(fields)
+			out = append(out, ConfigDifference{Section: section, ID: id, Name: names[id], Action: action, Fields: fields})
+		}
+	}
+	index := func(value any, idField, nameField string) (map[string]map[string]any, map[string]string) {
+		raw, _ := json.Marshal(value)
+		var rows []map[string]any
+		_ = json.Unmarshal(raw, &rows)
+		result := map[string]map[string]any{}
+		names := map[string]string{}
+		for _, row := range rows {
+			id, _ := row[idField].(string)
+			result[id] = row
+			if name, _ := row[nameField].(string); name != "" {
+				names[id] = name
+			} else {
+				names[id] = id
+			}
+		}
+		return result, names
+	}
+	pairs := []struct {
+		section  string
+		old, new any
+		id, name string
+	}{{"渠道", before.Channels, after.Channels, "id", "name"}, {"Key", before.Keys, after.Keys, "id", "name"}, {"模型", before.Models, after.Models, "id", "public_name"}, {"报价", before.Prices, after.Prices, "model_id", "model_id"}, {"全局设置", []any{map[string]any{"id": "settings", "settings": before.Settings}}, []any{map[string]any{"id": "settings", "settings": after.Settings}}, "id", "id"}}
+	priceNames := map[string]string{}
+	for _, model := range before.Models {
+		priceNames[model.ID] = model.PublicName
+	}
+	for _, model := range after.Models {
+		priceNames[model.ID] = model.PublicName
+	}
+	for _, pair := range pairs {
+		a, an := index(pair.old, pair.id, pair.name)
+		b, bn := index(pair.new, pair.id, pair.name)
+		for id, name := range bn {
+			an[id] = name
+		}
+		if pair.section == "报价" {
+			for id, name := range priceNames {
+				an[id] = name
+			}
+		}
+		compare(pair.section, a, b, an)
+	}
+	return out
+}

@@ -146,5 +146,7 @@ test("设置写入仅改草稿，事务审计可查，冲突和校验失败无�
   await page.goto("/admin/#settings");
   await page.getByLabel("管理员 Key").fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await expect(page.getByText("1200 秒", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("全局请求总时长", { exact: true })).toHaveValue(
+    "1200",
+  );
 });

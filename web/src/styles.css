@@ -1133,3 +1133,124 @@ input[type="radio"] {
 .management-drawer .dialog-body {
   max-height: none;
 }
+.release-summary,
+.release-summary > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.release-summary {
+  justify-content: space-between;
+  padding: 16px;
+}
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.section-heading h2 {
+  margin: 0;
+}
+.diff-table {
+  min-width: 700px;
+}
+.release-table {
+  min-width: 640px;
+}
+.publish-basis {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #23846a;
+  padding: 12px 0;
+}
+.publish-changes {
+  max-height: 220px;
+  overflow: auto;
+  margin: 12px 0;
+  padding-left: 22px;
+  font-size: 12px;
+  line-height: 2;
+}
+.config-preview {
+  font-size: 12px;
+  white-space: pre;
+  overflow: auto;
+  max-height: 60vh;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 18px;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.settings-nav button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 12px 14px;
+  color: #71897c;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.settings-nav button.active {
+  background: #e8f3ed;
+  color: #178365;
+}
+.settings-content > label > select {
+  display: block;
+  width: 100%;
+  margin: 7px 0 14px;
+}
+.settings-content h2:not(:first-child) {
+  margin-top: 22px;
+}
+.settings-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow: auto;
+    gap: 6px;
+  }
+  .settings-nav button {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  .release-summary,
+  .release-summary > div {
+    gap: 10px;
+  }
+  .section-heading {
+    flex-wrap: wrap;
+  }
+  .settings-save-bar > .row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+.diff-table td:last-child {
+  max-width: 420px;
+  white-space: normal;
+  line-height: 1.8;
+}

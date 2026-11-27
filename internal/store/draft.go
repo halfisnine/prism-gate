@@ -66,6 +66,9 @@ func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevisio
 		return d, domain.ErrConflict
 	}
 	d.Revision++
+	if err = tx.QueryRowContext(ctx, `SELECT base_version_id FROM config_drafts WHERE id=1`).Scan(&d.BaseVersionID); err != nil {
+		return d, err
+	}
 	for _, event := range events {
 		if event.DraftRevision == 0 {
 			event.DraftRevision = d.Revision

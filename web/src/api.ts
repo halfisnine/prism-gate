@@ -53,6 +53,14 @@ function managementMessage(error?: {
   fields?: Array<{ field: string; code: string }>;
 }): string {
   const messages: Record<string, string> = {
+    missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再发布。",
+    confirmation_required:
+      "免费报价尚未确认，请在模型与报价中明确确认后再发布。",
+    zero_input_nonzero_output:
+      "输入价为零而其他价格非零，无法向上游同步，请调整报价。",
+    invalid_reference_or_duplicate:
+      "模型引用不存在或重复，请检查渠道与模型配置。",
+    not_found: "配置引用的凭证不存在，请检查Key成员或历史版本。",
     address_still_bound: "该IP仍被Key绑定，不能直接移除。请先处理绑定。",
     historical_reference: "该IP仍被历史配置引用，暂时不能移除。",
     no_free_ip:

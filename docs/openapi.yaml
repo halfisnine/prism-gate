@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.5.0-channel-operations
+  version: 0.6.0-publication
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置与即时启停已开放；发布、推理与集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；推理与集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -13,6 +13,133 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /api/admin/draft/diff:
+    get:
+      operationId: draftDifference
+      description: 读取与活动配置的差异，仅返回实体标识和变化字段名，不返回字段原值。
+      responses:
+        "200":
+          description: 真实持久配置结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/DraftDifference" }
+        "400": { description: 无效JSON或未知字段 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 历史版本不存在 }
+        "409": { description: 草稿或活动版本冲突，零发布 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 配置、价格、头、IP或凭证引用校验失败 }
+        "429": { description: 管理并发槽位已满 }
+        "503": { description: 数据库不可用或snapshot_budget_exhausted；在途快照不被驱逐 }
+  /api/admin/draft/publish:
+    post:
+      operationId: publishDraft
+      description: 校验完整配置及4MiB/驻留快照预算，事务发布新不可变版本、活动指针、草稿基准与审计。只接受source_version缺省；两项expected版本须匹配。失败不写入部分配置。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/PublishRequest" }
+      responses:
+        "200":
+          description: 真实持久配置结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/PublicationResult" }
+        "400": { description: 无效JSON或未知字段 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 历史版本不存在 }
+        "409": { description: 草稿或活动版本冲突，零发布 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 配置、价格、头、IP或凭证引用校验失败 }
+        "429": { description: 管理并发槽位已满 }
+        "503": { description: 数据库不可用或snapshot_budget_exhausted；在途快照不被驱逐 }
+  /api/admin/releases/rollback:
+    post:
+      operationId: rollbackRelease
+      description: source_version指定来源；重新校验凭证及IP引用后创建新版本并覆盖草稿，不改Key即时状态。两项expected版本须匹配。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/PublishRequest" }
+      responses:
+        "200":
+          description: 真实持久配置结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/PublicationResult" }
+        "400": { description: 无效JSON或未知字段 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 历史版本不存在 }
+        "409": { description: 草稿或活动版本冲突，零发布 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 配置、价格、头、IP或凭证引用校验失败 }
+        "429": { description: 管理并发槽位已满 }
+        "503": { description: 数据库不可用或snapshot_budget_exhausted；在途快照不被驱逐 }
+  /api/admin/draft/discard:
+    post:
+      operationId: discardDraft
+      description: 恢复当前活动配置为草稿，增加草稿revision并同事务记录审计；Key即时状态不变。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/DiscardRequest" }
+      responses:
+        "200":
+          description: 真实持久配置结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: 无效JSON或未知字段 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 历史版本不存在 }
+        "409": { description: 草稿或活动版本冲突，零发布 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 配置、价格、头、IP或凭证引用校验失败 }
+        "429": { description: 管理并发槽位已满 }
+        "503": { description: 数据库不可用或snapshot_budget_exhausted；在途快照不被驱逐 }
+  /api/admin/releases/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer, minimum: 1, maximum: 9007199254740991 } }
+    get:
+      operationId: releaseDetail
+      description: 读取不可变历史业务配置；仅包含凭证引用，不包含启动凭证或数据库连接串。
+      responses:
+        "200":
+          description: 历史配置详情
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [version_id, config]
+                    properties:
+                      version_id: { type: integer, minimum: 1 }
+                      config: { $ref: "./business.schema.json#/$defs/BusinessConfig" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 版本不存在或ID无效 }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/models:
     parameters:
       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }

@@ -383,4 +383,15 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
   await expect(
     page.getByRole("button", { name: "下一页", exact: true }),
   ).toBeDisabled();
+  let cleanup = await draft(request);
+  for (const ch of cleanup.config.channels.filter((c: any) =>
+    c.name.startsWith("page-channel-"),
+  )) {
+    const response = await request.delete(`/api/admin/channels/${ch.id}`, {
+      headers,
+      data: { draft_revision: cleanup.revision },
+    });
+    expect(response.status()).toBe(200);
+    cleanup = (await response.json()).data;
+  }
 });

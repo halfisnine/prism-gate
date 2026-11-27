@@ -1,0 +1,282 @@
+package snapshot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"github.com/halfisnine/prism-gate/internal/domain"
+	"sync"
+	"testing"
+	"time"
+)
+
+type memoryRepo struct {
+	mu               sync.Mutex
+	active           int64
+	versions         map[domain.VersionID]string
+	draft            domain.Draft
+	loads            int
+	entered, release chan struct{}
+	unknown          bool
+}
+
+func memorySetup() *memoryRepo {
+	c := domain.EmptyConfig()
+	raw, _ := json.Marshal(c)
+	return &memoryRepo{active: 1, versions: map[domain.VersionID]string{1: string(raw)}, draft: domain.Draft{Revision: 1, BaseVersionID: 1, Config: c}}
+}
+func (r *memoryRepo) ActiveVersion(ctx context.Context) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.active, nil
+}
+func (r *memoryRepo) VersionConfig(ctx context.Context, id domain.VersionID) (string, error) {
+	r.mu.Lock()
+	r.loads++
+	raw, ok := r.versions[id]
+	entered, release := r.entered, r.release
+	r.mu.Unlock()
+	if entered != nil {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+	}
+	if release != nil {
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	if !ok {
+		return "", domain.ErrNotFound
+	}
+	return raw, nil
+}
+func (r *memoryRepo) Draft(ctx context.Context) (domain.Draft, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.draft, nil
+}
+func (r *memoryRepo) PublishConfig(ctx context.Context, req domain.PublishRequest, c domain.BusinessConfig, max int) (domain.PublicationResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.draft.Revision != req.ExpectedDraftRevision || domain.VersionID(r.active) != req.ExpectedActiveVersion {
+		return domain.PublicationResult{}, domain.ErrConflict
+	}
+	r.active++
+	raw, _ := json.Marshal(c)
+	r.versions[domain.VersionID(r.active)] = string(raw)
+	r.draft = domain.Draft{Revision: r.draft.Revision + 1, BaseVersionID: domain.VersionID(r.active), Config: c}
+	if r.unknown {
+		return domain.PublicationResult{}, context.DeadlineExceeded
+	}
+	return domain.PublicationResult{VersionID: domain.VersionID(r.active), Draft: r.draft}, nil
+}
+func TestSnapshotBudgetPinsAndImmutablePublication(t *testing.T) {
+	ctx := context.Background()
+	repo := memorySetup()
+	size := Estimate(repo.versions[1])
+	m := New(repo, size*2, 3600)
+	old, err := m.AcquireActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.draft.Config.Settings.Timeouts.Total = 901
+	result, err := m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1})
+	if err != nil || result.VersionID != 2 {
+		t.Fatal(result, err)
+	}
+	copy, _ := old.Snapshot.ConfigCopy()
+	if copy.Settings.Timeouts.Total != 900 {
+		t.Fatal("old snapshot changed")
+	}
+	copy.Settings.Timeouts.Total = 42
+	again, _ := old.Snapshot.ConfigCopy()
+	if again.Settings.Timeouts.Total != 900 {
+		t.Fatal("public copy mutated snapshot")
+	}
+	next, err := m.AcquireActive(ctx)
+	if err != nil || next.Snapshot.Version() != 2 {
+		t.Fatal(err)
+	}
+	current, _ := next.Snapshot.ConfigCopy()
+	if current.Settings.Timeouts.Total != 901 {
+		t.Fatal(current)
+	}
+	repo.draft.Config.Settings.Timeouts.Total = 902
+	if _, err = m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 2, ExpectedActiveVersion: 2}); !errors.Is(err, ErrBudget) {
+		t.Fatal("budget allowed third pinned snapshot", err)
+	}
+	if repo.active != 2 {
+		t.Fatal("budget failure published")
+	}
+	old.Release()
+	old.Release()
+	result, err = m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 2, ExpectedActiveVersion: 2})
+	if err != nil || result.VersionID != 3 {
+		t.Fatal(result, err)
+	}
+	next.Release()
+	used, count := m.Stats()
+	if count != 1 || used > size*2 {
+		t.Fatal(used, count)
+	}
+}
+func TestConcurrentVersionLoadSingleFlightAndCancellation(t *testing.T) {
+	repo := memorySetup()
+	repo.entered = make(chan struct{}, 1)
+	repo.release = make(chan struct{})
+	m := New(repo, 16<<20, 3600)
+	const n = 24
+	results := make(chan *Handle, n)
+	errs := make(chan error, n)
+	for i := 0; i < n; i++ {
+		go func() { h, err := m.AcquireVersion(context.Background(), 1); results <- h; errs <- err }()
+	}
+	<-repo.entered
+	deadline := time.Now().Add(time.Second)
+	for {
+		m.mu.Lock()
+		waiting := m.flights[1].waiters
+		m.mu.Unlock()
+		if waiting == n {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("concurrent readers did not join")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(repo.release)
+	for i := 0; i < n; i++ {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+		h := <-results
+		if h == nil {
+			t.Fatal("nil handle")
+		}
+		h.Release()
+	}
+	if repo.loads != 1 {
+		t.Fatal("duplicate concurrent version load", repo.loads)
+	}
+	used, count := m.Stats()
+	if used != 0 || count != 0 {
+		t.Fatal("released snapshot retained", used, count)
+	}
+	repo.entered = make(chan struct{}, 1)
+	repo.release = make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { _, err := m.AcquireVersion(ctx, 1); done <- err }()
+	<-repo.entered
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	// Synchronize with loader cleanup instead of assuming canceled IO has finished.
+	m.mu.Lock()
+	f := m.flights[1]
+	m.mu.Unlock()
+	if f != nil {
+		<-f.done
+	}
+	used, count = m.Stats()
+	if used != 0 || count != 0 {
+		t.Fatal("cancel leaked reservation", used, count)
+	}
+}
+func TestUnknownPublishCommitReloadsAuthority(t *testing.T) {
+	ctx := context.Background()
+	repo := memorySetup()
+	m := New(repo, 16<<20, 3600)
+	old, err := m.AcquireActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Release()
+	repo.draft.Config.Settings.Timeouts.Total = 901
+	repo.unknown = true
+	if _, err = m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1}); err == nil {
+		t.Fatal("unknown commit reported success")
+	}
+	next, err := m.AcquireActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Release()
+	if next.Snapshot.Version() != 2 {
+		t.Fatal("used old active pointer after unknown commit")
+	}
+	c, _ := next.Snapshot.ConfigCopy()
+	if c.Settings.Timeouts.Total != 901 {
+		t.Fatal(c)
+	}
+}
+
+func TestPublishOverlappingVersionLoadKeepsSingleEntry(t *testing.T) {
+	ctx := context.Background()
+	repo := memorySetup()
+	// Model a committed version visible to a loader before Publish installs its cache.
+	repo.versions[2] = repo.versions[1]
+	repo.entered = make(chan struct{}, 1)
+	repo.release = make(chan struct{})
+	m := New(repo, 16<<20, 3600)
+	result := make(chan *Handle, 1)
+	errs := make(chan error, 1)
+	go func() { h, err := m.AcquireVersion(ctx, 2); result <- h; errs <- err }()
+	<-repo.entered
+	if _, err := m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1}); err != nil {
+		t.Fatal(err)
+	}
+	active, err := m.AcquireActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(repo.release)
+	h := <-result
+	if err = <-errs; err != nil {
+		t.Fatal(err)
+	}
+	if h.Snapshot != active.Snapshot {
+		t.Fatal("loader replaced published entry")
+	}
+	h.Release()
+	active.Release()
+	used, count := m.Stats()
+	if used != Estimate(repo.versions[2]) || count != 1 {
+		t.Fatal("duplicate reservation", used, count)
+	}
+}
+
+func TestOverlappingUnknownCommitCannotInstallStaleActive(t *testing.T) {
+	ctx := context.Background()
+	repo := memorySetup()
+	repo.entered = make(chan struct{}, 1)
+	repo.release = make(chan struct{})
+	repo.unknown = true
+	m := New(repo, 16<<20, 3600)
+	result := make(chan *Handle, 1)
+	errs := make(chan error, 1)
+	go func() { h, err := m.AcquireActive(ctx); result <- h; errs <- err }()
+	<-repo.entered
+	if _, err := m.Publish(ctx, domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1}); err == nil {
+		t.Fatal("unknown commit returned success")
+	}
+	close(repo.release)
+	h := <-result
+	if err := <-errs; err != nil {
+		t.Fatal(err)
+	}
+	defer h.Release()
+	if h.Snapshot.Version() != 2 {
+		t.Fatal("stale loader restored pre-commit active pointer")
+	}
+	used, count := m.Stats()
+	if used != Estimate(repo.versions[2]) || count != 1 {
+		t.Fatal("stale snapshot leaked", used, count)
+	}
+}
