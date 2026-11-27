@@ -1,19 +1,20 @@
 {
-  "source_base_commit": "9f27db2",
-  "source_state": "PG-015 candidate deployment files; application source identical to accepted PG-014",
+  "source_commit": "2731930a56d78da4669a148345df61d74dfcef49",
+  "source_state": "Committed PG-015 candidate; later evidence-only commits do not change the image inputs",
+  "application_base_commit": "9f27db2",
   "go": "1.26.10",
   "node": "22.23.4",
   "image_tag": "prismgate:pg015-candidate",
-  "image_id": "sha256:0dea97798be63071db32a6eefa1862a149e486738c042de3fa313a80c7d35c3c",
+  "image_id": "sha256:29f5175c6868ea847250f9a8f8641d25483c3981fd4611d104ace9ccfef006a1",
   "image_size_bytes": 6590144,
   "image_labels": {
-    "org.opencontainers.image.revision": "9f27db2",
+    "org.opencontainers.image.revision": "2731930",
     "org.opencontainers.image.source": "https://github.com/halfisnine/prism-gate",
     "org.opencontainers.image.title": "PrismGate",
     "org.opencontainers.image.version": "pg015-candidate"
   },
   "image_user": "10001:10001",
-  "image_tar_sha256": "5b058cd04ab67aed3ba626b6d1f4150ebf3d78b270b3c1572e311d5973853ecc",
+  "image_tar_sha256": "57314a0519803808ed4bcf182436e8a693018bcf78e9101dfc20b322392fb251",
   "host_binary_sha256": "f33e59c0013a131d450c500972187d1c4d067208b6bdfb46d263c2caea287c95",
   "published_registry": null,
   "production_deployed": false

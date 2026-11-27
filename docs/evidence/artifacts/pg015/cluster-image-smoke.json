@@ -12,5 +12,7 @@
     "new-snapshot-load-failure-stops-inference-and-recovers",
     "maintenance-rotation-failed-deploy-recovery-and-stable-slot"
   ],
-  "result": "passed"
+  "result": "passed",
+  "image_id": "sha256:29f5175c6868ea847250f9a8f8641d25483c3981fd4611d104ace9ccfef006a1",
+  "source_commit": "2731930a56d78da4669a148345df61d74dfcef49"
 }

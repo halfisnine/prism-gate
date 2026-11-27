@@ -9,6 +9,6 @@
     "forced-drain-deadline-bounds-stream-and-log-flush",
     "real-nginx-post-executed-disconnect-once-and-sse-first-event-unbuffered"
   ],
-  "image_id": "sha256:0dea97798be63071db32a6eefa1862a149e486738c042de3fa313a80c7d35c3c",
+  "image_id": "sha256:29f5175c6868ea847250f9a8f8641d25483c3981fd4611d104ace9ccfef006a1",
   "result": "PASS"
 }

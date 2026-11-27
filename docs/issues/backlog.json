@@ -1908,7 +1908,7 @@
         "PG-013",
         "PG-014"
       ],
-      "status": "implemented_pending_independent_acceptance",
+      "status": "blocked_external",
       "goal": "交付正式镜像/Compose/Nginx方案，完成指定客户端、同机及跨VPS验证和全部首期证据汇总。",
       "setup": "前14项已验收；实际silvermoon/客户端版本、同机及跨VPS环境、GitHub构建能力；付费调用单独授权。",
       "verification": "生产镜像/Compose、实际客户端全链路、双节点跨VPS故障、GitHub实际运行记录；缺环境记外部阻塞。",
@@ -2233,7 +2233,13 @@
         }
       ],
       "handoffs": [],
-      "evidence_path": "../evidence/PG-015.md"
+      "evidence_path": "../evidence/PG-015.md",
+      "local_accepted_commit": "2731930a56d78da4669a148345df61d74dfcef49",
+      "external_blockers": [
+        "专用silvermoon/指定真实客户端与下游版本、测试凭证及重试计数",
+        "两台授权测试VPS与共享PostgreSQL/Nginx拓扑",
+        "GitHub HTTPS身份凭证及实际工作流run证据"
+      ]
     }
   ],
   "prd_acceptance": {
