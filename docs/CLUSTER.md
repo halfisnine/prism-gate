@@ -25,6 +25,6 @@ postgres.dsn内容形如`postgres://prismgate:REPLACE_PASSWORD@DB_HOST:5432/pris
 4. 各节点同步新凭证和epoch后重启；仍在维护中。错误文件不会覆盖共享登记。部署失败保持维护，修复文件；需要恢复旧凭证时显式提交下一代，不能回写旧代次。
 5. `prismgate cluster-maintenance --config next.yaml --expected-auth-epoch 2 --enabled=false`。确认就绪后恢复入口。业务配置回滚不会轮换接入凭证。
 
-旧资源可在系统状态页手动回收，需当前草稿revision；Key详情可查看IP保留原因。CLI `prismgate resources-collect --config ops.yaml`使用相同事务保留屏障。保留时间到期仍有草稿/活动或会话引用时继续占用，不会提前改绑；资源释放后的历史版本只能查看，不能回滚。最近30版本是历史元数据保留，不是30份常驻快照。
+旧资源可在系统状态页手动回收，需当前草稿revision；Key详情可查看IP保留原因。CLI `prismgate resources-collect --config ops.yaml`使用相同事务保留屏障。保留时间到期仍有草稿/活动或会话引用时继续占用，不会提前改绑；资源释放后的历史版本只能查看，不能回滚。最近30版本是历史元数据保留，不是30份常驻快照。发现/拨测的每页发送也确认维护及原草稿revision；草稿独有秘密/IP按该工具原剩余期限+60秒余量保守保留，结束后不立即释放，每Key一条持久截止，不依赖心跳。
 
 仓储测试显式指定私有测试DSN：`PRISMGATE_TEST_POSTGRES_DSN_FILE=/workspace/.dev/private/pg013/dsn-container CGO_ENABLED=1 .dev/run go test -race -count=1 ./internal/store`。每项创建并删除独立随机库，测试账号需CREATEDB。未提供DSN会明确skip，不算PostgreSQL验收。双进程故障脚本为scripts/cluster-smoke.py，要求项目专用容器prismgate-pg013-test、回环15438端口、.dev/private/pg013/dsn；会暂停这个测试容器，勿与仓储测试并发运行。无外部站点或生产数据库输入。

@@ -20,6 +20,15 @@ const ProbeTimeout = 60 * time.Second
 
 var ErrUnsupported = errors.New("adapter capability unsupported")
 var ErrDiscovery = errors.New("downstream discovery failed")
+var ErrToolAuthorization = errors.New("downstream tool authorization unavailable")
+
+type toolAuthorizationKey struct{}
+
+// WithToolAuthorization carries a per-operation check, avoiding mutable shared
+// client state. Discover invokes it for every page immediately before HTTP IO.
+func WithToolAuthorization(ctx context.Context, check func(context.Context) error) context.Context {
+	return context.WithValue(ctx, toolAuthorizationKey{}, check)
+}
 
 // ToolClient is separate from inference admission/statistics and has no retries.
 type ToolClient struct {
@@ -128,6 +137,14 @@ func (c *ToolClient) do(ctx context.Context, ch domain.Channel, p domain.Protoco
 	req.Header, err = domain.CompileHeaders(p, incoming, ch, secret, keyID)
 	if err != nil {
 		return nil, err
+	}
+	if check, ok := ctx.Value(toolAuthorizationKey{}).(func(context.Context) error); ok {
+		if err = check(ctx); err != nil {
+			return nil, errors.Join(ErrToolAuthorization, err)
+		}
+	}
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		return nil, context.DeadlineExceeded
 	}
 	return c.client.Do(req)
 }
@@ -249,7 +266,7 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 	response, err := c.do(ctx, ch, p, keyID, secret, model, false, "")
 	out.DurationMS = time.Since(started).Milliseconds()
 	if err != nil {
-		if errors.Is(err, ErrUnsupported) {
+		if errors.Is(err, ErrUnsupported) || errors.Is(err, ErrToolAuthorization) {
 			return out, err
 		}
 		out.Category = "transport_error"

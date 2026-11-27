@@ -38,6 +38,8 @@ func migrateLifetimes(ctx context.Context, tx *dbTx) error {
 		`CREATE INDEX IF NOT EXISTS idx_version_key ON version_members(key_id,version_id)`,
 		`CREATE TABLE IF NOT EXISTS version_bindings(version_id INTEGER NOT NULL,channel_id TEXT NOT NULL,address TEXT NOT NULL,key_id TEXT NOT NULL,PRIMARY KEY(version_id,channel_id,key_id))`,
 		`CREATE INDEX IF NOT EXISTS idx_version_ip ON version_bindings(channel_id,address,version_id)`,
+		`CREATE TABLE IF NOT EXISTS tool_retention(key_id TEXT PRIMARY KEY,retain_until INTEGER NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS idx_tool_retention_until ON tool_retention(retain_until)`,
 	} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return err
@@ -75,6 +77,66 @@ func migrateLifetimes(ctx context.Context, tx *dbTx) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// AuthorizeTool orders every actual discovery/probe send against maintenance
+// and draft edits. One bounded retention record per Key also protects draft-only
+// credentials/IPs across nodes; it expires without depending on a node's liveness.
+func (s *SQLStore) AuthorizeTool(ctx context.Context, revision domain.DraftRevision, key, channel string) error {
+	deadline, ok := ctx.Deadline()
+	if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > 60*time.Second {
+		return errors.New("tool requires a finite deadline of at most 60 seconds")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, false); err != nil {
+		return err
+	}
+	var current domain.DraftRevision
+	if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&current); err != nil {
+		return err
+	}
+	if revision != current {
+		return domain.ErrConflict
+	}
+	draft, err := referencedDraft(ctx, tx)
+	if err != nil {
+		return err
+	}
+	member := false
+	for _, k := range draft.Keys {
+		if k.ID == key && k.ChannelID == channel {
+			member = true
+			break
+		}
+	}
+	if !member {
+		return domain.ErrNotFound
+	}
+	now, err := databaseNow(ctx, tx)
+	if err != nil {
+		return err
+	}
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return context.DeadlineExceeded
+	}
+	until := now.Add(remaining + RetirementMargin).UnixNano()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO tool_retention(key_id,retain_until) VALUES(?,?) ON CONFLICT(key_id) DO UPDATE SET retain_until=CASE WHEN excluded.retain_until>tool_retention.retain_until THEN excluded.retain_until ELSE tool_retention.retain_until END`, key, until); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.ErrStateUncertain
+	}
+	if !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
 	}
 	return nil
 }

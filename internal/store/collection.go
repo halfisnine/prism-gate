@@ -39,6 +39,9 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 		return result, err
 	}
 	result.CollectedAt = now
+	if _, err = tx.ExecContext(ctx, `DELETE FROM tool_retention WHERE key_id IN(SELECT key_id FROM tool_retention WHERE retain_until<=? LIMIT 500)`, now.UnixNano()); err != nil {
+		return result, err
+	}
 	if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&result.DraftRevision); err != nil {
 		return result, err
 	}
@@ -52,7 +55,7 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 	if _, err = tx.ExecContext(ctx, `DELETE FROM response_affinities WHERE (protocol,upstream_slot,response_hash) IN(SELECT protocol,upstream_slot,response_hash FROM response_affinities WHERE expires_at<=? LIMIT 500)`, now.UnixNano()); err != nil {
 		return result, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT l.version_id FROM version_lifetimes l JOIN app_meta a ON a.id=1 WHERE l.version_id<>a.active_version_id AND l.retired_ns>0 AND l.retain_until<=? AND l.resources_released=0 AND NOT EXISTS(SELECT 1 FROM version_members m JOIN response_affinities f ON f.key_id=m.key_id WHERE m.version_id=l.version_id AND f.expires_at>?) ORDER BY l.version_id LIMIT 50`, now.UnixNano(), now.UnixNano())
+	rows, err := tx.QueryContext(ctx, `SELECT l.version_id FROM version_lifetimes l JOIN app_meta a ON a.id=1 WHERE l.version_id<>a.active_version_id AND l.retired_ns>0 AND l.retain_until<=? AND l.resources_released=0 AND NOT EXISTS(SELECT 1 FROM version_members m JOIN response_affinities f ON f.key_id=m.key_id WHERE m.version_id=l.version_id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM version_members m JOIN tool_retention t ON t.key_id=m.key_id WHERE m.version_id=l.version_id AND t.retain_until>?) ORDER BY l.version_id LIMIT 50`, now.UnixNano(), now.UnixNano(), now.UnixNano())
 	if err != nil {
 		return result, err
 	}
@@ -96,7 +99,7 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 				continue
 			}
 			var retained bool
-			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=? AND l.resources_released=0) OR EXISTS(SELECT 1 FROM response_affinities WHERE key_id=? AND expires_at>?)`, key, key, now.UnixNano()).Scan(&retained); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=? AND l.resources_released=0) OR EXISTS(SELECT 1 FROM response_affinities WHERE key_id=? AND expires_at>?) OR EXISTS(SELECT 1 FROM tool_retention WHERE key_id=? AND retain_until>?)`, key, key, now.UnixNano(), key, now.UnixNano()).Scan(&retained); err != nil {
 				return result, err
 			}
 			if !retained {
@@ -112,7 +115,7 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 		}
 		result.DraftRevision++
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT i.channel_id,i.address FROM ip_claims i WHERE NOT EXISTS(SELECT 1 FROM version_bindings b JOIN version_lifetimes l ON l.version_id=b.version_id WHERE b.channel_id=i.channel_id AND b.address=i.address AND l.resources_released=0) AND NOT `+draftIPPredicate(tx.pg)+` AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=i.key_id AND f.expires_at>?) ORDER BY i.channel_id,i.address LIMIT 500`, now.UnixNano())
+	rows, err = tx.QueryContext(ctx, `SELECT i.channel_id,i.address FROM ip_claims i WHERE NOT EXISTS(SELECT 1 FROM version_bindings b JOIN version_lifetimes l ON l.version_id=b.version_id WHERE b.channel_id=i.channel_id AND b.address=i.address AND l.resources_released=0) AND NOT `+draftIPPredicate(tx.pg)+` AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=i.key_id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM tool_retention t WHERE t.key_id=i.key_id AND t.retain_until>?) ORDER BY i.channel_id,i.address LIMIT 500`, now.UnixNano(), now.UnixNano())
 	if err != nil {
 		return result, err
 	}
@@ -137,7 +140,7 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 		}
 		result.IPsReleased++
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT k.id FROM key_secrets k WHERE NOT `+draftKeyPredicate(tx.pg, "k.id")+` AND NOT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=k.id AND l.resources_released=0) AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=k.id AND f.expires_at>?) ORDER BY k.seq LIMIT 100`, now.UnixNano())
+	rows, err = tx.QueryContext(ctx, `SELECT k.id FROM key_secrets k WHERE NOT `+draftKeyPredicate(tx.pg, "k.id")+` AND NOT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=k.id AND l.resources_released=0) AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=k.id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM tool_retention t WHERE t.key_id=k.id AND t.retain_until>?) ORDER BY k.seq LIMIT 100`, now.UnixNano(), now.UnixNano())
 	if err != nil {
 		return result, err
 	}
@@ -272,13 +275,22 @@ func (s *SQLStore) IPReservations(ctx context.Context, key string) ([]domain.IPR
 	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(expires_at),0) FROM response_affinities WHERE key_id=?`, key).Scan(&affinityEnd); err != nil {
 		return nil, err
 	}
+	var toolEnd int64
+	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(retain_until),0) FROM tool_retention WHERE key_id=?`, key).Scan(&toolEnd); err != nil {
+		return nil, err
+	}
 	out := []domain.IPReservation{}
 	for _, v := range items {
 		r := domain.IPReservation{Address: v.address, Reason: "旧版本保留中"}
 		draftRef := false
-		for _, ch := range draft.Channels {
-			if ch.IPRewrite.Bindings[key] == v.address {
-				draftRef = true
+		for _, member := range draft.Keys {
+			if member.ID != key {
+				continue
+			}
+			for _, ch := range draft.Channels {
+				if ch.ID == member.ChannelID && ch.IPRewrite.Bindings[key] == v.address {
+					draftRef = true
+				}
 			}
 		}
 		if v.active != 0 {
@@ -289,6 +301,10 @@ func (s *SQLStore) IPReservations(ctx context.Context, key string) ([]domain.IPR
 			if affinityEnd > v.until {
 				v.until = affinityEnd
 				r.Reason = "会话关联保留中"
+			}
+			if toolEnd > v.until {
+				v.until = toolEnd
+				r.Reason = "工具请求保留中"
 			}
 			if v.until > 0 {
 				at := time.Unix(0, v.until).UTC()

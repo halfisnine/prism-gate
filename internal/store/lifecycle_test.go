@@ -180,3 +180,81 @@ func resourceContract(t *testing.T, a, b *SQLStore) {
 		t.Fatal("historical metadata retention", count)
 	}
 }
+
+func TestSQLiteDraftOnlyToolRetention(t *testing.T) {
+	s, err := OpenSQLite(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	toolRetentionContract(t, s, s)
+}
+func TestPostgresDraftOnlyToolRetention(t *testing.T) {
+	path, master, id := postgresFixture(t)
+	a := openTestPostgres(t, path, master, id)
+	id.InstanceID = "tool-node-b"
+	b := openTestPostgres(t, path, master, id)
+	toolRetentionContract(t, a, b)
+}
+func toolRetentionContract(t *testing.T, a, b *SQLStore) {
+	t.Helper()
+	ctx := context.Background()
+	d, err := a.WriteChannel(ctx, "", domain.ChannelWrite{DraftRevision: 1, ChannelInput: domain.ChannelInput{Name: "draft-tools", Adapter: domain.NewAPI, BaseURL: "https://example.test", Enabled: true, Protocols: []domain.Protocol{domain.Messages}, IPRewrite: &domain.IPInput{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.90"}}}}, 3600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := d.Config.Channels[0].ID
+	imp, err := b.ImportKeys(ctx, domain.KeyImport{DraftRevision: d.Revision, ChannelID: ch, Format: "single", Content: "draft-tool-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := imp.Items[0].KeyID
+	toolCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if a.Shared() {
+		if err = a.SetMaintenance(ctx, 1, true); err != nil {
+			t.Fatal(err)
+		}
+		if err = b.AuthorizeTool(toolCtx, imp.DraftRevision, key, ch); !errors.Is(err, ErrMaintenance) {
+			t.Fatal("maintenance allowed tools", err)
+		}
+		if err = a.SetMaintenance(ctx, 1, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Explicit probes of disabled Keys remain allowed.
+	if _, err = a.ChangeState(ctx, key, 1, false, "manual", false); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.AuthorizeTool(toolCtx, imp.DraftRevision, key, ch); err != nil {
+		t.Fatal(err)
+	}
+	retired, err := b.RetireKey(ctx, key, imp.DraftRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := b.CollectResources(ctx, retired.DraftRevision, nil)
+	if err != nil || result.SecretsReleased != 0 || result.IPsReleased != 0 {
+		t.Fatal(result, err)
+	}
+	if _, err = a.ResolveSecret(ctx, key, ch); err != nil {
+		t.Fatal("tool secret lost", err)
+	}
+	reservations, err := b.IPReservations(ctx, key)
+	if err != nil || len(reservations) != 1 {
+		t.Fatal(reservations, err)
+	}
+	if reservations[0].ReleaseAfter == nil && reservations[0].Reason != "草稿引用" {
+		t.Fatal("no visible retention boundary", reservations)
+	}
+	if err = a.AuthorizeTool(toolCtx, imp.DraftRevision, key, ch); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("retired draft reused authorization", err)
+	}
+	if _, err = a.config.ExecContext(ctx, `UPDATE tool_retention SET retain_until=?`, time.Now().Add(-time.Second).UnixNano()); err != nil {
+		t.Fatal(err)
+	}
+	result, err = b.CollectResources(ctx, 0, nil)
+	if err != nil || result.SecretsReleased != 1 || result.IPsReleased != 1 {
+		t.Fatal("expired tool resources not released", result, err)
+	}
+}

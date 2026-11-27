@@ -99,9 +99,14 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	started := time.Now()
+	ctx = adapter.WithToolAuthorization(ctx, func(attempt context.Context) error {
+		return s.repo.AuthorizeTool(attempt, revision, keyID, channelID)
+	})
 	if discovery {
 		items, truncated, err := s.toolClient.Discover(ctx, channel, protocol, keyID, secret)
-		if errors.Is(err, adapter.ErrUnsupported) {
+		if errors.Is(err, adapter.ErrToolAuthorization) {
+			s.managementError(w, err)
+		} else if errors.Is(err, adapter.ErrUnsupported) {
 			writeError(w, 501, "discovery_unsupported", "下游不支持此模型发现方式，请手工填写模型名。")
 		} else if err != nil {
 			writeError(w, 502, "discovery_failed", "模型发现失败或超时，仍可手工填写模型名。")
@@ -110,7 +115,9 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		}
 	} else {
 		result, err := s.toolClient.Probe(ctx, channel, protocol, keyID, secret, model)
-		if errors.Is(err, adapter.ErrUnsupported) {
+		if errors.Is(err, adapter.ErrToolAuthorization) {
+			s.managementError(w, err)
+		} else if errors.Is(err, adapter.ErrUnsupported) {
 			writeError(w, 501, "probe_unsupported", "适配器不支持此协议拨测，请使用已支持协议。")
 		} else if err != nil {
 			s.storageError(w)

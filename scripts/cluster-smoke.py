@@ -69,6 +69,20 @@ class Provider(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def do_GET(self):
+        key = self.headers.get("X-Api-Key") or self.headers.get("Authorization")
+        with self.lock:
+            self.calls.append({"key": key, "ip": self.headers.get("X-Real-IP"), "model": "tool-discovery", "previous": None})
+        first = "after_id=" not in self.path
+        if first:
+            self.entered.set()
+            self.hold.wait(20)
+        body = {"data": [{"id": "native-page-one" if first else "native-page-two"}], "has_more": first, "last_id": "native-page-one" if first else "native-page-two"}
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         key = self.headers.get("Authorization")
@@ -265,6 +279,54 @@ def main():
             Provider.mode = "normal"
             wait(address_a)
             mark("association-commit-failure-hides-new-id")
+            # Tools use draft-only identities and must participate in shared
+            # maintenance and resource retention at EVERY paginated HTTP send.
+            d = admin(address_b, "draft")
+            tool_network = {"enabled": True, "headers": ["X-Real-IP"], "addresses": ["192.0.2.90"]}
+            tool_channel = {"name": "draft-only-tools", "adapter": "newapi", "base_url": f"http://127.0.0.1:{provider.server_port}", "enabled": True, "protocols": ["anthropic_messages"], "timeouts": {}, "error_rules": [], "ip_rewrite": tool_network}
+            d = admin(address_b, "channels", {"draft_revision": d["revision"], **tool_channel})
+            tool_ch = d["config"]["channels"][-1]["id"]
+            imported = admin(address_b, "keys/import", {"draft_revision": d["revision"], "channel_id": tool_ch, "format": "single", "content": "draft-only-tool-key"})
+            tool_key = imported["items"][0]["key_id"]
+            tool_revision = imported["draft_revision"]
+            discover_data = {"draft_revision": tool_revision, "protocol": "anthropic_messages", "key_id": tool_key}
+            Provider.entered.clear()
+            Provider.hold.clear()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(call, address_a, "/api/admin/channels/" + tool_ch + "/discover-models", discover_data)
+                require(Provider.entered.wait(5), "tool discovery first page missing")
+                cli("cluster-maintenance", extra=("--enabled=true",))
+                before = len(Provider.calls)
+                require(call(address_b, "/api/admin/keys/" + tool_key + "/probe", {"draft_revision": tool_revision, "protocol": "anthropic_messages", "model": "native"})[0] >= 400, "maintenance admitted new probe")
+                require(call(address_b, "/api/admin/channels/" + tool_ch + "/discover-models", discover_data)[0] >= 400, "maintenance admitted new discovery")
+                Provider.hold.set()
+                require(future.result(timeout=8)[0] >= 400 and len(Provider.calls) == before, "maintenance allowed discovery next page")
+            cli("cluster-maintenance", extra=("--enabled=false",))
+            Provider.entered.clear()
+            Provider.hold.clear()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(call, address_a, "/api/admin/channels/" + tool_ch + "/discover-models", discover_data)
+                require(Provider.entered.wait(5), "draft-only first page missing")
+                require(Provider.calls[-1]["ip"] == "192.0.2.90", "draft tool did not own IP-X")
+                retired = admin(address_b, "keys/" + tool_key, {"draft_revision": tool_revision}, method="DELETE")
+                collected = admin(address_b, "resources/collect", {"draft_revision": retired["draft_revision"]})
+                require(collected["secrets_released"] == 0, "in-flight draft-only tool secret released")
+                require(sql(database, "SELECT count(*) FROM prismgate_config.ip_claims WHERE address='192.0.2.90'") == "1", "in-flight draft-only IP released")
+                imported = admin(address_b, "keys/import", {"draft_revision": collected["draft_revision"], "channel_id": tool_ch, "format": "single", "content": "draft-only-new-key"})
+                next_key = imported["items"][0]["key_id"]
+                require(not next(k for k in admin(address_b, "keys?channel_id=" + tool_ch)["items"] if k["id"] == next_key)["bound_ip"], "new draft Key stole in-flight tool IP-X")
+                before = len(Provider.calls)
+                Provider.hold.set()
+                require(future.result(timeout=8)[0] >= 400 and len(Provider.calls) == before, "retired tool continued next page")
+            # Controlled expiry of a test-only grant demonstrates reclaim after
+            # the persistent deadline, without claiming 120 elapsed seconds.
+            sql(database, "UPDATE prismgate_config.tool_retention SET retain_until=1 WHERE key_id='" + tool_key + "'")
+            d = admin(address_b, "draft")
+            collected = admin(address_b, "resources/collect", {"draft_revision": d["revision"]})
+            require(collected["secrets_released"] == 1, "expired draft-only secret not reclaimed")
+            d = admin(address_b, "channels/" + tool_ch, {"draft_revision": collected["draft_revision"], **tool_channel}, method="PATCH")
+            require(next(k for k in admin(address_b, "keys?channel_id=" + tool_ch)["items"] if k["id"] == next_key)["bound_ip"] == "192.0.2.90", "expired tool IP not reusable")
+            mark("tools-every-page-maintenance-and-draft-only-retention-across-nodes")
             # Real process pause while old configuration and IP-X are in flight.
             d = admin(address_b, "draft")
             network = {"enabled": True, "headers": ["X-Real-IP"], "addresses": ["192.0.2.10", "192.0.2.11", "192.0.2.12"]}
