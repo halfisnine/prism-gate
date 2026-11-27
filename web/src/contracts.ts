@@ -77,6 +77,7 @@ export type Channel = {
   attempt_policy?: AttemptPolicy | null;
   timeouts: TimeoutOverrides;
   error_rules: Array<ErrorRule>;
+  quota_rules?: Array<QuotaRule>;
   quota_error_response?: QuotaResponse | null;
   route_identity_id?: string;
 };
@@ -98,6 +99,7 @@ export type ChannelWrite = {
   attempt_policy?: AttemptPolicy | null;
   timeouts: TimeoutOverrides;
   error_rules: Array<ErrorRule>;
+  quota_rules?: Array<QuotaRule>;
   quota_error_response?: QuotaResponse | null;
 };
 export type ConfigDifference = {
@@ -312,6 +314,15 @@ export type PublishRequest = {
 export type QuotaResponse = {
   enabled: boolean;
   message?: string;
+};
+export type QuotaRule = {
+  id: string;
+  enabled: boolean;
+  statuses?: Array<number>;
+  codes?: Array<string>;
+  message: string;
+  regex: boolean;
+  reason: string;
 };
 export type Release = {
   id: VersionID;

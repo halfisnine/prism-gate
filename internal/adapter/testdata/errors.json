@@ -1,0 +1,330 @@
+[
+  {
+    "name": "wallet-zh",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "用户额度不足, 剩余额度: $0.00",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "wallet-en",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Insufficient user quota, remaining quota: $0.12",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "wallet-preconsume",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Not enough quota to pre-consume for this request: $0.12 remaining, $1.00 required",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "preconsume",
+    "supplement": false
+  },
+  {
+    "name": "wallet-preconsume-zh",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "预扣费额度失败, 用户剩余额度: $0.12, 需要预扣费额度: $1.00",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "preconsume",
+    "supplement": false
+  },
+  {
+    "name": "token-preconsume",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "pre_consume_token_quota_failed",
+        "message": "token quota is not enough, token remain quota: $0.12, need quota: $1.00",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "preconsume",
+    "supplement": false
+  },
+  {
+    "name": "preconsume-database",
+    "source": "synthetic internal-error fixture",
+    "synthetic": true,
+    "provenance": "Synthetic database message under the source-confirmed pre-consume error code; not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "pre_consume_token_quota_failed",
+        "message": "database is locked",
+        "type": "new_api_error"
+      }
+    },
+    "category": "auth_error",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "no-subscription",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Subscription quota is insufficient or no subscription is configured: no active subscription",
+        "type": "new_api_error"
+      }
+    },
+    "category": "auth_error",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "no-subscription-zh",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "订阅额度不足或未配置订阅: no active subscription",
+        "type": "new_api_error"
+      }
+    },
+    "category": "auth_error",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "subscription-explicit",
+    "source": "silvermoon-ai@e5a541a9e056781936d53aa22fc654285197bef8",
+    "synthetic": false,
+    "provenance": "service/billing_session.go:225-255,408-418; service/quota.go:417-435; i18n/locales/{en,zh-CN}.yaml:29-32; HTTP envelope constructed from source, not captured traffic; model/subscription.go:1439",
+    "adapter": "newapi",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Subscription quota is insufficient or no subscription is configured: subscription quota insufficient, need=100",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "token-invalid",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "invalid_api_key",
+        "message": "Invalid token",
+        "type": "new_api_error"
+      }
+    },
+    "category": "auth_error",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "quota-word-only",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "quota",
+        "message": "balance quota resource exhausted",
+        "type": "new_api_error"
+      }
+    },
+    "category": "rate_limited",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "gemini-rate",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "sub2api",
+    "status": 429,
+    "body": {
+      "error": {
+        "code": "RESOURCE_EXHAUSTED",
+        "message": "Rate limit exceeded",
+        "type": "new_api_error"
+      }
+    },
+    "category": "rate_limited",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "model-failed",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 500,
+    "body": {
+      "error": {
+        "code": "model_not_found",
+        "message": "Model unavailable",
+        "type": "new_api_error"
+      }
+    },
+    "category": "provider_error",
+    "reason": "",
+    "supplement": false
+  },
+  {
+    "name": "http-200-error",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 200,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Insufficient user quota, remaining quota: $0.00",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "responses-nested",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 200,
+    "body": {
+      "response": {
+        "error": {
+          "code": "insufficient_user_quota",
+          "message": "Insufficient user quota, remaining quota: $0.00",
+          "type": "new_api_error"
+        }
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "data-nested",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "newapi",
+    "status": 200,
+    "body": {
+      "data": {
+        "error": {
+          "code": "insufficient_user_quota",
+          "message": "Insufficient user quota, remaining quota: $0.00",
+          "type": "new_api_error"
+        }
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "balance",
+    "supplement": false
+  },
+  {
+    "name": "key-quota-supplement",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "sub2api",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "key_budget_empty",
+        "message": "Key allowance depleted permanently",
+        "type": "new_api_error"
+      }
+    },
+    "category": "quota_insufficient",
+    "reason": "key_quota",
+    "supplement": true
+  },
+  {
+    "name": "unverified-sub2api",
+    "source": "synthetic parser/rule fixture",
+    "synthetic": true,
+    "provenance": "test only; no real-site compatibility claim",
+    "adapter": "sub2api",
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "insufficient_user_quota",
+        "message": "Insufficient user quota, remaining quota: $0.00",
+        "type": "new_api_error"
+      }
+    },
+    "category": "auth_error",
+    "reason": "",
+    "supplement": false
+  }
+]

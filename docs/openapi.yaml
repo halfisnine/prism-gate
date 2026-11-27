@@ -4,7 +4,7 @@ info:
   version: 0.7.0-chat-single-attempt
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式单次转发已开放；欠费重试、其他协议和集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；其他协议和集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -16,7 +16,7 @@ paths:
   /v1/chat/completions:
     post:
       operationId: forwardChat
-      description: 已发布配置的Chat非流式单次转发。固定目标/配置版本，渠道共享Key RR；不自动重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。原始下游错误暂按原状态/正文返回，不自动停用，欠费分类及重试由PG-007接入。
+      description: 已发布配置的Chat非流式转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终下游错误暂按原状态/正文返回，改写规则执行在PG-008。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []

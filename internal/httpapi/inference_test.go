@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/gateway"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -89,5 +91,47 @@ func TestEntryURLAndHeaderLimits(t *testing.T) {
 		if status != tc.status {
 			t.Fatal(status, tc.status)
 		}
+	}
+}
+
+func TestAuthenticatedChatQuotaRetryUsesRealStateAndPublishedSupplement(t *testing.T) {
+	var calls atomic.Int32
+	downstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if calls.Add(1) == 1 {
+			w.WriteHeader(402)
+			_, _ = io.WriteString(w, `{"error":{"code":"key_budget_empty","message":"Key allowance depleted permanently"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer downstream.Close()
+	f := entitySetup(t)
+	ch := f.channel()
+	f.importKey(ch, "lines", "quota-a\nquota-b")
+	f.model(ch, "quota-public")
+	input := channelInput()
+	input.Adapter = domain.Sub2API
+	input.BaseURL = downstream.URL
+	input.QuotaRules = []domain.QuotaRule{{ID: "key_empty", Enabled: true, Statuses: []int{402}, Codes: []string{"key_budget_empty"}, Message: "Key allowance depleted permanently", Reason: "key_quota"}}
+	f.call("PATCH", "channels/"+ch, domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: input}, 200, nil)
+	f.publish()
+	events := make(chan gateway.Attempt, 2)
+	f.server.engine.ObserveAttempt = func(a gateway.Attempt) { events <- a }
+	req, _ := http.NewRequest("POST", f.http.URL+"/v1/chat/completions", strings.NewReader(`{"model":"quota-public"}`))
+	req.Header.Set("Authorization", "Bearer "+f.server.config.Auth.UpstreamKeys[0].Value)
+	res, err := f.http.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	a, b := <-events, <-events
+	if res.StatusCode != 200 || string(raw) != `{"ok":true}` || calls.Load() != 2 || a.Classification.Reason != "key_quota" || a.Classification.RuleID != "channel.key_empty" || a.KeyID == b.KeyID {
+		t.Fatal(res.StatusCode, string(raw), calls.Load(), a, b)
+	}
+	state, err := f.server.states.Read(context.Background(), a.KeyID)
+	if err != nil || state.Enabled {
+		t.Fatal(state, err)
 	}
 }

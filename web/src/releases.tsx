@@ -28,6 +28,7 @@ const labels: Record<string, string> = {
   header_remove: "请求头删除",
   ip_rewrite: "IP策略与绑定",
   quota_error_response: "欠费响应",
+  quota_rules: "欠费识别补充规则",
   error_rules: "错误规则",
   public_name: "公开名称",
   channel_id: "绑定渠道",

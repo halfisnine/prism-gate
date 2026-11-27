@@ -391,6 +391,12 @@
             }
           ]
         },
+        "quota_rules": {
+          "items": {
+            "$ref": "#/$defs/QuotaRule"
+          },
+          "type": "array"
+        },
         "route_identity_id": {
           "type": "string"
         },
@@ -528,6 +534,12 @@
               "type": "null"
             }
           ]
+        },
+        "quota_rules": {
+          "items": {
+            "$ref": "#/$defs/QuotaRule"
+          },
+          "type": "array"
         },
         "timeouts": {
           "$ref": "#/$defs/TimeoutOverrides"
@@ -1591,6 +1603,46 @@
       },
       "required": [
         "enabled"
+      ],
+      "type": "object"
+    },
+    "QuotaRule": {
+      "additionalProperties": false,
+      "properties": {
+        "codes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "regex": {
+          "type": "boolean"
+        },
+        "statuses": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "enabled",
+        "message",
+        "regex",
+        "reason"
       ],
       "type": "object"
     },

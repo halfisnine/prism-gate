@@ -21,6 +21,7 @@ type ChannelInput struct {
 	AttemptPolicy      *AttemptPolicy     `json:"attempt_policy,omitempty"`
 	Timeouts           TimeoutOverrides   `json:"timeouts"`
 	ErrorRules         []ErrorRule        `json:"error_rules"`
+	QuotaRules         []QuotaRule        `json:"quota_rules,omitempty"`
 	QuotaErrorResponse *QuotaResponse     `json:"quota_error_response,omitempty"`
 }
 type ChannelWrite struct {
@@ -154,6 +155,9 @@ func (c ChannelInput) Validate(settings Settings, maxSeconds int) error {
 	if err := settings.Validate(maxSeconds); err != nil {
 		return err
 	}
+	if _, err := CompileQuotaRules(c.QuotaRules); err != nil {
+		return err
+	}
 	if q := c.QuotaErrorResponse; q != nil && q.Enabled && (!ValidName(q.Message, 1024)) {
 		return Invalid("quota_error_response", "invalid")
 	}
@@ -178,6 +182,7 @@ func (o TimeoutOverrides) Resolve(t Timeouts) Timeouts {
 	return t
 }
 func (c ChannelInput) Apply(dst *Channel) {
+	dst.QuotaRules = c.QuotaRules
 	dst.Name = c.Name
 	dst.Adapter = c.Adapter
 	dst.BaseURL = c.BaseURL

@@ -61,7 +61,7 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 		if !ValidID(ch.ID) || channels[ch.ID].ID != "" || !ValidID(ch.RouteIdentityID) || identities[ch.RouteIdentityID] {
 			return Invalid("channels", "duplicate_or_invalid_id")
 		}
-		in := ChannelInput{Name: ch.Name, Adapter: ch.Adapter, BaseURL: ch.BaseURL, Enabled: ch.Enabled, Protocols: ch.Protocols, AttemptPolicy: ch.AttemptPolicy, Timeouts: ch.Timeouts, ErrorRules: ch.ErrorRules, QuotaErrorResponse: ch.QuotaErrorResponse}
+		in := ChannelInput{Name: ch.Name, Adapter: ch.Adapter, BaseURL: ch.BaseURL, Enabled: ch.Enabled, Protocols: ch.Protocols, AttemptPolicy: ch.AttemptPolicy, Timeouts: ch.Timeouts, ErrorRules: ch.ErrorRules, QuotaErrorResponse: ch.QuotaErrorResponse, QuotaRules: ch.QuotaRules}
 		if err = in.Validate(c.Settings, maxSeconds); err != nil {
 			return err
 		}

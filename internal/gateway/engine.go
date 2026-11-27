@@ -2,7 +2,6 @@
 package gateway
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/keystate"
@@ -33,18 +33,19 @@ type Metadata struct {
 }
 type dialTimeoutKey struct{}
 type Engine struct {
-	config      bootstrap.Config
-	snapshots   *snapshot.Manager
-	states      *keystate.Service
-	repo        Repository
-	admission   admission
-	parse, disk budget
-	dir         string
-	transport   *http.Transport
-	client      *http.Client
-	selectors   selectors
-	initErr     error
-	Observe     func(Metadata)
+	config         bootstrap.Config
+	snapshots      *snapshot.Manager
+	states         *keystate.Service
+	repo           Repository
+	admission      admission
+	parse, disk    budget
+	dir            string
+	transport      *http.Transport
+	client         *http.Client
+	selectors      selectors
+	initErr        error
+	Observe        func(Metadata)
+	ObserveAttempt func(Attempt)
 }
 
 func New(c bootstrap.Config, snapshots *snapshot.Manager, states *keystate.Service, repo Repository) *Engine {
@@ -149,6 +150,9 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		return
 	}
 	reserve := request.size*3 + (128 << 10)
+	if e.ObserveAttempt != nil {
+		reserve += 512 << 10
+	}
 	if !e.parse.take(reserve) {
 		fail(503, "parse_budget_exhausted", "正文解析内存预算不足。")
 		return
@@ -201,6 +205,12 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 	}
 	meta.TargetID = target.ID
 	meta.TargetName = target.DownstreamName
+	candidateBudget := int64(h.Snapshot.ChannelKeyCount(ch.ID)) * 512
+	if !e.parse.take(candidateBudget) {
+		fail(503, "parse_budget_exhausted", "候选Key内存预算不足。")
+		return
+	}
+	defer e.parse.give(candidateBudget)
 	candidates := []domain.KeyConfig{}
 	for _, key := range h.Snapshot.ChannelKeys(ch.ID) {
 		state, known := e.states.Cached(key.ID)
@@ -220,37 +230,6 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		fail(503, "no_available_key", "当前渠道没有可用Key。")
 		return
 	}
-	var selected domain.KeyConfig
-	for _, key := range candidates {
-		state, known := e.states.Cached(key.ID)
-		if !known || !e.states.Healthy() {
-			fail(503, "state_unavailable", "Key运行状态尚未确认。")
-			return
-		}
-		if state.Enabled {
-			selected = key
-			meta.StateRevision = state.Revision
-			break
-		}
-	}
-	if selected.ID == "" {
-		fail(503, "no_available_key", "当前渠道没有可用Key。")
-		return
-	}
-	meta.KeyID = selected.ID
-	secret, err := e.repo.ResolveSecret(ctx, selected.ID, ch.ID)
-	if err != nil {
-		fail(503, "credential_unavailable", "无法读取下游凭证。")
-		return
-	}
-	if ip := h.Snapshot.Binding(ch.ID, selected.ID); ip != "" {
-		ch.IPRewrite.Bindings = map[string]string{selected.ID: ip}
-	}
-	headers, err := domain.CompileHeaders(domain.Chat, r.Header, ch, secret, selected.ID)
-	if err != nil {
-		fail(503, "header_policy_failed", "无法生成下游请求头。")
-		return
-	}
 	body, err := fields.replaceModel(target.DownstreamName)
 	if err != nil {
 		fail(400, "invalid_request", "无法改写模型字段。")
@@ -261,69 +240,144 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		fail(503, "invalid_destination", "下游地址无效。")
 		return
 	}
-	downstreamCtx, stopAttempt := context.WithCancel(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(timeouts.Connect)*time.Second))
-	defer stopAttempt()
-	req, err := http.NewRequestWithContext(downstreamCtx, http.MethodPost, destination, bytes.NewReader(body))
-	if err != nil {
-		fail(503, "invalid_destination", "下游地址无效。")
-		return
+	policy := settings.AttemptPolicy
+	if ch.AttemptPolicy != nil {
+		policy = *ch.AttemptPolicy
 	}
-	// Disable net/http's implicit transport retries, including on a reused connection.
-	req.GetBody = nil
-	req.Header = headers
-	first := time.AfterFunc(time.Duration(timeouts.First)*time.Second, stopAttempt)
-	defer first.Stop()
-	// A slow credential lookup must not authorize from a now disabled/uncertain state.
-	state, known := e.states.Cached(selected.ID)
-	if !known || !e.states.Healthy() {
-		fail(503, "state_unavailable", "Key运行状态尚未确认。")
-		return
+	maximum := len(candidates)
+	if policy.Mode == domain.Limited && policy.MaxAttempts < maximum {
+		maximum = policy.MaxAttempts
 	}
-	if !state.Enabled {
-		fail(503, "no_available_key", "选中的Key已停用。")
-		return
-	}
-	meta.StateRevision = state.Revision
-	meta.Attempts = 1
-	response, err := e.client.Do(req)
-	if err != nil {
+	var last *attemptResponse
+	defer func() {
+		if last != nil {
+			last.body.close()
+		}
+	}()
+	for _, selected := range candidates {
 		if ctx.Err() != nil {
 			fail(504, "total_timeout", "请求总时长已到期。")
-		} else {
-			fail(502, "downstream_unavailable", "无法获得下游响应。")
+			return
 		}
-		return
-	}
-	defer response.Body.Close()
-	responseBody := &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}
-	defer responseBody.close()
-	// The first response timeout includes waiting for the first body byte.
-	var firstByte [1]byte
-	n, readErr := response.Body.Read(firstByte[:])
-	first.Stop()
-	if n > 0 {
-		_, err = responseBody.Write(firstByte[:n])
-	}
-	if err == nil && readErr != nil && readErr != io.EOF {
-		err = readErr
-	}
-	if err == nil && readErr != io.EOF {
-		_, err = io.CopyBuffer(responseBody, response.Body, make([]byte, 32<<10))
-	}
-	if err != nil {
-		if errors.Is(err, ErrLimit) {
-			fail(502, "response_too_large", "下游响应正文或临时空间超过限制。")
-		} else if ctx.Err() != nil {
+		if meta.Attempts >= maximum {
+			break
+		}
+		state, known := e.states.Cached(selected.ID)
+		if !known || !e.states.Healthy() {
+			fail(503, "state_unavailable", "Key运行状态尚未确认。")
+			return
+		}
+		if !state.Enabled {
+			continue
+		}
+		secret, resolveErr := e.repo.ResolveSecret(ctx, selected.ID, ch.ID)
+		if resolveErr != nil {
+			fail(503, "credential_unavailable", "无法读取下游凭证。")
+			return
+		}
+		// Never reuse A's bindings/authentication when moving to B.
+		ch.IPRewrite.Bindings = nil
+		if ip := h.Snapshot.Binding(ch.ID, selected.ID); ip != "" {
+			ch.IPRewrite.Bindings = map[string]string{selected.ID: ip}
+		}
+		headers, headerErr := domain.CompileHeaders(domain.Chat, r.Header, ch, secret, selected.ID)
+		if headerErr != nil {
+			fail(503, "header_policy_failed", "无法生成下游请求头。")
+			return
+		}
+		state, known = e.states.Cached(selected.ID)
+		if !known || !e.states.Healthy() {
+			fail(503, "state_unavailable", "Key运行状态尚未确认。")
+			return
+		}
+		if !state.Enabled {
+			continue
+		}
+		if ctx.Err() != nil {
 			fail(504, "total_timeout", "请求总时长已到期。")
-		} else {
-			fail(502, "response_read_failed", "无法完整读取下游响应。")
+			return
 		}
+		if last != nil {
+			last.body.close()
+			last = nil
+		}
+		meta.KeyID, meta.StateRevision = selected.ID, state.Revision
+		meta.Attempts++
+		meta.Reason = ""
+		attemptStarted := time.Now()
+		result, attemptErr := e.call(ctx, destination, headers, body, timeouts)
+		if result != nil {
+			last = result
+		}
+		classification := adapter.Classification{Category: "provider_error"}
+		if attemptErr == nil {
+			if result.response.StatusCode < 400 {
+				classification.Category = "success"
+			}
+			if result.response.Header.Get("Content-Encoding") == "" || result.response.Header.Get("Content-Encoding") == "identity" {
+				probe, _ := result.body.prefix(adapter.MaxErrorBytes + 1)
+				classification = h.Snapshot.Classify(ch.ID, result.response.StatusCode, probe)
+			}
+		}
+		var changeErr error
+		if attemptErr == nil && classification.Category == "quota_insufficient" && ctx.Err() == nil {
+			_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
+		}
+		if e.ObserveAttempt != nil {
+			attempt := Attempt{Metadata: meta, Classification: classification, Duration: time.Since(attemptStarted)}
+			if result != nil {
+				attempt.Status = result.response.StatusCode
+			}
+			if attemptErr != nil {
+				attempt.Error = attemptErr.Error()
+			}
+			if attemptErr != nil || classification.Category != "success" {
+				attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(r.Header)
+				attempt.DownstreamHeaders, attempt.DownstreamHeadersTruncated = boundedHeaders(headers)
+				attempt.RequestBody, attempt.RequestTruncated = boundedCopy(raw)
+				attempt.DownstreamBody, attempt.DownstreamTruncated = boundedCopy(body)
+				if result != nil {
+					attempt.ResponseHeaders, attempt.ResponseHeadersTruncated = boundedHeaders(result.response.Header)
+					attempt.ResponseBody, _ = result.body.prefix(snapshotBodyLimit)
+					attempt.ResponseTruncated = result.body.size > snapshotBodyLimit
+				}
+			}
+			e.ObserveAttempt(attempt)
+		}
+		if ctx.Err() != nil {
+			fail(504, "total_timeout", "请求总时长已到期。")
+			return
+		}
+		if attemptErr != nil {
+			fail(502, resultReason(attemptErr), "无法获得完整下游响应。")
+			return
+		}
+		meta.Status = result.response.StatusCode
+		if classification.Category != "quota_insufficient" {
+			if classification.Category != "success" {
+				meta.Reason = "downstream_error"
+			}
+			break
+		}
+		meta.Reason = "quota_insufficient"
+		if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
+			if ctx.Err() != nil {
+				fail(504, "total_timeout", "请求总时长已到期。")
+			} else {
+				fail(503, "state_unavailable", "欠费状态无法确认。")
+			}
+			return
+		}
+	}
+	if last == nil {
+		fail(503, "no_available_key", "当前渠道没有可用Key。")
 		return
 	}
 	if ctx.Err() != nil {
 		fail(504, "total_timeout", "请求总时长已到期。")
 		return
 	}
+	response, responseBody := last.response, last.body
 	// Only content metadata is returned; downstream credentials and connection headers are not.
 	if contentType := response.Header.Get("Content-Type"); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
@@ -335,8 +389,8 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 	}
 	_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
 	meta.Status = response.StatusCode
-	if response.StatusCode >= 400 {
-		meta.Reason = "downstream_error"
+	if response.StatusCode < 400 && meta.Reason != "quota_insufficient" {
+		meta.Reason = ""
 	}
 	w.WriteHeader(response.StatusCode)
 	output, err := responseBody.reader()

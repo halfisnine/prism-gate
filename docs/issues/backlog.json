@@ -848,7 +848,7 @@
         "PG-004",
         "PG-006"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "以明确余额/额度/预扣不足为唯一自动停用与换Key依据，打通Chat非流式多次尝试。",
       "setup": "PG-006真实HTTP链路、PG-004状态CAS；固定来源/版本的错误样本以及明确标记的合成样本。",
       "verification": "分类表驱动测试+可数调用的真实HTTP模拟下游；屏障/总deadline/有限候选集合测试。",

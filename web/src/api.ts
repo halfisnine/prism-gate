@@ -78,6 +78,22 @@ function managementMessage(error?: {
     invalid_or_mixed_billing: "Token报价和按次报价需要分别调整。",
     missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
   };
-  const code = error?.fields?.[0]?.code;
+  const field = error?.fields?.[0];
+  if (field?.field === "quota_rules") {
+    const quotaMessages: Record<string, string> = {
+      too_many: "每个渠道最多16条欠费识别补充规则。",
+      invalid:
+        "欠费识别规则无效：消息需12至256字节，状态/错误码列表最多8项，ID不能重复。",
+      invalid_reason: "请选择余额不足、Key额度耗尽或明确预扣不足。",
+      invalid_status: "欠费识别状态仅支持200或400至599。",
+      invalid_code: "欠费识别错误码无效或过长。",
+      unanchored_regex: "欠费正则必须以 ^ 开头。",
+      invalid_regex: "欠费识别正则不符合RE2语法。",
+      broad_regex: "欠费正则必须包含至少12字节固定前缀，不能使用宽泛关键词。",
+      complex_regex: "欠费正则过于复杂或重复展开过多，请简化表达式。",
+    };
+    return quotaMessages[field.code] || "请检查欠费识别补充规则。";
+  }
+  const code = field?.code;
   return (code && messages[code]) || error?.message || "请求失败，请稍后重试。";
 }

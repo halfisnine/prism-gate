@@ -230,7 +230,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat非流式单次转发。
+            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat非流式及明确欠费换Key重试。
           </div>
           {error && (
             <div className="error" role="alert">

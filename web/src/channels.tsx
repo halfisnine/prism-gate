@@ -11,6 +11,7 @@ import type {
   Timeouts,
   TimeoutOverrides,
 } from "./contracts";
+import { QuotaRulesEditor } from "./quota-rules";
 import { Modal } from "./ui";
 export type ManagementProps = {
   credential: string;
@@ -293,6 +294,7 @@ function ChannelEditor({
     [addresses, setAddresses] = useState(row?.ip_rewrite.addresses || []),
     [ipText, setIPText] = useState(""),
     [rebind, setRebind] = useState<string[]>([]);
+  const [quotaRules, setQuotaRules] = useState(row?.quota_rules || []);
   const [quotaMode, setQuotaMode] = useState(
       row?.quota_error_response
         ? row.quota_error_response.enabled
@@ -388,6 +390,7 @@ function ChannelEditor({
       header_remove: removeText.split(/[\s,，]+/).filter(Boolean),
       ip_rewrite: ip,
       error_rules: row?.error_rules || [],
+      quota_rules: quotaRules,
       ...(mode === "inherit"
         ? {}
         : {
@@ -574,6 +577,11 @@ function ChannelEditor({
             <p className="hint">
               仅明确欠费才换Key；所有尝试共用本次HTTP请求总时限。
             </p>
+            <QuotaRulesEditor
+              adapter={adapter}
+              value={quotaRules}
+              onChange={setQuotaRules}
+            />
             <h3>阶段超时</h3>
             {(Object.keys(timeoutNames) as (keyof Timeouts)[]).map((key) => (
               <div className="timeout-row" key={key}>

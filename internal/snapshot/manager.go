@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"maps"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,6 +22,7 @@ type Repository interface {
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
 }
 type Snapshot struct {
+	quotaRules  map[string][]domain.CompiledQuotaRule
 	version     domain.VersionID
 	config      domain.BusinessConfig
 	raw         string
@@ -59,6 +62,7 @@ func (s *Snapshot) ForwardChannel(id string) (domain.Channel, bool) {
 	ch.HeaderRemove = append([]string{}, ch.HeaderRemove...)
 	ch.IPRewrite = domain.IPRewrite{Enabled: ch.IPRewrite.Enabled, Headers: append([]string{}, ch.IPRewrite.Headers...)}
 	ch.ErrorRules = nil
+	ch.QuotaRules = nil
 	ch.QuotaErrorResponse = nil
 	copyInt := func(p *int) *int {
 		if p == nil {
@@ -74,12 +78,20 @@ func (s *Snapshot) ForwardChannel(id string) (domain.Channel, bool) {
 	}
 	return ch, true
 }
+func (s *Snapshot) Classify(channel string, status int, raw []byte) adapter.Classification {
+	i, ok := s.channels[channel]
+	if !ok {
+		return adapter.Classification{Category: "provider_error"}
+	}
+	return adapter.Classify(s.config.Channels[i].Adapter, status, raw, s.quotaRules[channel])
+}
 func (s *Snapshot) Binding(channel, key string) string {
 	if i, ok := s.channels[channel]; ok {
 		return s.config.Channels[i].IPRewrite.Bindings[key]
 	}
 	return ""
 }
+func (s *Snapshot) ChannelKeyCount(channel string) int { return len(s.channelKeys[channel]) }
 func (s *Snapshot) ChannelKeys(channel string) []domain.KeyConfig {
 	return append([]domain.KeyConfig{}, s.channelKeys[channel]...)
 }
@@ -157,7 +169,9 @@ func (m *Manager) handleLocked(e *entry) *Handle {
 }
 
 // Estimate reserves raw bytes, decoded objects, indexes, and conservative allocation overhead.
-func Estimate(raw string) int64 { return int64(len(raw))*6 + 4096 }
+func Estimate(raw string) int64 {
+	return int64(len(raw))*6 + 4096 + int64(strings.Count(raw, `"regex"`))*32768
+}
 func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	size := Estimate(raw)
 	m.mu.Lock()
@@ -189,6 +203,10 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	}
 	for i, ch := range c.Channels {
 		s.channels[ch.ID] = i
+		if s.quotaRules == nil {
+			s.quotaRules = map[string][]domain.CompiledQuotaRule{}
+		}
+		s.quotaRules[ch.ID], _ = domain.CompileQuotaRules(ch.QuotaRules)
 	}
 	for i, model := range c.Models {
 		s.models[model.PublicName] = i
