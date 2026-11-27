@@ -95,6 +95,8 @@ type LogEvent struct {
 	Attempt *LogAttempt `json:"attempt,omitempty"`
 }
 type LogHealth struct {
+	LastCleanupAt    string `json:"last_cleanup_at"`
+	CleanupFailures  uint64 `json:"cleanup_failures"`
 	MetadataQueued   int    `json:"metadata_queued"`
 	SnapshotsQueued  int    `json:"snapshots_queued"`
 	DroppedMetadata  uint64 `json:"dropped_metadata"`

@@ -69,6 +69,8 @@ func (g *generator) underlying(t reflect.Type) any {
 		return map[string]any{"type": "boolean"}
 	case reflect.Int, reflect.Int64, reflect.Uint64:
 		return map[string]any{"type": "integer"}
+	case reflect.Float64:
+		return map[string]any{"type": "number"}
 	case reflect.Slice:
 		return map[string]any{"type": "array", "items": g.schema(t.Elem())}
 	case reflect.Map:
@@ -119,7 +121,7 @@ func (g *generator) tsUnderlying(t reflect.Type) string {
 		return "string"
 	case reflect.Bool:
 		return "boolean"
-	case reflect.Int, reflect.Int64, reflect.Uint64:
+	case reflect.Int, reflect.Int64, reflect.Uint64, reflect.Float64:
 		return "number"
 	case reflect.Slice:
 		return "Array<" + g.ts(t.Elem()) + ">"
@@ -143,7 +145,7 @@ func (g *generator) tsUnderlying(t reflect.Type) string {
 }
 func generated() map[string][]byte {
 	g := &generator{definitions: map[string]any{}, types: map[string]reflect.Type{}}
-	for _, v := range []any{domain.ResourceCollection{}, domain.VersionLifetime{}, domain.IPReservation{}, domain.DiscoveryRequest{}, domain.DiscoveryResult{}, domain.ProbeRequest{}, domain.ProbeResult{}, domain.LogPage{}, domain.LogDetail{}, domain.FailureSnapshot{}, domain.LogOverview{}, finalerror.Error{}, finalerror.Result{}, finalerror.PreviewRequest{}, domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
+	for _, v := range []any{domain.OperationsStatus{}, domain.ResourceCollection{}, domain.VersionLifetime{}, domain.IPReservation{}, domain.DiscoveryRequest{}, domain.DiscoveryResult{}, domain.ProbeRequest{}, domain.ProbeResult{}, domain.LogPage{}, domain.LogDetail{}, domain.FailureSnapshot{}, domain.LogOverview{}, finalerror.Error{}, finalerror.Result{}, finalerror.PreviewRequest{}, domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
 		g.schema(reflect.TypeOf(v))
 	}
 	schema, _ := json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": g.definitions}, "", "  ")

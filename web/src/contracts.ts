@@ -333,6 +333,8 @@ export type LogFragment = {
   json: boolean;
 };
 export type LogHealth = {
+  last_cleanup_at: string;
+  cleanup_failures: number;
   metadata_queued: number;
   snapshots_queued: number;
   dropped_metadata: number;
@@ -446,6 +448,43 @@ export type ModelWrite = {
   price?: PriceInput | null;
 };
 export type Money = string;
+export type NodeStatus = {
+  instance_id: string;
+  sampled_at: string;
+  heap_bytes: number;
+  rss_bytes: number | null;
+  active: number;
+  queued: number;
+};
+export type OperationsStatus = {
+  cluster_known: boolean;
+  rss_bytes: number | null;
+  cpu_percent: number | null;
+  log_bytes: number | null;
+  disk_sampled_at: string;
+  disk_known: boolean;
+  sample_stale: boolean;
+  active: number;
+  queued: number;
+  parse_bytes: number;
+  temporary_bytes: number;
+  snapshot_bytes: number;
+  snapshot_versions: number;
+  config_pool: PoolStatus;
+  log_pool: PoolStatus;
+  log_health: LogHealth;
+  nodes: Array<NodeStatus>;
+  nodes_known: boolean;
+  nodes_sampled_at: string;
+  last_maintenance_at: string;
+  maintenance_ok: boolean;
+};
+export type PoolStatus = {
+  open: number;
+  in_use: number;
+  maximum: number;
+  wait_count: number;
+};
 export type PreviewRequest = {
   protocol: Protocol;
   error: Error;

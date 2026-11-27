@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/halfisnine/prism-gate/internal/backup"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/httpapi"
 	"github.com/halfisnine/prism-gate/internal/store"
@@ -41,6 +42,10 @@ func run(args []string) error {
 	}
 	command := args[0]
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	backupOutput := flags.String("output", "", "new offline backup directory")
+	backupSource := flags.String("source", "", "offline backup source directory")
+	restoreDestination := flags.String("destination", "", "new restored data directory")
+	backupLogs := flags.Bool("include-logs", true, "include request log database")
 	configPath := flags.String("config", "config.yaml", "configuration file")
 	expectedEpoch := flags.Int64("expected-auth-epoch", 0, "expected current cluster credential epoch")
 	enabledMaintenance := flags.Bool("enabled", true, "maintenance enabled")
@@ -58,12 +63,26 @@ func run(args []string) error {
 		fmt.Println("Configuration created with random credentials; read the local file to obtain them.")
 		return nil
 	}
-	if command != "serve" && command != "healthcheck" && command != "cluster-maintenance" && command != "cluster-rotate" && command != "cluster-status" && command != "resources-collect" {
+	if command != "serve" && command != "healthcheck" && command != "cluster-maintenance" && command != "cluster-rotate" && command != "cluster-status" && command != "resources-collect" && command != "backup" && command != "restore" {
 		return errors.New("unknown subcommand")
+	}
+	if command == "restore" {
+		if *backupSource == "" || *restoreDestination == "" {
+			return errors.New("restore requires --source and --destination")
+		}
+		return backup.Restore(*backupSource, *restoreDestination)
 	}
 	c, err := bootstrap.Load(*configPath)
 	if err != nil {
 		return err
+	}
+	if command == "backup" {
+		if *backupOutput == "" {
+			return errors.New("backup requires --output")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return backup.Backup(ctx, c, *configPath, *backupOutput, *backupLogs)
 	}
 	if command == "healthcheck" {
 		return healthcheck(c)

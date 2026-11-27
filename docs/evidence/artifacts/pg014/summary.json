@@ -1,0 +1,476 @@
+[
+  {
+    "case": "512m-closed",
+    "host_budget_label_mib": 512,
+    "mode": "closed",
+    "duration_s": 65,
+    "measurement_s": 78.68,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 4.058,
+    "rss_peak_bytes": 77283328,
+    "rss_settled_bytes": 62156800,
+    "heap_peak_sampled_bytes": 20939560,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 0,
+    "p95_ms": 12034.999,
+    "short_p95_ms": 84.558,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 0,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 51494912,
+      "cpu_percent": 4.818262168773564,
+      "log_bytes": 3743240,
+      "disk_sampled_at": "2026-11-27T05:54:40.216093837Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T05:53:40.061100965Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T05:53:40.210185755Z",
+      "maintenance_ok": true
+    }
+  },
+  {
+    "case": "512m-open",
+    "host_budget_label_mib": 512,
+    "mode": "open",
+    "duration_s": 65,
+    "measurement_s": 78.703,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 3.992,
+    "rss_peak_bytes": 68341760,
+    "rss_settled_bytes": 60948480,
+    "heap_peak_sampled_bytes": 27449344,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 8388212,
+    "p95_ms": 12060.341,
+    "short_p95_ms": 57.664,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 1,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 56258560,
+      "cpu_percent": 4.888279035767965,
+      "log_bytes": 3722640,
+      "disk_sampled_at": "2026-11-27T05:55:59.403273983Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 2
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T05:54:59.205886543Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T05:54:59.395166049Z",
+      "maintenance_ok": true
+    }
+  },
+  {
+    "case": "512m-refresh",
+    "host_budget_label_mib": 512,
+    "mode": "refresh",
+    "duration_s": 65,
+    "measurement_s": 78.691,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 4.269,
+    "rss_peak_bytes": 69840896,
+    "rss_settled_bytes": 61771776,
+    "heap_peak_sampled_bytes": 16651216,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 0,
+    "p95_ms": 12073.165,
+    "short_p95_ms": 43.351,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 380,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 50245632,
+      "cpu_percent": 5.07438651560006,
+      "log_bytes": 3730880,
+      "disk_sampled_at": "2026-11-27T05:57:18.54727682Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 96
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T05:56:18.394275046Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T05:56:18.544147622Z",
+      "maintenance_ok": true
+    }
+  },
+  {
+    "case": "1024m-closed",
+    "host_budget_label_mib": 1024,
+    "mode": "closed",
+    "duration_s": 65,
+    "measurement_s": 78.71,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 4.072,
+    "rss_peak_bytes": 68911104,
+    "rss_settled_bytes": 61849600,
+    "heap_peak_sampled_bytes": 23093968,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 0,
+    "p95_ms": 12060.369,
+    "short_p95_ms": 51.242,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 0,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 55918592,
+      "cpu_percent": 4.863442298830666,
+      "log_bytes": 3718520,
+      "disk_sampled_at": "2026-11-27T05:58:37.699076447Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 97
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T05:57:37.545968561Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T05:57:37.686463088Z",
+      "maintenance_ok": true
+    }
+  },
+  {
+    "case": "1024m-open",
+    "host_budget_label_mib": 1024,
+    "mode": "open",
+    "duration_s": 65,
+    "measurement_s": 78.672,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 4.081,
+    "rss_peak_bytes": 70467584,
+    "rss_settled_bytes": 61259776,
+    "heap_peak_sampled_bytes": 19269824,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 8388212,
+    "p95_ms": 12059.899,
+    "short_p95_ms": 37.622,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 1,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 54042624,
+      "cpu_percent": 4.922515766658467,
+      "log_bytes": 3722640,
+      "disk_sampled_at": "2026-11-27T05:59:56.91004611Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 2
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T05:58:56.722124433Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T05:58:56.901503498Z",
+      "maintenance_ok": true
+    }
+  },
+  {
+    "case": "1024m-refresh",
+    "host_budget_label_mib": 1024,
+    "mode": "refresh",
+    "duration_s": 65,
+    "measurement_s": 78.72,
+    "request_count": 149,
+    "failures_expected": 13,
+    "unexpected_requests": 0,
+    "errors": [],
+    "cpu_percent_mean": 4.322,
+    "rss_peak_bytes": 66711552,
+    "rss_settled_bytes": 62476288,
+    "heap_peak_sampled_bytes": 27986856,
+    "active_peak": 16,
+    "queue_peak": 0,
+    "temporary_peak_bytes": 0,
+    "p95_ms": 12098.87,
+    "short_p95_ms": 40.951,
+    "publications": [
+      {
+        "at": 20,
+        "version": 3
+      },
+      {
+        "at": 40,
+        "version": 4
+      },
+      {
+        "at": 60,
+        "version": 5
+      }
+    ],
+    "additional_refreshes": 381,
+    "oom_killed": false,
+    "exit_code": 0,
+    "end_operations": {
+      "rss_bytes": 56602624,
+      "cpu_percent": 5.242167509824812,
+      "log_bytes": 3730880,
+      "disk_sampled_at": "2026-11-27T06:01:16.018888803Z",
+      "disk_known": true,
+      "sample_stale": false,
+      "active": 0,
+      "queued": 0,
+      "parse_bytes": 0,
+      "temporary_bytes": 0,
+      "snapshot_bytes": 8262176,
+      "snapshot_versions": 1,
+      "config_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 96
+      },
+      "log_pool": {
+        "open": 1,
+        "in_use": 0,
+        "maximum": 1,
+        "wait_count": 0
+      },
+      "log_health": {
+        "last_cleanup_at": "2026-11-27T06:00:15.891610404Z",
+        "cleanup_failures": 0,
+        "metadata_queued": 0,
+        "snapshots_queued": 0,
+        "dropped_metadata": 0,
+        "dropped_snapshots": 0,
+        "storage_failures": 0,
+        "unclean_shutdown": true,
+        "last_error_at": ""
+      },
+      "nodes": null,
+      "nodes_known": false,
+      "nodes_sampled_at": "",
+      "last_maintenance_at": "2026-11-27T06:00:16.018785589Z",
+      "maintenance_ok": true
+    }
+  }
+]

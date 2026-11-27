@@ -125,3 +125,40 @@ func TestTimerFlushAndStorageFailureGap(t *testing.T) {
 	defer cancel()
 	l.Close(ctx)
 }
+
+type cleanupStorage struct {
+	fakeStorage
+	calls       int
+	remaining   int
+	failCleanup bool
+}
+
+func (s *cleanupStorage) CleanupLogs(ctx context.Context, _ time.Time) (int, error) {
+	s.calls++
+	if _, ok := ctx.Deadline(); !ok {
+		panic("cleanup deadline missing")
+	}
+	if s.failCleanup {
+		return 0, errors.New("busy")
+	}
+	n := s.remaining
+	if n > 200 {
+		n = 200
+	}
+	s.remaining -= n
+	return n, nil
+}
+func TestCleanupBoundedAndRequestsContinuation(t *testing.T) {
+	s := &cleanupStorage{remaining: 1001}
+	l := &Logger{storage: s}
+	if !l.maintain(context.Background()) || s.calls != 4 || s.remaining != 201 {
+		t.Fatal("unbounded or lost backlog", s.calls, s.remaining)
+	}
+	if l.maintain(context.Background()) || s.calls != 6 || s.remaining != 0 {
+		t.Fatal("backlog not drained", s.calls, s.remaining)
+	}
+	s.failCleanup = true
+	if !l.maintain(context.Background()) || l.Health().CleanupFailures != 1 {
+		t.Fatal("cleanup failure not visible or retry lost")
+	}
+}

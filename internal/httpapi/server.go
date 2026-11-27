@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -37,35 +36,45 @@ type Server struct {
 	assets          fs.FS
 	version         string
 	sample          atomic.Pointer[resourceSample]
-}
-type resourceSample struct {
-	Heap       uint64
-	Goroutines int
-	At         string
+	samplerStarted  atomic.Bool
+	samplerContext  context.Context
+	cancelSampler   context.CancelFunc
+	samplerDone     chan struct{}
 }
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
 	s := &Server{toolClient: adapter.NewToolClient(), managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s.samplerContext, s.cancelSampler = context.WithCancel(context.Background())
+	s.samplerDone = make(chan struct{})
 	s.engine = gateway.New(c, s.snapshots, s.states, repo)
 	s.logs = requestlog.New(repo, c.Limits.LogsDatabaseBytes)
 	s.engine.Observe, s.engine.ObserveAttempt = s.logs.Request, s.logs.Attempt
-	s.sampleResources()
+	s.sampleResources(s.samplerContext)
 	return s
 }
-func (s *Server) sampleResources() {
-	var mem runtime.MemStats
-	runtime.ReadMemStats(&mem)
-	s.sample.Store(&resourceSample{mem.HeapAlloc, runtime.NumGoroutine(), time.Now().UTC().Format(time.RFC3339Nano)})
-}
 func (s *Server) RunSampler(ctx context.Context) {
+	if !s.samplerStarted.CompareAndSwap(false, true) {
+		return
+	}
+	defer close(s.samplerDone)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(s.samplerContext, cancel)
+	defer stop()
+
+	s.maintainResources(ctx)
+	maintenance := time.NewTicker(time.Hour)
+	defer maintenance.Stop()
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-maintenance.C:
+			s.maintainResources(ctx)
 		case <-ticker.C:
-			s.sampleResources()
+			s.sampleResources(ctx)
 			if !s.states.Healthy() {
 				reconcile, cancel := context.WithTimeout(ctx, 3*time.Second)
 				_ = s.states.Reconcile(reconcile)
@@ -76,6 +85,10 @@ func (s *Server) RunSampler(ctx context.Context) {
 }
 func (s *Server) Drain() { s.draining.Store(true) }
 func (s *Server) Close() {
+	s.cancelSampler()
+	if s.samplerStarted.Load() {
+		<-s.samplerDone
+	}
 	s.toolClient.Close()
 	s.engine.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), s.config.Shutdown.LogFlushTimeout)
@@ -241,19 +254,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		}
 		data(w, versions)
 	case "/api/admin/runtime":
-		version, err := s.repo.RuntimeVersion(ctx)
-		if err != nil {
-			s.storageError(w)
-			return
-		}
-		status, e := s.repo.ClusterStatus(ctx)
-		if e != nil {
-			s.storageError(w)
-			return
-		}
-		// Status remains inspectable during maintenance; readiness still fails.
-		metrics := s.sample.Load()
-		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": status.Mode, "database": s.config.Storage.Driver, "database_tls": s.repo.DatabaseTLS(), "cluster_status": status, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": true, "cluster": s.config.Storage.Driver == "postgres"}})
+		s.runtimeStatus(w, r)
 	default:
 		writeError(w, 404, "not_found", "接口不存在。")
 	}

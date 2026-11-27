@@ -53,6 +53,8 @@ Responses关联启动项`responses.retention`默认`24h`、`responses.capacity`�
 
 前端独立开发可使用 `npm --prefix web run dev`，默认 `127.0.0.1:4182/admin/`，API 代理到 `127.0.0.1:4181`。
 
+存储保留、低频系统状态及SQLite离线备份/恢复的操作与限制见 [运维说明](docs/OPERATIONS.md)。PG-014仍在开发验证中，资源实测与独立验收结果按其证据记录，不能以本地启动代替低配或真实客户端交付。
+
 ## 验证
 
 ```bash

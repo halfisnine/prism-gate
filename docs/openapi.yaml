@@ -249,6 +249,8 @@ paths:
                   data: { $ref: './business.schema.json#/$defs/LogDetail' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '410':
+          description: 日志或失败快照已超过7天保留期，返回log_expired；物理清理前也不可读取
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/logs/{id}/snapshot:
@@ -270,6 +272,8 @@ paths:
                   data: { $ref: './business.schema.json#/$defs/FailureSnapshot' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '410':
+          description: 日志或失败快照已超过7天保留期，返回log_expired；物理清理前也不可读取
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/overview:
@@ -1276,6 +1280,7 @@ paths:
     get:
       operationId: getRuntime
       summary: Get runtime
+      description: 只读最近资源采样、连接池统计及已有计数器；不因页面刷新运行数据库探针。资源30秒、磁盘60秒，过期或失败以operations状态标记未知。
       responses:
         "200":
           description: 资源每 30 秒缓存采样；堆分配不等于 RSS，不包含配置凭证和 DSN
@@ -1497,6 +1502,7 @@ components:
           inference_ready,
           max_request_duration_seconds,
           capabilities,
+          operations,
         ]
       properties:
         version: { type: string }
@@ -1522,6 +1528,7 @@ components:
         admin_ready: { const: true }
         inference_ready: { type: boolean }
         max_request_duration_seconds: { type: integer, minimum: 900 }
+        operations: { $ref: "./business.schema.json#/$defs/OperationsStatus" }
         capabilities:
           type: object
           required: [admin_read, config_write, inference, request_logs, cluster]

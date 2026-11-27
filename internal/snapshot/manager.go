@@ -538,3 +538,6 @@ func (m *Manager) InUseVersions() []domain.VersionID {
 	}
 	return ids
 }
+
+// CachedVersion is a display-only local pointer; it never authorizes traffic.
+func (m *Manager) CachedVersion() domain.VersionID { m.mu.Lock(); defer m.mu.Unlock(); return m.active }

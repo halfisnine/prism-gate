@@ -1,0 +1,150 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+const RequestRetention = 7 * 24 * time.Hour
+const AuditRetention = 30 * 24 * time.Hour
+const storedTime = "2006-01-02T15:04:05.000000000Z"
+
+var ErrLogBudget = errors.New("request log storage budget exhausted")
+var ErrLogExpired = errors.New("request log retention expired")
+
+func (s *SQLStore) now() time.Time {
+	if s.clock != nil {
+		return s.clock().UTC()
+	}
+	return time.Now().UTC()
+}
+func (s *SQLStore) logCutoff() string { return s.now().Add(-RequestRetention).Format(storedTime) }
+
+func recordLogExpiry(ctx context.Context, tx *dbTx, id, started string) error {
+	if id == "" {
+		return errors.New("missing request ID")
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO log_expiry(request_id,started_at) VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET started_at=CASE WHEN excluded.started_at<log_expiry.started_at THEN excluded.started_at ELSE log_expiry.started_at END`, id, started)
+	return err
+}
+
+// CleanupLogs runs on the same single bounded writer as log batches. One call
+// touches at most 200 request identities, including orphan attempts/snapshots.
+func (s *SQLStore) CleanupLogs(ctx context.Context, now time.Time) (int, error) {
+	tx, err := s.logs.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT request_id FROM log_expiry WHERE started_at<=? ORDER BY started_at LIMIT 200`, now.UTC().Add(-RequestRetention).Format(storedTime))
+	if err != nil {
+		return 0, err
+	}
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		for _, table := range []string{"failure_snapshots", "attempts", "requests", "log_expiry"} {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE request_id=?`, id); err != nil {
+				return 0, err
+			}
+		}
+	}
+	// At most 200 minute/channel records per pass; no full-table VACUUM.
+	if _, err = tx.ExecContext(ctx, `DELETE FROM minute_stats WHERE (minute,channel_id) IN(SELECT minute,channel_id FROM minute_stats WHERE minute<? ORDER BY minute LIMIT 200)`, now.UTC().Add(-RequestRetention).Truncate(time.Minute).Format(time.RFC3339)); err != nil {
+		return 0, err
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, err
+	}
+	if !s.Shared() {
+		var busy, total, done int
+		if err := s.logs.QueryRowContext(ctx, `PRAGMA wal_checkpoint(PASSIVE)`).Scan(&busy, &total, &done); err == nil && busy == 0 && total == done {
+			_, _ = s.logs.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+		}
+	}
+	return len(ids), nil
+}
+func (s *SQLStore) CleanupAudits(ctx context.Context, now time.Time) (int64, error) {
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, true); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM operation_audits WHERE id IN(SELECT id FROM operation_audits WHERE created_ns<=? ORDER BY created_ns LIMIT 200)`, now.Add(-AuditRetention).UnixNano())
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
+}
+
+// StorageBytes inspects only this store's three known SQLite files or the small
+// PostgreSQL log schema catalog. Called by the 60 second sampler, never a page.
+func (s *SQLStore) StorageBytes(ctx context.Context) (int64, error) {
+	if s.Shared() {
+		tx, err := s.logs.BeginTx(ctx, nil)
+		if err != nil {
+			return 0, err
+		}
+		defer tx.Rollback()
+		var n int64
+		if err = tx.QueryRowContext(ctx, `SELECT COALESCE(sum(pg_total_relation_size(c.oid)),0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='prismgate_logs' AND c.relkind IN('r','m')`).Scan(&n); err != nil {
+			return 0, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE log_budget SET used_bytes=?,reserved_bytes=0 WHERE id=1`, n); err != nil {
+			return 0, err
+		}
+		return n, tx.Commit()
+	}
+	var total int64
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		info, err := os.Stat(filepath.Join(s.dir, "logs.sqlite") + suffix)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		total += info.Size()
+	}
+	return total, nil
+}
+
+// logBudgetUsage discounts reusable main-file pages; otherwise a full but
+// successfully cleaned database would permanently reject every new log batch.
+// Pinned WAL frames remain fully charged. This is a bounded, approximate budget.
+func (s *SQLStore) logBudgetUsage(ctx context.Context) (int64, error) {
+	n, err := s.StorageBytes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var free, page int64
+	if err = s.logs.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&free); err != nil {
+		return 0, err
+	}
+	if err = s.logs.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&page); err != nil {
+		return 0, err
+	}
+	return n - free*page, nil
+}

@@ -84,6 +84,8 @@ def main():
                     initial_master = master
                     duplicate = run("serve", "--config", str(config))
                     assert duplicate.returncode != 0, "second SQLite process was accepted"
+                    assert run("backup", "--config", str(config), "--output", str(directory / "live-backup")).returncode != 0
+                    assert not (directory / "live-backup").exists()
                 else:
                     assert master == initial_master, "master key changed on restart"
             finally:
@@ -95,7 +97,27 @@ def main():
                     assert key.encode() not in stdout + stderr, "process log leaked bootstrap credential"
             assert not (directory / "data/health.sock").exists(), "health socket was not cleaned up"
             assert run("healthcheck", "--config", str(config)).returncode != 0
-    print("Process smoke passed: exclusive init, health socket, authentication, embedded frontend, standalone lock, restart and SIGTERM.")
+        backup = directory / "offline-backup"
+        restored = directory / "restored"
+        assert run("backup", "--config", str(config), "--output", str(backup), "--include-logs=true").returncode == 0
+        assert run("restore", "--source", str(backup), "--destination", str(restored)).returncode == 0
+        restored_config = restored / "config.yaml"
+        child = subprocess.Popen([str(BINARY), "serve", "--config", str(restored_config)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            deadline = time.monotonic() + 10
+            while run("healthcheck", "--config", str(restored_config)).returncode != 0:
+                assert child.poll() is None and time.monotonic() < deadline, "restored service not healthy"
+                time.sleep(.05)
+            assert get("/readyz")[0] == 200
+            assert json.loads(get("/api/admin/draft", admin)[1])["data"]["revision"] == 1
+            assert (restored / "master.key").read_bytes() == initial_master
+        finally:
+            child.terminate()
+            stdout, stderr = child.communicate(timeout=10)
+            assert child.returncode == 0
+            for key in (admin, upstream_a, upstream_b):
+                assert key.encode() not in stdout + stderr
+    print("Process smoke passed: exclusive init, health socket, authentication, embedded frontend, standalone lock, restart, SIGTERM and offline CLI backup/restore readiness.")
 
 
 if __name__ == "__main__":

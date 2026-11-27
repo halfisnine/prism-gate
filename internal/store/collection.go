@@ -8,12 +8,6 @@ import (
 	"github.com/halfisnine/prism-gate/internal/domain"
 )
 
-func draftKeyPredicate(pg bool, expression string) string {
-	if pg {
-		return `EXISTS(SELECT 1 FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'keys') draft_key WHERE draft_key->>'id'=` + expression + `)`
-	}
-	return `EXISTS(SELECT 1 FROM config_drafts d,json_each(d.config_json,'$.keys') draft_key WHERE json_extract(draft_key.value,'$.id')=` + expression + `)`
-}
 func draftIPPredicate(pg bool) string {
 	if pg {
 		return `EXISTS(SELECT 1 FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'channels') c,jsonb_each_text(c->'ip_rewrite'->'bindings') b WHERE c->>'id'=i.channel_id AND b.value=i.address)`
@@ -140,7 +134,13 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 		}
 		result.IPsReleased++
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT k.id FROM key_secrets k WHERE NOT `+draftKeyPredicate(tx.pg, "k.id")+` AND NOT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=k.id AND l.resources_released=0) AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=k.id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM tool_retention t WHERE t.key_id=k.id AND t.retain_until>?) ORDER BY k.seq LIMIT 100`, now.UnixNano(), now.UnixNano())
+	// Materialize the bounded draft membership once. Parsing a multi-megabyte
+	// draft separately for every secret exceeds the low-CPU maintenance deadline.
+	draftKeys := `SELECT json_extract(draft_key.value,'$.id') AS id FROM config_drafts d,json_each(d.config_json,'$.keys') draft_key`
+	if tx.pg {
+		draftKeys = `SELECT draft_key->>'id' AS id FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'keys') draft_key`
+	}
+	rows, err = tx.QueryContext(ctx, `WITH draft_keys AS MATERIALIZED (`+draftKeys+`) SELECT k.id FROM key_secrets k WHERE NOT EXISTS(SELECT 1 FROM draft_keys d WHERE d.id=k.id) AND NOT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=k.id AND l.resources_released=0) AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=k.id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM tool_retention t WHERE t.key_id=k.id AND t.retain_until>?) ORDER BY k.seq LIMIT 100`, now.UnixNano(), now.UnixNano())
 	if err != nil {
 		return result, err
 	}

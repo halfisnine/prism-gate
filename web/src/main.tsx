@@ -1,3 +1,4 @@
+import { OperationsPanel } from "./operations-status";
 import { ResourceLifecycle } from "./lifecycle";
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -114,11 +115,14 @@ function App() {
     setState(null);
     setError("");
   };
-  async function refresh() {
+  async function refresh(onlyRuntime = false) {
     setBusy(true);
     setError("");
     try {
-      await load(credential);
+      if (onlyRuntime) {
+        const runtime = await get<Runtime>("runtime", credential);
+        setState(current => current ? {...current, runtime} : current);
+      } else await load(credential);
       setRefreshToken((v) => v + 1);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) logout();
@@ -228,7 +232,7 @@ function App() {
                   : "连接本实例的真实管理数据。"}
               </p>
             </div>
-            <button className="button" disabled={busy} onClick={refresh}>
+            <button className="button" disabled={busy} onClick={() => void refresh(page === "runtime")}>
               <RefreshCw size={14} />
               {busy ? "读取中…" : "刷新"}
             </button>
@@ -346,12 +350,12 @@ function App() {
                       </div>
                       <div>
                         <dt>接入凭证代次</dt>
-                        <dd>{runtime.cluster_status.auth_epoch}</dd>
+                        <dd>{runtime.operations.cluster_known?runtime.cluster_status.auth_epoch:"未知"}</dd>
                       </div>
                       <div>
                         <dt>维护状态</dt>
                         <dd>
-                          {runtime.cluster_status.maintenance
+                          {!runtime.operations.cluster_known?"未知":runtime.cluster_status.maintenance
                             ? "维护中 · 不接纳新推理或新尝试"
                             : "正常"}
                         </dd>
@@ -359,7 +363,7 @@ function App() {
                       <div>
                         <dt>身份检查</dt>
                         <dd>
-                          {runtime.cluster_status.identity_matches
+                          {!runtime.operations.cluster_known?"未知":runtime.cluster_status.identity_matches
                             ? "一致"
                             : "不一致 · 不就绪"}
                         </dd>
@@ -373,12 +377,12 @@ function App() {
                   <div>
                     <dt>Go 堆分配</dt>
                     <dd>
-                      {(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB
+                      {runtime.operations.sample_stale?"未知":`${(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB`}
                     </dd>
                   </div>
                   <div>
                     <dt>协程数</dt>
-                    <dd>{runtime.goroutines}</dd>
+                    <dd>{runtime.operations.sample_stale?"未知":runtime.goroutines}</dd>
                   </div>
                   <div>
                     <dt>资源采样时间</dt>
@@ -400,6 +404,7 @@ function App() {
                   秒采样，刷新读取缓存，不触发重新采集。堆分配不等于进程总内存。
                 </p>
               </section>
+              <OperationsPanel value={runtime.operations} credential={credential} clustered={runtime.mode === "cluster"} />
               <ResourceLifecycle
                 credential={credential}
                 revision={state!.draft.revision}

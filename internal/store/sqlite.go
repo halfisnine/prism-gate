@@ -20,6 +20,8 @@ import (
 
 // SQLStore shares business transactions across the two SQL dialects.
 type SQLStore struct {
+	dir            string
+	clock          func() time.Time
 	cluster        *ClusterIdentity
 	logsLimit      int64
 	databaseTLS    bool
@@ -39,7 +41,7 @@ func OpenSQLite(ctx context.Context, dir string) (*SQLStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &SQLStore{unlock: unlock}
+	s := &SQLStore{unlock: unlock, dir: dir}
 	failed := true
 	defer func() {
 		if failed {
@@ -131,7 +133,7 @@ func (s *SQLStore) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 7 || index == 1 && version > 2 {
+		if version > 8 || index == 1 && version > 3 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -188,7 +190,7 @@ func (s *SQLStore) migrate(ctx context.Context) error {
 	if err = migrateLifetimes(ctx, tx); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 7`); err != nil {
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 8`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

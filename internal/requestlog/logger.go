@@ -144,8 +144,39 @@ func (l *Logger) flush(ctx context.Context) bool {
 	}
 	return true
 }
+func (l *Logger) maintain(ctx context.Context) bool {
+	storage, ok := l.storage.(interface {
+		CleanupLogs(context.Context, time.Time) (int, error)
+	})
+	if !ok {
+		return false
+	}
+	job, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var err error
+	var n int
+	for i := 0; i < 4; i++ {
+		n, err = storage.CleanupLogs(job, time.Now())
+		if err != nil || n < 200 {
+			break
+		}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.health.LastCleanupAt = time.Now().UTC().Format(time.RFC3339Nano)
+	if err != nil {
+		l.health.CleanupFailures++
+	}
+	return err != nil || n == 200
+}
 func (l *Logger) run(ctx context.Context) {
 	defer close(l.done)
+	delay := time.Hour
+	if l.maintain(ctx) {
+		delay = time.Minute
+	}
+	maintenance := time.NewTimer(delay)
+	defer maintenance.Stop()
 	ticker := time.NewTicker(FlushInterval)
 	defer ticker.Stop()
 	for {
@@ -164,6 +195,12 @@ func (l *Logger) run(ctx context.Context) {
 			}
 			cancel()
 			return
+		case <-maintenance.C:
+			delay = time.Hour
+			if l.maintain(ctx) {
+				delay = time.Minute
+			}
+			maintenance.Reset(delay)
 		case <-ticker.C:
 			l.flush(ctx)
 		case <-l.wake:

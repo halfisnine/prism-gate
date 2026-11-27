@@ -38,6 +38,7 @@ func migrateLifetimes(ctx context.Context, tx *dbTx) error {
 		`CREATE INDEX IF NOT EXISTS idx_version_key ON version_members(key_id,version_id)`,
 		`CREATE TABLE IF NOT EXISTS version_bindings(version_id INTEGER NOT NULL,channel_id TEXT NOT NULL,address TEXT NOT NULL,key_id TEXT NOT NULL,PRIMARY KEY(version_id,channel_id,key_id))`,
 		`CREATE INDEX IF NOT EXISTS idx_version_ip ON version_bindings(channel_id,address,version_id)`,
+		`CREATE TABLE IF NOT EXISTS cluster_nodes(instance_id TEXT PRIMARY KEY,sampled_ns INTEGER NOT NULL,summary_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS tool_retention(key_id TEXT PRIMARY KEY,retain_until INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_retention_until ON tool_retention(retain_until)`,
 	} {

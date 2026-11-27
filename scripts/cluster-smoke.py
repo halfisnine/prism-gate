@@ -383,7 +383,11 @@ def main():
             cli("cluster-maintenance", extra=("--enabled=true",))
             wait(address_a, 503)
             wait(address_b, 503)
+            deadline = time.monotonic() + 35
             runtime = admin(address_b, "runtime")
+            while not runtime["cluster_status"]["maintenance"] and time.monotonic() < deadline:
+                time.sleep(.2)
+                runtime = admin(address_b, "runtime")
             require(runtime["cluster_status"]["maintenance"] and runtime["mode"] == "cluster", "real maintenance status missing")
             before = len(Provider.calls)
             require(call(address_a, "/v1/chat/completions", {"model": "cluster-public"}, UP_A)[0] == 503 and len(Provider.calls) == before, "maintenance sent a new attempt")

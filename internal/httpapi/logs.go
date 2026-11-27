@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/store"
 	"net/http"
 	"strconv"
 	"strings"
@@ -115,7 +117,11 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 		}
 		out, err := s.repo.LogSnapshot(ctx, id+":"+suffix, id)
 		if err != nil {
-			s.managementError(w, err)
+			if errors.Is(err, store.ErrLogExpired) {
+				writeError(w, 410, "log_expired", "日志或正文已超过7天保留期，不再提供。")
+			} else {
+				s.managementError(w, err)
+			}
 			return true
 		}
 		data(w, out)
@@ -131,7 +137,11 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 	}
 	out, err := s.repo.LogDetail(ctx, id, after, limit)
 	if err != nil {
-		s.managementError(w, err)
+		if errors.Is(err, store.ErrLogExpired) {
+			writeError(w, 410, "log_expired", "日志或正文已超过7天保留期，不再提供。")
+		} else {
+			s.managementError(w, err)
+		}
 		return true
 	}
 	data(w, out)

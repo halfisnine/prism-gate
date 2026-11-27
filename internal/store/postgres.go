@@ -187,9 +187,9 @@ func (s *SQLStore) migratePostgres(ctx context.Context) error {
 			tx.Rollback()
 			return err
 		}
-		target := 7
+		target := 8
 		if index == 1 {
-			target = 2
+			target = 3
 		}
 		if v > target {
 			tx.Rollback()

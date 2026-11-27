@@ -13,6 +13,9 @@ func (s *SQLStore) startSharedLogs(ctx context.Context) (domain.LogHealth, error
 		return h, err
 	}
 	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `UPDATE log_budget SET limit_bytes=CASE WHEN limit_bytes<? THEN limit_bytes ELSE ? END WHERE id=1`, s.logsLimit, s.logsLimit); err != nil {
+		return h, err
+	}
 	if _, err = tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS log_nodes(instance_id TEXT PRIMARY KEY,running BIGINT NOT NULL)`); err != nil {
 		return h, err
 	}

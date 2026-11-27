@@ -32,8 +32,10 @@ export async function send<T>(
 export function get<T>(path: string, key: string): Promise<T> {
   return send<T>(path, key);
 }
+import type { OperationsStatus } from "./contracts";
 export type { Draft, Release } from "./contracts";
 export type Runtime = {
+ operations: OperationsStatus;
   version: string;
   go_version: string;
   mode: string;

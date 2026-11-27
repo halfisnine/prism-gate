@@ -124,8 +124,8 @@ func TestSchemaThreeSecretMigrationPreservesConfiguration(t *testing.T) {
 		t.Fatal("schema3 upgrade changed config")
 	}
 	var version, count int
-	if err = s.config.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 7 {
-		t.Fatal("migration did not install current schema7")
+	if err = s.config.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 8 {
+		t.Fatal("migration did not install current schema8")
 	}
 	if err = s.config.QueryRow("SELECT COUNT(*) FROM crypto_meta").Scan(&count); err != nil || count != 1 {
 		t.Fatal("master check not installed")

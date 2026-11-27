@@ -97,6 +97,10 @@ func appendAudit(ctx context.Context, tx *dbTx, event domain.AuditEvent) error {
 	return err
 }
 func (s *SQLStore) Audits(ctx context.Context, q domain.PageQuery) (domain.AuditPage, error) {
+	cutoff := s.now().Add(-AuditRetention).Add(time.Nanosecond)
+	if q.Since.Before(cutoff) {
+		q.Since = cutoff
+	}
 	page := domain.AuditPage{Items: []domain.AuditRecord{}}
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return page, errors.New("invalid audit pagination")

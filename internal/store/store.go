@@ -9,6 +9,11 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	CleanupAudits(context.Context, time.Time) (int64, error)
+	StorageBytes(context.Context) (int64, error)
+	PoolStats() (domain.PoolStatus, domain.PoolStatus)
+	Heartbeat(context.Context, domain.NodeStatus) ([]domain.NodeStatus, error)
+
 	AuthorizeTool(context.Context, domain.DraftRevision, string, string) error
 	ClusterStatus(context.Context) (ClusterStatus, error)
 	DatabaseTLS() bool

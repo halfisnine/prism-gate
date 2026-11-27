@@ -1,0 +1,38 @@
+{
+  "meminfo": "MemTotal:        7869648 kB\nMemFree:          830884 kB\nMemAvailable:    4306436 kB\nBuffers:          138996 kB\nCached:          4272692 kB\nSwapCached:        70756 kB\nActive:          2418872 kB\nInactive:        3682460 kB\nActive(anon):     827792 kB\nInactive(anon):  1994664 kB\nActive(file):    1591080 kB\nInactive(file):  1687796 kB\nUnevictable:       28820 kB\nMlocked:           27284 kB\nSwapTotal:       2035708 kB\nSwapFree:            196 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              1012 kB\nWriteback:            48 kB\nAnonPages:       1649752 kB\nMapped:           699284 kB\nShmem:           1124424 kB\nKReclaimable:     567640 kB\nSlab:             790068 kB\nSReclaimable:     567640 kB\nSUnreclaim:       222428 kB\nKernelStack:       18048 kB\nPageTables:        36148 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5970532 kB\nCommitted_AS:   12868328 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:       34692 kB\nVmallocChunk:          0 kB\nPercpu:             5648 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:      4096 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      231288 kB\nDirectMap2M:     5011456 kB\nDirectMap1G:     5242880 kB\n",
+  "loadavg": "0.68 0.64 0.58 1/1123 129696\n",
+  "cpu_count": 4,
+  "containers": "prismgate-pg013-test 665dc7b37ac5\nsilvermoon-channel-model-batch-preview mirror.ccs.tencentyun.com/library/golang:1.26.10-bookworm\nvalidate-gemini-web-cn-trial-gemini-web-1 9bfc7540ba7a\nsilvermoon-mv2-015-preview mirror.ccs.tencentyun.com/library/golang:1.26.10-bookworm\nsilvermoon-mv2-015-provider mirror.ccs.tencentyun.com/library/golang:1.26.10-bookworm\nsilvermoon-marketing-v2-postgres-1 665dc7b37ac5\nsilvermoon-marketing-v2-redis-1 5b816bb37d97\nsilvermoon-marketing-v2-mysql-1 a81d043930e5\nsnewapi-kiro2cc-trial-kiro2cc-proxy-1 ghcr.io/tsinhzl/kiro2cc-proxy:v3.5.6\nvalidate-agy2api-cn-trial-agy2api-1 18452a730c89\nsilvermoon-marketing-preview mirror.ccs.tencentyun.com/library/golang:1.26.10-bookworm\nupstream-gateway-validation-gateway-a-1 5c04fce92036\nsilvermoon-candidate-check-postgres-1 665dc7b37ac5\nsilvermoon-candidate-check-redis-1 5b816bb37d97\nsnewapi-aiclient-trial-aiclient2api-1 mirror.ccs.tencentyun.com/justlikemaki/aiclient-2-api:3.6.6.3\nsnewapi-cliproxy-trial-cliproxyapi-1 mirror.ccs.tencentyun.com/eceasy/cli-proxy-api:v8.0.67\nsnewapi-sub2api-trial-sub2api-1 mirror.ccs.tencentyun.com/weishaw/sub2api:0.2.21\nsnewapi-sub2api-trial-postgres-1 mirror.ccs.tencentyun.com/library/postgres:17.11-bookworm\nsnewapi-sub2api-trial-redis-1 mirror.ccs.tencentyun.com/library/redis:7.2.17-bookworm\nsnewapi-nginx-1 mirror.ccs.tencentyun.com/library/nginx:1.28.0-bookworm\nsnewapi-newapi-slave-1 mirror.ccs.tencentyun.com/calciumion/new-api:v1.0.0-rc.49\nsnewapi-newapi-master-1 mirror.ccs.tencentyun.com/calciumion/new-api:v1.0.0-rc.49\nsnewapi-postgres-1 mirror.ccs.tencentyun.com/library/postgres:17.11-bookworm\nsnewapi-redis-1 mirror.ccs.tencentyun.com/library/redis:7.2.17-bookworm\n",
+  "experiment": "same real host, application-only cgroup limit; 512/1024 MiB labels reserve 352/864 MiB conceptually, not actual small hosts; no co-tenant cgroup imposed",
+  "app_cpu": 0.75,
+  "app_memory_mib": 160,
+  "gomemlimit_mib": 96,
+  "gomaxprocs": 1,
+  "concurrency": 16,
+  "queue": 8,
+  "duration_s": 65,
+  "refresh_period_s": 0.2,
+  "observation_period_s": 1,
+  "pass_thresholds": {
+    "unexpected_errors": 0,
+    "oom": 0,
+    "rss_mib": 160,
+    "short_p95_ms": 1500,
+    "mean_cpu_percent": 65,
+    "refresh_short_p95_increase_ms": 150,
+    "refresh_cpu_increase_points": 8
+  },
+  "fixture": {
+    "channels": 200,
+    "models_per_channel": 10,
+    "keys_per_channel": 4,
+    "large_request_bytes": 8388096,
+    "small_stream_request_bytes": 4096,
+    "normal_request_bytes": 1048576,
+    "stream_duration_s": 12,
+    "provider_failure_ratio": 0.1
+  },
+  "binary_sha256": "e529550f52fbcca48f536492fd8fe4e167171d071780e8df50f63af413d59eda",
+  "source_base_commit": "f7011d3",
+  "measurement_note": "PG-014 candidate binary before final unknown-state display flag and cleanup-continuation refinement; parsing, routing, snapshot, disk budgeting and per-refresh HTTP path are measured implementations. No builds/tests run during measurement."
+}

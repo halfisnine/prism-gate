@@ -1554,11 +1554,17 @@
     "LogHealth": {
       "additionalProperties": false,
       "properties": {
+        "cleanup_failures": {
+          "type": "integer"
+        },
         "dropped_metadata": {
           "type": "integer"
         },
         "dropped_snapshots": {
           "type": "integer"
+        },
+        "last_cleanup_at": {
+          "type": "string"
         },
         "last_error_at": {
           "type": "string"
@@ -1577,6 +1583,8 @@
         }
       },
       "required": [
+        "last_cleanup_at",
+        "cleanup_failures",
         "metadata_queued",
         "snapshots_queued",
         "dropped_metadata",
@@ -2115,6 +2123,185 @@
       "maxLength": 20,
       "pattern": "^(?:(?:0|[1-9][0-9]{0,8}|[1-8][0-9]{9}|9[0-1][0-9]{8}|92[0-1][0-9]{7}|922[0-2][0-9]{6}|9223[0-2][0-9]{5}|92233[0-6][0-9]{4}|922337[0-1][0-9]{3}|92233720[0-2][0-9]{1}|922337203[0-4]|9223372035)(?:\\.[0-9]{1,9})?|9223372036(?:\\.(?:[0-7][0-9]{0,8}|8|8[0-4][0-9]{0,7}|85|85[0-3][0-9]{0,6}|854|854[0-6][0-9]{0,5}|8547|8547[0-6][0-9]{0,4}|85477|85477[0-4][0-9]{0,3}|854775|854775[0-7][0-9]{0,2}|8547758|85477580|85477580[0-6]|854775807))?)$",
       "type": "string"
+    },
+    "NodeStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "integer"
+        },
+        "heap_bytes": {
+          "type": "integer"
+        },
+        "instance_id": {
+          "type": "string"
+        },
+        "queued": {
+          "type": "integer"
+        },
+        "rss_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sampled_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "sampled_at",
+        "heap_bytes",
+        "rss_bytes",
+        "active",
+        "queued"
+      ],
+      "type": "object"
+    },
+    "OperationsStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "integer"
+        },
+        "cluster_known": {
+          "type": "boolean"
+        },
+        "config_pool": {
+          "$ref": "#/$defs/PoolStatus"
+        },
+        "cpu_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disk_known": {
+          "type": "boolean"
+        },
+        "disk_sampled_at": {
+          "type": "string"
+        },
+        "last_maintenance_at": {
+          "type": "string"
+        },
+        "log_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "log_health": {
+          "$ref": "#/$defs/LogHealth"
+        },
+        "log_pool": {
+          "$ref": "#/$defs/PoolStatus"
+        },
+        "maintenance_ok": {
+          "type": "boolean"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/NodeStatus"
+          },
+          "type": "array"
+        },
+        "nodes_known": {
+          "type": "boolean"
+        },
+        "nodes_sampled_at": {
+          "type": "string"
+        },
+        "parse_bytes": {
+          "type": "integer"
+        },
+        "queued": {
+          "type": "integer"
+        },
+        "rss_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sample_stale": {
+          "type": "boolean"
+        },
+        "snapshot_bytes": {
+          "type": "integer"
+        },
+        "snapshot_versions": {
+          "type": "integer"
+        },
+        "temporary_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cluster_known",
+        "rss_bytes",
+        "cpu_percent",
+        "log_bytes",
+        "disk_sampled_at",
+        "disk_known",
+        "sample_stale",
+        "active",
+        "queued",
+        "parse_bytes",
+        "temporary_bytes",
+        "snapshot_bytes",
+        "snapshot_versions",
+        "config_pool",
+        "log_pool",
+        "log_health",
+        "nodes",
+        "nodes_known",
+        "nodes_sampled_at",
+        "last_maintenance_at",
+        "maintenance_ok"
+      ],
+      "type": "object"
+    },
+    "PoolStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "in_use": {
+          "type": "integer"
+        },
+        "maximum": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "wait_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "open",
+        "in_use",
+        "maximum",
+        "wait_count"
+      ],
+      "type": "object"
     },
     "PreviewRequest": {
       "additionalProperties": false,

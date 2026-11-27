@@ -25,6 +25,11 @@ func (s *SQLStore) migrateLogs(ctx context.Context) error {
 		`CREATE TABLE IF NOT EXISTS attempts(request_id TEXT NOT NULL,sequence INTEGER NOT NULL,key_id TEXT NOT NULL,log_json TEXT NOT NULL,PRIMARY KEY(request_id,sequence))`,
 		`CREATE TABLE IF NOT EXISTS failure_snapshots(id TEXT PRIMARY KEY,request_id TEXT NOT NULL,snapshot_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS minute_stats(minute TEXT NOT NULL,channel_id TEXT NOT NULL,stats_json TEXT NOT NULL,PRIMARY KEY(minute,channel_id))`,
+		`CREATE TABLE IF NOT EXISTS log_expiry(request_id TEXT PRIMARY KEY,started_at TEXT NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS idx_log_expiry ON log_expiry(started_at,request_id)`,
+		`CREATE TABLE IF NOT EXISTS log_budget(id INTEGER PRIMARY KEY CHECK(id=1),limit_bytes INTEGER NOT NULL,used_bytes INTEGER NOT NULL,reserved_bytes INTEGER NOT NULL)`,
+		`INSERT OR IGNORE INTO log_budget VALUES(1,536870912,0,0)`,
+		`CREATE TABLE IF NOT EXISTS log_expiry_migration(id INTEGER PRIMARY KEY CHECK(id=1))`,
 		`CREATE TABLE IF NOT EXISTS log_health(id INTEGER PRIMARY KEY CHECK(id=1),running INTEGER NOT NULL,health_json TEXT NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS idx_requests_time ON requests(started_at,id)`,
 		`CREATE INDEX IF NOT EXISTS idx_requests_model ON requests(model,id)`,
@@ -35,7 +40,7 @@ func (s *SQLStore) migrateLogs(ctx context.Context) error {
 		`CREATE INDEX IF NOT EXISTS idx_minute_channel ON minute_stats(channel_id,minute)`,
 		`CREATE INDEX IF NOT EXISTS idx_snapshot_request ON failure_snapshots(request_id)`,
 		`INSERT OR IGNORE INTO log_health VALUES(1,0,'{}')`,
-		`PRAGMA user_version=2`,
+		`PRAGMA user_version=3`,
 	} {
 		if tx.pg && strings.HasPrefix(q, "PRAGMA") {
 			continue
@@ -44,9 +49,27 @@ func (s *SQLStore) migrateLogs(ctx context.Context) error {
 			return err
 		}
 	}
+	var initialized bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM log_expiry_migration WHERE id=1)`).Scan(&initialized); err != nil {
+		return err
+	}
+	if !initialized {
+		if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_expiry SELECT request_id,started_at FROM requests`); err != nil {
+			return err
+		}
+		for _, table := range []string{"attempts", "failure_snapshots"} {
+			if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_expiry SELECT DISTINCT request_id,? FROM `+table, s.now().Format(storedTime)); err != nil {
+				return err
+			}
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO log_expiry_migration VALUES(1)`); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 func (s *SQLStore) StartLogs(ctx context.Context, limit int64) (domain.LogHealth, error) {
+	s.logsLimit = limit
 	var h domain.LogHealth
 	var page int64
 	if s.Shared() {
@@ -118,11 +141,61 @@ func addStat(dst *domain.MinuteStat, src domain.MinuteStat) {
 	}
 }
 func (s *SQLStore) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
+	if !s.Shared() && s.logsLimit > 0 && (len(b.Events) > 0 || len(b.Snapshots) > 0) {
+		n, err := s.logBudgetUsage(ctx)
+		if err != nil {
+			return err
+		}
+		if n >= s.logsLimit {
+			return ErrLogBudget
+		}
+	}
+
 	tx, err := s.logs.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if s.Shared() && (len(b.Events) > 0 || len(b.Snapshots) > 0) {
+		raw, err := json.Marshal(b)
+		if err != nil {
+			return err
+		}
+		reserve := int64(len(raw))*2 + int64(len(b.Events)+len(b.Snapshots))*1024
+		res, err := tx.ExecContext(ctx, `UPDATE log_budget SET reserved_bytes=reserved_bytes+? WHERE id=1 AND used_bytes+reserved_bytes+?<=limit_bytes`, reserve, reserve)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrLogBudget
+		}
+	}
+	for _, e := range b.Events {
+		var id, started string
+		if e.Request != nil {
+			id, started = e.Request.ID, e.Request.StartedAt
+		}
+		if e.Attempt != nil {
+			id, started = e.Attempt.RequestID, e.Attempt.StartedAt
+		}
+		at, err := time.Parse(time.RFC3339Nano, started)
+		if err != nil {
+			return err
+		}
+		if err = recordLogExpiry(ctx, tx, id, at.UTC().Format(storedTime)); err != nil {
+			return err
+		}
+	}
+	for _, snap := range b.Snapshots {
+		if err = recordLogExpiry(ctx, tx, snap.RequestID, s.now().Format(storedTime)); err != nil {
+			return err
+		}
+	}
+
 	stats := map[string]domain.MinuteStat{}
 	snapshotIDs := map[string]bool{}
 	for _, snapshot := range b.Snapshots {
@@ -312,8 +385,8 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return out, domain.Invalid("pagination", "invalid")
 	}
-	where := []string{"1=1"}
-	args := []any{}
+	where := []string{"r.started_at>?"}
+	args := []any{s.logCutoff()}
 	if q.Before > 0 {
 		where = append(where, "r.id<?")
 		args = append(args, q.Before)
@@ -376,13 +449,16 @@ func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (
 	if after < 0 || limit < 1 || limit > 100 {
 		return out, domain.Invalid("pagination", "invalid")
 	}
-	var raw string
-	err := s.logs.QueryRowContext(ctx, "SELECT log_json FROM requests WHERE request_id=?", id).Scan(&raw)
+	var raw, started string
+	err := s.logs.QueryRowContext(ctx, "SELECT log_json,started_at FROM requests WHERE request_id=?", id).Scan(&raw, &started)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, domain.ErrNotFound
 	}
 	if err != nil {
 		return out, err
+	}
+	if started <= s.logCutoff() {
+		return out, ErrLogExpired
 	}
 	if err = json.Unmarshal([]byte(raw), &out.Request); err != nil {
 		return out, err
@@ -411,12 +487,15 @@ func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (
 }
 func (s *SQLStore) LogSnapshot(ctx context.Context, id, request string) (domain.FailureSnapshot, error) {
 	var out domain.FailureSnapshot
-	var raw string
-	err := s.logs.QueryRowContext(ctx, "SELECT snapshot_json FROM failure_snapshots WHERE id=? AND request_id=?", id, request).Scan(&raw)
+	var raw, started string
+	err := s.logs.QueryRowContext(ctx, "SELECT f.snapshot_json,e.started_at FROM failure_snapshots f JOIN log_expiry e ON e.request_id=f.request_id WHERE f.id=? AND f.request_id=?", id, request).Scan(&raw, &started)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, domain.ErrNotFound
 	}
 	if err == nil {
+		if started <= s.logCutoff() {
+			return out, ErrLogExpired
+		}
 		err = json.Unmarshal([]byte(raw), &out)
 	}
 	return out, err
