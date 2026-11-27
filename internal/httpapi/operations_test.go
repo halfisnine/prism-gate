@@ -188,3 +188,27 @@ func TestChannelLimitAndModelReference(t *testing.T) {
 	}
 	f.call("POST", "channels", domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: channelInput()}, 422, nil)
 }
+
+func TestHistoricalIPClaimsAreReservedWithoutReassigning(t *testing.T) {
+	f := entitySetup(t)
+	ch := f.channel()
+	keys := f.importKey(ch, "lines", "historic-key-a\nhistoric-key-b")
+	a, b := keys.Items[0].KeyID, keys.Items[1].KeyID
+	old := f.draft().Config
+	old.Channels[0].IPRewrite = domain.IPRewrite{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.1"}, Bindings: map[string]string{a: "192.0.2.1"}}
+	raw, _ := json.Marshal(old)
+	f.exec(`UPDATE config_versions SET config_json=? WHERE id=1`, string(raw))
+	// The current draft has no binding; only persisted historical ownership protects this IP.
+	req := domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: channelInput()}
+	req.IPRewrite = &domain.IPInput{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.2"}}
+	f.call("PATCH", "channels/"+ch, req, 422, nil)
+	if f.count("ip_claims") != 0 {
+		t.Fatal("rejected history removal left claims")
+	}
+	req.IPRewrite.Addresses = []string{"192.0.2.1"}
+	var d domain.Draft
+	f.call("PATCH", "channels/"+ch, req, 200, &d)
+	if d.Config.Channels[0].IPRewrite.Bindings[a] != "192.0.2.1" || d.Config.Channels[0].IPRewrite.Bindings[b] != "" {
+		t.Fatal("historical IP granted to another key", d.Config.Channels[0].IPRewrite)
+	}
+}

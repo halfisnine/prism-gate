@@ -54,11 +54,22 @@ func (s *Service) Cached(id string) (domain.KeyState, bool) {
 	v, ok := s.states[id]
 	return v, ok && len(s.uncertain) == 0 && !s.pending[id]
 }
+func (s *Service) forget(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.states, id)
+	delete(s.pending, id)
+	delete(s.uncertain, id)
+}
 func (s *Service) uncertainKey(id string) { s.mu.Lock(); s.uncertain[id] = true; s.mu.Unlock() }
 
 // syncLocked only accepts an authority read at least as new as locally known state.
 func (s *Service) syncLocked(ctx context.Context, id string) (domain.KeyState, error) {
 	state, err := s.repo.ReadState(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		s.forget(id)
+		return domain.KeyState{}, err
+	}
 	if err != nil {
 		s.uncertainKey(id)
 		return state, err
@@ -108,10 +119,8 @@ func (s *Service) Change(ctx context.Context, id string, expected domain.StateRe
 	}
 	if errors.Is(err, domain.ErrConflict) || errors.Is(err, domain.ErrNotFound) {
 		if errors.Is(err, domain.ErrNotFound) {
-			s.mu.Lock()
-			delete(s.pending, id)
-			s.mu.Unlock()
-			return state, err
+			s.forget(id)
+			return domain.KeyState{}, err
 		}
 		latest, e := s.syncLocked(ctx, id)
 		if e != nil {
@@ -131,7 +140,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 	}
 	s.mu.RUnlock()
 	for _, id := range ids {
-		if _, err := s.Read(ctx, id); err != nil {
+		if _, err := s.Read(ctx, id); err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
 		}
 	}

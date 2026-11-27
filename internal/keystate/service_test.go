@@ -10,6 +10,8 @@ import (
 )
 
 type authority struct {
+	missing          bool
+	changeError      error
 	mu               sync.Mutex
 	state            domain.KeyState
 	commitUnknown    bool
@@ -21,6 +23,9 @@ type authority struct {
 func (a *authority) ReadState(ctx context.Context, id string) (domain.KeyState, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.missing {
+		return domain.KeyState{}, domain.ErrNotFound
+	}
 	if a.readError {
 		return domain.KeyState{}, errors.New("database down")
 	}
@@ -40,6 +45,12 @@ func (a *authority) ChangeState(ctx context.Context, id string, rev domain.State
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.changeError != nil {
+		return domain.KeyState{}, a.changeError
+	}
+	if a.missing {
+		return domain.KeyState{}, domain.ErrNotFound
+	}
 	if a.state.Revision != rev || quota && !a.state.Enabled {
 		return domain.KeyState{}, domain.ErrConflict
 	}
@@ -141,4 +152,28 @@ func TestLocalUpdateLockHonorsDeadline(t *testing.T) {
 	}
 	close(repo.release)
 	<-done
+}
+
+func TestMissingAuthorityClearsUncertaintyAndRevokesCache(t *testing.T) {
+	ctx := context.Background()
+	repo := &authority{state: domain.KeyState{KeyID: "key_missing", Enabled: true, Revision: 1}}
+	s := New(repo)
+	s.Read(ctx, "key_missing")
+	repo.changeError = context.DeadlineExceeded
+	if _, err := s.Change(ctx, "key_missing", 1, false, "manual", false); !errors.Is(err, domain.ErrStateUncertain) || s.Healthy() {
+		t.Fatal("timeout not gated", err)
+	}
+	repo.changeError = nil
+	repo.missing = true
+	if err := s.Reconcile(ctx); err != nil || !s.Healthy() {
+		t.Fatal("confirmed missing key remained blocked", err)
+	}
+	if _, ok := s.Cached("key_missing"); ok {
+		t.Fatal("missing key still authorized")
+	}
+	// A direct not-found mutation also removes an earlier uncertain entry.
+	s.uncertainKey("key_unknown")
+	if _, err := s.Change(ctx, "key_unknown", 1, true, "", false); !errors.Is(err, domain.ErrNotFound) || !s.Healthy() {
+		t.Fatal("direct missing did not resolve", err)
+	}
 }
