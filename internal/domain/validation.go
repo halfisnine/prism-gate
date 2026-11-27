@@ -146,8 +146,14 @@ func oneOf(value string, values ...string) bool {
 	return false
 }
 func (a AuditEvent) Validate() error {
-	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback)) {
+	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect)) {
 		return errors.New("invalid audit event")
+	}
+	if a.Details.IPsReleased < 0 || a.Details.SecretsReleased < 0 || a.Details.VersionsDeleted < 0 {
+		return errors.New("invalid collection metadata")
+	}
+	if a.Details.AuthEpoch < 0 || a.Details.AuthEpoch > MaxRevision {
+		return errors.New("invalid auth epoch")
 	}
 	if a.DraftRevision < 0 || int64(a.DraftRevision) > MaxRevision || a.StateRevision < 0 || int64(a.StateRevision) > MaxRevision || a.VersionID < 0 || int64(a.VersionID) > MaxRevision || a.Details.PreviousVersion < 0 || int64(a.Details.PreviousVersion) > MaxRevision || a.Details.SourceVersion < 0 || int64(a.Details.SourceVersion) > MaxRevision || a.Details.Created < 0 || a.Details.Duplicate < 0 || a.Details.Invalid < 0 || a.Details.Retired < 0 {
 		return errors.New("invalid audit metadata")

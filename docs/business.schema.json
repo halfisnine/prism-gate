@@ -46,7 +46,10 @@
         "settings.update",
         "model.update",
         "price.update",
-        "config.rollback"
+        "config.rollback",
+        "cluster.maintenance",
+        "cluster.rotate",
+        "resources.collect"
       ],
       "type": "string"
     },
@@ -65,6 +68,9 @@
         },
         "after_ip": {
           "type": "string"
+        },
+        "auth_epoch": {
+          "type": "integer"
         },
         "before_enabled": {
           "anyOf": [
@@ -88,14 +94,33 @@
         "invalid": {
           "type": "integer"
         },
+        "ips_released": {
+          "type": "integer"
+        },
+        "maintenance": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "previous_version": {
           "$ref": "#/$defs/VersionID"
         },
         "retired": {
           "type": "integer"
         },
+        "secrets_released": {
+          "type": "integer"
+        },
         "source_version": {
           "$ref": "#/$defs/VersionID"
+        },
+        "versions_deleted": {
+          "type": "integer"
         }
       },
       "required": [],
@@ -920,6 +945,34 @@
       ],
       "type": "object"
     },
+    "IPReservation": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "release_after": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "release_after",
+        "reason"
+      ],
+      "type": "object"
+    },
     "IPRewrite": {
       "additionalProperties": false,
       "properties": {
@@ -1259,6 +1312,9 @@
               "type": "null"
             }
           ]
+        },
+        "instance_id": {
+          "type": "string"
         },
         "key_id": {
           "type": "string"
@@ -1659,6 +1715,9 @@
           ]
         },
         "id": {
+          "type": "string"
+        },
+        "instance_id": {
           "type": "string"
         },
         "key_id": {
@@ -2604,6 +2663,39 @@
       ],
       "type": "object"
     },
+    "ResourceCollection": {
+      "additionalProperties": false,
+      "properties": {
+        "collected_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "ips_released": {
+          "type": "integer"
+        },
+        "secrets_released": {
+          "type": "integer"
+        },
+        "versions_deleted": {
+          "type": "integer"
+        },
+        "versions_released": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "versions_released",
+        "versions_deleted",
+        "ips_released",
+        "secrets_released",
+        "draft_revision",
+        "collected_at"
+      ],
+      "type": "object"
+    },
     "Result": {
       "additionalProperties": false,
       "properties": {
@@ -2952,6 +3044,50 @@
       "maximum": 9007199254740991,
       "minimum": 1,
       "type": "integer"
+    },
+    "VersionLifetime": {
+      "additionalProperties": false,
+      "properties": {
+        "max_seconds": {
+          "type": "integer"
+        },
+        "resources_released": {
+          "type": "boolean"
+        },
+        "retain_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version_id": {
+          "$ref": "#/$defs/VersionID"
+        }
+      },
+      "required": [
+        "version_id",
+        "max_seconds",
+        "retired_at",
+        "retain_until",
+        "resources_released"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema"

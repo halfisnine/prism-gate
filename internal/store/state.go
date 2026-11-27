@@ -18,10 +18,14 @@ func readState(ctx context.Context, q interface {
 	}
 	return state, err
 }
-func (s *SQLite) ReadState(ctx context.Context, id string) (domain.KeyState, error) {
+func (s *SQLStore) ReadState(ctx context.Context, id string) (domain.KeyState, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	return readState(ctx, s.config, id)
 }
-func (s *SQLite) ChangeState(ctx context.Context, id string, expected domain.StateRevision, enabled bool, reason string, quota bool) (domain.KeyState, error) {
+func (s *SQLStore) ChangeState(ctx context.Context, id string, expected domain.StateRevision, enabled bool, reason string, quota bool) (domain.KeyState, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	var out domain.KeyState
 	if !domain.ValidID(id) || expected < 1 || int64(expected) >= domain.MaxRevision {
 		return out, domain.ErrConflict
@@ -40,6 +44,9 @@ func (s *SQLite) ChangeState(ctx context.Context, id string, expected domain.Sta
 		return out, err
 	}
 	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, true); err != nil {
+		return out, err
+	}
 	before, err := readState(ctx, tx, id)
 	if err != nil {
 		return out, err

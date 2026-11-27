@@ -18,16 +18,20 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type SQLite struct {
-	config, logs   *sql.DB
+// SQLStore shares business transactions across the two SQL dialects.
+type SQLStore struct {
+	cluster        *ClusterIdentity
+	logsLimit      int64
+	databaseTLS    bool
+	config, logs   *database
 	unlock         func()
 	aead           cipher.AEAD
 	fingerprintKey []byte
 }
 
-var _ Repository = (*SQLite)(nil)
+var _ Repository = (*SQLStore)(nil)
 
-func OpenSQLite(ctx context.Context, dir string) (*SQLite, error) {
+func OpenSQLite(ctx context.Context, dir string) (*SQLStore, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -35,7 +39,7 @@ func OpenSQLite(ctx context.Context, dir string) (*SQLite, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &SQLite{unlock: unlock}
+	s := &SQLStore{unlock: unlock}
 	failed := true
 	defer func() {
 		if failed {
@@ -94,7 +98,7 @@ func OpenSQLite(ctx context.Context, dir string) (*SQLite, error) {
 	return s, nil
 }
 
-func openDB(ctx context.Context, path, sync string) (*sql.DB, error) {
+func openDB(ctx context.Context, path, sync string) (*database, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
@@ -118,16 +122,16 @@ func openDB(ctx context.Context, path, sync string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("initialize SQLite: %w", err)
 	}
-	return db, nil
+	return &database{DB: db}, nil
 }
 
-func (s *SQLite) migrate(ctx context.Context) error {
-	for index, db := range []*sql.DB{s.config, s.logs} {
+func (s *SQLStore) migrate(ctx context.Context) error {
+	for index, db := range []*database{s.config, s.logs} {
 		var version int
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 6 || index == 1 && version > 2 {
+		if version > 7 || index == 1 && version > 2 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -181,7 +185,10 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 6`); err != nil {
+	if err = migrateLifetimes(ctx, tx); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 7`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
@@ -189,7 +196,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	}
 	return s.migrateLogs(ctx)
 }
-func (s *SQLite) Draft(ctx context.Context) (domain.Draft, error) {
+func (s *SQLStore) Draft(ctx context.Context) (domain.Draft, error) {
 	var d domain.Draft
 	var raw string
 	err := s.config.QueryRowContext(ctx, `SELECT revision,base_version_id,config_json FROM config_drafts WHERE id=1`).Scan(&d.Revision, &d.BaseVersionID, &raw)
@@ -199,12 +206,15 @@ func (s *SQLite) Draft(ctx context.Context) (domain.Draft, error) {
 	d.Config, err = domain.DecodeConfig([]byte(raw))
 	return d, err
 }
-func (s *SQLite) ActiveVersion(ctx context.Context) (int64, error) {
+func (s *SQLStore) ActiveVersion(ctx context.Context) (int64, error) {
+	if s.Shared() {
+		return s.ActiveVersionAuthoritative(ctx)
+	}
 	var id int64
 	err := s.config.QueryRowContext(ctx, `SELECT active_version_id FROM app_meta WHERE id=1`).Scan(&id)
 	return id, err
 }
-func (s *SQLite) Releases(ctx context.Context, before int64, limit int) (domain.ReleasePage, error) {
+func (s *SQLStore) Releases(ctx context.Context, before int64, limit int) (domain.ReleasePage, error) {
 	page := domain.ReleasePage{Items: []domain.Release{}}
 	if limit < 1 || limit > 100 || before < 0 {
 		return page, errors.New("invalid release pagination")
@@ -228,12 +238,12 @@ func (s *SQLite) Releases(ctx context.Context, before int64, limit int) (domain.
 	}
 	return page, rows.Err()
 }
-func (s *SQLite) Ping(ctx context.Context) error {
+func (s *SQLStore) Ping(ctx context.Context) error {
 	return errors.Join(s.config.PingContext(ctx), s.logs.PingContext(ctx))
 }
-func (s *SQLite) Close() error {
+func (s *SQLStore) Close() error {
 	var errs []error
-	for _, db := range []*sql.DB{s.config, s.logs} {
+	for _, db := range []*database{s.config, s.logs} {
 		if db != nil {
 			errs = append(errs, db.Close())
 		}
@@ -244,3 +254,6 @@ func (s *SQLite) Close() error {
 	}
 	return errors.Join(errs...)
 }
+
+// SQLite is retained as a source-compatible alias for existing internal callers.
+type SQLite = SQLStore

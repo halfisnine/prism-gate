@@ -39,6 +39,14 @@ export type Runtime = {
   mode: string;
   database: string;
   database_tls: boolean;
+  cluster_status: {
+    mode: string;
+    cluster_id?: string;
+    instance_id?: string;
+    auth_epoch?: number;
+    maintenance: boolean;
+    identity_matches: boolean;
+  };
   uptime_seconds: number;
   heap_alloc_bytes: number;
   goroutines: number;
@@ -54,6 +62,8 @@ function managementMessage(error?: {
   fields?: Array<{ field: string; code: string }>;
 }): string {
   const messages: Record<string, string> = {
+    resources_released:
+      "此历史版本的资源已释放，不能回滚。请根据需要重新配置模型、Key与IP。",
     missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再发布。",
     confirmation_required:
       "免费报价尚未确认，请在模型与报价中明确确认后再发布。",

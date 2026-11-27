@@ -27,7 +27,7 @@ func findPrice(c *domain.BusinessConfig, id string) int {
 	}
 	return -1
 }
-func (s *SQLite) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
+func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		ci := findChannel(c, req.ChannelID)
 		if ci < 0 {
@@ -85,7 +85,7 @@ func (s *SQLite) WriteModel(ctx context.Context, id string, req domain.ModelWrit
 		return events, nil
 	})
 }
-func (s *SQLite) DeleteModel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
+func (s *SQLStore) DeleteModel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
 	return s.MutateDraft(ctx, rev, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		i := findModel(c, id)
 		if i < 0 {
@@ -98,7 +98,7 @@ func (s *SQLite) DeleteModel(ctx context.Context, id string, rev domain.DraftRev
 		return []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}, {Action: domain.AuditPrice, EntityID: id}}, nil
 	})
 }
-func (s *SQLite) Models(ctx context.Context, channel, query string, limit, offset int, expected domain.DraftRevision) (domain.ModelPage, error) {
+func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, offset int, expected domain.DraftRevision) (domain.ModelPage, error) {
 	page := domain.ModelPage{Items: []domain.ModelRow{}}
 	if limit < 1 || limit > 100 || offset < 0 {
 		return page, domain.Invalid("pagination", "invalid")

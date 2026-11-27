@@ -198,6 +198,8 @@ func TestHistoricalIPClaimsAreReservedWithoutReassigning(t *testing.T) {
 	old.Channels[0].IPRewrite = domain.IPRewrite{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.1"}, Bindings: map[string]string{a: "192.0.2.1"}}
 	raw, _ := json.Marshal(old)
 	f.exec(`UPDATE config_versions SET config_json=? WHERE id=1`, string(raw))
+	// Keep the normalized PG-013 reference index consistent with this direct SQL fixture.
+	f.exec(`INSERT INTO version_bindings VALUES(1,?,?,?)`, ch, "192.0.2.1", a)
 	// The current draft has no binding; only persisted historical ownership protects this IP.
 	req := domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: channelInput()}
 	req.IPRewrite = &domain.IPInput{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.2"}}

@@ -1,3 +1,4 @@
+import { KeyReservations } from "./lifecycle";
 import { ProbeModal } from "./tools";
 import { useEffect, useState } from "react";
 import { Upload, Play, KeyRound } from "lucide-react";
@@ -729,6 +730,7 @@ function KeyDetail({
         >
           替换凭证并保存草稿
         </button>
+        <KeyReservations credential={credential} keyID={row.id} />
         <h3>配置退役</h3>
         <p className="hint">
           退役只移除草稿成员。手动启用不会重新加入草稿，也不会清除历史状态或秘密。

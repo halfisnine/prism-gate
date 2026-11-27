@@ -944,9 +944,11 @@ func TestRequestPinsVersionBeforeBodyCompletes(t *testing.T) {
 	io.Copy(io.Discard, res.Body)
 	res.Body.Close()
 	old := <-f.events
-	oldKey := <-keys
-	if res.StatusCode != 200 || old.Version != 2 || old.KeyID == added.Items[0].KeyID || oldKey == "Bearer new-generation-key" {
-		t.Fatal("later member entered old request", res.StatusCode, old, oldKey)
+	// The request remains pinned to v2, but PG-013 excludes a Key retired by
+	// the current published version before its first attempt. It must not import
+	// the new member into this old candidate set or block waiting for a call.
+	if res.StatusCode != 503 || old.Version != 2 || old.Attempts != 0 || len(keys) != 0 {
+		t.Fatal("old version membership or retirement boundary violated", res.StatusCode, old)
 	}
 	status, _, current := f.call(`{"model":"public-a"}`, nil)
 	if status != 200 || current.Version != newest.VersionID || current.KeyID != added.Items[0].KeyID || <-keys != "Bearer new-generation-key" {

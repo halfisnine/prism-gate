@@ -27,4 +27,5 @@ exec docker run --rm --pull=never --platform linux/amd64 \
   --env GOCACHE=/cache/go-build --env GOMODCACHE=/cache/modules \
   --env "GOPROXY=${GOPROXY:-https://goproxy.cn,direct}" --env GOSUMDB=sum.golang.org \
   --env "CGO_ENABLED=${CGO_ENABLED:-0}" \
+  --env "PRISMGATE_TEST_POSTGRES_DSN_FILE=${PRISMGATE_TEST_POSTGRES_DSN_FILE:-}" \
   --entrypoint go "$image" "$@"

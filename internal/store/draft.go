@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -13,10 +12,10 @@ import (
 
 // MutateDraft commits the draft and its audit events together. The callback must
 // only operate on this transaction's in-memory configuration, never perform IO.
-func (s *SQLite) MutateDraft(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig) ([]domain.AuditEvent, error)) (domain.Draft, error) {
-	return s.mutateDraftTx(ctx, expected, func(c *domain.BusinessConfig, _ *sql.Tx) ([]domain.AuditEvent, error) { return mutate(c) })
+func (s *SQLStore) MutateDraft(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig) ([]domain.AuditEvent, error)) (domain.Draft, error) {
+	return s.mutateDraftTx(ctx, expected, func(c *domain.BusinessConfig, _ *dbTx) ([]domain.AuditEvent, error) { return mutate(c) })
 }
-func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig, *sql.Tx) ([]domain.AuditEvent, error)) (domain.Draft, error) {
+func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig, *dbTx) ([]domain.AuditEvent, error)) (domain.Draft, error) {
 	var d domain.Draft
 	if expected < 1 || int64(expected) >= domain.MaxRevision {
 		return d, domain.ErrConflict
@@ -26,6 +25,9 @@ func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevisio
 		return d, err
 	}
 	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, true); err != nil {
+		return d, err
+	}
 	var raw string
 	if err = tx.QueryRowContext(ctx, `SELECT revision,base_version_id,config_json FROM config_drafts WHERE id=1`).Scan(&d.Revision, &d.BaseVersionID, &raw); err != nil {
 		return d, err
@@ -82,7 +84,7 @@ func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevisio
 	}
 	return d, nil
 }
-func appendAudit(ctx context.Context, tx *sql.Tx, event domain.AuditEvent) error {
+func appendAudit(ctx context.Context, tx *dbTx, event domain.AuditEvent) error {
 	if err := event.Validate(); err != nil {
 		return err
 	}
@@ -94,7 +96,7 @@ func appendAudit(ctx context.Context, tx *sql.Tx, event domain.AuditEvent) error
 	_, err = tx.ExecContext(ctx, `INSERT INTO operation_audits(created_at,created_ns,event_json) VALUES (?,?,?)`, stamp.Format(time.RFC3339Nano), stamp.UnixNano(), string(raw))
 	return err
 }
-func (s *SQLite) Audits(ctx context.Context, q domain.PageQuery) (domain.AuditPage, error) {
+func (s *SQLStore) Audits(ctx context.Context, q domain.PageQuery) (domain.AuditPage, error) {
 	page := domain.AuditPage{Items: []domain.AuditRecord{}}
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return page, errors.New("invalid audit pagination")

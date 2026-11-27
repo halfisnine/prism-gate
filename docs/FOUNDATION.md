@@ -67,3 +67,7 @@ PG-012新增已独立验收：正式渠道/模型发现选择、Key显式拨测�
 ## 下一阶段
 
 依次实现有明确 DTO 和服务端校验的渠道、Key 导入、模型与精确报价、请求头/IP、草稿及原子发布/回滚、即时状态 revision 和审计，再接 Chat 非流式欠费闭环。其余 SSE、Responses、Messages、Gemini、silvermoon 同步、共享 PostgreSQL、资源压力与 Compose 按既定阶段验收。
+
+## PG-013候选
+
+共享PostgreSQL、跨节点权威版本/状态确认、维护凭证轮换、旧版本/IP/秘密保留回收与正式页面已实现，正在独立验收。详见 [PG-013证据](evidence/PG-013.md) 与 [集群操作](CLUSTER.md)。单机双进程证据不代表跨VPS、部署或性能结论；这些保留给PG-014/PG-015。

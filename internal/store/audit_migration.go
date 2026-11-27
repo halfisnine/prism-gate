@@ -2,14 +2,13 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 )
 
 // A separate integer clock makes nanosecond range queries exact even for older
 // RFC3339Nano timestamps whose variable fractional width is not lexical order.
-func migrateAuditClock(ctx context.Context, tx *sql.Tx) error {
+func migrateAuditClock(ctx context.Context, tx *dbTx) error {
 	rows, err := tx.QueryContext(ctx, `PRAGMA table_info(operation_audits)`)
 	if err != nil {
 		return err

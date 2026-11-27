@@ -15,7 +15,7 @@ import (
 func validKeyLabels(name, note string) bool {
 	return (name == "" || domain.ValidName(name, 128)) && len(note) <= 1024 && utf8.ValidString(note) && !strings.ContainsRune(note, 0)
 }
-func (s *SQLite) insertKey(ctx context.Context, tx *sql.Tx, c *domain.BusinessConfig, channel, credential, name, note string) (domain.KeyConfig, bool, error) {
+func (s *SQLStore) insertKey(ctx context.Context, tx *dbTx, c *domain.BusinessConfig, channel, credential, name, note string) (domain.KeyConfig, bool, error) {
 	var existing string
 	err := tx.QueryRowContext(ctx, `SELECT id FROM key_secrets WHERE channel_id=? AND fingerprint=?`, channel, s.fingerprint(channel, credential)).Scan(&existing)
 	if err == nil {
@@ -46,7 +46,7 @@ func (s *SQLite) insertKey(ctx context.Context, tx *sql.Tx, c *domain.BusinessCo
 	c.Keys = append(c.Keys, key)
 	return key, true, nil
 }
-func (s *SQLite) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.ImportResult, error) {
+func (s *SQLStore) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.ImportResult, error) {
 	result := domain.ImportResult{Items: []domain.ImportItem{}}
 	if req.Format != "single" && req.Format != "lines" && req.Format != "file" {
 		return result, domain.Invalid("format", "invalid")
@@ -70,7 +70,7 @@ func (s *SQLite) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.I
 	if count == 0 || count > domain.MaxImportItems {
 		return result, domain.Invalid("content", "invalid_count")
 	}
-	draft, err := s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
+	draft, err := s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
 		if findChannel(c, req.ChannelID) < 0 {
 			return nil, domain.Invalid("channel_id", "not_found")
 		}
@@ -115,8 +115,8 @@ func (s *SQLite) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.I
 	result.DraftRevision = draft.Revision
 	return result, nil
 }
-func (s *SQLite) EditKey(ctx context.Context, id string, req domain.KeyEdit) (domain.Draft, error) {
-	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
+func (s *SQLStore) EditKey(ctx context.Context, id string, req domain.KeyEdit) (domain.Draft, error) {
+	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
 		index := findKey(c, id)
 		if index < 0 {
 			return nil, domain.ErrNotFound
@@ -132,15 +132,19 @@ func (s *SQLite) EditKey(ctx context.Context, id string, req domain.KeyEdit) (do
 		return []domain.AuditEvent{{Action: domain.AuditKeyUpdate, EntityID: id}}, nil
 	})
 }
-func keyImpact(ctx context.Context, tx *sql.Tx, id string) (domain.RetirementResult, error) {
+func keyImpact(ctx context.Context, tx *dbTx, id string) (domain.RetirementResult, error) {
 	r := domain.RetirementResult{KeyID: id, SecretsRetained: true}
 	// Null conversation count explicitly means the affinity subsystem is not available yet.
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(MAX(v.id=(SELECT active_version_id FROM app_meta WHERE id=1)),0) FROM config_versions v WHERE EXISTS(SELECT 1 FROM json_each(v.config_json,'$.keys') k WHERE json_extract(k.value,'$.id')=?)`, id).Scan(&r.VersionReferences, &r.ActiveReference)
+	q := `SELECT COUNT(*),COALESCE(MAX(v.id=(SELECT active_version_id FROM app_meta WHERE id=1)),0) FROM config_versions v WHERE EXISTS(SELECT 1 FROM json_each(v.config_json,'$.keys') k WHERE json_extract(k.value,'$.id')=?)`
+	if tx.pg {
+		q = `SELECT COUNT(*),COALESCE(MAX(CASE WHEN v.id=(SELECT active_version_id FROM app_meta WHERE id=1) THEN 1 ELSE 0 END),0) FROM config_versions v WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(v.config_json::jsonb->'keys') k WHERE k->>'id'=?)`
+	}
+	err := tx.QueryRowContext(ctx, q, id).Scan(&r.VersionReferences, &r.ActiveReference)
 	return r, err
 }
-func (s *SQLite) RetireKey(ctx context.Context, id string, rev domain.DraftRevision) (domain.RetirementResult, error) {
+func (s *SQLStore) RetireKey(ctx context.Context, id string, rev domain.DraftRevision) (domain.RetirementResult, error) {
 	var result domain.RetirementResult
-	d, err := s.mutateDraftTx(ctx, rev, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
+	d, err := s.mutateDraftTx(ctx, rev, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
 		i := findKey(c, id)
 		if i < 0 {
 			return nil, domain.ErrNotFound
@@ -160,9 +164,9 @@ func (s *SQLite) RetireKey(ctx context.Context, id string, rev domain.DraftRevis
 	result.DraftRevision = d.Revision
 	return result, nil
 }
-func (s *SQLite) ReplaceKey(ctx context.Context, id string, req domain.KeyReplace) (domain.ReplacementResult, error) {
+func (s *SQLStore) ReplaceKey(ctx context.Context, id string, req domain.KeyReplace) (domain.ReplacementResult, error) {
 	var result domain.ReplacementResult
-	d, err := s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
+	d, err := s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
 		index := findKey(c, id)
 		if index < 0 {
 			return nil, domain.ErrNotFound
@@ -198,7 +202,7 @@ func (s *SQLite) ReplaceKey(ctx context.Context, id string, req domain.KeyReplac
 	result.Retired.DraftRevision = d.Revision
 	return result, nil
 }
-func (s *SQLite) Keys(ctx context.Context, channel, status, query string, q domain.PageQuery) (domain.KeyPage, error) {
+func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q domain.PageQuery) (domain.KeyPage, error) {
 	page := domain.KeyPage{Items: []domain.KeyView{}}
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 || len(query) > 256 {
 		return page, domain.Invalid("pagination", "invalid")
@@ -230,7 +234,11 @@ func (s *SQLite) Keys(ctx context.Context, channel, status, query string, q doma
 	for _, k := range active.Keys {
 		am[k.ID] = k
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id AND json_extract(c.value,'$.ip_rewrite.enabled')=1 AND COALESCE(json_extract(c.value,'$.ip_rewrite.bindings.'||k.id),'')='')) AND instr(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT json_extract(c.value,'$.ip_rewrite.bindings.'||k.id) FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`, q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query, q.Limit+1)
+	querySQL := `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id AND json_extract(c.value,'$.ip_rewrite.enabled')=1 AND COALESCE(json_extract(c.value,'$.ip_rewrite.bindings.'||k.id),'')='')) AND instr(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT json_extract(c.value,'$.ip_rewrite.bindings.'||k.id) FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
+	if tx.pg {
+		querySQL = `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id AND c->'ip_rewrite'->>'enabled'='true' AND COALESCE(c->'ip_rewrite'->'bindings'->>k.id,'')='')) AND strpos(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT c->'ip_rewrite'->'bindings'->>k.id FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
+	}
+	rows, err := tx.QueryContext(ctx, querySQL, q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query, q.Limit+1)
 	if err != nil {
 		return page, err
 	}

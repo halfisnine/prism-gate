@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -24,6 +25,12 @@ type UpstreamKey struct {
 }
 
 type Config struct {
+	Cluster struct {
+		ID         string `yaml:"id"`
+		InstanceID string `yaml:"instance_id"`
+		AuthEpoch  int64  `yaml:"auth_epoch"`
+	} `yaml:"cluster"`
+
 	Responses struct {
 		Retention time.Duration `yaml:"retention"`
 		Capacity  int           `yaml:"capacity"`
@@ -62,6 +69,7 @@ type Config struct {
 
 func Defaults() Config {
 	var c Config
+	c.Cluster.AuthEpoch = 1
 	c.Responses.Retention = 24 * time.Hour
 	c.Responses.Capacity = 50000
 	c.Server.Listen = ":8080"
@@ -129,6 +137,12 @@ func (c Config) Validate() error {
 	}
 	if c.Storage.Driver != "sqlite" && c.Storage.Driver != "postgres" {
 		return errors.New("storage.driver must be sqlite or postgres")
+	}
+	if c.Storage.Driver == "postgres" {
+		valid := regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,128}$`)
+		if !valid.MatchString(c.Cluster.ID) || !valid.MatchString(c.Cluster.InstanceID) || c.Cluster.AuthEpoch < 1 || c.Cluster.AuthEpoch > 9007199254740991 {
+			return errors.New("postgres requires cluster.id, unique instance_id and positive auth_epoch")
+		}
 	}
 	if c.Storage.Driver == "postgres" && c.Storage.DSNFile == "" {
 		return errors.New("postgres requires storage.dsn_file")

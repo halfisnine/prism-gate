@@ -151,6 +151,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
 		return
 	}
+	if s.manageLifecycle(w, r) {
+		return
+	}
 	if s.manageTools(w, r) {
 		return
 	}
@@ -238,13 +241,19 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		}
 		data(w, versions)
 	case "/api/admin/runtime":
-		version, err := s.repo.ActiveVersion(ctx)
+		version, err := s.repo.RuntimeVersion(ctx)
 		if err != nil {
 			s.storageError(w)
 			return
 		}
+		status, e := s.repo.ClusterStatus(ctx)
+		if e != nil {
+			s.storageError(w)
+			return
+		}
+		// Status remains inspectable during maintenance; readiness still fails.
 		metrics := s.sample.Load()
-		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": true, "cluster": false}})
+		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": status.Mode, "database": s.config.Storage.Driver, "database_tls": s.repo.DatabaseTLS(), "cluster_status": status, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": true, "cluster": s.config.Storage.Driver == "postgres"}})
 	default:
 		writeError(w, 404, "not_found", "接口不存在。")
 	}

@@ -22,6 +22,7 @@ type LogFinal struct {
 	WriteError     string `json:"write_error"`
 }
 type LogRequest struct {
+	InstanceID        string     `json:"instance_id,omitempty"`
 	Stream            bool       `json:"stream"`
 	ResponseCommitted bool       `json:"response_committed"`
 	ID                string     `json:"id"`
@@ -47,6 +48,7 @@ type LogRequest struct {
 	CaptureState      string     `json:"capture_state"`
 }
 type LogAttempt struct {
+	InstanceID         string        `json:"instance_id,omitempty"`
 	Stream             bool          `json:"stream"`
 	ResponseCommitted  bool          `json:"response_committed"`
 	RequestID          string        `json:"request_id"`

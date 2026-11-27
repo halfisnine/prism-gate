@@ -1,3 +1,4 @@
+import { ResourceLifecycle } from "./lifecycle";
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -313,58 +314,98 @@ function App() {
             />
           )}
           {page === "runtime" && (
-            <section className="card">
-              <h2>
-                <Database size={17} />
-                实例状态
-              </h2>
-              <dl>
-                <div>
-                  <dt>服务版本</dt>
-                  <dd>{runtime.version}</dd>
-                </div>
-                <div>
-                  <dt>Go 版本</dt>
-                  <dd>{runtime.go_version}</dd>
-                </div>
-                <div>
-                  <dt>运行方式</dt>
-                  <dd>
-                    {runtime.mode} · {runtime.database}
-                  </dd>
-                </div>
-                <div>
-                  <dt>运行时间</dt>
-                  <dd>{runtime.uptime_seconds} 秒</dd>
-                </div>
-                <div>
-                  <dt>Go 堆分配</dt>
-                  <dd>{(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB</dd>
-                </div>
-                <div>
-                  <dt>协程数</dt>
-                  <dd>{runtime.goroutines}</dd>
-                </div>
-                <div>
-                  <dt>资源采样时间</dt>
-                  <dd>
-                    {new Date(runtime.sampled_at).toLocaleString("zh-CN")}
-                  </dd>
-                </div>
-                <div>
-                  <dt>推理就绪</dt>
-                  <dd>
-                    {runtime.inference_ready
-                      ? "是 · Chat / Responses / Messages / Gemini"
-                      : "否 · 暂不可接入"}
-                  </dd>
-                </div>
-              </dl>
-              <p className="hint">
-                资源每 30
-                秒采样，刷新读取缓存，不触发重新采集。堆分配不等于进程总内存。
-              </p>
-            </section>
+            <>
+              <section className="card">
+                <h2>
+                  <Database size={17} />
+                  实例状态
+                </h2>
+                <dl>
+                  <div>
+                    <dt>服务版本</dt>
+                    <dd>{runtime.version}</dd>
+                  </div>
+                  <div>
+                    <dt>Go 版本</dt>
+                    <dd>{runtime.go_version}</dd>
+                  </div>
+                  <div>
+                    <dt>运行方式</dt>
+                    <dd>
+                      {runtime.mode} · {runtime.database}
+                    </dd>
+                  </div>
+                  {runtime.cluster_status?.mode === "cluster" && (
+                    <>
+                      <div>
+                        <dt>集群／实例</dt>
+                        <dd>
+                          {runtime.cluster_status.cluster_id} /{" "}
+                          {runtime.cluster_status.instance_id}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>接入凭证代次</dt>
+                        <dd>{runtime.cluster_status.auth_epoch}</dd>
+                      </div>
+                      <div>
+                        <dt>维护状态</dt>
+                        <dd>
+                          {runtime.cluster_status.maintenance
+                            ? "维护中 · 不接纳新推理或新尝试"
+                            : "正常"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>身份检查</dt>
+                        <dd>
+                          {runtime.cluster_status.identity_matches
+                            ? "一致"
+                            : "不一致 · 不就绪"}
+                        </dd>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <dt>运行时间</dt>
+                    <dd>{runtime.uptime_seconds} 秒</dd>
+                  </div>
+                  <div>
+                    <dt>Go 堆分配</dt>
+                    <dd>
+                      {(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>协程数</dt>
+                    <dd>{runtime.goroutines}</dd>
+                  </div>
+                  <div>
+                    <dt>资源采样时间</dt>
+                    <dd>
+                      {new Date(runtime.sampled_at).toLocaleString("zh-CN")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>推理就绪</dt>
+                    <dd>
+                      {runtime.inference_ready
+                        ? "是 · Chat / Responses / Messages / Gemini"
+                        : "否 · 暂不可接入"}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="hint">
+                  资源每 30
+                  秒采样，刷新读取缓存，不触发重新采集。堆分配不等于进程总内存。
+                </p>
+              </section>
+              <ResourceLifecycle
+                credential={credential}
+                revision={state!.draft.revision}
+                onRefresh={refresh}
+              />
+            </>
           )}
           <footer>PrismGate · 正式开发版 · 管理基础服务</footer>
         </main>

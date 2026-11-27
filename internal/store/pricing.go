@@ -16,7 +16,7 @@ func resetFree(p *domain.Price) {
 		}
 	}
 }
-func (s *SQLite) WritePrices(ctx context.Context, req domain.PricesWrite) (domain.Draft, error) {
+func (s *SQLStore) WritePrices(ctx context.Context, req domain.PricesWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		if len(req.Items) == 0 || len(req.Items) > domain.MaxModels {
 			return nil, domain.Invalid("items", "invalid_count")
@@ -150,7 +150,7 @@ func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domai
 	out.NoChanges = out.ChangedModels == 0
 	return out, changed, nil
 }
-func (s *SQLite) PreviewPrices(ctx context.Context, req domain.BatchPriceRequest) (domain.BatchPriceResult, error) {
+func (s *SQLStore) PreviewPrices(ctx context.Context, req domain.BatchPriceRequest) (domain.BatchPriceResult, error) {
 	d, err := s.Draft(ctx)
 	if err != nil {
 		return domain.BatchPriceResult{}, err
@@ -161,7 +161,7 @@ func (s *SQLite) PreviewPrices(ctx context.Context, req domain.BatchPriceRequest
 	result, _, err := previewPrices(d.Config, req)
 	return result, err
 }
-func (s *SQLite) ApplyPrices(ctx context.Context, req domain.BatchPriceRequest) (domain.BatchPriceResult, error) {
+func (s *SQLStore) ApplyPrices(ctx context.Context, req domain.BatchPriceRequest) (domain.BatchPriceResult, error) {
 	var result domain.BatchPriceResult
 	d, err := s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		var changed []domain.Price

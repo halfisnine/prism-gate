@@ -367,6 +367,33 @@ func (m *Manager) lockGate(ctx context.Context, write bool) error {
 	}
 }
 func (m *Manager) AcquireActive(ctx context.Context) (*Handle, error) {
+	if shared, ok := m.repo.(interface{ Shared() bool }); ok && shared.Shared() {
+		id, err := m.repo.ActiveVersion(ctx)
+		if err != nil {
+			return nil, err
+		}
+		h, err := m.AcquireVersion(ctx, domain.VersionID(id))
+		if err != nil {
+			return nil, err
+		}
+		if err = m.lockGate(ctx, true); err != nil {
+			h.Release()
+			return nil, err
+		}
+		m.mu.Lock()
+		if domain.VersionID(id) > m.active {
+			old := m.entries[m.active]
+			m.active = domain.VersionID(id)
+			m.entries[m.active].refs++
+			if old != nil {
+				m.releaseLocked(old)
+			}
+		}
+		m.mu.Unlock()
+		m.gate.Unlock()
+		return h, nil
+	}
+
 	for {
 		if err := m.lockGate(ctx, false); err != nil {
 			return nil, err
@@ -493,4 +520,21 @@ func (m *Manager) Publish(ctx context.Context, req domain.PublishRequest) (domai
 	}
 	m.active = s.version
 	return result, nil
+}
+
+// InUseVersions excludes the manager's own active-cache pin.
+func (m *Manager) InUseVersions() []domain.VersionID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ids := []domain.VersionID{}
+	for id, e := range m.entries {
+		baseline := 0
+		if id == m.active {
+			baseline = 1
+		}
+		if e.refs > baseline {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

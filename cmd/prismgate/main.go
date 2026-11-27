@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -41,6 +42,9 @@ func run(args []string) error {
 	command := args[0]
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	configPath := flags.String("config", "config.yaml", "configuration file")
+	expectedEpoch := flags.Int64("expected-auth-epoch", 0, "expected current cluster credential epoch")
+	enabledMaintenance := flags.Bool("enabled", true, "maintenance enabled")
+	nextConfig := flags.String("next-config", "", "new private configuration file for credential rotation")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -54,7 +58,7 @@ func run(args []string) error {
 		fmt.Println("Configuration created with random credentials; read the local file to obtain them.")
 		return nil
 	}
-	if command != "serve" && command != "healthcheck" {
+	if command != "serve" && command != "healthcheck" && command != "cluster-maintenance" && command != "cluster-rotate" && command != "cluster-status" && command != "resources-collect" {
 		return errors.New("unknown subcommand")
 	}
 	c, err := bootstrap.Load(*configPath)
@@ -64,20 +68,56 @@ func run(args []string) error {
 	if command == "healthcheck" {
 		return healthcheck(c)
 	}
-	if c.Storage.Driver != "sqlite" {
-		return errors.New("PostgreSQL cluster storage is not implemented in the foundation milestone")
-	}
+
 	assets := web.Assets()
 	if _, err = fs.Stat(assets, "index.html"); err != nil {
 		return errors.New("frontend build missing; run npm --prefix web run build before compiling the server")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	repo, err := store.OpenSQLite(ctx, c.Storage.DataDir)
+	var repo *store.SQLite
+	if c.Storage.Driver == "postgres" {
+		identity := clusterIdentity(c)
+		repo, err = store.OpenPostgres(ctx, c.Storage.DataDir, c.Storage.DSNFile, identity, command == "serve")
+	} else {
+		repo, err = store.OpenSQLite(ctx, c.Storage.DataDir)
+	}
 	cancel()
 	if err != nil {
 		return err
 	}
 	defer repo.Close()
+	if command != "serve" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		switch command {
+		case "cluster-maintenance":
+			return repo.SetMaintenance(ctx, *expectedEpoch, *enabledMaintenance)
+		case "cluster-rotate":
+			if *nextConfig == "" {
+				return errors.New("--next-config is required")
+			}
+			next, e := bootstrap.Load(*nextConfig)
+			if e != nil {
+				return e
+			}
+			if next.Cluster.ID != c.Cluster.ID || next.Cluster.AuthEpoch != *expectedEpoch+1 {
+				return errors.New("next config must preserve cluster ID and advance auth_epoch by one")
+			}
+			return repo.RotateCredentials(ctx, *expectedEpoch, clusterIdentity(next).Credentials)
+		case "cluster-status":
+			v, e := repo.ClusterStatus(ctx)
+			if e != nil {
+				return e
+			}
+			return json.NewEncoder(os.Stdout).Encode(v)
+		case "resources-collect":
+			v, e := repo.CollectResources(ctx, 0, nil)
+			if e != nil {
+				return e
+			}
+			return json.NewEncoder(os.Stdout).Encode(v)
+		}
+	}
 	app := httpapi.New(c, repo, assets, version)
 	defer app.Close()
 	samplers, cancelSamplers := context.WithCancel(context.Background())
@@ -117,7 +157,7 @@ func run(args []string) error {
 	errCh := make(chan error, 2)
 	go func() { errCh <- server.Serve(listener) }()
 	go func() { errCh <- localServer.Serve(local) }()
-	slog.Info("PrismGate started", "listen", listener.Addr().String(), "mode", "standalone", "chat", true, "messages", true, "gemini", true, "sse", true)
+	slog.Info("PrismGate started", "listen", listener.Addr().String(), "mode", map[bool]string{true: "cluster", false: "standalone"}[repo.Shared()], "chat", true, "messages", true, "gemini", true, "sse", true)
 	sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var serveErr error
@@ -151,4 +191,17 @@ func healthcheck(c bootstrap.Config) error {
 		return errors.New("local healthcheck unhealthy")
 	}
 	return nil
+}
+
+func clusterIdentity(c bootstrap.Config) store.ClusterIdentity {
+	id := store.ClusterIdentity{ClusterID: c.Cluster.ID, InstanceID: c.Cluster.InstanceID, AuthEpoch: c.Cluster.AuthEpoch}
+	id.Credentials[0] = store.Digest([]byte(c.Auth.AdminKey))
+	for _, k := range c.Auth.UpstreamKeys {
+		index := 1
+		if k.ID == "upstream-b" {
+			index = 2
+		}
+		id.Credentials[index] = store.Digest([]byte(k.Value))
+	}
+	return id
 }

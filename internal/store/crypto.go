@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"time"
 )
 
 func newID(prefix string) string {
@@ -19,7 +20,7 @@ func newID(prefix string) string {
 	}
 	return prefix + hex.EncodeToString(b[:])
 }
-func (s *SQLite) initCrypto(master []byte) error {
+func (s *SQLStore) initCrypto(master []byte) error {
 	block, err := aes.NewCipher(master)
 	if err != nil {
 		return err
@@ -34,14 +35,14 @@ func (s *SQLite) initCrypto(master []byte) error {
 	s.fingerprintKey = mac.Sum(nil)
 	return nil
 }
-func (s *SQLite) seal(value, aad string) ([]byte, []byte, error) {
+func (s *SQLStore) seal(value, aad string) ([]byte, []byte, error) {
 	nonce := make([]byte, s.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, nil, err
 	}
 	return nonce, s.aead.Seal(nil, nonce, []byte(value), []byte(aad)), nil
 }
-func (s *SQLite) openSecret(nonce, body []byte, aad string) (string, error) {
+func (s *SQLStore) openSecret(nonce, body []byte, aad string) (string, error) {
 	if len(nonce) != s.aead.NonceSize() {
 		return "", errors.New("invalid encrypted secret")
 	}
@@ -51,14 +52,14 @@ func (s *SQLite) openSecret(nonce, body []byte, aad string) (string, error) {
 	}
 	return string(plain), nil
 }
-func (s *SQLite) fingerprint(channel, value string) []byte {
+func (s *SQLStore) fingerprint(channel, value string) []byte {
 	mac := hmac.New(sha256.New, s.fingerprintKey)
 	mac.Write([]byte(channel))
 	mac.Write([]byte{0})
 	mac.Write([]byte(value))
 	return mac.Sum(nil)
 }
-func (s *SQLite) migrateSecrets(ctx context.Context, tx *sql.Tx) error {
+func (s *SQLStore) migrateSecrets(ctx context.Context, tx *dbTx) error {
 	for _, stmt := range []string{
 		`CREATE TABLE IF NOT EXISTS crypto_meta (id INTEGER PRIMARY KEY CHECK(id=1), key_version INTEGER NOT NULL, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS key_secrets (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, channel_id TEXT NOT NULL, secret_ref TEXT NOT NULL UNIQUE, key_version INTEGER NOT NULL, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL, fingerprint BLOB NOT NULL, created_at TEXT NOT NULL, UNIQUE(channel_id,fingerprint))`,
@@ -94,7 +95,9 @@ func (s *SQLite) migrateSecrets(ctx context.Context, tx *sql.Tx) error {
 }
 
 // ResolveSecret is internal-only: the management API never returns plaintext.
-func (s *SQLite) ResolveSecret(ctx context.Context, id, channel string) (string, error) {
+func (s *SQLStore) ResolveSecret(ctx context.Context, id, channel string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	var ref string
 	var version int
 	var nonce, body []byte

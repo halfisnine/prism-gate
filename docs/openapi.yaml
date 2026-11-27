@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.12.0-catalog-tools
+  version: 0.13.0-cluster
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现单实例持久续接；模型发现、公开模型/报价与显式Key拨测已开放；集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -16,6 +16,7 @@ paths:
   /v1/models:
     get:
       operationId: listPublicModels
+      summary: List public models
       description: 活动快照公开别名与supported_endpoint_types；默认OpenAI完整集合。带anthropic-version则仅列Messages模型，返回data/has_more/first_id/last_id；不能仅凭x-api-key决定格式。OpenAI可选limit/cursor，Messages使用limit/after_id/before_id。Key全停仍列出已发布模型；不含下游身份。created=0及created_at=epoch表示网关未维护真实创建时间。
       security:
         - UpstreamBearer: []
@@ -46,6 +47,7 @@ paths:
   /v1/models/{model}:
     get:
       operationId: getPublicModel
+      summary: Get public model
       description: 按公开名称读取已发布模型；anthropic-version选择Messages格式；不返回下游名称、渠道或Key。
       security:
         - UpstreamBearer: []
@@ -73,6 +75,7 @@ paths:
   /v1beta/models:
     get:
       operationId: listGeminiModels
+      summary: List gemini models
       description: 活动快照中支持Gemini的公开模型；name为models/公开别名，包含支持的生成方法；原生pageSize/pageToken/nextPageToken。
       security:
         - UpstreamBearer: []
@@ -100,6 +103,7 @@ paths:
   /api/pricing:
     get:
       operationId: getPublicPricing
+      summary: Get public pricing
       description: 默认公开供silvermoon拉价；仅活动报价，USD每百万Token输入除2为model_ratio，输出和缓存除输入为倍率；按次quota_type=1及model_price。无下游价格。免费零输入时其余必须零，倍率取1。数字倍率最多40位小数，接收方silvermoon使用float64。
       security: []
       parameters:
@@ -121,6 +125,7 @@ paths:
   /api/admin/channels/{id}/discover-models:
     post:
       operationId: discoverDownstreamModels
+      summary: Discover downstream models
       description: 管理员显式读取草稿渠道下游模型。总限30秒、共享管理并发2、响应合计2MiB、最多20页或2000模型；reported_capabilities=false表示按选择协议推断待验证。失败可手填；不修改草稿或报价、不发布、不启用Key。空key_id使用渠道第一个草稿Key。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -149,6 +154,7 @@ paths:
   /api/admin/keys/{id}/probe:
     post:
       operationId: probeDownstreamKey
+      summary: Probe downstream key
       description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；返回实际耗时/状态/有界错误。成功和失败都不改变Key状态，不混入客户日志和统计。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -177,6 +183,7 @@ paths:
   /api/admin/catalog-preview:
     get:
       operationId: previewPublishedCatalog
+      summary: Preview published catalog
       description: 管理员读取同一活动快照和公开输出器生成的真实models/pricing与config_version。不使用管理员Key自调上游HTTP接口，不含草稿或下游身份。
       responses:
         '200':
@@ -197,6 +204,7 @@ paths:
   /api/admin/logs:
     get:
       operationId: listRequestLogs
+      summary: List request logs
       description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。采集缺口来自有界异步队列；不是计费账本。
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -224,6 +232,7 @@ paths:
   /api/admin/logs/{id}:
     get:
       operationId: getRequestLog
+      summary: Get request log
       description: 请求当时的元数据、最终原因与规则；尝试分页默认50、最大100，快照另行按需读取。历史不按新规则重算。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
@@ -245,6 +254,7 @@ paths:
   /api/admin/logs/{id}/snapshot:
     get:
       operationId: getFailureSnapshot
+      summary: Get failure snapshot
       description: 管理员按尝试序号或final读取单份失败快照；原始字节以base64表示，含逐字段原长/截断/缺失/UTF8/JSON标志。各正文32KiB，头和URL各8KiB，总原始载荷160KiB。成功正文不保存。404可能表示无快照、待刷盘或采集缺口。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
@@ -265,6 +275,7 @@ paths:
   /api/admin/overview:
     get:
       operationId: getLogOverview
+      summary: Get log overview
       description: 最近24小时已落库分钟统计汇总为24个一小时时间点；请求与尝试分别统计，取消/拒绝/超时及缺口单列。延迟固定分桶近似、缺用量为未知；渠道Key状态未知时不猜可用。前端仅页面可见时约10秒刷新。没有后台全表COUNT或外部监控。
       responses:
         '200':
@@ -280,6 +291,7 @@ paths:
   /v1/chat/completions:
     post:
       operationId: forwardChat
+      summary: Forward chat
       description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
@@ -314,6 +326,7 @@ paths:
   /v1/messages:
     post:
       operationId: forwardMessages
+      summary: Forward messages
       description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；首业务事件前欠费可换Key，提交后不重放。
       security: &nativeSecurity
         - UpstreamBearer: []
@@ -345,6 +358,7 @@ paths:
   /v1/responses:
     post:
       operationId: forwardResponses
+      summary: Forward responses
       description: |
         原生Responses JSON/SSE；保留input、工具、reasoning、缓存、内联多模态及扩展字段，仅改写model。
         previous_response_id按协议、上游凭证槽位和ID摘要查询持久关联，固定原Key、目标、渠道身份；续接不轮询或换Key。
@@ -377,6 +391,7 @@ paths:
   /v1beta/models/{model}:generateContent:
     post:
       operationId: forwardGeminiContent
+      summary: Forward gemini content
       description: Gemini原生JSON；模型在URL中改写，正文原字节保留，key查询认证被替换为下游x-goog-api-key。保留其他query；拒绝未登记cachedContent和fileData引用。
       security: *nativeSecurity
       parameters:
@@ -390,6 +405,7 @@ paths:
   /v1beta/models/{model}:streamGenerateContent:
     post:
       operationId: forwardGeminiStream
+      summary: Forward gemini stream
       description: Gemini原生SSE，alt省略时补sse，其他值400；路由、认证、欠费与错误处理同其他协议，保留原生事件。
       security: *nativeSecurity
       parameters:
@@ -400,12 +416,14 @@ paths:
   /v1/messages/count_tokens:
     post:
       operationId: unsupportedMessagesCount
+      summary: Unsupported messages count
       security: *nativeSecurity
       responses:
         '501': { description: 明确的Messages原生未实现错误，不调用下游或伪造计数 }
   /v1beta/models/{model}:countTokens:
     post:
       operationId: unsupportedGeminiCount
+      summary: Unsupported gemini count
       security: *nativeSecurity
       parameters:
         - { in: path, name: model, required: true, schema: { type: string } }
@@ -414,6 +432,7 @@ paths:
   /api/admin/error-rules/new-id:
     post:
       operationId: newErrorRuleID
+      summary: New error rule id
       description: 分配随机稳定规则ID，仅返回ID，不保存配置或写审计。正式编辑器新增规则时调用。
       responses:
         "200":
@@ -434,6 +453,7 @@ paths:
   /api/admin/error-rules/preview:
     post:
       operationId: previewErrorRules
+      summary: Preview error rules
       description: 以当前页面暂存的全局/渠道规则及欠费覆盖预览最终错误。与真实请求使用同一匹配器；不读取活动配置、不调用下游、不启停Key、不保存发布或审计。仅管理员可用；规则64条/列16值/消息1024字节，输入正文最多64KiB。
       requestBody:
         required: true
@@ -462,6 +482,7 @@ paths:
   /api/admin/draft/diff:
     get:
       operationId: draftDifference
+      summary: Draft difference
       description: 读取与活动配置的差异，仅返回实体标识和变化字段名，不返回字段原值。
       responses:
         "200":
@@ -484,6 +505,7 @@ paths:
   /api/admin/draft/publish:
     post:
       operationId: publishDraft
+      summary: Publish draft
       description: 校验完整配置及4MiB/驻留快照预算，事务发布新不可变版本、活动指针、草稿基准与审计。只接受source_version缺省；两项expected版本须匹配。失败不写入部分配置。
       requestBody:
         required: true
@@ -511,6 +533,7 @@ paths:
   /api/admin/releases/rollback:
     post:
       operationId: rollbackRelease
+      summary: Rollback release
       description: source_version指定来源；重新校验凭证及IP引用后创建新版本并覆盖草稿，不改Key即时状态。两项expected版本须匹配。
       requestBody:
         required: true
@@ -538,6 +561,7 @@ paths:
   /api/admin/draft/discard:
     post:
       operationId: discardDraft
+      summary: Discard draft
       description: 恢复当前活动配置为草稿，增加草稿revision并同事务记录审计；Key即时状态不变。
       requestBody:
         required: true
@@ -567,6 +591,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: integer, minimum: 1, maximum: 9007199254740991 } }
     get:
       operationId: releaseDetail
+      summary: Release detail
       description: 读取不可变历史业务配置；仅包含凭证引用，不包含启动凭证或数据库连接串。
       responses:
         "200":
@@ -594,6 +619,7 @@ paths:
       - { in: query, name: query, schema: { type: string }, description: 按公开或目标名称搜索 }
     get:
       operationId: listModels
+      summary: List models
       description: 返回模型及单份报价、发布差异及报价发布错误。
       responses:
         "200":
@@ -615,6 +641,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     post:
       operationId: createModel
+      summary: Create model
       description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。
       requestBody:
         required: true
@@ -644,6 +671,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: string } }
     patch:
       operationId: updateModel
+      summary: Update model
       description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。
       requestBody:
         required: true
@@ -670,6 +698,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       operationId: deleteModel
+      summary: Delete model
       description: 删除草稿模型及其唯一报价，不修改活动配置。
       requestBody:
         required: true
@@ -697,6 +726,7 @@ paths:
   /api/admin/prices:
     patch:
       operationId: writePrices
+      summary: Write prices
       description: 最多2000项；values缺字段保持、null清空、字符串0设置零；billing_type/free_confirmed可选。全无变化不递增revision或写审计。
       requestBody:
         required: true
@@ -724,6 +754,7 @@ paths:
   /api/admin/prices/preview:
     post:
       operationId: previewPrices
+      summary: Preview prices
       description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；预览不修改任何持久状态。
       requestBody:
         required: true
@@ -751,6 +782,7 @@ paths:
   /api/admin/prices/apply:
     post:
       operationId: applyPrices
+      summary: Apply prices
       description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；重新计算并事务保存与审计；结果与同输入同revision预览一致，no_changes时不递增revision。
       requestBody:
         required: true
@@ -778,6 +810,7 @@ paths:
   /api/admin/keys/state:
     post:
       operationId: changeKeyStates
+      summary: Change key states
       description: 即时单个或批量启停，与配置草稿revision无关。每项携带独立expected_revision，成功及审计同事务；按项返回success/conflict/not_found/unavailable及权威state，批量允许部分冲突。提交不明healthy=false阻止新尝试，核对后恢复，不把失败当成功。
       requestBody:
         required: true
@@ -802,6 +835,7 @@ paths:
   /api/admin/keys/reconcile:
     post:
       operationId: reconcileKeyStates
+      summary: Reconcile key states
       description: 核对提交结果不明的Key，只有不低于本地已知revision的权威读取才解除阻断；后台低频循环也会尝试核对。
       responses:
         "200":
@@ -821,6 +855,7 @@ paths:
   /api/admin/capabilities:
     get:
       operationId: managementCapabilities
+      summary: Management capabilities
       description: 返回启动超时上限、200渠道上限、1000项导入上限及可配置协议；协议声明不代表真实站点已验证。
       responses:
         "200":
@@ -847,6 +882,7 @@ paths:
       - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按名称或地址搜索后分页 }
     get:
       operationId: listChannels
+      summary: List channels
       description: 读取有界渠道列表。
       responses:
         "200":
@@ -868,6 +904,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     post:
       operationId: createChannel
+      summary: Create channel
       description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
@@ -897,6 +934,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: string } }
     patch:
       operationId: updateChannel
+      summary: Update channel
       description: 整体更新渠道基础字段；header_set/header_remove/ip_rewrite省略时保留原值，传入时替换对应配置。IPInput仅接受开关、目标头、完整地址列表与rebind_keys；禁止客户端指定绑定。启用或补充地址自动首次分配，旧配置占用保守保留，取消编辑不调用API。
       requestBody:
         required: true
@@ -923,6 +961,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       operationId: deleteChannel
+      summary: Delete channel
       description: 有草稿模型或Key引用时拒绝删除；历史活动版本不改动。
       requestBody:
         required: true
@@ -956,6 +995,7 @@ paths:
       - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部Key中按名称、标识或绑定IP搜索后分页 }
     get:
       operationId: listKeys
+      summary: List keys
       description: 读取配置标识、当前状态及草稿/活动成员关系；不返回凭证或秘密引用。
       responses:
         "200":
@@ -978,6 +1018,7 @@ paths:
   /api/admin/keys/import:
     post:
       operationId: importKeys
+      summary: Import keys
       description: single为单条，lines为每行一个，file为客户端读取UTF8文本文件后提交content；1MiB请求/1000非空行，空行忽略，其余逐项created/duplicate/invalid。同渠道包含保留身份在内去重，跨渠道独立；全重复/无效仍产生操作审计和新revision。
       requestBody:
         required: true
@@ -1007,6 +1048,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: string } }
     patch:
       operationId: editKey
+      summary: Edit key
       description: 修改草稿名称和备注，不修改凭证或运行状态。
       requestBody:
         required: true
@@ -1033,6 +1075,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       operationId: retireKey
+      summary: Retire key
       description: 草稿退役，保留秘密/状态和旧版本引用；conversation_references=null表示会话子系统尚不可确认，不代表0。
       requestBody:
         required: true
@@ -1062,6 +1105,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: string } }
     post:
       operationId: replaceKey
+      summary: Replace key
       description: 原子创建全新Key身份并退役旧草稿身份；旧凭证及状态保持，重复凭证拒绝。
       requestBody:
         required: true
@@ -1089,6 +1133,7 @@ paths:
   /api/admin/session:
     get:
       operationId: adminSession
+      summary: Admin session
       responses:
         "200":
           description: 验证管理员；不会生成 Cookie 或持久会话
@@ -1111,9 +1156,10 @@ paths:
   /api/admin/draft:
     get:
       operationId: getDraft
+      summary: Get draft
       responses:
         "200":
-          description: SQLite 中持久化的正式业务草稿；实体写入按后续issue开放
+          description: SQLite或共享PostgreSQL中持久化的正式业务草稿
           content:
             application/json:
               schema:
@@ -1125,6 +1171,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     patch:
       operationId: patchDraftSettings
+      summary: Patch draft settings
       description: 只更新全局设置，保存草稿并同事务记录审计，不发布
       requestBody:
         required: true
@@ -1163,6 +1210,7 @@ paths:
   /api/admin/releases:
     get:
       operationId: listReleases
+      summary: List releases
       parameters:
         - name: limit
           in: query
@@ -1195,6 +1243,7 @@ paths:
   /api/admin/audits:
     get:
       operationId: listAudits
+      summary: List audits
       parameters:
         - name: limit
           in: query
@@ -1226,6 +1275,7 @@ paths:
   /api/admin/runtime:
     get:
       operationId: getRuntime
+      summary: Get runtime
       responses:
         "200":
           description: 资源每 30 秒缓存采样；堆分配不等于 RSS，不包含配置凭证和 DSN
@@ -1241,6 +1291,7 @@ paths:
   /healthz:
     get:
       operationId: liveness
+      summary: Liveness
       security: []
       responses:
         "200":
@@ -1254,6 +1305,7 @@ paths:
   /readyz:
     get:
       operationId: readiness
+      summary: Readiness
       security: []
       responses:
         "200":
@@ -1273,6 +1325,79 @@ paths:
                 type: object
                 properties:
                   status: { const: not_ready }
+  /api/admin/resources/lifetimes:
+    get:
+      operationId: listVersionLifetimes
+      summary: List version lifetimes
+      description: 持久版本授权与资源释放状态，至多50条；不加载历史快照到常驻缓存。
+      parameters:
+        - { name: before, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: 版本保留列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: './business.schema.json#/$defs/VersionLifetime' }
+        '400': { description: 游标无效 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/resources/collect:
+    post:
+      operationId: collectExpiredResources
+      summary: Collect expired resources
+      description: 在共享事务锁中有界回收；活动、草稿、未到期旧版本、本地在途或会话引用继续保留。请求需草稿revision。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [draft_revision]
+              properties:
+                draft_revision: { $ref: '#/components/schemas/Revision' }
+      responses:
+        '200':
+          description: 本批释放数量及可能更新的草稿revision；自动记录审计
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ResourceCollection' }
+        '400': { description: 请求或revision无效 }
+        '409': { description: 草稿revision冲突，未回收 }
+        '429': { description: 有界管理槽繁忙 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/keys/{key_id}/reservations:
+    get:
+      operationId: getKeyIPReservations
+      summary: Get key ipreservations
+      description: 最多200个IP占用及最早释放时间；无轮询或自动换绑。
+      parameters:
+        - { name: key_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: IP占用原因及最早释放时间
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: './business.schema.json#/$defs/IPReservation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
 components:
   securitySchemes:
     UpstreamBearer: { type: http, scheme: bearer, description: 任一固定上游槽位凭证，管理员凭证不适用 }
@@ -1376,9 +1501,19 @@ components:
       properties:
         version: { type: string }
         go_version: { type: string }
-        mode: { const: standalone }
-        database: { const: sqlite }
-        database_tls: { const: false }
+        mode: { enum: [standalone, cluster] }
+        database: { enum: [sqlite, postgres] }
+        database_tls: { type: boolean }
+        cluster_status:
+          type: object
+          required: [mode, maintenance, identity_matches]
+          properties:
+            mode: { enum: [standalone, cluster] }
+            cluster_id: { type: string }
+            instance_id: { type: string }
+            auth_epoch: { type: integer, minimum: 1 }
+            maintenance: { type: boolean }
+            identity_matches: { type: boolean }
         uptime_seconds: { type: integer, minimum: 0 }
         heap_alloc_bytes: { type: integer, minimum: 0 }
         goroutines: { type: integer, minimum: 0 }
@@ -1395,7 +1530,7 @@ components:
             config_write: { const: true }
             inference: { const: true }
             request_logs: { const: true }
-            cluster: { const: false }
+            cluster: { type: boolean }
     Money:
       $ref: "./business.schema.json#/$defs/Money"
     DraftWriteGuard:

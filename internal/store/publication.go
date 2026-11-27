@@ -9,7 +9,9 @@ import (
 	"time"
 )
 
-func (s *SQLite) VersionConfig(ctx context.Context, id domain.VersionID) (string, error) {
+func (s *SQLStore) VersionConfig(ctx context.Context, id domain.VersionID) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	var raw string
 	err := s.config.QueryRowContext(ctx, `SELECT config_json FROM config_versions WHERE id=?`, id).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -17,7 +19,7 @@ func (s *SQLite) VersionConfig(ctx context.Context, id domain.VersionID) (string
 	}
 	return raw, err
 }
-func (s *SQLite) DraftDifference(ctx context.Context) (domain.DraftDifference, error) {
+func (s *SQLStore) DraftDifference(ctx context.Context) (domain.DraftDifference, error) {
 	var out domain.DraftDifference
 	tx, err := s.config.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -39,7 +41,7 @@ func (s *SQLite) DraftDifference(ctx context.Context) (domain.DraftDifference, e
 	out.Changes = domain.Differences(old, next)
 	return out, nil
 }
-func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {
+func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {
 	var result domain.PublicationResult
 	if req.ExpectedDraftRevision < 1 || int64(req.ExpectedDraftRevision) >= domain.MaxRevision || req.ExpectedActiveVersion < 1 || int64(req.ExpectedActiveVersion) >= domain.MaxRevision {
 		return result, domain.ErrConflict
@@ -55,6 +57,9 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 		return result, err
 	}
 	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, true); err != nil {
+		return result, err
+	}
 	var revision domain.DraftRevision
 	var active domain.VersionID
 	var expectedRaw string
@@ -77,6 +82,15 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 	expected, err := domain.DecodeConfig([]byte(expectedRaw))
 	if err != nil {
 		return result, err
+	}
+	if req.SourceVersion != 0 {
+		released, e := resourcesReleased(ctx, tx, req.SourceVersion)
+		if e != nil {
+			return result, e
+		}
+		if released {
+			return result, domain.Invalid("source_version", "resources_released")
+		}
 	}
 	var activeRaw string
 	if err = tx.QueryRowContext(ctx, `SELECT config_json FROM config_versions WHERE id=?`, active).Scan(&activeRaw); err != nil {
@@ -121,12 +135,19 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 			}
 		}
 	}
-	inserted, err := tx.ExecContext(ctx, `INSERT INTO config_versions(created_at,note,config_json) VALUES(?,?,?)`, time.Now().UTC().Format(time.RFC3339Nano), req.Note, string(encoded))
+	var id int64
+	err = tx.QueryRowContext(ctx, `INSERT INTO config_versions(created_at,note,config_json) VALUES(?,?,?) RETURNING id`, time.Now().UTC().Format(time.RFC3339Nano), req.Note, string(encoded)).Scan(&id)
 	if err != nil {
 		return result, err
 	}
-	id, err := inserted.LastInsertId()
+	if err = recordVersion(ctx, tx, domain.VersionID(id), candidate); err != nil {
+		return result, err
+	}
+	now, err := databaseNow(ctx, tx)
 	if err != nil {
+		return result, err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE version_lifetimes SET retired_ns=?,retain_until=? + max_seconds*1000000000 WHERE version_id=? AND retired_ns=0`, now.UnixNano(), now.Add(RetirementMargin).UnixNano(), active); err != nil {
 		return result, err
 	}
 	result.VersionID = domain.VersionID(id)
@@ -166,8 +187,8 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 	result.Draft = domain.Draft{Revision: revision + 1, BaseVersionID: result.VersionID, Config: candidate}
 	return result, nil
 }
-func (s *SQLite) DiscardDraft(ctx context.Context, req domain.DiscardRequest) (domain.Draft, error) {
-	return s.mutateDraftTx(ctx, req.ExpectedDraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
+func (s *SQLStore) DiscardDraft(ctx context.Context, req domain.DiscardRequest) (domain.Draft, error) {
+	return s.mutateDraftTx(ctx, req.ExpectedDraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
 		var id domain.VersionID
 		var raw string
 		if err := tx.QueryRowContext(ctx, `SELECT v.id,v.config_json FROM app_meta a JOIN config_versions v ON v.id=a.active_version_id WHERE a.id=1`).Scan(&id, &raw); err != nil {

@@ -14,7 +14,9 @@ var ErrAffinityCapacity = errors.New("response affinity capacity exhausted")
 var ErrAffinityCollision = errors.New("response ID already belongs to a different route")
 var ErrAffinityExpired = errors.New("response affinity expired")
 
-func (s *SQLite) ResponseAffinity(ctx context.Context, p domain.Protocol, slot, hash string, now time.Time) (domain.ResponseAffinity, error) {
+func (s *SQLStore) ResponseAffinity(ctx context.Context, p domain.Protocol, slot, hash string, now time.Time) (domain.ResponseAffinity, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	var a domain.ResponseAffinity
 	var raw string
 	err := s.config.QueryRowContext(ctx, `SELECT affinity_json FROM response_affinities WHERE protocol=? AND upstream_slot=? AND response_hash=?`, p, slot, hash).Scan(&raw)
@@ -32,7 +34,9 @@ func (s *SQLite) ResponseAffinity(ctx context.Context, p domain.Protocol, slot, 
 	}
 	return a, nil
 }
-func (s *SQLite) SaveResponseAffinity(ctx context.Context, a domain.ResponseAffinity, capacity int) error {
+func (s *SQLStore) SaveResponseAffinity(ctx context.Context, a domain.ResponseAffinity, capacity int) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	if capacity < 1 || len(a.ResponseHash) != 64 || a.RouteIdentityID == "" || a.KeyID == "" || !a.ExpiresAt.After(a.CreatedAt) {
 		return errors.New("invalid affinity")
 	}
@@ -41,6 +45,9 @@ func (s *SQLite) SaveResponseAffinity(ctx context.Context, a domain.ResponseAffi
 		return err
 	}
 	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, true); err != nil {
+		return err
+	}
 	var raw string
 	err = tx.QueryRowContext(ctx, `SELECT affinity_json FROM response_affinities WHERE protocol=? AND upstream_slot=? AND response_hash=?`, a.Protocol, a.UpstreamSlot, a.ResponseHash).Scan(&raw)
 	if err == nil {

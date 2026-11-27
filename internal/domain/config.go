@@ -161,6 +161,9 @@ type ReleasePage struct {
 type AuditAction string
 
 const (
+	AuditMaintenance   AuditAction = "cluster.maintenance"
+	AuditRotate        AuditAction = "cluster.rotate"
+	AuditCollect       AuditAction = "resources.collect"
 	AuditDiscard       AuditAction = "config.discard"
 	AuditPublish       AuditAction = "config.publish"
 	AuditEnable        AuditAction = "key.enable"
@@ -180,6 +183,11 @@ const (
 
 // Audits only accept this small, typed metadata set; no arbitrary JSON or secrets.
 type AuditDetails struct {
+	IPsReleased     int       `json:"ips_released,omitempty"`
+	SecretsReleased int       `json:"secrets_released,omitempty"`
+	VersionsDeleted int       `json:"versions_deleted,omitempty"`
+	AuthEpoch       int64     `json:"auth_epoch,omitempty"`
+	Maintenance     *bool     `json:"maintenance,omitempty"`
 	PreviousVersion VersionID `json:"previous_version,omitempty"`
 	SourceVersion   VersionID `json:"source_version,omitempty"`
 	Retired         int       `json:"retired,omitempty"`

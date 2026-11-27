@@ -10,7 +10,7 @@ PG-001至PG-012已通过逐项独立验收：可运行Go/SQLite基础、渠道�
 
 PG-012模型发现、活动公开模型/报价及显式Key拨测已独立验收（见对应证据）；不含付费站点联调。
 
-**当前开放Chat、Responses、Messages、Gemini的JSON/SSE；PG-011 Responses单实例持久续接已独立验收。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；PostgreSQL集群及Docker Compose部署仍按后续Issue实现。已开放协议使用已发布模型与真实下游；Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
+**当前开放Chat、Responses、Messages、Gemini的JSON/SSE；PG-011 Responses单实例持久续接已独立验收。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；PostgreSQL共享存储和同机双进程正在PG-013验收；Docker Compose部署仍按后续Issue实现。已开放协议使用已发布模型与真实下游；Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
 
 - [PRD.md](PRD.md)：需求与验收场景。
 - [DESIGN.md](DESIGN.md)：完整目标设计；未标为完成的能力仍待实现。
@@ -49,7 +49,7 @@ build/dev/prismgate serve --config .dev/private/config.yaml
 
 Responses关联启动项`responses.retention`默认`24h`、`responses.capacity`默认`50000`；容量满不驱逐未过期记录，未登记资源/失效关联明确拒绝。续接不依赖进程内会话缓存，仍只使用原Key/原目标/原渠道身份。成功正文不因关联额外落入日志。
 
-默认监听 `:8080`，默认使用 SQLite。指定 PostgreSQL 会明确拒绝启动，直到集群存储阶段完成；不能让多个实例共用或复制 SQLite 文件来模拟集群。
+默认监听 `:8080`，默认使用 SQLite。共享PostgreSQL及维护轮换/旧资源保留已进入PG-013候选，启动项和操作说明见 [集群操作](docs/CLUSTER.md)；不能让多个实例共用或复制 SQLite 文件来模拟集群。
 
 前端独立开发可使用 `npm --prefix web run dev`，默认 `127.0.0.1:4182/admin/`，API 代理到 `127.0.0.1:4181`。
 

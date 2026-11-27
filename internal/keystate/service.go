@@ -146,3 +146,17 @@ func (s *Service) Reconcile(ctx context.Context) error {
 	}
 	return nil
 }
+
+func (s *Service) Shared() bool {
+	v, ok := s.repo.(interface{ Shared() bool })
+	return ok && v.Shared()
+}
+
+// Selection never treats local enabled/disabled data as cluster authority.
+func (s *Service) Selection(ctx context.Context, id string) (domain.KeyState, bool) {
+	if s.Shared() {
+		v, err := s.Read(ctx, id)
+		return v, err == nil
+	}
+	return s.Cached(id)
+}

@@ -5,8 +5,13 @@ export type AttemptPolicy = {
   mode: AttemptMode;
   max_attempts?: number;
 };
-export type AuditAction = "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback";
+export type AuditAction = "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback" | "cluster.maintenance" | "cluster.rotate" | "resources.collect";
 export type AuditDetails = {
+  ips_released?: number;
+  secrets_released?: number;
+  versions_deleted?: number;
+  auth_epoch?: number;
+  maintenance?: boolean | null;
   previous_version?: VersionID;
   source_version?: VersionID;
   retired?: number;
@@ -186,6 +191,11 @@ export type IPInput = {
   addresses: Array<string>;
   rebind_keys?: Array<string>;
 };
+export type IPReservation = {
+  address: string;
+  release_after: string | null;
+  reason: string;
+};
 export type IPRewrite = {
   enabled: boolean;
   headers: Array<string>;
@@ -259,6 +269,7 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  instance_id?: string;
   stream: boolean;
   response_committed: boolean;
   request_id: string;
@@ -346,6 +357,7 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  instance_id?: string;
   stream: boolean;
   response_committed: boolean;
   id: string;
@@ -534,6 +546,14 @@ export type ReplacementResult = {
   new_key_id: string;
   retired: RetirementResult;
 };
+export type ResourceCollection = {
+  versions_released: number;
+  versions_deleted: number;
+  ips_released: number;
+  secrets_released: number;
+  draft_revision: DraftRevision;
+  collected_at: string;
+};
 export type Result = {
   rule_id: string;
   rule_name: string;
@@ -608,3 +628,10 @@ export type ValidationError = {
   fields: Array<FieldError>;
 };
 export type VersionID = number;
+export type VersionLifetime = {
+  version_id: VersionID;
+  max_seconds: number;
+  retired_at: string | null;
+  retain_until: string | null;
+  resources_released: boolean;
+};

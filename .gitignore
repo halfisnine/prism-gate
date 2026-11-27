@@ -39,3 +39,7 @@ prototype/artifacts/
 .idea/
 .vscode/
 *.log
+
+# Python test helpers
+__pycache__/
+*.pyc

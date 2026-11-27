@@ -14,7 +14,7 @@ import (
 
 var LatencyBuckets = []int64{100, 500, 1000, 3000, 10000, 30000, 120000, 900000}
 
-func (s *SQLite) migrateLogs(ctx context.Context) error {
+func (s *SQLStore) migrateLogs(ctx context.Context) error {
 	tx, err := s.logs.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -37,15 +37,22 @@ func (s *SQLite) migrateLogs(ctx context.Context) error {
 		`INSERT OR IGNORE INTO log_health VALUES(1,0,'{}')`,
 		`PRAGMA user_version=2`,
 	} {
+		if tx.pg && strings.HasPrefix(q, "PRAGMA") {
+			continue
+		}
 		if _, err = tx.ExecContext(ctx, q); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
-func (s *SQLite) StartLogs(ctx context.Context, limit int64) (domain.LogHealth, error) {
+func (s *SQLStore) StartLogs(ctx context.Context, limit int64) (domain.LogHealth, error) {
 	var h domain.LogHealth
 	var page int64
+	if s.Shared() {
+		s.logsLimit = limit
+		return s.startSharedLogs(ctx)
+	}
 	if err := s.logs.QueryRowContext(ctx, "PRAGMA page_size").Scan(&page); err != nil {
 		return h, err
 	}
@@ -76,7 +83,10 @@ func (s *SQLite) StartLogs(ctx context.Context, limit int64) (domain.LogHealth, 
 	}
 	return h, tx.Commit()
 }
-func (s *SQLite) FinishLogs(ctx context.Context) error {
+func (s *SQLStore) FinishLogs(ctx context.Context) error {
+	if s.Shared() {
+		return s.finishSharedLogs(ctx)
+	}
 	_, err := s.logs.ExecContext(ctx, "UPDATE log_health SET running=0 WHERE id=1")
 	return err
 }
@@ -107,7 +117,7 @@ func addStat(dst *domain.MinuteStat, src domain.MinuteStat) {
 		}
 	}
 }
-func (s *SQLite) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
+func (s *SQLStore) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 	tx, err := s.logs.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -143,6 +153,9 @@ func (s *SQLite) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 				return e
 			}
 			copyRequest := *r
+			if s.cluster != nil {
+				copyRequest.InstanceID = s.cluster.InstanceID
+			}
 			copyRequest.CaptureState, err = captureState(r.SnapshotID, r.CaptureState)
 			if err != nil {
 				return err
@@ -209,6 +222,9 @@ func (s *SQLite) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 		}
 		if a := e.Attempt; a != nil {
 			copyAttempt := *a
+			if s.cluster != nil {
+				copyAttempt.InstanceID = s.cluster.InstanceID
+			}
 			copyAttempt.CaptureState, err = captureState(a.SnapshotID, a.CaptureState)
 			if err != nil {
 				return err
@@ -291,7 +307,7 @@ func (s *SQLite) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 	}
 	return tx.Commit()
 }
-func (s *SQLite) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage, error) {
+func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage, error) {
 	out := domain.LogPage{Items: []domain.LogRequest{}}
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return out, domain.Invalid("pagination", "invalid")
@@ -355,7 +371,7 @@ func (s *SQLite) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage, e
 	}
 	return out, rows.Err()
 }
-func (s *SQLite) LogDetail(ctx context.Context, id string, after, limit int) (domain.LogDetail, error) {
+func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (domain.LogDetail, error) {
 	out := domain.LogDetail{Attempts: []domain.LogAttempt{}}
 	if after < 0 || limit < 1 || limit > 100 {
 		return out, domain.Invalid("pagination", "invalid")
@@ -393,7 +409,7 @@ func (s *SQLite) LogDetail(ctx context.Context, id string, after, limit int) (do
 	}
 	return out, rows.Err()
 }
-func (s *SQLite) LogSnapshot(ctx context.Context, id, request string) (domain.FailureSnapshot, error) {
+func (s *SQLStore) LogSnapshot(ctx context.Context, id, request string) (domain.FailureSnapshot, error) {
 	var out domain.FailureSnapshot
 	var raw string
 	err := s.logs.QueryRowContext(ctx, "SELECT snapshot_json FROM failure_snapshots WHERE id=? AND request_id=?", id, request).Scan(&raw)
@@ -405,7 +421,7 @@ func (s *SQLite) LogSnapshot(ctx context.Context, id, request string) (domain.Fa
 	}
 	return out, err
 }
-func (s *SQLite) LogOverview(ctx context.Context, from, to string) (domain.LogOverview, error) {
+func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.LogOverview, error) {
 	out := domain.LogOverview{Totals: domain.MinuteStat{Buckets: make([]int64, len(LatencyBuckets)+1)}, From: from, To: to, Minutes: []domain.MinuteStat{}, LatencyUpperBoundsMS: append([]int64(nil), LatencyBuckets...)}
 	rows, err := s.logs.QueryContext(ctx, "SELECT stats_json FROM minute_stats WHERE channel_id='' AND minute>=? AND minute<? ORDER BY minute LIMIT 1441", from, to)
 	if err != nil {

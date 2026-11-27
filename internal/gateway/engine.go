@@ -314,8 +314,27 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			return
 		}
 		defer e.parse.give(candidateBudget)
+		var initialStates map[string]domain.KeyState
+		if authority, ok := e.repo.(interface {
+			InitialStates(context.Context, domain.VersionID, string) (map[string]domain.KeyState, error)
+		}); ok && e.states.Shared() {
+			initialStates, err = authority.InitialStates(ctx, meta.Version, ch.ID)
+			if err != nil {
+				fail(503, "state_unavailable", "无法确认共享Key状态。")
+				return
+			}
+		}
 		for _, key := range h.Snapshot.ChannelKeys(ch.ID) {
-			state, known := e.states.Cached(key.ID)
+			var state domain.KeyState
+			var known bool
+			if initialStates != nil {
+				state, known = initialStates[key.ID]
+				if !known {
+					continue
+				}
+			} else {
+				state, known = e.states.Selection(ctx, key.ID)
+			}
 			if !known {
 				state, err = e.states.Read(ctx, key.ID)
 				if err != nil {
@@ -370,7 +389,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		if meta.Attempts >= maximum {
 			break
 		}
-		state, known := e.states.Cached(selected.ID)
+		state, known := e.states.Selection(ctx, selected.ID)
 		if !known || !e.states.Healthy() {
 			fail(503, "state_unavailable", "Key运行状态尚未确认。")
 			return
@@ -406,7 +425,26 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			fail(503, "header_policy_failed", "无法生成下游请求头。")
 			return
 		}
-		state, known = e.states.Cached(selected.ID)
+		remainingAuthorization := time.Duration(1<<63 - 1)
+		if authority, ok := e.repo.(interface {
+			AuthorizeAttempt(context.Context, domain.VersionID, string, string) (domain.KeyState, time.Duration, error)
+		}); ok {
+			state, remainingAuthorization, err = authority.AuthorizeAttempt(ctx, meta.Version, selected.ID, ch.ID)
+			known = err == nil
+			if err != nil {
+				if errors.Is(err, domain.ErrNotFound) {
+					if affinity != nil {
+						fail(409, "conversation_key_retired", "原Key已经退役。")
+						return
+					}
+					continue
+				}
+				fail(503, "state_unavailable", "无法确认共享状态、维护标记或版本保留授权。")
+				return
+			}
+		} else {
+			state, known = e.states.Selection(ctx, selected.ID)
+		}
 		if !known || !e.states.Healthy() {
 			fail(503, "state_unavailable", "Key运行状态尚未确认。")
 			return
@@ -437,16 +475,18 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		var result *attemptResponse
 		var attemptErr error
 		var persistedID string
+		callCtx, callCancel := context.WithTimeout(ctx, remainingAuthorization)
 		if stream {
-			result, attemptErr = e.callStream(ctx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification { return h.Snapshot.Classify(ch.ID, status, raw) }, func(event []byte) error {
+			result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification { return h.Snapshot.Classify(ch.ID, status, raw) }, func(event []byte) error {
 				if protocol == domain.Responses {
-					return e.saveResponseIDs(ctx, event, true, responseAssociation(meta, ch), &persistedID)
+					return e.saveResponseIDs(callCtx, event, true, responseAssociation(meta, ch), &persistedID)
 				}
 				return nil
 			})
 		} else {
-			result, attemptErr = e.call(ctx, destination, headers, body, timeouts)
+			result, attemptErr = e.call(callCtx, destination, headers, body, timeouts)
 		}
+		callCancel()
 		if result != nil {
 			lastResponseHeaders = result.response.Header
 		}
