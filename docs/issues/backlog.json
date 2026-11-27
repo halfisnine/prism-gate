@@ -973,7 +973,7 @@
         "PG-005",
         "PG-007"
       ],
-      "status": "implemented_pending_independent_acceptance",
+      "status": "verified",
       "goal": "确定一次请求的最终错误并按渠道/全局规则生成响应，提供配置编辑和无副作用预览。",
       "setup": "Chat非流式重试链路、草稿发布、原始错误对象；四协议生成器可使用纯函数输入，不要求四协议网络入口已齐全。",
       "verification": "规则纯函数与边界测试、Chat真实HTTP集成、正式编辑器浏览器；预览使用暂存配置。",
@@ -1066,7 +1066,8 @@
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
       ],
-      "evidence_path": "../evidence/PG-008.md"
+      "evidence_path": "../evidence/PG-008.md",
+      "accepted_commit": "97aa587"
     },
     {
       "id": "PG-009",
@@ -3560,5 +3561,5 @@
     }
   ],
   "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
-  "active_issue": "PG-008"
+  "active_issue": "PG-009"
 }
