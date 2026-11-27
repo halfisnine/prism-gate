@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
+	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/keystate"
 	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"github.com/halfisnine/prism-gate/internal/store"
@@ -20,6 +21,7 @@ import (
 
 type Server struct {
 	snapshots       *snapshot.Manager
+	engine          *gateway.Engine
 	states          *keystate.Service
 	managementSlots chan struct{}
 	config          bootstrap.Config
@@ -39,6 +41,7 @@ type resourceSample struct {
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
 	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s.engine = gateway.New(c, s.snapshots, s.states, repo)
 	s.sampleResources()
 	return s
 }
@@ -65,12 +68,15 @@ func (s *Server) RunSampler(ctx context.Context) {
 	}
 }
 func (s *Server) Drain() { s.draining.Store(true) }
+func (s *Server) Close() { s.engine.Close() }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		// Foundation has no inference engine. Liveness and admin readiness do not
-		// imply readiness for a load balancer to send model requests.
+		if !s.draining.Load() && s.engine.Ready(r.Context()) {
+			writeJSON(w, 200, map[string]string{"status": "ready"})
+			return
+		}
 		writeJSON(w, 503, map[string]string{"status": "not_ready"})
 	})
 	mux.HandleFunc("/api/admin/", s.admin)
@@ -89,6 +95,20 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, 404, "not_found", "接口不存在。")
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.RequestURI) > 8<<10 {
+			s.protocolError(w, r, 414, "uri_too_long", "请求URL超过限制。")
+			return
+		}
+		headerBytes := 0
+		for name, values := range r.Header {
+			for _, value := range values {
+				headerBytes += len(name) + len(value) + 4
+			}
+		}
+		if headerBytes > 32<<10 {
+			s.protocolError(w, r, 431, "headers_too_large", "请求头超过限制。")
+			return
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -210,7 +230,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		metrics := s.sample.Load()
-		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": false, "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": false, "request_logs": false, "cluster": false}})
+		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": false, "cluster": false}})
 	default:
 		writeError(w, 404, "not_found", "接口不存在。")
 	}
@@ -256,6 +276,10 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != http.MethodPost {
 		s.protocolError(w, r, 405, "method_not_allowed", "该接口需要 POST 请求。")
+		return
+	}
+	if r.URL.Path == "/v1/chat/completions" {
+		s.engine.Chat(w, r, s.auth.upstreamSlot(r))
 		return
 	}
 	s.protocolError(w, r, 501, "feature_not_implemented", "推理转发尚未实现，当前仅提供管理基础服务。")

@@ -17,9 +17,10 @@ import (
 func fixture(t *testing.T) (*Server, bootstrap.Config) {
 	t.Helper()
 	c := bootstrap.Defaults()
+	c.Storage.DataDir = t.TempDir()
 	c.Auth.AdminKey = strings.Repeat("a", 40)
 	c.Auth.UpstreamKeys = []bootstrap.UpstreamKey{{ID: "upstream-a", Value: strings.Repeat("b", 40)}, {ID: "upstream-b", Value: strings.Repeat("c", 40)}}
-	repo, err := store.OpenSQLite(context.Background(), t.TempDir())
+	repo, err := store.OpenSQLite(context.Background(), c.Storage.DataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestCredentialBoundariesAndConflicts(t *testing.T) {
 		{"noncanonical cursor", "/api/admin/releases?cursor=%2B1", "GET", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 400},
 		{"repeated page size", "/api/admin/releases?limit=1&limit=2", "GET", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 400},
 		{"unsupported write not mocked", "/api/admin/draft/validate", "POST", map[string]string{"Authorization": "Bearer " + c.Auth.AdminKey}, 501},
-		{"not inference ready", "/readyz", "GET", nil, 503},
+		{"Chat engine ready", "/readyz", "GET", nil, 200},
 		{"alive", "/healthz", "GET", nil, 200},
 	}
 	for _, tc := range cases {
@@ -76,7 +77,7 @@ func TestCredentialBoundariesAndConflicts(t *testing.T) {
 }
 func TestProtocolStubsAndPublicPricing(t *testing.T) {
 	s, c := fixture(t)
-	for _, p := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1beta/models/example:generateContent"} {
+	for _, p := range []string{"/v1/responses", "/v1/messages", "/v1beta/models/example:generateContent"} {
 		status, body := request(t, s, "POST", p, map[string]string{"Authorization": "Bearer " + c.Auth.UpstreamKeys[0].Value})
 		if status != 501 || !json.Valid([]byte(body)) {
 			t.Fatalf("invalid unimplemented response: %d %s", status, body)

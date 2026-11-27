@@ -70,7 +70,7 @@ def main():
                         raise AssertionError("service did not become live")
                     time.sleep(0.05)
                 assert get("/healthz")[0] == 200
-                assert get("/readyz")[0] == 503
+                assert get("/readyz")[0] == 200
                 assert get("/api/admin/session")[0] == 401
                 assert get("/api/admin/session", upstream_a)[0] == 401
                 assert get("/v1/models", admin)[0] == 401

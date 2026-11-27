@@ -40,11 +40,12 @@ func entitySetup(t *testing.T) *entityFixture {
 		t.Fatal(err)
 	}
 	c := bootstrap.Defaults()
+	c.Storage.DataDir = dir
 	c.Auth.AdminKey = strings.Repeat("admin", 8)
 	c.Auth.UpstreamKeys = []bootstrap.UpstreamKey{{ID: "upstream-a", Value: strings.Repeat("upstream-a", 4)}, {ID: "upstream-b", Value: strings.Repeat("upstream-b", 4)}}
 	s := New(c, repo, fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("test")}}, "test")
 	f := &entityFixture{t: t, repo: repo, db: db, server: s, http: httptest.NewServer(s.Handler()), dir: dir, admin: c.Auth.AdminKey}
-	t.Cleanup(func() { f.http.Close(); db.Close(); repo.Close() })
+	t.Cleanup(func() { f.http.Close(); s.Close(); db.Close(); repo.Close() })
 	return f
 }
 func (f *entityFixture) call(method, path string, input any, want int, dst any) string {

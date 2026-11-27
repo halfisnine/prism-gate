@@ -401,3 +401,32 @@ func TestCommittedPublicationReservationSharedBeforeInstallation(t *testing.T) {
 		t.Fatal("reservation leak", used, count)
 	}
 }
+
+func TestActiveAcquireDeadlineDuringCommittedPublication(t *testing.T) {
+	repo := memorySetup()
+	repo.publishEntered = make(chan struct{}, 1)
+	repo.publishRelease = make(chan struct{})
+	m := New(repo, 16<<20, 3600)
+	published := make(chan error, 1)
+	go func() {
+		_, err := m.Publish(context.Background(), domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1})
+		published <- err
+	}()
+	<-repo.publishEntered
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	h, err := m.AcquireActive(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) || h != nil || time.Since(started) > time.Second {
+		t.Fatal("snapshot gate ignored inference deadline", h, err)
+	}
+	close(repo.publishRelease)
+	if err = <-published; err != nil {
+		t.Fatal(err)
+	}
+	current, err := m.AcquireActive(context.Background())
+	if err != nil || current.Snapshot.Version() != 2 {
+		t.Fatal(err)
+	}
+	current.Release()
+}

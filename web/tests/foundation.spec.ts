@@ -53,7 +53,7 @@ test("真实状态缓存、持久初始版本、手机导航与未实现接口",
   await page.getByRole("button", { name: "打开导航" }).click();
   await page.getByRole("link", { name: "系统状态", exact: true }).click();
   await expect(page.getByText("go1.26.10", { exact: true })).toBeVisible();
-  await expect(page.getByText("否 · 当前阶段未实现转发")).toBeVisible();
+  await expect(page.getByText("是 · Chat非流式")).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
@@ -65,8 +65,8 @@ test("真实状态缓存、持久初始版本、手机导航与未实现接口",
     await request.get("/api/admin/runtime", { headers })
   ).json();
   expect(first.data.sampled_at).toBe(second.data.sampled_at);
-  expect(first.data.capabilities.inference).toBe(false);
-  expect((await request.get("/readyz")).status()).toBe(503);
+  expect(first.data.capabilities.inference).toBe(true);
+  expect((await request.get("/readyz")).status()).toBe(200);
   const write = await request.post("/api/admin/draft/validate", {
     headers,
     data: {},

@@ -230,7 +230,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            业务配置先保存草稿并统一发布；Key启停立即生效。推理转发尚未开放。
+            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat非流式单次转发。
           </div>
           {error && (
             <div className="error" role="alert">
@@ -379,7 +379,11 @@ function App() {
                 </div>
                 <div>
                   <dt>推理就绪</dt>
-                  <dd>否 · 当前阶段未实现转发</dd>
+                  <dd>
+                    {runtime.inference_ready
+                      ? "是 · Chat非流式"
+                      : "否 · 暂不可接入"}
+                  </dd>
                 </div>
               </dl>
               <p className="hint">

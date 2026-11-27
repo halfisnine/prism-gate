@@ -72,3 +72,18 @@ func (a credentials) authorized(r *http.Request, admin bool) bool {
 	}
 	return valid == 1
 }
+
+func (a credentials) upstreamSlot(r *http.Request) string {
+	key, err := credential(r, false)
+	if err != nil {
+		return ""
+	}
+	digest := sha256.Sum256([]byte(key))
+	slot := ""
+	for id, expected := range a.upstream {
+		if subtle.ConstantTimeCompare(digest[:], expected[:]) == 1 {
+			slot = id
+		}
+	}
+	return slot
+}

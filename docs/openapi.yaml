@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.6.0-publication
+  version: 0.7.0-chat-single-attempt
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；推理与集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式单次转发已开放；欠费重试、其他协议和集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -13,6 +13,41 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /v1/chat/completions:
+    post:
+      operationId: forwardChat
+      description: 已发布配置的Chat非流式单次转发。固定目标/配置版本，渠道共享Key RR；不自动重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。原始下游错误暂按原状态/正文返回，不自动停用，欠费分类及重试由PG-007接入。
+      security:
+        - UpstreamBearer: []
+        - UpstreamApiKey: []
+        - UpstreamGoogleKey: []
+        - UpstreamQueryKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model: { type: string, minLength: 1 }
+                stream: { type: boolean, default: false }
+              additionalProperties: true
+      responses:
+        "200": { description: 下游原始非流式响应；完整读取且未超限后发送 }
+        "3XX": { description: 下游重定向原状态/正文，不跟随且不转发Location }
+        "400": { description: 非法JSON/重复顶层字段/缺model/协议不符 }
+        "401": { description: 上游鉴权失败，或下游原始认证失败 }
+        "404": { description: 公开模型未发布，或下游原始404 }
+        "413": { description: 请求正文或暂存超过限制，不停用Key }
+        "414": { description: URL超过8KiB }
+        "415": { description: 不支持入站压缩正文 }
+        "431": { description: 请求头超过32KiB }
+        "429": { description: 下游原始限流，不重试/停用 }
+        "501": { description: stream=true尚未实现 }
+        "502": { description: TLS/网络/响应读取失败或非流式响应超限，不停用Key }
+        "503": { description: 无可用渠道/Key、状态不确定、并发/队列/内存预算耗尽或下游原始503 }
+        "504": { description: 总deadline到期，不重试/停用 }
   /api/admin/draft/diff:
     get:
       operationId: draftDifference
@@ -843,8 +878,17 @@ paths:
       operationId: readiness
       security: []
       responses:
+        "200":
+          description: Chat非流式引擎、活动快照及即时状态可用；不表示其余协议已实现
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ready }
         "503":
-          description: 第一阶段推理始终未就绪；不能接正式推理流量
+          description: 排空、快照加载失败或Key状态不确定，不接新推理请求
           content:
             application/json:
               schema:
@@ -853,6 +897,10 @@ paths:
                   status: { const: not_ready }
 components:
   securitySchemes:
+    UpstreamBearer: { type: http, scheme: bearer, description: 任一固定上游槽位凭证，管理员凭证不适用 }
+    UpstreamApiKey: { type: apiKey, in: header, name: x-api-key }
+    UpstreamGoogleKey: { type: apiKey, in: header, name: x-goog-api-key }
+    UpstreamQueryKey: { type: apiKey, in: query, name: key }
     AdminBearer:
       type: http
       scheme: bearer
@@ -949,7 +997,7 @@ components:
         active_version_id: { $ref: "#/components/schemas/Revision" }
         sampled_at: { type: string, format: date-time }
         admin_ready: { const: true }
-        inference_ready: { const: false }
+        inference_ready: { type: boolean }
         max_request_duration_seconds: { type: integer, minimum: 900 }
         capabilities:
           type: object
@@ -957,7 +1005,7 @@ components:
           properties:
             admin_read: { const: true }
             config_write: { const: true }
-            inference: { const: false }
+            inference: { const: true }
             request_logs: { const: false }
             cluster: { const: false }
     Money:

@@ -79,6 +79,7 @@ func run(args []string) error {
 	}
 	defer repo.Close()
 	app := httpapi.New(c, repo, assets, version)
+	defer app.Close()
 	samplers, cancelSamplers := context.WithCancel(context.Background())
 	defer cancelSamplers()
 	go app.RunSampler(samplers)
@@ -116,7 +117,7 @@ func run(args []string) error {
 	errCh := make(chan error, 2)
 	go func() { errCh <- server.Serve(listener) }()
 	go func() { errCh <- localServer.Serve(local) }()
-	slog.Info("PrismGate foundation started", "listen", listener.Addr().String(), "mode", "standalone", "inference_ready", false)
+	slog.Info("PrismGate started", "listen", listener.Addr().String(), "mode", "standalone", "chat_nonstream", true)
 	sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var serveErr error

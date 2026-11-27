@@ -8,6 +8,7 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	ResolveSecret(context.Context, string, string) (string, error)
 	VersionConfig(context.Context, domain.VersionID) (string, error)
 	DraftDifference(context.Context) (domain.DraftDifference, error)
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)

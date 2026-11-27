@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"maps"
 	"sync"
+	"time"
 )
 
 var ErrBudget = errors.New("configuration snapshot budget exhausted")
@@ -18,12 +20,14 @@ type Repository interface {
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
 }
 type Snapshot struct {
-	version domain.VersionID
-	config  domain.BusinessConfig
-	raw     string
-	size    int64
-	keys    map[string]bool
-	models  map[string]int
+	version     domain.VersionID
+	config      domain.BusinessConfig
+	raw         string
+	size        int64
+	keys        map[string]bool
+	models      map[string]int
+	channels    map[string]int
+	channelKeys map[string][]domain.KeyConfig
 }
 
 func (s *Snapshot) Version() domain.VersionID { return s.version }
@@ -40,6 +44,56 @@ func (s *Snapshot) Model(name string) (domain.Model, bool) {
 	m.Routes = append([]domain.TargetRoute{}, m.Routes...)
 	m.Protocols = append([]domain.Protocol{}, m.Protocols...)
 	return m, true
+}
+
+// ForwardChannel returns only bounded per-request metadata; large address pools and
+// all-key bindings remain shared privately inside the immutable snapshot.
+func (s *Snapshot) ForwardChannel(id string) (domain.Channel, bool) {
+	i, ok := s.channels[id]
+	if !ok {
+		return domain.Channel{}, false
+	}
+	ch := s.config.Channels[i]
+	ch.Protocols = append([]domain.Protocol{}, ch.Protocols...)
+	ch.HeaderSet = maps.Clone(ch.HeaderSet)
+	ch.HeaderRemove = append([]string{}, ch.HeaderRemove...)
+	ch.IPRewrite = domain.IPRewrite{Enabled: ch.IPRewrite.Enabled, Headers: append([]string{}, ch.IPRewrite.Headers...)}
+	ch.ErrorRules = nil
+	ch.QuotaErrorResponse = nil
+	copyInt := func(p *int) *int {
+		if p == nil {
+			return nil
+		}
+		v := *p
+		return &v
+	}
+	ch.Timeouts = domain.TimeoutOverrides{Connect: copyInt(ch.Timeouts.Connect), First: copyInt(ch.Timeouts.First), Idle: copyInt(ch.Timeouts.Idle), Total: copyInt(ch.Timeouts.Total)}
+	if ch.AttemptPolicy != nil {
+		v := *ch.AttemptPolicy
+		ch.AttemptPolicy = &v
+	}
+	return ch, true
+}
+func (s *Snapshot) Binding(channel, key string) string {
+	if i, ok := s.channels[channel]; ok {
+		return s.config.Channels[i].IPRewrite.Bindings[key]
+	}
+	return ""
+}
+func (s *Snapshot) ChannelKeys(channel string) []domain.KeyConfig {
+	return append([]domain.KeyConfig{}, s.channelKeys[channel]...)
+}
+func (s *Snapshot) Settings() domain.Settings { v := s.config.Settings; v.ErrorRules = nil; return v }
+func (s *Snapshot) EntityIDs() ([]string, []string) {
+	models := make([]string, 0, len(s.models))
+	channels := make([]string, 0, len(s.channels))
+	for _, m := range s.config.Models {
+		models = append(models, m.ID)
+	}
+	for _, c := range s.config.Channels {
+		channels = append(channels, c.ID)
+	}
+	return models, channels
 }
 
 type entry struct {
@@ -128,9 +182,13 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	if err = domain.ValidateConfig(c, m.maxSeconds); err != nil {
 		return nil, err
 	}
-	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}}
+	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}, channels: map[string]int{}, channelKeys: map[string][]domain.KeyConfig{}}
 	for _, k := range c.Keys {
 		s.keys[k.ID] = true
+		s.channelKeys[k.ChannelID] = append(s.channelKeys[k.ChannelID], k)
+	}
+	for i, ch := range c.Channels {
+		s.channels[ch.ID] = i
 	}
 	for i, model := range c.Models {
 		s.models[model.PublicName] = i
@@ -143,8 +201,12 @@ func (m *Manager) load(ctx context.Context, id domain.VersionID, f *flight) {
 	raw, err := m.repo.VersionConfig(ctx, id)
 	// Cross the publication barrier before reserving/compiling: a committed version
 	// may still be represented by Publish's candidate reservation, not an entry.
-	m.gate.RLock()
-	defer m.gate.RUnlock()
+	if err == nil {
+		err = m.lockGate(ctx, false)
+		if err == nil {
+			defer m.gate.RUnlock()
+		}
+	}
 	var s *Snapshot
 	// Publication may have installed the same immutable version while IO was pending.
 	// Reuse it before reserving budget or compiling a duplicate object.
@@ -238,9 +300,38 @@ func (m *Manager) AcquireVersion(ctx context.Context, id domain.VersionID) (*Han
 	}
 	return h, err
 }
+
+// Contention is rare (publication only); a bounded timer avoids waiter goroutines
+// and lets inference release admission immediately when its deadline expires.
+func (m *Manager) lockGate(ctx context.Context, write bool) error {
+	try := m.gate.TryRLock
+	if write {
+		try = m.gate.TryLock
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if try() {
+		return nil
+	}
+	timer := time.NewTicker(5 * time.Millisecond)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+			if try() {
+				return nil
+			}
+		}
+	}
+}
 func (m *Manager) AcquireActive(ctx context.Context) (*Handle, error) {
 	for {
-		m.gate.RLock()
+		if err := m.lockGate(ctx, false); err != nil {
+			return nil, err
+		}
 		m.mu.Lock()
 		if e := m.entries[m.active]; m.active != 0 && e != nil {
 			h := m.handleLocked(e)
@@ -259,7 +350,10 @@ func (m *Manager) AcquireActive(ctx context.Context) (*Handle, error) {
 		if err != nil {
 			return nil, err
 		}
-		m.gate.Lock()
+		if err := m.lockGate(ctx, true); err != nil {
+			h.Release()
+			return nil, err
+		}
 		m.mu.Lock()
 		if m.epoch != epoch {
 			m.mu.Unlock()
