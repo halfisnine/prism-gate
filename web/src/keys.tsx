@@ -1,3 +1,4 @@
+import { ProbeModal } from "./tools";
 import { useEffect, useState } from "react";
 import { Upload, Play, KeyRound } from "lucide-react";
 import { ApiError, get, send } from "./api";
@@ -25,7 +26,8 @@ export function KeysWorkspace(props: ManagementProps) {
     [busy, setBusy] = useState(false),
     [importOpen, setImportOpen] = useState(false),
     [detail, setDetail] = useState<KeyView | null>(null),
-    [results, setResults] = useState<StateResults | null>(null);
+    [results, setResults] = useState<StateResults | null>(null),
+    [probe, setProbe] = useState<KeyView | null>(null);
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
@@ -317,8 +319,8 @@ export function KeysWorkspace(props: ManagementProps) {
                       <button
                         className="text-link"
                         aria-label={`拨测 ${k.name}`}
-                        disabled
-                        title="拨测执行器未开放，将在对应功能接入后启用"
+                        disabled={busy || !k.draft_member}
+                        onClick={() => setProbe(k)}
                       >
                         <Play size={12} />
                         拨测
@@ -362,6 +364,19 @@ export function KeysWorkspace(props: ManagementProps) {
       <p className="hint">
         仅明确欠费自动停用；管理员可以手动启停，立即生效。启用不恢复草稿退役或已发布成员资格；拨测不会自动启用。
       </p>
+      {probe &&
+        draft.config.channels.find((c) => c.id === probe.channel_id) && (
+          <ProbeModal
+            row={probe}
+            channel={draft.config.channels.find(
+              (c) => c.id === probe.channel_id,
+            )!}
+            credential={credential}
+            draft={draft}
+            onClose={() => setProbe(null)}
+            onError={fail}
+          />
+        )}
       {importOpen && (
         <ImportKeys
           {...props}
@@ -375,6 +390,10 @@ export function KeysWorkspace(props: ManagementProps) {
         <KeyDetail
           {...props}
           row={detail}
+          onProbe={() => {
+            setDetail(null);
+            setProbe(detail);
+          }}
           onError={fail}
           onChanged={changed}
           onClose={() => setDetail(null)}
@@ -568,6 +587,7 @@ function ImportKeys({
   );
 }
 function KeyDetail({
+  onProbe,
   credential,
   draft,
   row,
@@ -575,6 +595,7 @@ function KeyDetail({
   onChanged,
   onClose,
 }: ManagementProps & {
+  onProbe: () => void;
   row: KeyView;
   onError: (e: unknown) => void;
   onChanged: () => Promise<void>;
@@ -729,9 +750,13 @@ function KeyDetail({
             ；凭证与状态保留。
           </div>
         )}
-        <button className="button" disabled title="拨测执行器未开放">
+        <button
+          className="button"
+          disabled={busy || !row.draft_member}
+          onClick={onProbe}
+        >
           <Play size={14} />
-          拨测 · 未开放
+          拨测
         </button>
       </div>
       <div className="dialog-footer">

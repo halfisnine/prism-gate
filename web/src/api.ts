@@ -11,6 +11,7 @@ export async function send<T>(
   key: string,
   method = "GET",
   payload?: unknown,
+  timeoutMS = 10000,
 ): Promise<T> {
   const response = await fetch(`/api/admin/${path}`, {
     method,
@@ -21,7 +22,7 @@ export async function send<T>(
     },
     credentials: "omit",
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMS),
   });
   const body = await response.json();
   if (!response.ok)

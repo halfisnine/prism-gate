@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.11.0-responses-affinity
+  version: 0.12.0-catalog-tools
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现单实例持久续接；集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现单实例持久续接；模型发现、公开模型/报价与显式Key拨测已开放；集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -13,6 +13,187 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /v1/models:
+    get:
+      operationId: listPublicModels
+      description: 活动快照公开别名与supported_endpoint_types；默认OpenAI完整集合。带anthropic-version则仅列Messages模型，返回data/has_more/first_id/last_id；不能仅凭x-api-key决定格式。OpenAI可选limit/cursor，Messages使用limit/after_id/before_id。Key全停仍列出已发布模型；不含下游身份。created=0及created_at=epoch表示网关未维护真实创建时间。
+      security:
+        - UpstreamBearer: []
+        - UpstreamApiKey: []
+        - UpstreamGoogleKey: []
+        - UpstreamQueryKey: []
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 8192 } }
+        - { name: after_id, in: query, schema: { type: string, maxLength: 8192 } }
+        - { name: before_id, in: query, schema: { type: string, maxLength: 8192 } }
+        - { name: anthropic-version, in: header, schema: { type: string }, description: 非空则协商Messages模型格式 }
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 真实已发布公开输出；与独立报价查询跨发布时须比较版本
+          headers:
+            ETag: { schema: { type: string } }
+            X-PrismGate-Config-Version: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '304': { description: ETag未变化 }
+        '400': { description: 页大小或原生游标无效；不透明游标跨版本须重新拉取 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/models/{model}:
+    get:
+      operationId: getPublicModel
+      description: 按公开名称读取已发布模型；anthropic-version选择Messages格式；不返回下游名称、渠道或Key。
+      security:
+        - UpstreamBearer: []
+        - UpstreamApiKey: []
+        - UpstreamGoogleKey: []
+        - UpstreamQueryKey: []
+      parameters:
+        - { name: model, in: path, required: true, schema: { type: string, maxLength: 200 } }
+        - { name: anthropic-version, in: header, schema: { type: string }, description: 非空则协商Messages模型格式 }
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 真实已发布公开输出；与独立报价查询跨发布时须比较版本
+          headers:
+            ETag: { schema: { type: string } }
+            X-PrismGate-Config-Version: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '304': { description: ETag未变化 }
+        '400': { description: 页大小或原生游标无效；不透明游标跨版本须重新拉取 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1beta/models:
+    get:
+      operationId: listGeminiModels
+      description: 活动快照中支持Gemini的公开模型；name为models/公开别名，包含支持的生成方法；原生pageSize/pageToken/nextPageToken。
+      security:
+        - UpstreamBearer: []
+        - UpstreamApiKey: []
+        - UpstreamGoogleKey: []
+        - UpstreamQueryKey: []
+      parameters:
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
+        - { name: pageToken, in: query, schema: { type: string, maxLength: 8192 } }
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 真实已发布公开输出；与独立报价查询跨发布时须比较版本
+          headers:
+            ETag: { schema: { type: string } }
+            X-PrismGate-Config-Version: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '304': { description: ETag未变化 }
+        '400': { description: 页大小或原生游标无效；不透明游标跨版本须重新拉取 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/pricing:
+    get:
+      operationId: getPublicPricing
+      description: 默认公开供silvermoon拉价；仅活动报价，USD每百万Token输入除2为model_ratio，输出和缓存除输入为倍率；按次quota_type=1及model_price。无下游价格。免费零输入时其余必须零，倍率取1。数字倍率最多40位小数，接收方silvermoon使用float64。
+      security: []
+      parameters:
+        - { name: If-None-Match, in: header, schema: { type: string } }
+      responses:
+        '200':
+          description: 真实已发布公开输出；与独立报价查询跨发布时须比较版本
+          headers:
+            ETag: { schema: { type: string } }
+            X-PrismGate-Config-Version: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '304': { description: ETag未变化 }
+        '400': { description: 页大小或原生游标无效；不透明游标跨版本须重新拉取 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/channels/{id}/discover-models:
+    post:
+      operationId: discoverDownstreamModels
+      description: 管理员显式读取草稿渠道下游模型。总限30秒、共享管理并发2、响应合计2MiB、最多20页或2000模型；reported_capabilities=false表示按选择协议推断待验证。失败可手填；不修改草稿或报价、不发布、不启用Key。空key_id使用渠道第一个草稿Key。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/DiscoveryRequest' }
+      responses:
+        '200':
+          description: 实际下游调用结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/DiscoveryResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: draft_revision过期；保留输入并重新读取草稿 }
+        '422': { description: 无草稿Key或协议/模型参数不符 }
+        '429': { description: 两个管理重操作槽位已占用 }
+        '501': { description: 适配器或下游不支持此能力 }
+        '502': { description: 发现失败、超限或超时 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/keys/{id}/probe:
+    post:
+      operationId: probeDownstreamKey
+      description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；返回实际耗时/状态/有界错误。成功和失败都不改变Key状态，不混入客户日志和统计。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/ProbeRequest' }
+      responses:
+        '200':
+          description: 实际下游调用结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ProbeResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: draft_revision过期；保留输入并重新读取草稿 }
+        '422': { description: 无草稿Key或协议/模型参数不符 }
+        '429': { description: 两个管理重操作槽位已占用 }
+        '501': { description: 适配器或下游不支持此能力 }
+        '502': { description: 发现失败、超限或超时 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/catalog-preview:
+    get:
+      operationId: previewPublishedCatalog
+      description: 管理员读取同一活动快照和公开输出器生成的真实models/pricing与config_version。不使用管理员Key自调上游HTTP接口，不含草稿或下游身份。
+      responses:
+        '200':
+          description: 活动模型与报价同步预览
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      config_version: { type: integer }
+                      models: { type: object, additionalProperties: true }
+                      pricing: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/logs:
     get:
       operationId: listRequestLogs

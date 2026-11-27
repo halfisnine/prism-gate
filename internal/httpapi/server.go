@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/gateway"
@@ -22,6 +23,7 @@ import (
 )
 
 type Server struct {
+	toolClient      *adapter.ToolClient
 	logs            *requestlog.Logger
 	snapshots       *snapshot.Manager
 	engine          *gateway.Engine
@@ -43,7 +45,7 @@ type resourceSample struct {
 }
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
-	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s := &Server{toolClient: adapter.NewToolClient(), managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
 	s.engine = gateway.New(c, s.snapshots, s.states, repo)
 	s.logs = requestlog.New(repo, c.Limits.LogsDatabaseBytes)
 	s.engine.Observe, s.engine.ObserveAttempt = s.logs.Request, s.logs.Attempt
@@ -74,6 +76,7 @@ func (s *Server) RunSampler(ctx context.Context) {
 }
 func (s *Server) Drain() { s.draining.Store(true) }
 func (s *Server) Close() {
+	s.toolClient.Close()
 	s.engine.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), s.config.Shutdown.LogFlushTimeout)
 	defer cancel()
@@ -92,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/admin/", s.admin)
 	mux.HandleFunc("GET /api/pricing", s.pricing)
 	mux.HandleFunc("GET /v1/models", s.models)
+	mux.HandleFunc("GET /v1/models/", s.models)
 	mux.HandleFunc("GET /v1beta/models", s.models)
 	for _, p := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/messages/", "/v1beta/models/", "/v1/files", "/v1/files/", "/v1/batches", "/v1/batches/"} {
 		mux.HandleFunc(p, s.inference)
@@ -147,6 +151,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
 		return
 	}
+	if s.manageTools(w, r) {
+		return
+	}
 	if s.manageLogs(w, r) {
 		return
 	}
@@ -173,6 +180,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	switch r.URL.Path {
+	case "/api/admin/catalog-preview":
+		s.catalogPreview(w, r)
+		return
 	case "/api/admin/audits":
 		q, err := pageQuery(r, 20)
 		if err != nil {
@@ -241,37 +251,6 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) storageError(w http.ResponseWriter) {
 	writeError(w, 503, "storage_unavailable", "无法读取持久数据，请稍后重试。")
-}
-func (s *Server) models(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.authorized(r, false) {
-		s.protocolError(w, r, 401, "unauthorized", "上游凭证无效或缺失。")
-		return
-	}
-	if s.draining.Load() {
-		s.protocolError(w, r, 503, "draining", "服务正在停止。")
-		return
-	}
-	if _, err := s.repo.ActiveVersion(r.Context()); err != nil {
-		s.protocolError(w, r, 503, "storage_unavailable", "无法读取已发布配置。")
-		return
-	}
-	if r.URL.Path == "/v1beta/models" {
-		writeJSON(w, 200, map[string]any{"models": []any{}})
-		return
-	}
-	writeJSON(w, 200, map[string]any{"object": "list", "data": []any{}})
-}
-func (s *Server) pricing(w http.ResponseWriter, r *http.Request) {
-	if s.draining.Load() {
-		writeError(w, 503, "draining", "服务正在停止。")
-		return
-	}
-	version, err := s.repo.ActiveVersion(r.Context())
-	if err != nil {
-		s.storageError(w)
-		return
-	}
-	writeJSON(w, 200, map[string]any{"success": true, "data": []any{}, "group_ratio": map[string]int{"default": 1}, "config_version": version})
 }
 func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.authorized(r, false) {

@@ -1469,7 +1469,7 @@
         "PG-010",
         "PG-011"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "完成四协议模型清单、silvermoon报价契约、下游模型发现和Key显式拨测。",
       "setup": "四协议转发完成；固定本地silvermoon源码revision及报价解析器，模拟发现/拨测下游；无需付费账号。",
       "verification": "实际HTTP模型/报价接口、固定silvermoon解析契约、模拟下游发现/拨测和正式浏览器。",
@@ -1555,7 +1555,8 @@
           "owner": "PG-015-V3-AC04",
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
-      ]
+      ],
+      "evidence_path": "../evidence/PG-012.md"
     },
     {
       "id": "PG-013",

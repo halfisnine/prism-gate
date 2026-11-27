@@ -521,6 +521,10 @@ IP 不足时不阻止 Key 保存、启用、发布或转发，不改为停用。
 
 `/v1/models` 默认使用 OpenAI 模型格式；携带 `anthropic-version` 的模型查询使用 Messages 模型格式，仅列出支持 Messages 的模型。不能仅凭 `x-api-key` 判断列表格式，因为接入凭证形式与协议并非一一对应。各原生列表返回公开别名，Gemini 使用 `models/{public_name}` 及支持的生成动作；分页采用有上限的 `limit` 和不透明游标，Messages 提供其 `has_more/first_id/last_id`，Gemini 提供 `nextPageToken`。不虚构下游没有提供的上下文长度等元数据；OpenAI 默认列表保持供 silvermoon 同步的完整已发布模型集合，并受配置总大小约束。
 
+PG-012候选实现：公开列表与报价均从驻留活动快照的只读Catalog输出，单模型也支持Messages协商。每份输出有ETag及X-PrismGate-Config-Version；跨发布的两次独立查询须比较版本，不能假定两次HTTP天然原子。OpenAI created=0、Messages created_at=1970-01-01T00:00:00Z表示网关未维护真实创建时间，不代表下游创建时间。Messages分页以公开after_id/before_id，Gemini及可选OpenAI游标绑定版本，版本不符400重新拉取。
+
+公开倍率用整数纳美元构造有理数，再输出最多40位小数的JSON数值（去尾零）；正式金额仍为最多9位USD字符串。极小正倍率不会舍成0；silvermoon自身解析为float64，有其接收精度边界。固定实际解析器revision与提取摘要见internal/testcontract/silvermoon-source.json；此契约验证不等于完整上游客户端联调。
+
 ### 11.2 `/api/pricing` 的鉴权兼容性
 
 已检查目标 silvermoon 的 `controller/ratio_sync.go`：普通 NewAPI 格式价格请求没有设置渠道 Bearer，仅 OpenRouter 特定分支带认证。因此默认公开此只读报价接口，避免现有上游价格同步得到 401。
@@ -561,6 +565,8 @@ create_cache_ratio = cache_write_usd_per_million / input_usd_per_million
 ```
 
 示例仅说明转换，不是真实模型报价。对上游统一发布基础报价，不替上游设置它自己的分组加价。
+
+PG-012候选将管理重操作共享并发限制为2；发现30秒、合计2MiB/20页/2000模型，拨测60秒及32KiB响应；均无自动重试/重定向。兼容OpenAI适配器只声明Chat/Responses工具能力，NewAPI/Sub2API提供四协议工具，不支持或失败明确提示。未声明协议能力的发现结果标记待验证，不能当作实际推理成功。拨测可读取停用Key但绝不启用，也不进入客户日志/统计。
 
 下游模型列表拉取由管理员显式触发，返回模型名及适用的协议能力，管理员选择后用于建立草稿映射；发现结果不创建或覆盖对上游报价，也不自动发布。下游没有模型发现接口时支持手动新增模型和目标模型名。首期不提供下游价格发现接口、参考价字段或成本折算逻辑；无下游价格数据不影响模型配置、定价、发布和转发。
 

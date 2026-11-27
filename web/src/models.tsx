@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Play, Sparkles, CheckCheck, Trash2 } from "lucide-react";
+import { CatalogPreview, DiscoveryModal } from "./tools";
 import { ApiError, get, send } from "./api";
 import type {
   BatchPriceRequest,
@@ -66,7 +67,8 @@ export function ModelsWorkspace({
     [selected, setSelected] = useState<Record<string, ModelRow>>({});
   const [editing, setEditing] = useState<ModelRow | "new" | null>(null),
     [preview, setPreview] = useState<ModelRow | null>(null),
-    [batch, setBatch] = useState(false);
+    [batch, setBatch] = useState(false),
+    [syncPreview, setSyncPreview] = useState(false);
   const [cursors, setCursors] = useState<string[]>([""]),
     [position, setPosition] = useState(0);
   const requestSeq = useRef(0),
@@ -248,6 +250,13 @@ export function ModelsWorkspace({
             </select>
           </div>
           <div>
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => guard(() => setSyncPreview(true))}
+            >
+              同步预览
+            </button>
             <button
               className="button"
               disabled={!selectedRows.length || busy}
@@ -519,11 +528,19 @@ export function ModelsWorkspace({
       {editing && (
         <ModelEditor
           row={editing === "new" ? undefined : editing}
+          draft={draft}
           channels={draft.config.channels}
           revision={page?.draft_revision ?? draft.revision}
           credential={credential}
           onClose={() => setEditing(null)}
           onSave={saved}
+          onError={fail}
+        />
+      )}
+      {syncPreview && (
+        <CatalogPreview
+          credential={credential}
+          onClose={() => setSyncPreview(false)}
           onError={fail}
         />
       )}
@@ -559,6 +576,7 @@ const emptyPrice = (): PriceInput => ({
   free_confirmed: false,
 });
 function ModelEditor({
+  draft,
   row,
   channels,
   revision,
@@ -567,6 +585,7 @@ function ModelEditor({
   onSave,
   onError,
 }: {
+  draft: Draft;
   row?: ModelRow;
   channels: Channel[];
   revision: number;
@@ -591,6 +610,7 @@ function ModelEditor({
     [price, setPrice] = useState<PriceInput>(
       row ? { ...row.price } : emptyPrice(),
     ),
+    [discovering, setDiscovering] = useState(false),
     [tab, setTab] = useState("routes"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -877,6 +897,44 @@ function ModelEditor({
               <Plus size={14} />
               添加目标模型
             </button>
+            <button
+              className="button"
+              disabled={busy || !selectedChannel}
+              onClick={() => setDiscovering(true)}
+            >
+              从下游发现选择
+            </button>
+            {discovering && selectedChannel && (
+              <DiscoveryModal
+                channel={selectedChannel}
+                draft={draft}
+                credential={credential}
+                onClose={() => setDiscovering(false)}
+                onError={onError}
+                onSelect={(items) => {
+                  const existing = routes.filter((r) =>
+                    r.downstream_name.trim(),
+                  );
+                  const added = items
+                    .filter(
+                      (m) =>
+                        !existing.some((r) => r.downstream_name === m.name),
+                    )
+                    .map((m) => ({
+                      target_route_id: "",
+                      downstream_name: m.name,
+                      enabled: true,
+                      weight: 1,
+                    }));
+                  if (existing.length + added.length > 128) {
+                    setError("目标路由最多128条，请减少选择。");
+                    return;
+                  }
+                  setRoutes([...existing, ...added]);
+                  setDiscovering(false);
+                }}
+              />
+            )}
             <p className="hint">
               轮询忽略权重；按权重仅在启用的目标间分配。这里的修改保存到草稿。
             </p>

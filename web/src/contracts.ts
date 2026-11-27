@@ -113,6 +113,22 @@ export type DiscardRequest = {
   expected_draft_revision: DraftRevision;
   expected_active_version: VersionID;
 };
+export type DiscoveredModel = {
+  name: string;
+  protocols: Array<Protocol>;
+  reported_capabilities: boolean;
+};
+export type DiscoveryRequest = {
+  draft_revision: DraftRevision;
+  protocol: Protocol;
+  key_id: string;
+};
+export type DiscoveryResult = {
+  draft_revision: DraftRevision;
+  items: Array<DiscoveredModel>;
+  truncated: boolean;
+  duration_ms: number;
+};
 export type Draft = {
   revision: DraftRevision;
   base_version_id: VersionID;
@@ -465,6 +481,19 @@ export type PricePatch = {
 export type PricesWrite = {
   draft_revision: DraftRevision;
   items: Array<PricePatch>;
+};
+export type ProbeRequest = {
+  draft_revision: DraftRevision;
+  protocol: Protocol;
+  model: string;
+};
+export type ProbeResult = {
+  success: boolean;
+  status: number;
+  duration_ms: number;
+  category: string;
+  error_body: string;
+  truncated: boolean;
 };
 export type Protocol = "openai_chat" | "openai_responses" | "anthropic_messages" | "gemini";
 export type PublicationResult = {

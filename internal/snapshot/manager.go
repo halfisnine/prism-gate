@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/adapter"
+	"github.com/halfisnine/prism-gate/internal/catalog"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"maps"
@@ -23,6 +24,7 @@ type Repository interface {
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
 }
 type Snapshot struct {
+	catalog       *catalog.Catalog
 	globalErrors  finalerror.CompiledRules
 	channelErrors map[string]finalerror.CompiledRules
 	quotaRules    map[string][]domain.CompiledQuotaRule
@@ -36,6 +38,7 @@ type Snapshot struct {
 	channelKeys   map[string][]domain.KeyConfig
 }
 
+func (s *Snapshot) Catalog() *catalog.Catalog { return s.catalog }
 func (s *Snapshot) Version() domain.VersionID { return s.version }
 func (s *Snapshot) HasKey(id string) bool     { return s.keys[id] }
 func (s *Snapshot) ConfigCopy() (domain.BusinessConfig, error) {
@@ -179,7 +182,7 @@ func (m *Manager) handleLocked(e *entry) *Handle {
 	return &Handle{Snapshot: e.snapshot, release: func() { m.mu.Lock(); defer m.mu.Unlock(); m.releaseLocked(e) }}
 }
 
-// Estimate reserves raw bytes, decoded objects, indexes, and conservative allocation overhead.
+// Estimate reserves raw bytes, decoded objects, public catalog, indexes, and conservative allocation overhead.
 func Estimate(raw string) int64 {
 	return int64(len(raw))*6 + 8192 + int64(strings.Count(raw, `"regex"`))*32768
 }
@@ -208,6 +211,10 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 		return nil, err
 	}
 	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}, channels: map[string]int{}, channelKeys: map[string][]domain.KeyConfig{}}
+	s.catalog, err = catalog.Build(c)
+	if err != nil {
+		return nil, err
+	}
 	s.globalErrors = finalerror.Compile(c.Settings.ErrorRules)
 	s.channelErrors = map[string]finalerror.CompiledRules{}
 	for _, k := range c.Keys {

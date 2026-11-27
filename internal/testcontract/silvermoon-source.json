@@ -1,0 +1,9 @@
+{
+  "repository": "local silvermoon-ai",
+  "revision": "e5a541a9e056781936d53aa22fc654285197bef8",
+  "path": "controller/ratio_sync.go",
+  "file_sha256": "dece2f1b7c64586a7000a3e495575d5dead871169c1a32281cb357b94648e83e",
+  "snippet_sha256": "5095302e496fef0538604092df255132e4d423bee1785d7506ee3518062d59d1",
+  "start_line": 453,
+  "purpose": "Read-only type2 pricing parsing contract; numeric fields and conversion loop verbatim; stubs only replace logging and helpers, not parsing."
+}

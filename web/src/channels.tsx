@@ -13,6 +13,7 @@ import type {
 } from "./contracts";
 import { ErrorRulesEditor } from "./error-rules";
 import { QuotaRulesEditor } from "./quota-rules";
+import { DiscoveryModal } from "./tools";
 import { Modal } from "./ui";
 export type ManagementProps = {
   credential: string;
@@ -40,7 +41,8 @@ export function ChannelsWorkspace(props: ManagementProps) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [editor, setEditor] = useState<Channel | "new" | null>(null),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [discovery, setDiscovery] = useState<Channel | null>(null);
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
@@ -191,10 +193,10 @@ export function ChannelsWorkspace(props: ManagementProps) {
                       </button>
                       <button
                         className="text-link"
-                        disabled
-                        title="模型发现将在对应功能接入后开放"
+                        disabled={busy}
+                        onClick={() => setDiscovery(ch)}
                       >
-                        模型发现 · 未开放
+                        模型发现
                       </button>
                     </div>
                   </td>
@@ -232,6 +234,15 @@ export function ChannelsWorkspace(props: ManagementProps) {
           </button>
         </div>
       </section>
+      {discovery && (
+        <DiscoveryModal
+          credential={credential}
+          draft={draft}
+          channel={discovery}
+          onClose={() => setDiscovery(null)}
+          onError={fail}
+        />
+      )}
       {editor && (
         <ChannelEditor
           {...props}

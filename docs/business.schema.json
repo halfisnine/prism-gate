@@ -604,6 +604,76 @@
       ],
       "type": "object"
     },
+    "DiscoveredModel": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "reported_capabilities": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "protocols",
+        "reported_capabilities"
+      ],
+      "type": "object"
+    },
+    "DiscoveryRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "protocol",
+        "key_id"
+      ],
+      "type": "object"
+    },
+    "DiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DiscoveredModel"
+          },
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items",
+        "truncated",
+        "duration_ms"
+      ],
+      "type": "object"
+    },
     "Draft": {
       "additionalProperties": false,
       "properties": {
@@ -2307,6 +2377,58 @@
       "required": [
         "draft_revision",
         "items"
+      ],
+      "type": "object"
+    },
+    "ProbeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "model": {
+          "type": "string"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "protocol",
+        "model"
+      ],
+      "type": "object"
+    },
+    "ProbeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "error_body": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "success",
+        "status",
+        "duration_ms",
+        "category",
+        "error_body",
+        "truncated"
       ],
       "type": "object"
     },
