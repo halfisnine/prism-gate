@@ -10,11 +10,13 @@ PG-001至PG-014已通过逐项独立验收：可运行Go/SQLite基础、渠道�
 
 PG-012模型发现、活动公开模型/报价及显式Key拨测已独立验收（见对应证据）；不含付费站点联调。
 
-**当前开放Chat、Responses、Messages、Gemini的JSON/SSE；PG-011 Responses单实例持久续接已独立验收。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；PostgreSQL共享存储和同机双进程已通过PG-013独立验收；Docker Compose部署仍按后续Issue实现。已开放协议使用已发布模型与真实下游；Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
+**当前开放Chat、Responses、Messages、Gemini的JSON/SSE；PG-011 Responses单实例持久续接已独立验收。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；PostgreSQL共享存储和同机双进程已通过PG-013独立验收；PG-015已实现运行镜像、Compose与Nginx模板，并完成本地部署/排空及同机双容器故障测试；真实客户端、跨VPS与GitHub实际构建仍待外部证据，首期尚未整体验收。已开放协议使用已发布模型与真实下游；Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
 
 - [PRD.md](PRD.md)：需求与验收场景。
 - [DESIGN.md](DESIGN.md)：完整目标设计；未标为完成的能力仍待实现。
 - [ALIGNMENT.md](ALIGNMENT.md)：原型对齐、已知差异和五阶段开发顺序。
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)：镜像构建、单/多实例Compose、Nginx与排空操作。
+- [docs/DELIVERY-COVERAGE.md](docs/DELIVERY-COVERAGE.md)：首期覆盖索引和外部验证边界。
 - [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
 - [docs/openapi.yaml](docs/openapi.yaml)：已实现管理接口，引用 Go 生成的业务 schema；见 [PG-001 实现证据](docs/evidence/PG-001.md)。
 - [docs/issues/README.md](docs/issues/README.md)：当前唯一的 V3 执行清单（15项），明确当期验收与后续集成责任，保留既有功能要求。
@@ -80,6 +82,6 @@ npm --prefix prototype run preview
 
 功能分支使用 `codex/` 前缀。需求变化同步更新 PRD、设计和交付记录；提交、推送、GitHub 构建、镜像发布和生产部署分别记录。
 
-[Service foundation checks](.github/workflows/service.yml) 配置 Go 检查、正式前端构建、进程检查和真实 API 浏览器验收，成功后上传基础服务二进制。[Prototype checks](.github/workflows/prototype.yml) 单独验证并上传静态原型。当前两者均不发布服务镜像、不执行部署；实际 GitHub 执行结果须以推送后的工作流为准。
+[Service and delivery checks](.github/workflows/service.yml) 配置 Go/真实PostgreSQL检查、正式前端构建、进程检查、真实API浏览器、同机双实例故障、运行镜像及Compose/Nginx/排空验证；成功后上传二进制、镜像tar及校验和。[Prototype checks](.github/workflows/prototype.yml) 单独验证并上传静态原型。当前两者均不发布服务镜像、不执行部署；实际 GitHub 执行结果须以推送后的工作流为准。
 
 依赖、缓存、浏览器、构建产物、测试结果和私有开发配置不提交。

@@ -1,0 +1,39 @@
+# Copy per-node configuration/master.key privately; never share SQLite directories.
+# Same-host example; on separate VPS run one service per host with the same PG DSN.
+services:
+  gate-a:
+    image: ${PRISMGATE_IMAGE:?Set an explicitly built candidate image}
+    user: "10001:10001"
+    command: ["serve", "--config", "/config/config.yaml"]
+    restart: unless-stopped
+    ports: ["${GATE_A_BIND:-127.0.0.1}:${GATE_A_PORT:-8081}:8080"]
+    volumes:
+      - ./local/node-a/config:/config:ro
+      - ./local/node-a/data:/config/data
+    environment: { GOMAXPROCS: "1", GOMEMLIMIT: "96MiB" }
+    mem_limit: 160m
+    cpus: "0.75"
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 135s
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
+  gate-b:
+    image: ${PRISMGATE_IMAGE:?Set an explicitly built candidate image}
+    user: "10001:10001"
+    command: ["serve", "--config", "/config/config.yaml"]
+    restart: unless-stopped
+    ports: ["${GATE_B_BIND:-127.0.0.1}:${GATE_B_PORT:-8082}:8080"]
+    volumes:
+      - ./local/node-b/config:/config:ro
+      - ./local/node-b/data:/config/data
+    environment: { GOMAXPROCS: "1", GOMEMLIMIT: "96MiB" }
+    mem_limit: 160m
+    cpus: "0.75"
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 135s
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }

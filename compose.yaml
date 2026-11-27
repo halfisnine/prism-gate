@@ -1,0 +1,37 @@
+services:
+  prismgate:
+    image: ${PRISMGATE_IMAGE:-prismgate:local}
+    build:
+      context: .
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d}
+        GO_IMAGE: ${GO_IMAGE:-golang:1.26.10-bookworm@sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473}
+        VERSION: ${PRISMGATE_VERSION:-dev}
+        REVISION: ${PRISMGATE_REVISION:-unknown}
+    restart: unless-stopped
+    user: "${PRISMGATE_UID:-10001}:${PRISMGATE_GID:-10001}"
+    ports:
+      - "${PRISMGATE_BIND:-0.0.0.0}:${PRISMGATE_PORT:-8080}:8080"
+    environment:
+      GOMAXPROCS: "1"
+      GOMEMLIMIT: "96MiB"
+    volumes:
+      - type: bind
+        source: ${PRISMGATE_CONFIG_DIR:-./deploy/local/config}
+        target: /config
+        read_only: true
+      - type: bind
+        source: ${PRISMGATE_DATA_DIR:-./deploy/local/data}
+        target: /config/data
+    mem_limit: 160m
+    cpus: "0.75"
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 135s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

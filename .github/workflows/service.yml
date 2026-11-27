@@ -1,4 +1,4 @@
-name: Service foundation checks
+name: Service and delivery checks
 
 on:
   push:
@@ -16,7 +16,19 @@ jobs:
   foundation:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
+        env:
+          POSTGRES_USER: prismgate
+          POSTGRES_PASSWORD: ci-only-prismgate-password
+          POSTGRES_DB: prismgate
+        ports: ["15438:5432"]
+        options: >-
+          --health-cmd "pg_isready -U prismgate -d postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
+      PRISMGATE_TEST_POSTGRES_DSN_FILE: /workspace/.dev/private/pg013/dsn-container
       PRISMGATE_DEV_IMAGE_SOURCE: official
       GOPROXY: https://proxy.golang.org,direct
     steps:
@@ -41,6 +53,22 @@ jobs:
           .dev/run go mod verify
           .dev/run go fmt ./...
           git diff --exit-code -- cmd internal web/embed.go go.mod go.sum
+      - name: Prepare isolated PostgreSQL test DSNs
+        env:
+          PRISMGATE_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          mkdir -p .dev/private/pg013
+          python3 - <<'PYCODE'
+          import os, pathlib, subprocess
+          with open(os.environ['GITHUB_ENV'],'a') as output:
+              output.write('PRISMGATE_TEST_POSTGRES_CONTAINER='+os.environ['PRISMGATE_TEST_POSTGRES_CONTAINER']+'\n')
+          root=pathlib.Path('.dev/private/pg013')
+          bridge=subprocess.check_output(['docker','network','inspect','bridge','--format','{{(index .IPAM.Config 0).Gateway}}']).decode().strip()
+          for name,host in [('dsn','127.0.0.1'),('dsn-container',bridge)]:
+              p=root/name
+              p.write_text(f'postgres://prismgate:ci-only-prismgate-password@{host}:15438/postgres?sslmode=disable')
+              p.chmod(0o600)
+          PYCODE
       - name: Vet and race tests
         run: |
           .dev/run go vet ./...
@@ -49,11 +77,53 @@ jobs:
         run: .dev/run go build -trimpath -buildvcs=false -o /artifacts/prismgate ./cmd/prismgate
       - name: Verify process lifecycle and persistence
         run: python3 scripts/smoke.py
+      - name: Verify shared PostgreSQL fault boundaries
+        run: python3 scripts/cluster-smoke.py
       - name: Install browser and test real API integration
         run: |
           cd web
           npx playwright install --with-deps chromium
           npm run test:ui
+      - name: Build clean runtime image
+        run: |
+          docker build --build-arg VERSION="${GITHUB_SHA}" --build-arg REVISION="${GITHUB_SHA}" -t "prismgate:ci-${GITHUB_SHA}" .
+          docker pull nginx@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609
+      - name: Test two image instances against PostgreSQL
+        env:
+          PRISMGATE_TEST_CLUSTER_IMAGE: prismgate:ci-${{ github.sha }}
+        run: |
+          python3 scripts/cluster-smoke.py
+          cp .dev/private/pg013/cluster-image-smoke-result.json docs/evidence/artifacts/pg015/cluster-image-smoke.json
+      - name: Test Compose runtime, Nginx and drain
+        env:
+          PRISMGATE_TEST_IMAGE: prismgate:ci-${{ github.sha }}
+          PRISMGATE_TEST_NGINX_IMAGE: nginx@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609
+        run: python3 scripts/deployment-smoke.py
+      - name: Export candidate image and checksums
+        run: |
+          docker save "prismgate:ci-${GITHUB_SHA}" -o build/dev/prismgate-image.tar
+          sha256sum build/dev/prismgate build/dev/prismgate-image.tar > build/dev/SHA256SUMS
+          docker image inspect "prismgate:ci-${GITHUB_SHA}" --format '{{.Id}}' > build/dev/image-id.txt
+          python3 - <<'PYCODE'
+          import hashlib, json, os, pathlib, subprocess
+          root=pathlib.Path('build/dev')
+          image=json.loads(subprocess.check_output(['docker','image','inspect','prismgate:ci-'+os.environ['GITHUB_SHA']]))[0]
+          manifest={'source_commit':os.environ['GITHUB_SHA'], 'github_run_url':os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID'], 'image_id':image['Id'], 'image_labels':image['Config']['Labels'], 'published_registry':None, 'production_deployed':False}
+          for name in ['prismgate','prismgate-image.tar']:
+              with (root/name).open('rb') as f:
+                  manifest[name+'_sha256']=hashlib.file_digest(f,'sha256').hexdigest()
+          pathlib.Path('docs/evidence/artifacts/pg015/build-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          PYCODE
+      - name: Upload candidate image and deployment evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismgate-linux-amd64-candidate-${{ github.sha }}
+          path: |
+            build/dev/prismgate-image.tar
+            build/dev/SHA256SUMS
+            build/dev/image-id.txt
+            docs/evidence/artifacts/pg015/
+          retention-days: 14
       - name: Upload foundation binary
         uses: actions/upload-artifact@v4
         with:

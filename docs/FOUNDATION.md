@@ -2,7 +2,7 @@
 
 后续进展：本文件保留 `d4eac39` 基础交付记录；新增业务 DTO、全局设置草稿写入和事务审计见 [PG-001](evidence/PG-001.md)，不按下方历史只读能力推断最新接口。
 
-新增进展：PG-009请求日志与概览已独立验收，PG-010 Chat/Messages/Gemini JSON/SSE已独立验收；PG-011 Responses JSON/SSE及持久续接已独立验收（见对应证据）；集群尚未交付。
+新增进展：PG-009请求日志与概览已独立验收，PG-010 Chat/Messages/Gemini JSON/SSE已独立验收；PG-011 Responses JSON/SSE及持久续接已独立验收（见对应证据）；共享PostgreSQL与同机集群已由PG-013独立验收，见文末。
 
 PG-012新增已独立验收：正式渠道/模型发现选择、Key显式拨测、公开原生模型列表和silvermoon报价；活动版本/ETag与真实同步预览。见[evidence/PG-012.md](evidence/PG-012.md)，不以下方最初空集合描述推断当前行为。独立验收状态在证据中记录。
 
@@ -76,3 +76,7 @@ PG-012新增已独立验收：正式渠道/模型发现选择、Key显式拨测�
 ## PG-014：资源与恢复
 
 本项已通过独立验收（`b14f274`），见PG-014证据。新增请求/失败正文7天、审计30天读取边界与有界清理；SQLite日志页/WAL预算、PostgreSQL共享预算；离线`backup`/`restore`及校验；低频资源、磁盘、节点摘要与按需审计正式页面。配置schema8、日志schema3，旧版本不得忽略版本号降级运行。操作及限制见[OPERATIONS.md](OPERATIONS.md)。资源实验仅为本应用受限容器，不能声称是实际512MiB/1GiB共享主机或跨VPS验证。
+
+## PG-015：部署包与最终联调边界
+
+运行镜像、单/双实例Compose、Nginx不重放模板及操作说明已实现，见[DEPLOYMENT.md](DEPLOYMENT.md)。本地干净镜像构建、6组实际Compose/Nginx/排空、9组同机双容器真实PostgreSQL故障和完整25项正式UI通过；证据及独立审查状态见[PG-015](evidence/PG-015.md)。下方早期“尚无生产镜像”等陈述仅为第一阶段历史。真实silvermoon/指定客户端全链路、跨VPS及GitHub实际运行仍缺外部证据，不声明首期全部完成或生产可用。

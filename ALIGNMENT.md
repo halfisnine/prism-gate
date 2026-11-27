@@ -2,7 +2,7 @@
 
 日期：2026-11-26。
 
-后续开发进度：第一阶段已新增真实 Go/SQLite 基础服务与 `web/` 只读后台，见 [第一阶段交付](docs/FOUNDATION.md) 及 [管理契约](docs/openapi.yaml)。下文逐页对照及第 6 节保留开工前检查记录；关于 `prototype/` 的演示边界持续有效。新增服务构建 CI 已配置，尚未推送运行。
+后续开发进度：PG-001～PG-014已逐项独立验收，正式 `web/` 已连接真实业务API；PG-015已实现本地部署包，外部联调/跨VPS/GitHub证据未齐。见 [实现记录](docs/FOUNDATION.md)、[管理契约](docs/openapi.yaml)及[最终交付证据](docs/evidence/PG-015.md)。下文逐页对照及第 6 节保留开工前检查记录；关于 `prototype/` 的演示边界持续有效。
 
 本次检查依据用户最新确认、[PRD](PRD.md)、[详细设计](DESIGN.md) 和 `prototype/src/` 当前页面与交互源码。原型的主要界面已获用户认可，本记录用于明确正式开发应继承的交付方式，以及原型没有实现的能力。
 

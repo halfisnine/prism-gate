@@ -1908,7 +1908,7 @@
         "PG-013",
         "PG-014"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "交付正式镜像/Compose/Nginx方案，完成指定客户端、同机及跨VPS验证和全部首期证据汇总。",
       "setup": "前14项已验收；实际silvermoon/客户端版本、同机及跨VPS环境、GitHub构建能力；付费调用单独授权。",
       "verification": "生产镜像/Compose、实际客户端全链路、双节点跨VPS故障、GitHub实际运行记录；缺环境记外部阻塞。",
@@ -2232,7 +2232,8 @@
           ]
         }
       ],
-      "handoffs": []
+      "handoffs": [],
+      "evidence_path": "../evidence/PG-015.md"
     }
   ],
   "prd_acceptance": {

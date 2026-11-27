@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTAINER = "prismgate-pg013-test"
+CONTAINER = os.environ.get("PRISMGATE_TEST_POSTGRES_CONTAINER", "prismgate-pg013-test")
 BINARY = ROOT / "build/dev/prismgate"
 SEED = ROOT / ".dev/private/pg013/dsn"
 ADMIN = "cluster-test-admin-" + "a" * 32
@@ -126,6 +126,30 @@ class Provider(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(response).encode())
 
 
+class ContainerProcess:
+    """Small Popen-compatible adapter for the same fault scenarios in an image."""
+    def __init__(self, image, folder, config_path, log, uid, gid):
+        self.log = log
+        self.id = subprocess.check_output(["docker", "run", "-d", "--network=host", "--user", f"{uid}:{gid}", "--cpus=.75", "--memory=160m", "--memory-swap=160m", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges:true", "-v", f"{folder}:{folder}", image, "serve", "--config", str(config_path)], stderr=subprocess.PIPE).decode().strip()
+    def save_log(self):
+        result = subprocess.run(["docker", "logs", self.id], capture_output=True)
+        self.log.write_bytes(result.stdout + result.stderr)
+    def poll(self):
+        state = json.loads(subprocess.check_output(["docker", "inspect", "--format", "{{json .State}}", self.id]))
+        return None if state["Running"] else state["ExitCode"]
+    def wait(self, timeout=None):
+        result = subprocess.run(["docker", "wait", self.id], capture_output=True, timeout=timeout, check=True)
+        self.save_log()
+        return int(result.stdout)
+    def send_signal(self, sig):
+        subprocess.run(["docker", "kill", "--signal", signal.Signals(sig).name, self.id], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True)
+    def terminate(self): self.send_signal(signal.SIGTERM)
+    def kill(self): self.send_signal(signal.SIGKILL)
+    def remove(self):
+        self.save_log()
+        subprocess.run(["docker", "rm", "-f", self.id], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def main():
     require(BINARY.is_file(), "build the real service first")
     seed = urllib.parse.urlsplit(SEED.read_text().strip())
@@ -137,9 +161,12 @@ def main():
     children, logs = [], []
     paused = False
     artifacts = ROOT / ".dev/private/pg013"
-    evidence = {"kind": "same-host-two-process-real-postgres-mock-http", "checks": []}
+    cluster_image = os.environ.get("PRISMGATE_TEST_CLUSTER_IMAGE")
+    uid, gid = (10001, 10001) if os.geteuid() == 0 else (os.getuid(), os.getgid())
+    evidence = {"kind": "same-host-two-container-real-postgres-mock-http" if cluster_image else "same-host-two-process-real-postgres-mock-http", "image": cluster_image, "checks": []}
     with tempfile.TemporaryDirectory(prefix="cluster-smoke-", dir=ROOT / ".dev/private") as temp:
         folder = Path(temp)
+        if cluster_image: folder.chmod(0o755)
         dsn = urllib.parse.urlunsplit(seed._replace(path="/" + database))
         master = secrets.token_bytes(32)
         configs = {}
@@ -159,15 +186,23 @@ def main():
             path = directory / "config.json"
             path.write_text(json.dumps(value))
             path.chmod(0o600)
+            if cluster_image:
+                directory.chmod(0o700)
+                if os.geteuid() == 0:
+                    for item in [directory, path, dsn_file, directory / "master.key"]: os.chown(item, uid, gid)
             configs[name] = (path, value)
             return path, value
 
         def start(name):
             path, value = configs[name]
             log = folder / (name + ".log")
-            out = log.open("ab")
-            process = subprocess.Popen([str(BINARY), "serve", "--config", str(path)], stdout=out, stderr=out)
-            out.close()
+            if cluster_image:
+                log.touch(mode=0o600)
+                process = ContainerProcess(cluster_image, folder, path, log, uid, gid)
+            else:
+                out = log.open("ab")
+                process = subprocess.Popen([str(BINARY), "serve", "--config", str(path)], stdout=out, stderr=out)
+                out.close()
             children.append(process)
             logs.append(log)
             return process, "http://" + value["server"]["listen"]
@@ -421,11 +456,13 @@ def main():
             require(call(address_a, "/v1/chat/completions", {"model": "cluster-public"}, UP_A)[0] == 401, "old credential still accepted")
             require(call(address_b, "/v1/responses", {"model": "cluster-public", "previous_response_id": response_id}, "next-" + UP_A)[0] == 200, "credential rotation changed slot affinity")
             mark("maintenance-rotation-failed-deploy-recovery-and-stable-slot")
+            for process in children:
+                if isinstance(process, ContainerProcess): process.save_log()
             for log in logs:
                 raw = log.read_bytes()
                 require(dsn.encode() not in raw and seed.password.encode() not in raw, "service log exposed DSN or database password")
             evidence["result"] = "passed"
-            (artifacts / "cluster-smoke-result.json").write_text(json.dumps(evidence, indent=2) + "\n")
+            (artifacts / ("cluster-image-smoke-result.json" if cluster_image else "cluster-smoke-result.json")).write_text(json.dumps(evidence, indent=2) + "\n")
             print("Cluster smoke passed: " + ", ".join(evidence["checks"]))
         except Exception:
             # Keep private diagnostics after TemporaryDirectory cleanup; never
@@ -448,6 +485,7 @@ def main():
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
+                if isinstance(process, ContainerProcess): process.remove()
             provider.shutdown()
             provider.server_close()
             sql("prismgate", "DROP DATABASE " + database + " WITH (FORCE)")

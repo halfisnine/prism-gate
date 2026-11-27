@@ -43,3 +43,6 @@ prototype/artifacts/
 # Python test helpers
 __pycache__/
 *.pyc
+
+# Operator-owned deployment configuration and data
+/deploy/local/

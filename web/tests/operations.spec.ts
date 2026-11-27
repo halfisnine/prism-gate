@@ -225,7 +225,8 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   expect(after[2].enabled).toBe(true);
   await page.getByRole("button", { name: "刷新", exact: true }).click();
   await expect(first).toContainText("已启用");
-  await expect(first.getByRole("button", { name: /拨测/ })).toBeDisabled();
+  // PG-012 provides real explicit probes; the former disabled placeholder is gone.
+  await expect(first.getByRole("button", { name: /拨测/ })).toBeEnabled();
   await page.screenshot({
     path: info.outputPath("keys-desktop.png"),
     fullPage: true,
