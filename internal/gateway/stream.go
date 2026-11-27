@@ -190,7 +190,7 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 	defer response.Body.Close()
 	result := &attemptResponse{response: response, body: &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}}
 	media, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if media != "text/event-stream" || response.StatusCode >= 400 {
+	if media != "text/event-stream" {
 		var one [1]byte
 		n, readErr := response.Body.Read(one[:])
 		first.Stop()

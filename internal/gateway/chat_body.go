@@ -67,7 +67,7 @@ func endValue(raw []byte, start int) int {
 		return len(raw)
 	}
 	i := start
-	for i < len(raw) && raw[i] != ',' && raw[i] != '}' && !space(raw[i]) {
+	for i < len(raw) && raw[i] != ',' && raw[i] != '}' && raw[i] != ']' && !space(raw[i]) {
 		i++
 	}
 	return i

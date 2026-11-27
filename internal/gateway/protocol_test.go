@@ -247,3 +247,121 @@ func TestMessagesGeminiNativeErrorEnvelopesBeforeAndAfterCommit(t *testing.T) {
 		}
 	}
 }
+
+func TestNativePrimitiveArrayElementsCannotPanicResourceInspection(t *testing.T) {
+	var calls atomic.Int32
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		_, _ = io.WriteString(w, `{"content":[],"candidates":[]}`)
+	}))
+	defer down.Close()
+	f := protocolEngine(t, down.URL, nil)
+	for _, item := range []string{"null", "1", "true", "false", "-12.5e2", `"text"`} {
+		for _, c := range []struct{ path, body string }{
+			{"/v1/messages", `{"model":"public-a","messages":[` + item + `]}`},
+			{"/v1/messages", `{"model":"public-a","messages":[{"content":[` + item + `]}]}`},
+			{"/v1/messages", `{"model":"public-a","system":[` + item + `]}`},
+			{"/v1beta/models/public-a:generateContent", `{"contents":[` + item + `]}`},
+			{"/v1beta/models/public-a:generateContent", `{"contents":[{"parts":[` + item + `]}]}`},
+		} {
+			status, _, m := f.native(c.path, c.body, nil)
+			if status != 200 || m.Attempts != 1 {
+				t.Fatal(c, status, m)
+			}
+		}
+	}
+	if calls.Load() != 30 {
+		t.Fatal(calls.Load())
+	}
+	assertKeyEnabled(t, f, 0, true)
+	assertKeyEnabled(t, f, 1, true)
+	assertReleased(t, f)
+}
+func TestHTTPErrorStatusSSEUsesQuotaRetryAndOrdinaryErrorBoundaries(t *testing.T) {
+	for _, downStatus := range []int{403, 429} {
+		for _, p := range []domain.Protocol{domain.Chat, domain.Messages, domain.Gemini} {
+			for _, quota := range []bool{false, true} {
+				t.Run(fmt.Sprint(p, quota, downStatus), func(t *testing.T) {
+					var calls atomic.Int32
+					down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						calls.Add(1)
+						w.Header().Set("Content-Type", "text/event-stream")
+						key := r.Header.Get("Authorization") + r.Header.Get("X-Api-Key") + r.Header.Get("X-Goog-Api-Key")
+						if strings.Contains(key, "downstream-b") {
+							_, _ = io.WriteString(w, "data: {\"choices\":[],\"candidates\":[],\"type\":\"message\"}\n\n")
+							return
+						}
+						w.WriteHeader(downStatus)
+						code, message := "permission_denied", "not permitted"
+						if quota {
+							code, message = "insufficient_user_quota", "wallet quota insufficient"
+						}
+						_, _ = fmt.Fprintf(w, "data: {\"error\":{\"code\":%q,\"message\":%q}}\n\n", code, message)
+					}))
+					defer down.Close()
+					f := protocolEngine(t, down.URL, nil)
+					path, body := "/v1/chat/completions", `{"model":"public-a","stream":true}`
+					if p == domain.Messages {
+						path = "/v1/messages"
+					}
+					if p == domain.Gemini {
+						path = "/v1beta/models/public-a:streamGenerateContent?alt=sse"
+						body = `{}`
+					}
+					status, raw, m := f.native(path, body, nil)
+					wantStatus, wantCalls := downStatus, 1
+					if quota {
+						wantStatus, wantCalls = 200, 2
+					}
+					if status != wantStatus || m.Attempts != wantCalls || int(calls.Load()) != wantCalls {
+						t.Fatal(status, raw, m, calls.Load())
+					}
+					if quota && strings.Contains(raw, "wallet quota") {
+						t.Fatal("failed first attempt leaked", raw)
+					}
+					assertKeyEnabled(t, f, 0, !quota)
+					assertKeyEnabled(t, f, 1, true)
+					assertReleased(t, f)
+				})
+			}
+		}
+	}
+}
+
+func TestHTTPErrorStatusSSEStillHonorsInspectionAndIdleLimits(t *testing.T) {
+	for _, status := range []int{403, 429} {
+		for _, mode := range []string{"inspection", "idle"} {
+			t.Run(fmt.Sprint(status, mode), func(t *testing.T) {
+				down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/event-stream")
+					w.WriteHeader(status)
+					w.(http.Flusher).Flush()
+					if mode == "inspection" {
+						_, _ = io.WriteString(w, ":"+strings.Repeat("x", 65<<10)+"\n\n")
+						return
+					}
+					<-r.Context().Done()
+				}))
+				defer down.Close()
+				f := protocolEngine(t, down.URL, nil)
+				in := f.channelInput()
+				first, idle := 3, 1
+				in.Timeouts.First = &first
+				in.Timeouts.Idle = &idle
+				f.changeChannel(in)
+				f.publish()
+				actual, _, m := f.native("/v1/chat/completions", `{"model":"public-a","stream":true}`, nil)
+				want, reason := 502, "stream_protocol_error"
+				if mode == "idle" {
+					want, reason = 504, "stream_idle_timeout"
+				}
+				if actual != want || m.Reason != reason || m.Committed || m.Attempts != 1 {
+					t.Fatal(actual, m)
+				}
+				assertKeyEnabled(t, f, 0, true)
+				assertKeyEnabled(t, f, 1, true)
+				assertReleased(t, f)
+			})
+		}
+	}
+}
