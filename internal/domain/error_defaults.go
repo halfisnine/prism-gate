@@ -44,3 +44,18 @@ func ValidateChannelErrorRules(rules []ErrorRule) error {
 	}
 	return nil
 }
+
+// The compatibility allowance is established by legacy decoding, never by an
+// administrator's submitted settings. Removing it is irreversible for that draft.
+func ValidateLegacyRuleTransition(previous, next []ErrorRule) error {
+	allowed := false
+	for _, r := range previous {
+		allowed = allowed || r.Builtin == "quota" && r.LegacyExtraSlot
+	}
+	for _, r := range next {
+		if r.LegacyExtraSlot && !allowed {
+			return Invalid("error_rules", "legacy_slot_read_only")
+		}
+	}
+	return nil
+}

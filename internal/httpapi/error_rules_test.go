@@ -177,3 +177,40 @@ func TestFullLegacyRulesLoadPublishAndRollbackWithoutLoss(t *testing.T) {
 		t.Fatal("historical bytes modified", err)
 	}
 }
+
+func TestSettingsCannotForgeOrRestoreLegacyExtraSlot(t *testing.T) {
+	f := entitySetup(t)
+	d := f.draft()
+	settings := d.Config.Settings
+	settings.ErrorRules = nil
+	for i := 0; i < 64; i++ {
+		rule := domain.DefaultErrorRules()[1]
+		rule.ID = fmt.Sprintf("ordinary_%d", i)
+		settings.ErrorRules = append(settings.ErrorRules, rule)
+	}
+	builtin := domain.DefaultErrorRules()[0]
+	builtin.LegacyExtraSlot = true
+	settings.ErrorRules = append(settings.ErrorRules, builtin)
+	f.call("PATCH", "draft", domain.SettingsPatch{DraftRevision: d.Revision, Settings: settings}, 422, nil)
+	if f.draft().Revision != d.Revision {
+		t.Fatal("rejected flag wrote draft")
+	}
+	// Legitimate old migration may voluntarily remove its compatibility allowance.
+	old := d.Config
+	old.SchemaVersion = 2
+	old.Settings.ErrorRules = settings.ErrorRules[:64]
+	raw, _ := json.Marshal(old)
+	if _, err := f.db.Exec("UPDATE config_drafts SET config_json=? WHERE id=1", string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	migrated := f.draft()
+	kept := migrated.Config.Settings
+	kept.Timeouts.Total = 800
+	f.call("PATCH", "draft", domain.SettingsPatch{DraftRevision: migrated.Revision, Settings: kept}, 200, nil)
+	kept.ErrorRules = append([]domain.ErrorRule(nil), kept.ErrorRules[1:]...)
+	for i := range kept.ErrorRules {
+		kept.ErrorRules[i].LegacyExtraSlot = false
+	}
+	f.call("PATCH", "draft", domain.SettingsPatch{DraftRevision: f.draft().Revision, Settings: kept}, 200, nil)
+	f.call("PATCH", "draft", domain.SettingsPatch{DraftRevision: f.draft().Revision, Settings: settings}, 422, nil)
+}

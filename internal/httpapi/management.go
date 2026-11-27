@@ -97,6 +97,9 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	draft, err := s.repo.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		if err := domain.ValidateLegacyRuleTransition(c.Settings.ErrorRules, req.Settings.ErrorRules); err != nil {
+			return nil, err
+		}
 		for _, ch := range c.Channels {
 			effective := req.Settings
 			if ch.AttemptPolicy != nil {
