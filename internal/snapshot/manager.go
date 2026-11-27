@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"maps"
 	"strings"
 	"sync"
@@ -22,15 +23,17 @@ type Repository interface {
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
 }
 type Snapshot struct {
-	quotaRules  map[string][]domain.CompiledQuotaRule
-	version     domain.VersionID
-	config      domain.BusinessConfig
-	raw         string
-	size        int64
-	keys        map[string]bool
-	models      map[string]int
-	channels    map[string]int
-	channelKeys map[string][]domain.KeyConfig
+	globalErrors  finalerror.CompiledRules
+	channelErrors map[string]finalerror.CompiledRules
+	quotaRules    map[string][]domain.CompiledQuotaRule
+	version       domain.VersionID
+	config        domain.BusinessConfig
+	raw           string
+	size          int64
+	keys          map[string]bool
+	models        map[string]int
+	channels      map[string]int
+	channelKeys   map[string][]domain.KeyConfig
 }
 
 func (s *Snapshot) Version() domain.VersionID { return s.version }
@@ -77,6 +80,13 @@ func (s *Snapshot) ForwardChannel(id string) (domain.Channel, bool) {
 		ch.AttemptPolicy = &v
 	}
 	return ch, true
+}
+func (s *Snapshot) ResolveFinal(channel string, p domain.Protocol, err finalerror.Error) finalerror.Result {
+	var quota *domain.QuotaResponse
+	if i, ok := s.channels[channel]; ok {
+		quota = s.config.Channels[i].QuotaErrorResponse
+	}
+	return finalerror.ResolveCompiled(p, err, s.globalErrors, s.channelErrors[channel], quota)
 }
 func (s *Snapshot) Classify(channel string, status int, raw []byte) adapter.Classification {
 	i, ok := s.channels[channel]
@@ -170,7 +180,7 @@ func (m *Manager) handleLocked(e *entry) *Handle {
 
 // Estimate reserves raw bytes, decoded objects, indexes, and conservative allocation overhead.
 func Estimate(raw string) int64 {
-	return int64(len(raw))*6 + 4096 + int64(strings.Count(raw, `"regex"`))*32768
+	return int64(len(raw))*6 + 8192 + int64(strings.Count(raw, `"regex"`))*32768
 }
 func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	size := Estimate(raw)
@@ -197,12 +207,15 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 		return nil, err
 	}
 	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}, channels: map[string]int{}, channelKeys: map[string][]domain.KeyConfig{}}
+	s.globalErrors = finalerror.Compile(c.Settings.ErrorRules)
+	s.channelErrors = map[string]finalerror.CompiledRules{}
 	for _, k := range c.Keys {
 		s.keys[k.ID] = true
 		s.channelKeys[k.ChannelID] = append(s.channelKeys[k.ChannelID], k)
 	}
 	for i, ch := range c.Channels {
 		s.channels[ch.ID] = i
+		s.channelErrors[ch.ID] = finalerror.Compile(ch.ErrorRules)
 		if s.quotaRules == nil {
 			s.quotaRules = map[string][]domain.CompiledQuotaRule{}
 		}

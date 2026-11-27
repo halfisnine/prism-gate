@@ -124,6 +124,16 @@ export type DraftDifference = {
   changes: Array<ConfigDifference>;
 };
 export type DraftRevision = number;
+export type Error = {
+  source: string;
+  category: string;
+  attempt: number;
+  status: number;
+  code: string;
+  body: string;
+  local_reason: string;
+  incomplete: boolean;
+};
 export type ErrorMatch = {
   category?: string;
   statuses?: Array<number>;
@@ -258,6 +268,13 @@ export type ModelWrite = {
   price?: PriceInput | null;
 };
 export type Money = string;
+export type PreviewRequest = {
+  protocol: Protocol;
+  error: Error;
+  global_rules: Array<ErrorRule>;
+  channel_rules: Array<ErrorRule>;
+  quota_override: QuotaResponse | null;
+};
 export type Price = {
   model_id: string;
   billing_type: BillingType;
@@ -337,6 +354,16 @@ export type ReplacementResult = {
   draft_revision: DraftRevision;
   new_key_id: string;
   retired: RetirementResult;
+};
+export type Result = {
+  rule_id: string;
+  rule_name: string;
+  origin: string;
+  reason: string;
+  status: number;
+  body: string;
+  passthrough: boolean;
+  match_body_truncated: boolean;
 };
 export type RetirementResult = {
   draft_revision: DraftRevision;

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/finalerror"
 )
 
 type generator struct {
@@ -142,7 +143,7 @@ func (g *generator) tsUnderlying(t reflect.Type) string {
 }
 func generated() map[string][]byte {
 	g := &generator{definitions: map[string]any{}, types: map[string]reflect.Type{}}
-	for _, v := range []any{domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
+	for _, v := range []any{finalerror.Error{}, finalerror.Result{}, finalerror.PreviewRequest{}, domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
 		g.schema(reflect.TypeOf(v))
 	}
 	schema, _ := json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": g.definitions}, "", "  ")

@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.7.0-chat-single-attempt
+  version: 0.8.0-final-errors
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；其他协议和集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；其他协议和集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -16,7 +16,7 @@ paths:
   /v1/chat/completions:
     post:
       operationId: forwardChat
-      description: 已发布配置的Chat非流式转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终下游错误暂按原状态/正文返回，改写规则执行在PG-008。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
+      description: 已发布配置的Chat非流式转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -48,6 +48,54 @@ paths:
         "502": { description: TLS/网络/响应读取失败或非流式响应超限，不停用Key }
         "503": { description: 无可用渠道/Key、状态不确定、并发/队列/内存预算耗尽或下游原始503 }
         "504": { description: 总deadline到期，不重试/停用 }
+  /api/admin/error-rules/new-id:
+    post:
+      operationId: newErrorRuleID
+      description: 分配随机稳定规则ID，仅返回ID，不保存配置或写审计。正式编辑器新增规则时调用。
+      responses:
+        "200":
+          description: 服务端生成的规则ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: string, pattern: '^rule_[a-f0-9]{32}$' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/error-rules/preview:
+    post:
+      operationId: previewErrorRules
+      description: 以当前页面暂存的全局/渠道规则及欠费覆盖预览最终错误。与真实请求使用同一匹配器；不读取活动配置、不调用下游、不启停Key、不保存发布或审计。仅管理员可用；规则64条/列16值/消息1024字节，输入正文最多64KiB。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/PreviewRequest" }
+      responses:
+        "200":
+          description: 命中、关闭或回退原因及协议响应预览
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Result" }
+        "400": { description: 非法JSON或未知字段 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { description: 请求超过1MiB }
+        "422":
+          description: 非法规则、输入、内置条件或超过限制
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/draft/diff:
     get:
       operationId: draftDifference

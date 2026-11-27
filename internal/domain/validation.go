@@ -65,7 +65,7 @@ func (s Settings) Validate(maxSeconds int) error {
 			add("timeouts." + v.name)
 		}
 	}
-	if err := ValidateErrorRules(s.ErrorRules); err != nil {
+	if err := ValidateGlobalErrorRules(s.ErrorRules); err != nil {
 		add("error_rules")
 	}
 	if len(e.Fields) > 0 {
@@ -79,7 +79,7 @@ func ValidateErrorRules(rules []ErrorRule) error {
 	}
 	ids := map[string]bool{}
 	for _, r := range rules {
-		bad := !ValidID(r.ID) || ids[r.ID] || utf8.RuneCountInString(r.Name) > 80 || r.Name == "" || r.Response.Message == "" || len(r.Response.Message) > 1024 || !utf8.ValidString(r.Response.Message)
+		bad := !ValidID(r.ID) || ids[r.ID] || utf8.RuneCountInString(r.Name) > 80 || !utf8.ValidString(r.Name) || strings.TrimSpace(r.Name) == "" || strings.TrimSpace(r.Response.Message) == "" || len(r.Response.Message) > 1024 || !utf8.ValidString(r.Response.Message)
 		ids[r.ID] = true
 		if r.Source != "downstream" && r.Source != "local" {
 			bad = true
@@ -153,12 +153,69 @@ func (a AuditEvent) Validate() error {
 }
 func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	c := EmptyConfig()
-	if err := DecodeStrict(raw, &c); err != nil {
+	var doc struct {
+		SchemaVersion int             `json:"schema_version"`
+		Channels      []Channel       `json:"channels"`
+		Keys          []KeyConfig     `json:"keys"`
+		Models        []Model         `json:"models"`
+		Prices        []Price         `json:"prices"`
+		Settings      json.RawMessage `json:"settings"`
+	}
+	if err := DecodeStrict(raw, &doc); err != nil {
 		return c, err
 	}
-	if c.SchemaVersion != 1 && c.SchemaVersion != 2 {
+	if doc.SchemaVersion == 0 {
+		doc.SchemaVersion = 1
+	}
+	if doc.SchemaVersion < 1 || doc.SchemaVersion > 3 {
 		return c, errors.New("unsupported config schema")
 	}
+	if doc.SchemaVersion < 3 {
+		// Read-time migration leaves immutable historical bytes and audit untouched.
+		var old struct {
+			AttemptPolicy      *AttemptPolicy `json:"attempt_policy"`
+			Timeouts           *Timeouts      `json:"timeouts"`
+			ErrorRules         []ErrorRule    `json:"error_rules"`
+			QuotaErrorResponse *QuotaResponse `json:"quota_error_response"`
+		}
+		if len(doc.Settings) > 0 {
+			if err := DecodeStrict(doc.Settings, &old); err != nil {
+				return c, err
+			}
+		}
+		if old.AttemptPolicy != nil {
+			c.Settings.AttemptPolicy = *old.AttemptPolicy
+		}
+		if old.Timeouts != nil {
+			c.Settings.Timeouts = *old.Timeouts
+		}
+		if len(old.ErrorRules) > 0 {
+			c.Settings.ErrorRules = old.ErrorRules
+			found := false
+			for _, r := range old.ErrorRules {
+				found = found || r.Builtin == "quota"
+			}
+			if !found {
+				c.Settings.ErrorRules = append(c.Settings.ErrorRules, DefaultErrorRules()[0])
+			}
+		}
+		if old.QuotaErrorResponse != nil {
+			for i, r := range c.Settings.ErrorRules {
+				if r.Builtin == "quota" {
+					c.Settings.ErrorRules[i].Enabled = old.QuotaErrorResponse.Enabled
+					if old.QuotaErrorResponse.Message != "" {
+						c.Settings.ErrorRules[i].Response.Message = old.QuotaErrorResponse.Message
+					}
+				}
+			}
+		}
+	} else {
+		c.Settings = Settings{} // Present arrays must not merge into default rule structs.
+		if err := DecodeStrict(doc.Settings, &c.Settings); err != nil {
+			return c, err
+		}
+	}
+	c.Channels, c.Keys, c.Models, c.Prices = doc.Channels, doc.Keys, doc.Models, doc.Prices
 	if c.Channels == nil {
 		c.Channels = []Channel{}
 	}
@@ -170,9 +227,6 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	}
 	if c.Prices == nil {
 		c.Prices = []Price{}
-	}
-	if c.Settings.ErrorRules == nil {
-		c.Settings.ErrorRules = []ErrorRule{}
 	}
 	return c, nil
 }

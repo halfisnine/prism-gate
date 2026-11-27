@@ -151,7 +151,9 @@ func (c ChannelInput) Validate(settings Settings, maxSeconds int) error {
 		settings.AttemptPolicy = *c.AttemptPolicy
 	}
 	settings.Timeouts = c.Timeouts.Resolve(settings.Timeouts)
-	settings.ErrorRules = c.ErrorRules
+	if err := ValidateChannelErrorRules(c.ErrorRules); err != nil {
+		return err
+	}
 	if err := settings.Validate(maxSeconds); err != nil {
 		return err
 	}

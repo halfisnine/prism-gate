@@ -314,7 +314,7 @@ func TestQuotaHTTPOKErrorRetriesAndFailureEvidenceIsBounded(t *testing.T) {
 	body := `{"model":"public-a","payload":"` + strings.Repeat("x", 128<<10) + `"}`
 	status, raw, m := f.call(body, http.Header{"Authorization": {"Bearer raw-upstream"}})
 	a, b := <-events, <-events
-	if status != 500 || len(raw) != 128<<10 || m.Attempts != 2 || m.Reason != "downstream_error" || calls.Load() != 2 {
+	if status != 500 || !json.Valid(raw) || !strings.Contains(string(raw), strings.Repeat("E", 1024)) || m.Attempts != 2 || m.Reason != "downstream_error" || calls.Load() != 2 {
 		t.Fatal(status, len(raw), m)
 	}
 	if a.Classification.Category != "quota_insufficient" || a.Status != 200 || !a.RequestTruncated || len(a.RequestBody) != snapshotBodyLimit || a.RequestHeaders.Get("Authorization") != "Bearer raw-upstream" || !b.ResponseTruncated || len(b.ResponseBody) != snapshotBodyLimit {

@@ -138,7 +138,7 @@ type QuotaResponse struct {
 }
 
 func EmptyConfig() BusinessConfig {
-	return BusinessConfig{SchemaVersion: 2, Channels: []Channel{}, Keys: []KeyConfig{}, Models: []Model{}, Prices: []Price{}, Settings: Settings{AttemptPolicy: AttemptPolicy{Limited, 3}, Timeouts: Timeouts{5, 180, 120, 900}, ErrorRules: []ErrorRule{}}}
+	return BusinessConfig{SchemaVersion: 3, Channels: []Channel{}, Keys: []KeyConfig{}, Models: []Model{}, Prices: []Price{}, Settings: Settings{AttemptPolicy: AttemptPolicy{Limited, 3}, Timeouts: Timeouts{5, 180, 120, 900}, ErrorRules: DefaultErrorRules()}}
 }
 
 type Draft struct {

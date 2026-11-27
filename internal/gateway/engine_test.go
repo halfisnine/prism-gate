@@ -65,6 +65,16 @@ func setupEngine(t *testing.T, base string, configure func(*bootstrap.Config)) *
 			t.Fatal(err)
 		}
 	}
+	d, _ := repo.Draft(ctx)
+	_, err = repo.MutateDraft(ctx, d.Revision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		for i := range c.Settings.ErrorRules {
+			c.Settings.ErrorRules[i].Enabled = false
+		}
+		return []domain.AuditEvent{{Action: domain.AuditSettings, EntityID: "settings"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	manager := snapshot.New(repo, c.Limits.SnapshotBytes, 3600)
 	state := keystate.New(repo)
 	e := New(c, manager, state, repo)

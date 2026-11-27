@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCheck } from "lucide-react";
+import { ErrorRulesEditor } from "./error-rules";
 import { ApiError, get, send } from "./api";
 import type { Draft, Settings, Timeouts } from "./contracts";
 import { managementError, type ManagementProps } from "./channels";
@@ -25,15 +26,16 @@ export function SettingsWorkspace({
     [max, setMax] = useState<number | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [ruleEditing, setRuleEditing] = useState(false);
   const dirty = JSON.stringify(form) !== baseline;
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
   }
   useEffect(() => {
-    onDirtyChange(dirty);
+    onDirtyChange(dirty || ruleEditing);
     return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
+  }, [dirty, ruleEditing, onDirtyChange]);
   useEffect(() => {
     if (dirty) return;
     setForm(structuredClone(draft.config.settings));
@@ -54,6 +56,7 @@ export function SettingsWorkspace({
     };
   }, [credential]);
   async function save() {
+    if (ruleEditing) return;
     setBusy(true);
     setError("");
     try {
@@ -88,6 +91,7 @@ export function SettingsWorkspace({
           ].map(([id, label]) => (
             <button
               key={id}
+              disabled={ruleEditing}
               className={tab === id ? "active" : ""}
               onClick={() => setTab(id)}
             >
@@ -185,11 +189,15 @@ export function SettingsWorkspace({
           {tab === "errors" && (
             <>
               <h2>全局错误响应规则</h2>
-              <p>当前草稿配置 {form.error_rules.length} 条规则。</p>
-              <p className="hint">
-                规则编辑、测试与执行在对应功能接入后开放；调度表单保存会保留已有规则。
-              </p>
-              <p className="hint">最终响应规则与欠费分类、停用、重试独立。</p>
+              <ErrorRulesEditor
+                credential={credential}
+                rules={form.error_rules}
+                globalRules={form.error_rules}
+                channels={draft.config.channels}
+                scope="global"
+                onChange={(error_rules) => setForm({ ...form, error_rules })}
+                onEditingChange={setRuleEditing}
+              />
             </>
           )}
           {tab === "logs" && (
@@ -266,7 +274,7 @@ export function SettingsWorkspace({
               </button>
               <button
                 className="primary"
-                disabled={!dirty || busy || max === null}
+                disabled={!dirty || busy || max === null || ruleEditing}
                 onClick={() => void save()}
               >
                 <CheckCheck size={14} />

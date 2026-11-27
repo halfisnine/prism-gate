@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/halfisnine/prism-gate/internal/domain"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -151,6 +152,8 @@ func TestSettingsWritesAndAuditPermissions(t *testing.T) {
 		}
 	}
 	valid := `{"draft_revision":1,"settings":{"attempt_policy":{"mode":"limited","max_attempts":4},"timeouts":{"connect_seconds":5,"first_response_seconds":180,"stream_idle_seconds":120,"total_seconds":1200},"error_rules":[]}}`
+	rules, _ := json.Marshal(domain.DefaultErrorRules())
+	valid = strings.Replace(valid, `"error_rules":[]`, `"error_rules":`+string(rules), 1)
 	status, body := call("PATCH", "/api/admin/draft", valid, c.Auth.AdminKey)
 	if status != 200 {
 		t.Fatal(status, body)

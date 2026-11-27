@@ -11,6 +11,7 @@ import type {
   Timeouts,
   TimeoutOverrides,
 } from "./contracts";
+import { ErrorRulesEditor } from "./error-rules";
 import { QuotaRulesEditor } from "./quota-rules";
 import { Modal } from "./ui";
 export type ManagementProps = {
@@ -294,6 +295,8 @@ function ChannelEditor({
     [addresses, setAddresses] = useState(row?.ip_rewrite.addresses || []),
     [ipText, setIPText] = useState(""),
     [rebind, setRebind] = useState<string[]>([]);
+  const [errorRules, setErrorRules] = useState(row?.error_rules || []);
+  const [ruleEditing, setRuleEditing] = useState(false);
   const [quotaRules, setQuotaRules] = useState(row?.quota_rules || []);
   const [quotaMode, setQuotaMode] = useState(
       row?.quota_error_response
@@ -347,6 +350,7 @@ function ChannelEditor({
     }
   }
   async function save() {
+    if (ruleEditing) return;
     setError("");
     let headers: Record<string, string> = {};
     try {
@@ -389,7 +393,7 @@ function ChannelEditor({
       header_set: headers,
       header_remove: removeText.split(/[\s,，]+/).filter(Boolean),
       ip_rewrite: ip,
-      error_rules: row?.error_rules || [],
+      error_rules: errorRules,
       quota_rules: quotaRules,
       ...(mode === "inherit"
         ? {}
@@ -465,6 +469,7 @@ function ChannelEditor({
         ].map(([id, label]) => (
           <button
             key={id}
+            disabled={ruleEditing}
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
           >
@@ -816,11 +821,20 @@ function ChannelEditor({
                 />
               </label>
             )}
-            <p className="hint">
-              已有通用规则 {row?.error_rules.length || 0}{" "}
-              条。完整规则编辑与测试将在错误规则功能中开放；本页保存保留已有规则。
-            </p>
-            <p className="hint">响应规则不决定欠费分类、Key停用或重试。</p>
+            <ErrorRulesEditor
+              credential={credential}
+              rules={errorRules}
+              onChange={setErrorRules}
+              globalRules={draft.config.settings.error_rules}
+              channels={draft.config.channels}
+              scope="channel"
+              quotaOverride={
+                quotaMode === "inherit"
+                  ? null
+                  : { enabled: quotaMode === "custom", message: quotaMessage }
+              }
+              onEditingChange={setRuleEditing}
+            />
           </>
         )}
       </div>
@@ -840,7 +854,7 @@ function ChannelEditor({
         </button>
         <button
           className="primary"
-          disabled={busy || maxSeconds === null}
+          disabled={busy || maxSeconds === null || ruleEditing}
           onClick={() => void save()}
         >
           保存渠道草稿

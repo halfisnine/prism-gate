@@ -652,6 +652,46 @@
       "minimum": 1,
       "type": "integer"
     },
+    "Error": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "body": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "incomplete": {
+          "type": "boolean"
+        },
+        "local_reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "category",
+        "attempt",
+        "status",
+        "code",
+        "body",
+        "local_reason",
+        "incomplete"
+      ],
+      "type": "object"
+    },
     "ErrorMatch": {
       "additionalProperties": false,
       "properties": {
@@ -1258,6 +1298,47 @@
       "pattern": "^(?:(?:0|[1-9][0-9]{0,8}|[1-8][0-9]{9}|9[0-1][0-9]{8}|92[0-1][0-9]{7}|922[0-2][0-9]{6}|9223[0-2][0-9]{5}|92233[0-6][0-9]{4}|922337[0-1][0-9]{3}|92233720[0-2][0-9]{1}|922337203[0-4]|9223372035)(?:\\.[0-9]{1,9})?|9223372036(?:\\.(?:[0-7][0-9]{0,8}|8|8[0-4][0-9]{0,7}|85|85[0-3][0-9]{0,6}|854|854[0-6][0-9]{0,5}|8547|8547[0-6][0-9]{0,4}|85477|85477[0-4][0-9]{0,3}|854775|854775[0-7][0-9]{0,2}|8547758|85477580|85477580[0-6]|854775807))?)$",
       "type": "string"
     },
+    "PreviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_rules": {
+          "items": {
+            "$ref": "#/$defs/ErrorRule"
+          },
+          "type": "array"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        },
+        "global_rules": {
+          "items": {
+            "$ref": "#/$defs/ErrorRule"
+          },
+          "type": "array"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        },
+        "quota_override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuotaResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "protocol",
+        "error",
+        "global_rules",
+        "channel_rules",
+        "quota_override"
+      ],
+      "type": "object"
+    },
     "Price": {
       "additionalProperties": false,
       "properties": {
@@ -1709,6 +1790,46 @@
         "draft_revision",
         "new_key_id",
         "retired"
+      ],
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "match_body_truncated": {
+          "type": "boolean"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "passthrough": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule_id",
+        "rule_name",
+        "origin",
+        "reason",
+        "status",
+        "body",
+        "passthrough",
+        "match_body_truncated"
       ],
       "type": "object"
     },

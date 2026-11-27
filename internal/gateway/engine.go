@@ -16,6 +16,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"github.com/halfisnine/prism-gate/internal/keystate"
 	"github.com/halfisnine/prism-gate/internal/snapshot"
 )
@@ -24,6 +25,7 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
+	Final                                                     *FinalRecord
 	Version                                                   domain.VersionID
 	Model, Channel, TargetID, TargetName, KeyID, UpstreamSlot string
 	StateRevision                                             domain.StateRevision
@@ -88,6 +90,13 @@ func minimumDeadline(ctx context.Context, d time.Time) time.Time {
 func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 	started := time.Now()
 	meta := Metadata{UpstreamSlot: slot}
+	var pinned *snapshot.Snapshot
+	var original []byte
+	var lastHeaders http.Header
+	var localEvidence string
+	var localIncomplete bool
+	var root context.Context
+	finalized := false
 	defer func() {
 		meta.Duration = time.Since(started)
 		if e.Observe != nil {
@@ -95,15 +104,54 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		}
 	}()
 	fail := func(status int, reason, message string) {
-		meta.Status = status
-		meta.Reason = reason
-		localError(w, status, reason, message)
+		if finalized {
+			return
+		}
+		finalized = true
+		meta.Status, meta.Reason = status, reason
+		deadlinePassed := false
+		if root != nil {
+			if deadline, ok := root.Deadline(); ok {
+				deadlinePassed = !time.Now().Before(deadline)
+			}
+		}
+		if r.Context().Err() != nil && !deadlinePassed && (root == nil || !errors.Is(root.Err(), context.DeadlineExceeded)) {
+			meta.Reason = "client_canceled"
+			return
+		}
+		if status < 500 || status == 501 {
+			localError(w, status, reason, message)
+			return
+		}
+		local := "internal_error"
+		switch reason {
+		case "total_timeout":
+			local = "total_timeout"
+		case "no_available_key":
+			local = "no_available_key"
+		case "downstream_unavailable":
+			local = "connect_failed"
+		}
+		terminal := finalerror.Error{Source: "local", Category: "other", Attempt: meta.Attempts, LocalReason: local, Status: status, Body: localEvidence, Incomplete: localIncomplete}
+		result := finalerror.Resolve(domain.Chat, terminal, nil, nil, nil)
+		if pinned != nil {
+			result = pinned.ResolveFinal(meta.Channel, domain.Chat, terminal)
+		}
+		meta.Status = result.Status
+		meta.Final = makeFinal(meta.Version, terminal, result, r, original)
+		meta.Final.DownstreamHeaders, meta.Final.DownstreamHeadersTruncated = boundedHeaders(lastHeaders)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(result.Status)
+		if _, writeErr := io.WriteString(w, result.Body); writeErr != nil {
+			meta.Final.WriteError = writeErr.Error()
+		}
 	}
 	if e.initErr != nil || !e.states.Healthy() {
 		fail(503, "state_unavailable", "运行状态尚未确认，请稍后重试。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), e.config.Limits.MaxRequestDuration)
+	root = ctx
 	defer cancel()
 	// An overall cancellation must interrupt both inbound reads and blocked writes.
 	controller := http.NewResponseController(w)
@@ -126,6 +174,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		return
 	}
 	defer h.Release()
+	pinned = h.Snapshot
 	meta.Version = h.Snapshot.Version()
 	settings := h.Snapshot.Settings()
 	if r.ContentLength > e.config.Limits.RequestBodyBytes {
@@ -149,7 +198,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		}
 		return
 	}
-	reserve := request.size*3 + (128 << 10)
+	reserve := request.size*3 + (512 << 10)
 	if e.ObserveAttempt != nil {
 		reserve += 512 << 10
 	}
@@ -163,6 +212,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		fail(503, "request_read_failed", "无法读取请求副本。")
 		return
 	}
+	original = raw
 	fields, model, stream, err := parseChat(raw)
 	if err != nil {
 		fail(400, "invalid_request", "需要合法JSON对象和非空model字段。")
@@ -249,6 +299,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		maximum = policy.MaxAttempts
 	}
 	var last *attemptResponse
+	var lastClass adapter.Classification
 	defer func() {
 		if last != nil {
 			last.body.close()
@@ -305,6 +356,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		meta.Attempts++
 		meta.Reason = ""
 		attemptStarted := time.Now()
+		lastHeaders = headers
 		result, attemptErr := e.call(ctx, destination, headers, body, timeouts)
 		if result != nil {
 			last = result
@@ -319,6 +371,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 				classification = h.Snapshot.Classify(ch.ID, result.response.StatusCode, probe)
 			}
 		}
+		lastClass = classification
 		var changeErr error
 		if attemptErr == nil && classification.Category == "quota_insufficient" && ctx.Err() == nil {
 			_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
@@ -349,6 +402,11 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 			return
 		}
 		if attemptErr != nil {
+			if result != nil {
+				fragment, _ := result.body.prefix(snapshotBodyLimit)
+				localEvidence = string(fragment)
+				localIncomplete = true
+			}
 			fail(502, resultReason(attemptErr), "无法获得完整下游响应。")
 			return
 		}
@@ -378,6 +436,53 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		return
 	}
 	response, responseBody := last.response, last.body
+	if lastClass.Category != "success" {
+		captureBudget := responseBody.size*3 + (128 << 10)
+		if !e.parse.take(captureBudget) {
+			fail(503, "parse_budget_exhausted", "错误响应内存预算不足。")
+			return
+		}
+		defer e.parse.give(captureBudget)
+		rawError, readErr := responseBody.bytes()
+		if readErr != nil {
+			fail(502, "response_read_failed", "无法读取原始错误。")
+			return
+		}
+		category, code := finalClassification(lastClass)
+		terminal := finalerror.Error{Source: "downstream", Category: category, Attempt: meta.Attempts, Status: response.StatusCode, Code: code, Body: string(rawError)}
+		result := pinned.ResolveFinal(ch.ID, domain.Chat, terminal)
+		if r.Context().Err() != nil {
+			meta.Reason = "client_canceled"
+			return
+		}
+		if ctx.Err() != nil {
+			fail(504, "total_timeout", "请求总时长已到期。")
+			return
+		}
+		finalized = true
+		meta.Final = makeFinal(meta.Version, terminal, result, r, original)
+		meta.Final.DownstreamHeaders, meta.Final.DownstreamHeadersTruncated = boundedHeaders(lastHeaders)
+		meta.Final.ResponseHeaders, meta.Final.ResponseHeadersTruncated = boundedHeaders(response.Header)
+		meta.Status = result.Status
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
+		w.WriteHeader(result.Status)
+		var writeErr error
+		if result.Passthrough {
+			output, e := responseBody.reader()
+			if e == nil {
+				_, e = io.CopyBuffer(w, output, make([]byte, 32<<10))
+			}
+			writeErr = e
+		} else {
+			_, writeErr = io.WriteString(w, result.Body)
+		}
+		if writeErr != nil {
+			meta.Final.WriteError = writeErr.Error()
+			meta.Reason = "client_write_failed"
+		}
+		return
+	}
 	// Only content metadata is returned; downstream credentials and connection headers are not.
 	if contentType := response.Header.Get("Content-Type"); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
