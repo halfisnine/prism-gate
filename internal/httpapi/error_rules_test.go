@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"io"
@@ -131,5 +133,47 @@ func TestRuleSaveSortToggleDeletePublishRollbackAuditAndKeyState(t *testing.T) {
 	}
 	if channelChanges < 2 || globalChanges != 1 {
 		t.Fatal("missing automatic save audit", channelChanges, globalChanges)
+	}
+}
+
+func TestFullLegacyRulesLoadPublishAndRollbackWithoutLoss(t *testing.T) {
+	f := entitySetup(t)
+	old := domain.EmptyConfig()
+	old.SchemaVersion = 2
+	old.Settings.ErrorRules = nil
+	for i := 0; i < 64; i++ {
+		rule := domain.DefaultErrorRules()[1]
+		rule.ID = fmt.Sprintf("legacy_%d", i)
+		rule.Response.Message = fmt.Sprintf("preserved-%d", i)
+		old.Settings.ErrorRules = append(old.Settings.ErrorRules, rule)
+	}
+	old.Settings.ErrorRules[0].ID = "builtin_quota"
+	raw, _ := json.Marshal(old)
+	for _, query := range []string{"UPDATE config_versions SET config_json=? WHERE id=1", "UPDATE config_drafts SET config_json=? WHERE id=1"} {
+		if _, err := f.db.Exec(query, string(raw)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !f.server.engine.Ready(context.Background()) {
+		t.Fatal("legacy active snapshot cannot load")
+	}
+	d := f.draft()
+	if len(d.Config.Settings.ErrorRules) != 65 {
+		t.Fatal(d.Config.Settings)
+	}
+	published := f.publish()
+	var rolled domain.PublicationResult
+	f.call("POST", "releases/rollback", domain.PublishRequest{ExpectedDraftRevision: f.draft().Revision, ExpectedActiveVersion: published.VersionID, SourceVersion: 1}, 200, &rolled)
+	if len(rolled.Draft.Config.Settings.ErrorRules) != 65 || rolled.Draft.Config.Settings.ErrorRules[0].LegacyID != "builtin_quota" {
+		t.Fatal(rolled)
+	}
+	for i := 0; i < 64; i++ {
+		if rolled.Draft.Config.Settings.ErrorRules[i].Response.Message != fmt.Sprintf("preserved-%d", i) {
+			t.Fatal(i)
+		}
+	}
+	preserved, err := f.repo.VersionConfig(context.Background(), 1)
+	if err != nil || preserved != string(raw) {
+		t.Fatal("historical bytes modified", err)
 	}
 }

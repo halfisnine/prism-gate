@@ -234,12 +234,11 @@ export function ErrorRulesEditor(p: Props) {
       const next = adding
         ? [...p.rules, r]
         : p.rules.map((x) => (x.id === r.id ? r : x));
-      await send<Result>(
-        "error-rules/preview",
-        p.credential,
-        "POST",
-        payload(next),
-      );
+      await send<Result>("error-rules/preview", p.credential, "POST", {
+        ...payload(next),
+        protocol: "openai_chat",
+        error: initial,
+      });
       p.onChange(next);
       setEditing(null);
     } catch (e) {
@@ -390,6 +389,11 @@ export function ErrorRulesEditor(p: Props) {
           </div>
         ))}
       </div>
+      {p.rules.some((r) => r.legacy_extra_slot) && (
+        <p className="hint">
+          旧版满额规则已全部保留，迁移内置欠费项额外占一位；达到64条时不能新增，仍可编辑、排序和删除。
+        </p>
+      )}
       {!p.rules.length && (
         <p className="hint">尚未添加渠道优先规则，默认使用全局规则。</p>
       )}
@@ -399,6 +403,7 @@ export function ErrorRulesEditor(p: Props) {
             <h3>{adding ? "新增错误规则" : `编辑：${editing.name}`}</h3>
             <small className="rule-id">
               规则 ID：{editing.id} · 服务端生成
+              {editing.legacy_id && ` · 旧ID：${editing.legacy_id}`}
             </small>
             <div className="form-grid">
               <label>

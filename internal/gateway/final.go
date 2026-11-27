@@ -10,6 +10,8 @@ import (
 
 // FinalRecord owns bounded immutable values delivered only after request termination.
 type FinalRecord struct {
+	RawErrorBody               []byte            `json:"raw_error_body"`
+	RawErrorBodyTruncated      bool              `json:"raw_error_body_truncated"`
 	DownstreamHeaders          http.Header       `json:"downstream_headers"`
 	ResponseHeaders            http.Header       `json:"response_headers"`
 	DownstreamHeadersTruncated bool              `json:"downstream_headers_truncated"`
@@ -27,13 +29,19 @@ type FinalRecord struct {
 }
 
 func makeFinal(version domain.VersionID, err finalerror.Error, result finalerror.Result, r *http.Request, raw []byte) *FinalRecord {
+	n := len(err.Body)
+	if n > snapshotBodyLimit {
+		n = snapshotBodyLimit
+	}
+	rawError := append([]byte(nil), err.Body[:n]...)
+	rawErrorTruncated := err.Incomplete || n < len(err.Body)
 	err.Body, err.Incomplete = prefixRecord(err.Body, err.Incomplete)
 	var responseTruncated bool
 	result.Body, responseTruncated = finalerror.Prefix(result.Body, finalerror.RecordBytes)
 	result.Body = strings.Clone(result.Body)
 	body, truncated := boundedCopy(raw)
 	headers, ht := boundedHeaders(r.Header)
-	return &FinalRecord{Version: version, Error: err, Response: result, ErrorBodyTruncated: err.Incomplete, ResponseBodyTruncated: responseTruncated, RequestBody: body, RequestTruncated: truncated, RequestHeaders: headers, HeadersTruncated: ht}
+	return &FinalRecord{RawErrorBody: rawError, RawErrorBodyTruncated: rawErrorTruncated, Version: version, Error: err, Response: result, ErrorBodyTruncated: err.Incomplete, ResponseBodyTruncated: responseTruncated, RequestBody: body, RequestTruncated: truncated, RequestHeaders: headers, HeadersTruncated: ht}
 }
 func prefixRecord(s string, already bool) (string, bool) {
 	v, t := finalerror.Prefix(s, finalerror.RecordBytes)

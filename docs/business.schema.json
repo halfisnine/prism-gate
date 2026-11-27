@@ -738,6 +738,12 @@
         "id": {
           "type": "string"
         },
+        "legacy_extra_slot": {
+          "type": "boolean"
+        },
+        "legacy_id": {
+          "type": "string"
+        },
         "match": {
           "$ref": "#/$defs/ErrorMatch"
         },

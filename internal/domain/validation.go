@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -74,13 +75,22 @@ func (s Settings) Validate(maxSeconds int) error {
 	return nil
 }
 func ValidateErrorRules(rules []ErrorRule) error {
-	if len(rules) > 64 {
+	limit := 64
+	for _, r := range rules {
+		if r.LegacyExtraSlot && r.ID == "builtin_quota" && r.Builtin == "quota" {
+			limit = 65 // Bounded, lossless migration of a previously full global list.
+		}
+	}
+	if len(rules) > limit {
 		return &ValidationError{[]FieldError{{"error_rules", "too_many"}}}
 	}
 	ids := map[string]bool{}
 	for _, r := range rules {
 		bad := !ValidID(r.ID) || ids[r.ID] || utf8.RuneCountInString(r.Name) > 80 || !utf8.ValidString(r.Name) || strings.TrimSpace(r.Name) == "" || strings.TrimSpace(r.Response.Message) == "" || len(r.Response.Message) > 1024 || !utf8.ValidString(r.Response.Message)
 		ids[r.ID] = true
+		if r.LegacyExtraSlot && (r.Builtin != "quota" || r.ID != "builtin_quota") || r.LegacyID != "" && (r.LegacyID != "builtin_quota" || r.ID == "builtin_quota" || r.Builtin != "") {
+			bad = true
+		}
 		if r.Source != "downstream" && r.Source != "local" {
 			bad = true
 		}
@@ -190,13 +200,15 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 			c.Settings.Timeouts = *old.Timeouts
 		}
 		if len(old.ErrorRules) > 0 {
-			c.Settings.ErrorRules = old.ErrorRules
+			c.Settings.ErrorRules = migrateReservedRuleIDs(old.ErrorRules)
 			found := false
 			for _, r := range old.ErrorRules {
 				found = found || r.Builtin == "quota"
 			}
 			if !found {
-				c.Settings.ErrorRules = append(c.Settings.ErrorRules, DefaultErrorRules()[0])
+				builtin := DefaultErrorRules()[0]
+				builtin.LegacyExtraSlot = len(old.ErrorRules) == 64
+				c.Settings.ErrorRules = append(c.Settings.ErrorRules, builtin)
 			}
 		}
 		if old.QuotaErrorResponse != nil {
@@ -216,6 +228,11 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 		}
 	}
 	c.Channels, c.Keys, c.Models, c.Prices = doc.Channels, doc.Keys, doc.Models, doc.Prices
+	if doc.SchemaVersion < 3 {
+		for i := range c.Channels {
+			c.Channels[i].ErrorRules = migrateReservedRuleIDs(c.Channels[i].ErrorRules)
+		}
+	}
 	if c.Channels == nil {
 		c.Channels = []Channel{}
 	}
@@ -229,6 +246,25 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 		c.Prices = []Price{}
 	}
 	return c, nil
+}
+
+func migrateReservedRuleIDs(rules []ErrorRule) []ErrorRule {
+	used := map[string]bool{}
+	for _, r := range rules {
+		used[r.ID] = true
+	}
+	for i := range rules {
+		if rules[i].ID != "builtin_quota" || rules[i].Builtin != "" {
+			continue
+		}
+		id := "legacy_builtin_quota"
+		for n := 2; used[id]; n++ {
+			id = "legacy_builtin_quota_" + strconv.Itoa(n)
+		}
+		rules[i].ID, rules[i].LegacyID = id, "builtin_quota"
+		used[id] = true
+	}
+	return rules
 }
 func ValidName(value string, max int) bool {
 	return strings.TrimSpace(value) != "" && utf8.ValidString(value) && len(value) <= max && !strings.ContainsAny(value, "\r\n\x00")

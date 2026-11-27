@@ -142,6 +142,8 @@ export type ErrorMatch = {
   local_reasons?: Array<string>;
 };
 export type ErrorRule = {
+  legacy_extra_slot?: boolean;
+  legacy_id?: string;
   id: string;
   name: string;
   enabled: boolean;

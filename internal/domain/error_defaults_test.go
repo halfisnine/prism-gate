@@ -2,6 +2,8 @@ package domain
 
 import (
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -72,5 +74,52 @@ func TestReorderedRulesDecodeWithoutDefaultBuiltinResidue(t *testing.T) {
 	}
 	if err = ValidateGlobalErrorRules(out.Settings.ErrorRules); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFullLegacyRulesAndReservedIDsMigrateLosslessly(t *testing.T) {
+	old := EmptyConfig()
+	old.SchemaVersion = 2
+	old.Settings.ErrorRules = nil
+	for i := 0; i < 64; i++ {
+		r := DefaultErrorRules()[1]
+		r.ID = fmt.Sprintf("custom_%d", i)
+		r.Response.Message = fmt.Sprintf("original-%d", i)
+		old.Settings.ErrorRules = append(old.Settings.ErrorRules, r)
+	}
+	old.Settings.ErrorRules[0].ID = "builtin_quota"
+	old.Settings.ErrorRules[1].ID = "legacy_builtin_quota"
+	raw, _ := json.Marshal(old)
+	migrated, err := DecodeConfig(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrated.Settings.ErrorRules) != 65 || !migrated.Settings.ErrorRules[64].LegacyExtraSlot {
+		t.Fatal(migrated.Settings)
+	}
+	if err = ValidateConfig(migrated, 3600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 64; i++ {
+		expected := old.Settings.ErrorRules[i]
+		got := migrated.Settings.ErrorRules[i]
+		if i == 0 {
+			if got.ID != "legacy_builtin_quota_2" || got.LegacyID != "builtin_quota" {
+				t.Fatal(got)
+			}
+			got.ID, got.LegacyID = expected.ID, ""
+		}
+		if !reflect.DeepEqual(got, expected) {
+			t.Fatal(i, got, expected)
+		}
+	}
+	saved, _ := json.Marshal(migrated)
+	restored, err := DecodeConfig(saved)
+	if err != nil || ValidateConfig(restored, 3600) != nil {
+		t.Fatal(err, restored)
+	}
+	migrated.Settings.ErrorRules[64].LegacyExtraSlot = false
+	if ValidateConfig(migrated, 3600) == nil {
+		t.Fatal("ordinary 65-rule configuration accepted")
 	}
 }

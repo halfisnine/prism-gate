@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
@@ -191,4 +192,26 @@ func TestFinalLargeNativeErrorPassesFullBodyWithBoundedRecord(t *testing.T) {
 		t.Fatal(status, len(raw), m)
 	}
 	assertReleased(t, f)
+}
+
+func TestFinalRawNonUTF8ErrorBytesArePreserved(t *testing.T) {
+	for _, body := range [][]byte{{'a', 0xff, 'z'}, {0x1f, 0x8b, 8, 0, 0xff, 'z'}} {
+		down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.WriteHeader(500)
+			_, _ = w.Write(body)
+		}))
+		f := setupEngine(t, down.URL, nil)
+		_, _, m := f.call(`{"model":"public-a"}`, nil)
+		if m.Final == nil || !bytes.Equal(m.Final.RawErrorBody, body) || m.Final.RawErrorBodyTruncated {
+			t.Fatal(m.Final)
+		}
+		// JSON persistence retains raw bytes as base64 even though the text preview is a prefix.
+		raw, _ := json.Marshal(m.Final)
+		var restored FinalRecord
+		if err := json.Unmarshal(raw, &restored); err != nil || !bytes.Equal(restored.RawErrorBody, body) {
+			t.Fatal(err, restored)
+		}
+		down.Close()
+	}
 }

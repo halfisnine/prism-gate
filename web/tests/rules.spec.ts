@@ -95,9 +95,13 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
     fullPage: true,
     animations: "disabled",
   });
-  await expect.poll(async () =>
-    page.locator(".sidebar").evaluate((node) => node.getBoundingClientRect().right),
-  ).toBeLessThanOrEqual(0);
+  await expect
+    .poll(async () =>
+      page
+        .locator(".sidebar")
+        .evaluate((node) => node.getBoundingClientRect().right),
+    )
+    .toBeLessThanOrEqual(0);
   await row
     .getByRole("button", { name: "删除规则 browser-odd-error", exact: true })
     .click();
@@ -255,4 +259,23 @@ test("预览请求在途时修改输入，不显示旧响应", async ({ page }) 
   await expect(
     page.getByLabel("规则测试结果", { exact: true }),
   ).not.toBeVisible();
+});
+
+test("无效预览样本不阻止规则暂存与真实保存", async ({ page, request }) => {
+  await login(page);
+  await page.getByRole("button", { name: "测试规则", exact: true }).click();
+  await page.getByLabel("测试原始状态", { exact: true }).fill("0");
+  const row = page.locator(".error-rule-row").first();
+  await row.getByRole("button", { name: /编辑规则/ }).click();
+  const editor = page.getByRole("region", { name: "编辑错误规则" });
+  await editor
+    .getByLabel("规则返回消息", { exact: true })
+    .fill("合法规则不依赖无效预览样本");
+  await editor.getByRole("button", { name: "暂存规则", exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await page.getByRole("button", { name: "保存设置草稿", exact: true }).click();
+  await expect(page.locator(".settings-save-bar")).toContainText("已保存");
+  expect(
+    (await draft(request)).config.settings.error_rules[0].response.message,
+  ).toBe("合法规则不依赖无效预览样本");
 });

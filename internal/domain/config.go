@@ -114,13 +114,15 @@ type Settings struct {
 	ErrorRules    []ErrorRule   `json:"error_rules"`
 }
 type ErrorRule struct {
-	ID       string       `json:"id"`
-	Name     string       `json:"name"`
-	Enabled  bool         `json:"enabled"`
-	Builtin  string       `json:"builtin,omitempty"`
-	Source   string       `json:"source"`
-	Match    ErrorMatch   `json:"match"`
-	Response RuleResponse `json:"response"`
+	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`
+	LegacyID        string       `json:"legacy_id,omitempty"`
+	ID              string       `json:"id"`
+	Name            string       `json:"name"`
+	Enabled         bool         `json:"enabled"`
+	Builtin         string       `json:"builtin,omitempty"`
+	Source          string       `json:"source"`
+	Match           ErrorMatch   `json:"match"`
+	Response        RuleResponse `json:"response"`
 }
 type ErrorMatch struct {
 	Category     string   `json:"category,omitempty"`
