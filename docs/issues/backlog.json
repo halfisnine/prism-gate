@@ -1079,7 +1079,7 @@
         "PG-007",
         "PG-008"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "实现有界异步日志、原始失败快照及当时实际响应记录，接通日志页与概览。",
       "setup": "已实现Chat非流式请求/尝试事件和最终错误记录；可注入队列/存储故障；分片快照采集器可直接喂入片段。",
       "verification": "Chat真实HTTP到日志落库集成；队列饱和/存储故障；真实查询API及浏览器。",
@@ -1203,7 +1203,8 @@
           "owner": "PG-010-V3-AC09",
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
-      ]
+      ],
+      "evidence_path": "../evidence/PG-009.md"
     },
     {
       "id": "PG-010",

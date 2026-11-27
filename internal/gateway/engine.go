@@ -25,6 +25,14 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
+	FailureCapture                                            *FinalRecord
+	RequestID                                                 string
+	StartedAt                                                 time.Time
+	Protocol                                                  domain.Protocol
+	Accepted                                                  bool
+	Usage                                                     domain.LogUsage
+	FirstResponseMS                                           *int64
+	InboundURL, OutboundURL                                   string
 	Final                                                     *FinalRecord
 	Version                                                   domain.VersionID
 	Model, Channel, TargetID, TargetName, KeyID, UpstreamSlot string
@@ -89,10 +97,20 @@ func minimumDeadline(ctx context.Context, d time.Time) time.Time {
 }
 func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 	started := time.Now()
-	meta := Metadata{UpstreamSlot: slot}
+	meta := Metadata{UpstreamSlot: slot, RequestID: newRequestID(), StartedAt: started, Protocol: domain.Chat, InboundURL: inboundURL(r)}
 	var pinned *snapshot.Snapshot
 	var original []byte
 	var lastHeaders http.Header
+	var lastResponseHeaders http.Header
+	var lastBody []byte
+	captureDownstream := func(f *FinalRecord) {
+		f.DownstreamBody, f.DownstreamBodyTruncated = boundedCopy(lastBody)
+		f.DownstreamLength = int64(len(lastBody))
+		f.DownstreamHeaders, f.DownstreamHeadersTruncated = boundedHeaders(lastHeaders)
+		f.DownstreamHeaderLength = headerBytes(lastHeaders)
+		f.ResponseHeaders, f.ResponseHeadersTruncated = boundedHeaders(lastResponseHeaders)
+		f.ResponseHeaderLength = headerBytes(lastResponseHeaders)
+	}
 	var localEvidence string
 	var localIncomplete bool
 	var root context.Context
@@ -120,7 +138,14 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 			return
 		}
 		if status < 500 || status == 501 {
-			localError(w, status, reason, message)
+			raw, _ := json.Marshal(map[string]any{"error": map[string]any{"type": "server_error", "code": reason, "message": message, "param": nil}})
+			result := finalerror.Result{Status: status, Body: string(raw) + "\n", Passthrough: true, Reason: "outside_scope"}
+			meta.FailureCapture = makeFinal(meta.Version, finalerror.Error{Source: "inbound", Status: status, Code: reason}, result, r, original)
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(status)
+			if _, err := io.WriteString(w, result.Body); err != nil {
+				meta.FailureCapture.WriteError = err.Error()
+			}
 			return
 		}
 		local := "internal_error"
@@ -139,7 +164,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		}
 		meta.Status = result.Status
 		meta.Final = makeFinal(meta.Version, terminal, result, r, original)
-		meta.Final.DownstreamHeaders, meta.Final.DownstreamHeadersTruncated = boundedHeaders(lastHeaders)
+		captureDownstream(meta.Final)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(result.Status)
 		if _, writeErr := io.WriteString(w, result.Body); writeErr != nil {
@@ -168,6 +193,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		return
 	}
 	defer release()
+	meta.Accepted = true
 	h, err := e.snapshots.AcquireActive(ctx)
 	if err != nil {
 		fail(503, "config_unavailable", "无法加载活动配置。")
@@ -218,6 +244,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		fail(400, "invalid_request", "需要合法JSON对象和非空model字段。")
 		return
 	}
+	meta.Model = model
 	if stream {
 		fail(501, "stream_not_implemented", "流式转发尚未开放。")
 		return
@@ -356,8 +383,22 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		meta.Attempts++
 		meta.Reason = ""
 		attemptStarted := time.Now()
-		lastHeaders = headers
+		meta.OutboundURL = destination
+		lastHeaders = outboundHeaders(headers, destination, len(body))
+		lastBody = body
+		lastResponseHeaders = nil
 		result, attemptErr := e.call(ctx, destination, headers, body, timeouts)
+		if result != nil {
+			lastResponseHeaders = result.response.Header
+		}
+		var attemptFirst *int64
+		var usage domain.LogUsage
+		if result != nil && result.firstByte > 0 {
+			value := result.firstByte.Milliseconds()
+			attemptFirst = &value
+			first := (attemptStarted.Sub(started) + result.firstByte).Milliseconds()
+			meta.FirstResponseMS = &first
+		}
 		if result != nil {
 			last = result
 		}
@@ -372,12 +413,18 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 			}
 		}
 		lastClass = classification
+		if result != nil && classification.Category == "success" && attemptErr == nil {
+			probe, _ := result.body.prefix(snapshotBodyLimit + 1)
+			usage = responseUsage(probe)
+			meta.Usage = usage
+		}
 		var changeErr error
 		if attemptErr == nil && classification.Category == "quota_insufficient" && ctx.Err() == nil {
 			_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
 		}
 		if e.ObserveAttempt != nil {
-			attempt := Attempt{Metadata: meta, Classification: classification, Duration: time.Since(attemptStarted)}
+			attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
+			attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
 			if result != nil {
 				attempt.Status = result.response.StatusCode
 			}
@@ -385,13 +432,21 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 				attempt.Error = attemptErr.Error()
 			}
 			if attemptErr != nil || classification.Category != "success" {
-				attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(r.Header)
-				attempt.DownstreamHeaders, attempt.DownstreamHeadersTruncated = boundedHeaders(headers)
+				inbound := inboundHeaders(r)
+				outbound := outboundHeaders(headers, destination, len(body))
+				attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(inbound)
+				attempt.RequestHeaderBytes = headerBytes(inbound)
+				attempt.DownstreamHeaders, attempt.DownstreamHeadersTruncated = boundedHeaders(outbound)
+				attempt.DownstreamHeaderBytes = headerBytes(outbound)
 				attempt.RequestBody, attempt.RequestTruncated = boundedCopy(raw)
+				attempt.RequestBytes = int64(len(raw))
 				attempt.DownstreamBody, attempt.DownstreamTruncated = boundedCopy(body)
+				attempt.DownstreamBytes = int64(len(body))
 				if result != nil {
 					attempt.ResponseHeaders, attempt.ResponseHeadersTruncated = boundedHeaders(result.response.Header)
+					attempt.ResponseHeaderBytes = headerBytes(result.response.Header)
 					attempt.ResponseBody, _ = result.body.prefix(snapshotBodyLimit)
+					attempt.ResponseBytes = result.body.size
 					attempt.ResponseTruncated = result.body.size > snapshotBodyLimit
 				}
 			}
@@ -461,8 +516,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		}
 		finalized = true
 		meta.Final = makeFinal(meta.Version, terminal, result, r, original)
-		meta.Final.DownstreamHeaders, meta.Final.DownstreamHeadersTruncated = boundedHeaders(lastHeaders)
-		meta.Final.ResponseHeaders, meta.Final.ResponseHeadersTruncated = boundedHeaders(response.Header)
+		captureDownstream(meta.Final)
 		meta.Status = result.Status
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
@@ -504,6 +558,12 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 	}
 	if err != nil {
 		meta.Reason = "client_write_failed"
+		fragment, _ := responseBody.prefix(snapshotBodyLimit)
+		meta.Final = makeFinal(meta.Version, finalerror.Error{Source: "local", LocalReason: "internal_error", Attempt: meta.Attempts, Body: err.Error()}, finalerror.Result{Status: response.StatusCode, Body: string(fragment), Passthrough: true, Reason: "committed_write_failed"}, r, original)
+		captureDownstream(meta.Final)
+		meta.Final.WriteError = err.Error()
+		meta.Final.ResponseLength = responseBody.size
+		meta.Final.ResponseBodyTruncated = responseBody.size > snapshotBodyLimit
 	}
 }
 func hasProtocol(protocols []domain.Protocol, p domain.Protocol) bool {

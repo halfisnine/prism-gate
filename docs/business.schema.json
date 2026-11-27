@@ -767,6 +767,41 @@
       ],
       "type": "object"
     },
+    "FailureSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LogFragment"
+          },
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "payload_bytes": {
+          "type": "integer"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "request_id",
+        "attempt",
+        "kind",
+        "fields",
+        "payload_bytes"
+      ],
+      "type": "object"
+    },
     "FieldError": {
       "additionalProperties": false,
       "properties": {
@@ -1118,6 +1153,638 @@
         "state_revision",
         "draft_member",
         "published_member"
+      ],
+      "type": "object"
+    },
+    "LogAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_state": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "classification_rule": {
+          "type": "string"
+        },
+        "config_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "first_response_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "integer"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "state_revision": {
+          "$ref": "#/$defs/StateRevision"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/LogUsage"
+        }
+      },
+      "required": [
+        "request_id",
+        "sequence",
+        "started_at",
+        "channel_id",
+        "target_id",
+        "target_name",
+        "key_id",
+        "config_version",
+        "state_revision",
+        "status",
+        "category",
+        "error_code",
+        "classification_rule",
+        "reason",
+        "duration_ms",
+        "first_response_ms",
+        "usage",
+        "snapshot_id",
+        "capture_state"
+      ],
+      "type": "object"
+    },
+    "LogChannel": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "first_response_ms": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "keys": {
+          "type": "integer"
+        },
+        "known_first": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "success": {
+          "type": "integer"
+        },
+        "unknown": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "enabled",
+        "keys",
+        "available",
+        "unknown",
+        "requests",
+        "success",
+        "first_response_ms",
+        "known_first"
+      ],
+      "type": "object"
+    },
+    "LogDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/LogAttempt"
+          },
+          "type": "array"
+        },
+        "next_attempt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/LogRequest"
+        }
+      },
+      "required": [
+        "request",
+        "attempts",
+        "next_attempt"
+      ],
+      "type": "object"
+    },
+    "LogFinal": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "local_reason": {
+          "type": "string"
+        },
+        "match_truncated": {
+          "type": "boolean"
+        },
+        "response_status": {
+          "type": "integer"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_name": {
+          "type": "string"
+        },
+        "rule_origin": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "write_error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "category",
+        "attempt",
+        "status",
+        "code",
+        "local_reason",
+        "rule_id",
+        "rule_name",
+        "rule_origin",
+        "response_status",
+        "match_truncated",
+        "write_error"
+      ],
+      "type": "object"
+    },
+    "LogFragment": {
+      "additionalProperties": false,
+      "properties": {
+        "base64": {
+          "type": "string"
+        },
+        "captured_bytes": {
+          "type": "integer"
+        },
+        "json": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "original_bytes": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "utf8": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base64",
+        "original_bytes",
+        "captured_bytes",
+        "truncated",
+        "missing",
+        "utf8",
+        "json"
+      ],
+      "type": "object"
+    },
+    "LogHealth": {
+      "additionalProperties": false,
+      "properties": {
+        "dropped_metadata": {
+          "type": "integer"
+        },
+        "dropped_snapshots": {
+          "type": "integer"
+        },
+        "last_error_at": {
+          "type": "string"
+        },
+        "metadata_queued": {
+          "type": "integer"
+        },
+        "snapshots_queued": {
+          "type": "integer"
+        },
+        "storage_failures": {
+          "type": "integer"
+        },
+        "unclean_shutdown": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "metadata_queued",
+        "snapshots_queued",
+        "dropped_metadata",
+        "dropped_snapshots",
+        "storage_failures",
+        "unclean_shutdown",
+        "last_error_at"
+      ],
+      "type": "object"
+    },
+    "LogOverview": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "items": {
+            "$ref": "#/$defs/LogChannel"
+          },
+          "type": "array"
+        },
+        "from": {
+          "type": "string"
+        },
+        "health": {
+          "$ref": "#/$defs/LogHealth"
+        },
+        "key_pool_known": {
+          "type": "boolean"
+        },
+        "latency_upper_bounds_ms": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "minutes": {
+          "items": {
+            "$ref": "#/$defs/MinuteStat"
+          },
+          "type": "array"
+        },
+        "to": {
+          "type": "string"
+        },
+        "totals": {
+          "$ref": "#/$defs/MinuteStat"
+        }
+      },
+      "required": [
+        "key_pool_known",
+        "channels",
+        "from",
+        "to",
+        "totals",
+        "minutes",
+        "health",
+        "latency_upper_bounds_ms"
+      ],
+      "type": "object"
+    },
+    "LogPage": {
+      "additionalProperties": false,
+      "properties": {
+        "health": {
+          "$ref": "#/$defs/LogHealth"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LogRequest"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "health"
+      ],
+      "type": "object"
+    },
+    "LogRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "capture_state": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "config_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VersionID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "final": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LogFinal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_response_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "snapshot_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "upstream_slot": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/LogUsage"
+        }
+      },
+      "required": [
+        "id",
+        "started_at",
+        "upstream_slot",
+        "protocol",
+        "model",
+        "channel_id",
+        "target_id",
+        "target_name",
+        "key_id",
+        "config_version",
+        "result",
+        "status",
+        "reason",
+        "duration_ms",
+        "first_response_ms",
+        "attempts",
+        "accepted",
+        "usage",
+        "final",
+        "snapshot_id",
+        "capture_state"
+      ],
+      "type": "object"
+    },
+    "LogUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "cache_read",
+        "cache_write"
+      ],
+      "type": "object"
+    },
+    "MinuteStat": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_failed": {
+          "type": "integer"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "buckets": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "canceled": {
+          "type": "integer"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "first_response_ms": {
+          "type": "integer"
+        },
+        "input_tokens": {
+          "type": "integer"
+        },
+        "known_first": {
+          "type": "integer"
+        },
+        "known_input": {
+          "type": "integer"
+        },
+        "known_output": {
+          "type": "integer"
+        },
+        "known_usage": {
+          "type": "integer"
+        },
+        "minute": {
+          "type": "string"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "rejected": {
+          "type": "integer"
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "success": {
+          "type": "integer"
+        },
+        "switched": {
+          "type": "integer"
+        },
+        "timed_out": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "channel_id",
+        "first_response_ms",
+        "known_first",
+        "minute",
+        "requests",
+        "success",
+        "failed",
+        "rejected",
+        "canceled",
+        "timed_out",
+        "switched",
+        "attempts",
+        "attempt_failed",
+        "duration_ms",
+        "input_tokens",
+        "output_tokens",
+        "known_usage",
+        "known_input",
+        "known_output",
+        "buckets"
       ],
       "type": "object"
     },

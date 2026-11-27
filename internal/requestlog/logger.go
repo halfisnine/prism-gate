@@ -1,0 +1,182 @@
+package requestlog
+
+import (
+	"context"
+	"github.com/halfisnine/prism-gate/internal/domain"
+	"sync"
+	"time"
+)
+
+const MetadataCapacity = 256
+const SnapshotCapacity = 16
+const BatchSize = 64
+const FlushInterval = 250 * time.Millisecond
+
+type Storage interface {
+	StartLogs(context.Context, int64) (domain.LogHealth, error)
+	WriteLogBatch(context.Context, domain.LogBatch) error
+	FinishLogs(context.Context) error
+}
+type Logger struct {
+	inflightSnapshots int
+	mu                sync.Mutex
+	events            []domain.LogEvent
+	snapshots         []domain.FailureSnapshot
+	health            domain.LogHealth
+	storage           Storage
+	wake, stop, done  chan struct{}
+	once              sync.Once
+	cancel            context.CancelFunc
+}
+
+func New(storage Storage, limit int64) *Logger {
+	l := &Logger{storage: storage, wake: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}), events: make([]domain.LogEvent, 0, MetadataCapacity), snapshots: make([]domain.FailureSnapshot, 0, SnapshotCapacity)}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	h, err := storage.StartLogs(ctx, limit)
+	cancel()
+	l.health = h
+	if err != nil {
+		l.health.StorageFailures++
+		l.health.LastErrorAt = time.Now().UTC().Format(time.RFC3339Nano)
+	}
+	worker, cancelWorker := context.WithCancel(context.Background())
+	l.cancel = cancelWorker
+	go l.run(worker)
+	return l
+}
+func failed(e domain.LogEvent) bool {
+	if e.Request != nil {
+		return e.Request.Result != "success"
+	}
+	return e.Attempt != nil && e.Attempt.Category != "success"
+}
+func (l *Logger) Submit(e domain.LogEvent, snapshot *domain.FailureSnapshot) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	select {
+	case <-l.stop:
+		l.health.DroppedMetadata++
+		return
+	default:
+	}
+	if len(l.events) == MetadataCapacity {
+		replace := -1
+		if failed(e) {
+			for i, old := range l.events {
+				if !failed(old) {
+					replace = i
+					break
+				}
+			}
+		}
+		l.health.DroppedMetadata++
+		if replace < 0 {
+			if snapshot != nil {
+				l.health.DroppedSnapshots++
+			}
+			return
+		}
+		copy(l.events[replace:], l.events[replace+1:])
+		l.events = l.events[:len(l.events)-1]
+	}
+	state := "none"
+	if snapshot != nil {
+		if len(l.snapshots)+l.inflightSnapshots < SnapshotCapacity {
+			l.snapshots = append(l.snapshots, *snapshot)
+			state = "pending"
+		} else {
+			state = "snapshot_queue_full"
+			l.health.DroppedSnapshots++
+		}
+	}
+	if e.Request != nil {
+		e.Request.CaptureState = state
+	}
+	if e.Attempt != nil {
+		e.Attempt.CaptureState = state
+	}
+	l.events = append(l.events, e)
+	if len(l.events) >= BatchSize {
+		select {
+		case l.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+func (l *Logger) Health() domain.LogHealth {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	h := l.health
+	h.MetadataQueued = len(l.events)
+	h.SnapshotsQueued = len(l.snapshots) + l.inflightSnapshots
+	return h
+}
+func (l *Logger) flush(ctx context.Context) bool {
+	l.mu.Lock()
+	n := len(l.events)
+	if n > BatchSize {
+		n = BatchSize
+	}
+	if n == 0 && len(l.snapshots) == 0 {
+		l.mu.Unlock()
+		return false
+	}
+	batch := domain.LogBatch{Events: append([]domain.LogEvent(nil), l.events[:n]...), Snapshots: l.snapshots, Health: l.health}
+	copy(l.events, l.events[n:])
+	clear(l.events[len(l.events)-n:])
+	l.events = l.events[:len(l.events)-n]
+	l.inflightSnapshots = len(l.snapshots)
+	l.snapshots = make([]domain.FailureSnapshot, 0, SnapshotCapacity)
+	l.mu.Unlock()
+	write, cancel := context.WithTimeout(ctx, 2*time.Second)
+	err := l.storage.WriteLogBatch(write, batch)
+	cancel()
+	l.mu.Lock()
+	l.inflightSnapshots = 0
+	l.mu.Unlock()
+	if err != nil {
+		l.mu.Lock()
+		l.health.StorageFailures++
+		l.health.DroppedMetadata += uint64(len(batch.Events))
+		l.health.DroppedSnapshots += uint64(len(batch.Snapshots))
+		l.health.LastErrorAt = time.Now().UTC().Format(time.RFC3339Nano)
+		l.mu.Unlock()
+	}
+	return true
+}
+func (l *Logger) run(ctx context.Context) {
+	defer close(l.done)
+	ticker := time.NewTicker(FlushInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-l.stop:
+			for l.flush(ctx) {
+				if ctx.Err() != nil {
+					return
+				}
+			}
+			end, cancel := context.WithTimeout(ctx, 2*time.Second)
+			if err := l.storage.WriteLogBatch(end, domain.LogBatch{Health: l.Health()}); err == nil {
+				_ = l.storage.FinishLogs(end)
+			}
+			cancel()
+			return
+		case <-ticker.C:
+			l.flush(ctx)
+		case <-l.wake:
+			l.flush(ctx)
+		}
+	}
+}
+func (l *Logger) Close(ctx context.Context) {
+	l.once.Do(func() { close(l.stop) })
+	select {
+	case <-l.done:
+	case <-ctx.Done():
+		l.cancel()
+		<-l.done
+	}
+}

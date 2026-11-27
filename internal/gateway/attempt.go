@@ -17,6 +17,9 @@ const snapshotBodyLimit = 64 << 10
 // attempts carry metadata only. The future log writer owns its queue/retention.
 type Attempt struct {
 	Metadata
+	StartedAt                                                                     time.Time
+	RequestBytes, DownstreamBytes, ResponseBytes                                  int64
+	RequestHeaderBytes, DownstreamHeaderBytes, ResponseHeaderBytes                int64
 	Classification                                                                adapter.Classification
 	Duration                                                                      time.Duration
 	Error                                                                         string
@@ -62,8 +65,9 @@ func (s *spool) prefix(limit int64) ([]byte, error) {
 }
 
 type attemptResponse struct {
-	response *http.Response
-	body     *spool
+	firstByte time.Duration
+	response  *http.Response
+	body      *spool
 }
 
 var errResponseRead = errors.New("response_read_failed")
@@ -78,6 +82,7 @@ func resultReason(err error) string {
 	return "downstream_unavailable"
 }
 func (e *Engine) call(ctx context.Context, destination string, headers http.Header, body []byte, t domain.Timeouts) (*attemptResponse, error) {
+	started := time.Now()
 	attemptCtx, cancel := context.WithCancel(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
 	defer cancel()
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, destination, bytes.NewReader(body))
@@ -98,6 +103,7 @@ func (e *Engine) call(ctx context.Context, destination string, headers http.Head
 	n, readErr := response.Body.Read(b[:])
 	first.Stop()
 	if n > 0 {
+		result.firstByte = time.Since(started)
 		_, err = result.body.Write(b[:n])
 	}
 	if err == nil && readErr != nil && readErr != io.EOF {

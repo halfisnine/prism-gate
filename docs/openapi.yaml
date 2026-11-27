@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.8.0-final-errors
+  version: 0.9.0-request-logs
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；其他协议和集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；其他协议和集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -13,6 +13,89 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /api/admin/logs:
+    get:
+      operationId: listRequestLogs
+      description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。采集缺口来自有界异步队列；不是计费账本。
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: before, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: id, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: model, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: protocol, in: query, schema: { type: string, enum: [openai_chat, openai_responses, anthropic_messages, gemini] } }
+        - { name: channel_id, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: key_id, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: result, in: query, schema: { type: string, enum: [success, error, rejected, canceled, timeout, switched, failed] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 有界元数据和当前采集健康
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/LogPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/logs/{id}:
+    get:
+      operationId: getRequestLog
+      description: 请求当时的元数据、最终原因与规则；尝试分页默认50、最大100，快照另行按需读取。历史不按新规则重算。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+        - { name: after_attempt, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: 请求和尝试元数据
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/LogDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/logs/{id}/snapshot:
+    get:
+      operationId: getFailureSnapshot
+      description: 管理员按尝试序号或final读取单份失败快照；原始字节以base64表示，含逐字段原长/截断/缺失/UTF8/JSON标志。各正文32KiB，头和URL各8KiB，总原始载荷160KiB。成功正文不保存。404可能表示无快照、待刷盘或采集缺口。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
+        - { name: attempt, in: query, required: true, schema: { type: string, pattern: '^(final|[1-9][0-9]*)$' } }
+      responses:
+        '200':
+          description: 单份有界原始快照
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/FailureSnapshot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/overview:
+    get:
+      operationId: getLogOverview
+      description: 最近24小时已落库分钟统计汇总为24个一小时时间点；请求与尝试分别统计，取消/拒绝/超时及缺口单列。延迟固定分桶近似、缺用量为未知；渠道Key状态未知时不猜可用。前端仅页面可见时约10秒刷新。没有后台全表COUNT或外部监控。
+      responses:
+        '200':
+          description: 轻量运行概览
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/LogOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /v1/chat/completions:
     post:
       operationId: forwardChat
@@ -860,39 +943,6 @@ paths:
         "400": { $ref: "#/components/responses/InvalidPagination" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
-  /api/admin/overview:
-    get:
-      operationId: getOverview
-      responses:
-        "200":
-          description: 真实草稿数量和活动版本；尚无请求指标
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: object
-                    required:
-                      [
-                        active_version_id,
-                        draft_revision,
-                        draft_channel_count,
-                        draft_model_count,
-                        draft_key_count,
-                        request_metrics,
-                      ]
-                    properties:
-                      active_version_id:
-                        { $ref: "#/components/schemas/Revision" }
-                      draft_revision: { $ref: "#/components/schemas/Revision" }
-                      draft_channel_count: { type: integer, minimum: 0 }
-                      draft_model_count: { type: integer, minimum: 0 }
-                      draft_key_count: { type: integer, minimum: 0 }
-                      request_metrics: { type: "null" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/runtime:
     get:
       operationId: getRuntime
@@ -954,6 +1004,16 @@ components:
       scheme: bearer
       description: 仅管理员 Key；不接受 query key、x-api-key 或 x-goog-api-key
   responses:
+    BadRequest:
+      description: 参数、筛选或分页无效
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: 记录或快照不存在；快照可能尚未刷盘或采集缺失
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
       description: 缺失、错误、角色错误或相互冲突的凭证；含 WWW-Authenticate
       content:

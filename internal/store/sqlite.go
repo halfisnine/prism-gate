@@ -127,7 +127,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 5 || index == 1 && version > 1 {
+		if version > 5 || index == 1 && version > 2 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -183,8 +183,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	_, err = s.logs.ExecContext(ctx, `PRAGMA user_version = 1`)
-	return err
+	return s.migrateLogs(ctx)
 }
 func (s *SQLite) Draft(ctx context.Context) (domain.Draft, error) {
 	var d domain.Draft

@@ -22,6 +22,7 @@ import { ChannelsWorkspace } from "./channels";
 import { KeysWorkspace } from "./keys";
 import { ReleasesWorkspace } from "./releases";
 import { SettingsWorkspace } from "./settings";
+import { LogsWorkspace, OverviewWorkspace } from "./logs";
 import "./styles.css";
 
 const pages = [
@@ -61,6 +62,7 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
   const [modelsDirty, setModelsDirty] = useState(false);
   useEffect(() => {
     const handler = () => {
@@ -116,6 +118,7 @@ function App() {
     setError("");
     try {
       await load(credential);
+      setRefreshToken((v) => v + 1);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) logout();
       setError(e instanceof Error ? e.message : "读取失败。");
@@ -238,42 +241,12 @@ function App() {
             </div>
           )}
           {page === "overview" && (
-            <>
-              <div className="stats">
-                {[
-                  ["草稿渠道", draft.config.channels.length],
-                  ["草稿 Key", draft.config.keys.length],
-                  ["对外模型", draft.config.models.length],
-                  ["已发布版本", `v${runtime.active_version_id}`],
-                ].map(([label, value]) => (
-                  <section className="card stat" key={label}>
-                    <span>{label}</span>
-                    <strong>{value}</strong>
-                  </section>
-                ))}
-              </div>
-              <section className="card">
-                <h2>当前状态</h2>
-                <dl>
-                  <div>
-                    <dt>管理服务</dt>
-                    <dd>已连接</dd>
-                  </div>
-                  <div>
-                    <dt>推理服务</dt>
-                    <dd>尚未实现</dd>
-                  </div>
-                  <div>
-                    <dt>请求统计</dt>
-                    <dd>暂不可用</dd>
-                  </div>
-                  <div>
-                    <dt>配置存储</dt>
-                    <dd>SQLite · 本地持久化</dd>
-                  </div>
-                </dl>
-              </section>
-            </>
+            <OverviewWorkspace
+              credential={credential}
+              draft={draft}
+              onUnauthorized={logout}
+              refreshToken={refreshToken}
+            />
           )}
           {page === "channels" && (
             <ChannelsWorkspace
@@ -309,11 +282,12 @@ function App() {
             />
           )}
           {page === "logs" && (
-            <section className="card empty">
-              <FileText size={30} />
-              <h2>请求日志尚未开放</h2>
-              <p>转发与日志采集接入后，将在这里展示真实请求记录。</p>
-            </section>
+            <LogsWorkspace
+              credential={credential}
+              draft={draft}
+              onUnauthorized={logout}
+              refreshToken={refreshToken}
+            />
           )}
           {page === "releases" && (
             <ReleasesWorkspace

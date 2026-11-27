@@ -1,0 +1,163 @@
+package domain
+
+// Log DTOs keep summary queries independent of raw snapshot payloads.
+type LogUsage struct {
+	Input      *int64 `json:"input"`
+	Output     *int64 `json:"output"`
+	CacheRead  *int64 `json:"cache_read"`
+	CacheWrite *int64 `json:"cache_write"`
+}
+type LogFinal struct {
+	Source         string `json:"source"`
+	Category       string `json:"category"`
+	Attempt        int    `json:"attempt"`
+	Status         int    `json:"status"`
+	Code           string `json:"code"`
+	LocalReason    string `json:"local_reason"`
+	RuleID         string `json:"rule_id"`
+	RuleName       string `json:"rule_name"`
+	RuleOrigin     string `json:"rule_origin"`
+	ResponseStatus int    `json:"response_status"`
+	MatchTruncated bool   `json:"match_truncated"`
+	WriteError     string `json:"write_error"`
+}
+type LogRequest struct {
+	ID              string     `json:"id"`
+	StartedAt       string     `json:"started_at"`
+	UpstreamSlot    string     `json:"upstream_slot"`
+	Protocol        Protocol   `json:"protocol"`
+	Model           string     `json:"model"`
+	ChannelID       string     `json:"channel_id"`
+	TargetID        string     `json:"target_id"`
+	TargetName      string     `json:"target_name"`
+	KeyID           string     `json:"key_id"`
+	Version         *VersionID `json:"config_version"`
+	Result          string     `json:"result"`
+	Status          int        `json:"status"`
+	Reason          string     `json:"reason"`
+	DurationMS      int64      `json:"duration_ms"`
+	FirstResponseMS *int64     `json:"first_response_ms"`
+	Attempts        int        `json:"attempts"`
+	Accepted        bool       `json:"accepted"`
+	Usage           LogUsage   `json:"usage"`
+	Final           *LogFinal  `json:"final"`
+	SnapshotID      string     `json:"snapshot_id"`
+	CaptureState    string     `json:"capture_state"`
+}
+type LogAttempt struct {
+	RequestID          string        `json:"request_id"`
+	Sequence           int           `json:"sequence"`
+	StartedAt          string        `json:"started_at"`
+	ChannelID          string        `json:"channel_id"`
+	TargetID           string        `json:"target_id"`
+	TargetName         string        `json:"target_name"`
+	KeyID              string        `json:"key_id"`
+	Version            VersionID     `json:"config_version"`
+	StateRevision      StateRevision `json:"state_revision"`
+	Status             int           `json:"status"`
+	Category           string        `json:"category"`
+	ErrorCode          string        `json:"error_code"`
+	ClassificationRule string        `json:"classification_rule"`
+	Reason             string        `json:"reason"`
+	DurationMS         int64         `json:"duration_ms"`
+	FirstResponseMS    *int64        `json:"first_response_ms"`
+	Usage              LogUsage      `json:"usage"`
+	SnapshotID         string        `json:"snapshot_id"`
+	CaptureState       string        `json:"capture_state"`
+}
+
+// Base64 preserves binary or invalid UTF-8 input; JSON/text flags describe only the retained fragment.
+type LogFragment struct {
+	Base64        string `json:"base64"`
+	OriginalBytes int64  `json:"original_bytes"`
+	CapturedBytes int    `json:"captured_bytes"`
+	Truncated     bool   `json:"truncated"`
+	Missing       bool   `json:"missing"`
+	UTF8          bool   `json:"utf8"`
+	JSON          bool   `json:"json"`
+}
+type FailureSnapshot struct {
+	ID           string                 `json:"id"`
+	RequestID    string                 `json:"request_id"`
+	Attempt      int                    `json:"attempt"`
+	Kind         string                 `json:"kind"`
+	Fields       map[string]LogFragment `json:"fields"`
+	PayloadBytes int                    `json:"payload_bytes"`
+}
+type LogEvent struct {
+	Request *LogRequest `json:"request,omitempty"`
+	Attempt *LogAttempt `json:"attempt,omitempty"`
+}
+type LogHealth struct {
+	MetadataQueued   int    `json:"metadata_queued"`
+	SnapshotsQueued  int    `json:"snapshots_queued"`
+	DroppedMetadata  uint64 `json:"dropped_metadata"`
+	DroppedSnapshots uint64 `json:"dropped_snapshots"`
+	StorageFailures  uint64 `json:"storage_failures"`
+	UncleanShutdown  bool   `json:"unclean_shutdown"`
+	LastErrorAt      string `json:"last_error_at"`
+}
+type LogBatch struct {
+	Events    []LogEvent
+	Snapshots []FailureSnapshot
+	Health    LogHealth
+}
+type LogQuery struct {
+	Before                                                  int64
+	Limit                                                   int
+	Model, Protocol, ChannelID, KeyID, Result, From, To, ID string
+}
+type LogPage struct {
+	Items      []LogRequest `json:"items"`
+	NextCursor *string      `json:"next_cursor"`
+	Health     LogHealth    `json:"health"`
+}
+type LogDetail struct {
+	Request     LogRequest   `json:"request"`
+	Attempts    []LogAttempt `json:"attempts"`
+	NextAttempt *string      `json:"next_attempt"`
+}
+type MinuteStat struct {
+	ChannelID       string  `json:"channel_id"`
+	FirstResponseMS int64   `json:"first_response_ms"`
+	KnownFirst      int64   `json:"known_first"`
+	Minute          string  `json:"minute"`
+	Requests        int64   `json:"requests"`
+	Success         int64   `json:"success"`
+	Failed          int64   `json:"failed"`
+	Rejected        int64   `json:"rejected"`
+	Canceled        int64   `json:"canceled"`
+	TimedOut        int64   `json:"timed_out"`
+	Switched        int64   `json:"switched"`
+	Attempts        int64   `json:"attempts"`
+	AttemptFailed   int64   `json:"attempt_failed"`
+	DurationMS      int64   `json:"duration_ms"`
+	InputTokens     int64   `json:"input_tokens"`
+	OutputTokens    int64   `json:"output_tokens"`
+	KnownUsage      int64   `json:"known_usage"`
+	KnownInput      int64   `json:"known_input"`
+	KnownOutput     int64   `json:"known_output"`
+	Buckets         []int64 `json:"buckets"`
+}
+type LogOverview struct {
+	KeyPoolKnown         bool         `json:"key_pool_known"`
+	Channels             []LogChannel `json:"channels"`
+	From                 string       `json:"from"`
+	To                   string       `json:"to"`
+	Totals               MinuteStat   `json:"totals"`
+	Minutes              []MinuteStat `json:"minutes"`
+	Health               LogHealth    `json:"health"`
+	LatencyUpperBoundsMS []int64      `json:"latency_upper_bounds_ms"`
+}
+type LogChannel struct {
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Enabled         bool   `json:"enabled"`
+	Keys            int    `json:"keys"`
+	Available       int    `json:"available"`
+	Unknown         int    `json:"unknown"`
+	Requests        int64  `json:"requests"`
+	Success         int64  `json:"success"`
+	FirstResponseMS int64  `json:"first_response_ms"`
+	KnownFirst      int64  `json:"known_first"`
+}

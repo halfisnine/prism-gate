@@ -119,6 +119,7 @@ function summary(r: ErrorRule) {
     .join(" 且 ");
 }
 type Props = {
+  seed?: { error: FinalError; protocol: Protocol; channelId: string };
   credential: string;
   rules: ErrorRule[];
   onChange: (v: ErrorRule[]) => void;
@@ -133,10 +134,12 @@ export function ErrorRulesEditor(p: Props) {
     [adding, setAdding] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [testOpen, setTestOpen] = useState(false),
-    [input, setInput] = useState<FinalError>(initial),
-    [testChannel, setTestChannel] = useState("global"),
-    [protocol, setProtocol] = useState<Protocol>("openai_chat"),
+  const [testOpen, setTestOpen] = useState(!!p.seed),
+    [input, setInput] = useState<FinalError>(p.seed?.error || initial),
+    [testChannel, setTestChannel] = useState(p.seed?.channelId || "global"),
+    [protocol, setProtocol] = useState<Protocol>(
+      p.seed?.protocol || "openai_chat",
+    ),
     [result, setResult] = useState<Result | null>(null),
     [testError, setTestError] = useState("");
   const [statuses, setStatuses] = useState(""),
@@ -561,10 +564,20 @@ export function ErrorRulesEditor(p: Props) {
               场景样本
               <select
                 aria-label="测试场景"
+                defaultValue={p.seed ? "history" : "quota"}
                 onChange={(e) =>
-                  setInput(structuredClone(scenarios[e.target.value].error))
+                  setInput(
+                    structuredClone(
+                      e.target.value === "history"
+                        ? p.seed!.error
+                        : scenarios[e.target.value].error,
+                    ),
+                  )
                 }
               >
+                {p.seed && (
+                  <option value="history">来自历史请求的最终错误</option>
+                )}
                 {Object.entries(scenarios).map(([v, s]) => (
                   <option key={v} value={v}>
                     {s.name}

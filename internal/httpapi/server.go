@@ -15,11 +15,13 @@ import (
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
 	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/keystate"
+	"github.com/halfisnine/prism-gate/internal/requestlog"
 	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"github.com/halfisnine/prism-gate/internal/store"
 )
 
 type Server struct {
+	logs            *requestlog.Logger
 	snapshots       *snapshot.Manager
 	engine          *gateway.Engine
 	states          *keystate.Service
@@ -42,6 +44,8 @@ type resourceSample struct {
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
 	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), snapshots: snapshot.New(repo, c.Limits.SnapshotBytes, int(c.Limits.MaxRequestDuration.Seconds())), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
 	s.engine = gateway.New(c, s.snapshots, s.states, repo)
+	s.logs = requestlog.New(repo, c.Limits.LogsDatabaseBytes)
+	s.engine.Observe, s.engine.ObserveAttempt = s.logs.Request, s.logs.Attempt
 	s.sampleResources()
 	return s
 }
@@ -68,7 +72,12 @@ func (s *Server) RunSampler(ctx context.Context) {
 	}
 }
 func (s *Server) Drain() { s.draining.Store(true) }
-func (s *Server) Close() { s.engine.Close() }
+func (s *Server) Close() {
+	s.engine.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), s.config.Shutdown.LogFlushTimeout)
+	defer cancel()
+	s.logs.Close(ctx)
+}
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
@@ -135,6 +144,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.draining.Load() {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
+		return
+	}
+	if s.manageLogs(w, r) {
 		return
 	}
 	if s.manageErrorRules(w, r) {
@@ -214,18 +226,6 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(w, versions)
-	case "/api/admin/overview":
-		d, err := s.repo.Draft(ctx)
-		if err != nil {
-			s.storageError(w)
-			return
-		}
-		version, err := s.repo.ActiveVersion(ctx)
-		if err != nil {
-			s.storageError(w)
-			return
-		}
-		data(w, map[string]any{"active_version_id": version, "draft_revision": d.Revision, "draft_channel_count": len(d.Config.Channels), "draft_model_count": len(d.Config.Models), "draft_key_count": len(d.Config.Keys), "request_metrics": nil})
 	case "/api/admin/runtime":
 		version, err := s.repo.ActiveVersion(ctx)
 		if err != nil {

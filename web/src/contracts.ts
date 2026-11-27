@@ -152,6 +152,14 @@ export type ErrorRule = {
   match: ErrorMatch;
   response: RuleResponse;
 };
+export type FailureSnapshot = {
+  id: string;
+  request_id: string;
+  attempt: number;
+  kind: string;
+  fields: Record<string, LogFragment>;
+  payload_bytes: number;
+};
 export type FieldError = {
   field: string;
   code: string;
@@ -233,6 +241,142 @@ export type KeyView = {
   state_revision: StateRevision;
   draft_member: boolean;
   published_member: boolean;
+};
+export type LogAttempt = {
+  request_id: string;
+  sequence: number;
+  started_at: string;
+  channel_id: string;
+  target_id: string;
+  target_name: string;
+  key_id: string;
+  config_version: VersionID;
+  state_revision: StateRevision;
+  status: number;
+  category: string;
+  error_code: string;
+  classification_rule: string;
+  reason: string;
+  duration_ms: number;
+  first_response_ms: number | null;
+  usage: LogUsage;
+  snapshot_id: string;
+  capture_state: string;
+};
+export type LogChannel = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  keys: number;
+  available: number;
+  unknown: number;
+  requests: number;
+  success: number;
+  first_response_ms: number;
+  known_first: number;
+};
+export type LogDetail = {
+  request: LogRequest;
+  attempts: Array<LogAttempt>;
+  next_attempt: string | null;
+};
+export type LogFinal = {
+  source: string;
+  category: string;
+  attempt: number;
+  status: number;
+  code: string;
+  local_reason: string;
+  rule_id: string;
+  rule_name: string;
+  rule_origin: string;
+  response_status: number;
+  match_truncated: boolean;
+  write_error: string;
+};
+export type LogFragment = {
+  base64: string;
+  original_bytes: number;
+  captured_bytes: number;
+  truncated: boolean;
+  missing: boolean;
+  utf8: boolean;
+  json: boolean;
+};
+export type LogHealth = {
+  metadata_queued: number;
+  snapshots_queued: number;
+  dropped_metadata: number;
+  dropped_snapshots: number;
+  storage_failures: number;
+  unclean_shutdown: boolean;
+  last_error_at: string;
+};
+export type LogOverview = {
+  key_pool_known: boolean;
+  channels: Array<LogChannel>;
+  from: string;
+  to: string;
+  totals: MinuteStat;
+  minutes: Array<MinuteStat>;
+  health: LogHealth;
+  latency_upper_bounds_ms: Array<number>;
+};
+export type LogPage = {
+  items: Array<LogRequest>;
+  next_cursor: string | null;
+  health: LogHealth;
+};
+export type LogRequest = {
+  id: string;
+  started_at: string;
+  upstream_slot: string;
+  protocol: Protocol;
+  model: string;
+  channel_id: string;
+  target_id: string;
+  target_name: string;
+  key_id: string;
+  config_version: VersionID | null;
+  result: string;
+  status: number;
+  reason: string;
+  duration_ms: number;
+  first_response_ms: number | null;
+  attempts: number;
+  accepted: boolean;
+  usage: LogUsage;
+  final: LogFinal | null;
+  snapshot_id: string;
+  capture_state: string;
+};
+export type LogUsage = {
+  input: number | null;
+  output: number | null;
+  cache_read: number | null;
+  cache_write: number | null;
+};
+export type MinuteStat = {
+  channel_id: string;
+  first_response_ms: number;
+  known_first: number;
+  minute: string;
+  requests: number;
+  success: number;
+  failed: number;
+  rejected: number;
+  canceled: number;
+  timed_out: number;
+  switched: number;
+  attempts: number;
+  attempt_failed: number;
+  duration_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  known_usage: number;
+  known_input: number;
+  known_output: number;
+  buckets: Array<number>;
 };
 export type Model = {
   id: string;
