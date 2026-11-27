@@ -700,7 +700,7 @@
         "PG-004",
         "PG-005"
       ],
-      "status": "implemented_pending_independent_acceptance",
+      "status": "verified",
       "goal": "打通已发布配置到确定性HTTP下游的Chat非流式单次尝试，实现资源限制、目标选择和渠道Key轮询。",
       "setup": "已发布快照、头策略、Key状态服务；可记录每次调用的本地模拟下游与有效/无效TLS证书。",
       "verification": "真实socket集成、取消/读写阻塞、并发race和资源边界；本项不要求真实付费站点。",
@@ -836,7 +836,8 @@
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
       ],
-      "evidence_path": "../evidence/PG-006.md"
+      "evidence_path": "../evidence/PG-006.md",
+      "accepted_commit": "5b687a0"
     },
     {
       "id": "PG-007",
@@ -3558,5 +3559,5 @@
     }
   ],
   "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
-  "active_issue": "PG-006"
+  "active_issue": "PG-007"
 }
