@@ -1571,7 +1571,7 @@
         "PG-011",
         "PG-012"
       ],
-      "status": "planned",
+      "status": "verified",
       "goal": "实现共享PostgreSQL仓储、活动版本/状态确认、凭证维护轮换及旧版本/IP/秘密保守回收。",
       "setup": "单实例四协议及持久会话完成；本地真实PostgreSQL与两个独立进程；网络故障和进程暂停可控。",
       "verification": "SQLite/PostgreSQL共同契约；同机双节点真实数据库/HTTP故障注入；不以mock数据库或复制SQLite替代。",
@@ -1762,7 +1762,9 @@
           ]
         }
       ],
-      "handoffs": []
+      "handoffs": [],
+      "evidence_path": "docs/evidence/PG-013.md",
+      "accepted_commit": "b5bd5d5"
     },
     {
       "id": "PG-014",
@@ -3569,5 +3571,5 @@
     }
   ],
   "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
-  "active_issue": "PG-013"
+  "active_issue": "PG-014"
 }
