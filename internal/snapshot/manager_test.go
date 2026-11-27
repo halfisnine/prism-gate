@@ -11,13 +11,14 @@ import (
 )
 
 type memoryRepo struct {
-	mu               sync.Mutex
-	active           int64
-	versions         map[domain.VersionID]string
-	draft            domain.Draft
-	loads            int
-	entered, release chan struct{}
-	unknown          bool
+	mu                             sync.Mutex
+	active                         int64
+	versions                       map[domain.VersionID]string
+	draft                          domain.Draft
+	loads                          int
+	entered, release               chan struct{}
+	unknown                        bool
+	publishEntered, publishRelease chan struct{}
 }
 
 func memorySetup() *memoryRepo {
@@ -61,18 +62,31 @@ func (r *memoryRepo) Draft(ctx context.Context) (domain.Draft, error) {
 }
 func (r *memoryRepo) PublishConfig(ctx context.Context, req domain.PublishRequest, c domain.BusinessConfig, max int) (domain.PublicationResult, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.draft.Revision != req.ExpectedDraftRevision || domain.VersionID(r.active) != req.ExpectedActiveVersion {
+		r.mu.Unlock()
 		return domain.PublicationResult{}, domain.ErrConflict
 	}
 	r.active++
 	raw, _ := json.Marshal(c)
 	r.versions[domain.VersionID(r.active)] = string(raw)
 	r.draft = domain.Draft{Revision: r.draft.Revision + 1, BaseVersionID: domain.VersionID(r.active), Config: c}
-	if r.unknown {
+	result := domain.PublicationResult{VersionID: domain.VersionID(r.active), Draft: r.draft}
+	entered, release, unknown := r.publishEntered, r.publishRelease, r.unknown
+	r.mu.Unlock()
+	if entered != nil {
+		entered <- struct{}{}
+	}
+	if release != nil {
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return domain.PublicationResult{}, ctx.Err()
+		}
+	}
+	if unknown {
 		return domain.PublicationResult{}, context.DeadlineExceeded
 	}
-	return domain.PublicationResult{VersionID: domain.VersionID(r.active), Draft: r.draft}, nil
+	return result, nil
 }
 func TestSnapshotBudgetPinsAndImmutablePublication(t *testing.T) {
 	ctx := context.Background()
@@ -340,5 +354,50 @@ func TestActiveConflictPrecedesInvalidCandidateAndBudget(t *testing.T) {
 		if repo.active != 1 {
 			t.Fatal("conflict published")
 		}
+	}
+}
+
+func TestCommittedPublicationReservationSharedBeforeInstallation(t *testing.T) {
+	repo := memorySetup()
+	repo.publishEntered = make(chan struct{}, 1)
+	repo.publishRelease = make(chan struct{})
+	repo.entered = make(chan struct{}, 1)
+	m := New(repo, Estimate(repo.versions[1]), 3600)
+	published := make(chan error, 1)
+	go func() {
+		_, err := m.Publish(context.Background(), domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1})
+		published <- err
+	}()
+	<-repo.publishEntered // Authority has committed v2; Publish still owns its reservation.
+	loaded := make(chan *Handle, 1)
+	loadErr := make(chan error, 1)
+	go func() { h, err := m.AcquireVersion(context.Background(), 2); loaded <- h; loadErr <- err }()
+	<-repo.entered // The loader read committed v2 while no cache entry exists.
+	// It must cross the publication barrier, never attempt a second reservation.
+	select {
+	case err := <-loadErr:
+		t.Fatalf("loader escaped committed publication barrier: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(repo.publishRelease)
+	if err := <-published; err != nil {
+		t.Fatal(err)
+	}
+	h := <-loaded
+	if err := <-loadErr; err != nil || h == nil {
+		t.Fatal("same-version reservation was not shared", err)
+	}
+	active, err := m.AcquireActive(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Snapshot != active.Snapshot {
+		t.Fatal("duplicate compiled snapshot")
+	}
+	h.Release()
+	active.Release()
+	used, count := m.Stats()
+	if used != Estimate(repo.versions[1]) || count != 1 {
+		t.Fatal("reservation leak", used, count)
 	}
 }

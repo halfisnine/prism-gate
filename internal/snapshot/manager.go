@@ -141,6 +141,10 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 func (m *Manager) load(ctx context.Context, id domain.VersionID, f *flight) {
 	defer f.cancel()
 	raw, err := m.repo.VersionConfig(ctx, id)
+	// Cross the publication barrier before reserving/compiling: a committed version
+	// may still be represented by Publish's candidate reservation, not an entry.
+	m.gate.RLock()
+	defer m.gate.RUnlock()
 	var s *Snapshot
 	// Publication may have installed the same immutable version while IO was pending.
 	// Reuse it before reserving budget or compiling a duplicate object.
