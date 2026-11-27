@@ -224,7 +224,7 @@
         "PG-001",
         "PG-002"
       ],
-      "status": "implemented_pending_independent_acceptance",
+      "status": "verified",
       "goal": "实现唯一渠道内的多目标配置、精确定价服务和正式模型与报价页面。",
       "setup": "已存在的渠道/Key草稿；手工目标名；精确Money契约；无需下游模型发现、发布API或推理。",
       "verification": "真实管理API及金额边界测试；桌面与390px浏览器交互；发布校验使用可独立调用的配置验证器。",
@@ -356,7 +356,8 @@
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
       ],
-      "evidence_path": "../evidence/PG-003.md"
+      "evidence_path": "../evidence/PG-003.md",
+      "accepted_commit": "0c4c067"
     },
     {
       "id": "PG-004",
@@ -3552,5 +3553,5 @@
     }
   ],
   "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
-  "active_issue": "PG-003"
+  "active_issue": "PG-004"
 }
