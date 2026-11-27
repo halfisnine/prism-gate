@@ -36,7 +36,7 @@ paths:
       responses:
         "200": { description: 下游原始非流式响应；完整读取且未超限后发送 }
         "3XX": { description: 下游重定向原状态/正文，不跟随且不转发Location }
-        "400": { description: 非法JSON/重复顶层字段/缺model/协议不符 }
+        "400": { description: 非法JSON/重复model或stream/缺model/协议不符 }
         "401": { description: 上游鉴权失败，或下游原始认证失败 }
         "404": { description: 公开模型未发布，或下游原始404 }
         "413": { description: 请求正文或暂存超过限制，不停用Key }

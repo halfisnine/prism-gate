@@ -119,7 +119,9 @@ func (s *spool) bytes() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return io.ReadAll(r)
+	out := make([]byte, s.size)
+	_, err = io.ReadFull(r, out)
+	return out, err
 }
 func (s *spool) close() {
 	if s.file != nil {

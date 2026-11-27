@@ -148,7 +148,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		}
 		return
 	}
-	reserve := request.size*3 + 4096
+	reserve := request.size*3 + (128 << 10)
 	if !e.parse.take(reserve) {
 		fail(503, "parse_budget_exhausted", "正文解析内存预算不足。")
 		return
@@ -251,8 +251,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 		fail(503, "header_policy_failed", "无法生成下游请求头。")
 		return
 	}
-	fields["model"], _ = json.Marshal(target.DownstreamName)
-	body, err := json.Marshal(fields)
+	body, err := fields.replaceModel(target.DownstreamName)
 	if err != nil {
 		fail(400, "invalid_request", "无法改写模型字段。")
 		return
@@ -355,46 +354,6 @@ func hasProtocol(protocols []domain.Protocol, p domain.Protocol) bool {
 		}
 	}
 	return false
-}
-func parseChat(raw []byte) (map[string]json.RawMessage, string, bool, error) {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	token, err := decoder.Token()
-	if err != nil || token != json.Delim('{') {
-		return nil, "", false, errors.New("expected object")
-	}
-	fields := map[string]json.RawMessage{}
-	for decoder.More() {
-		token, err = decoder.Token()
-		if err != nil {
-			return nil, "", false, err
-		}
-		name := token.(string)
-		if _, exists := fields[name]; exists {
-			return nil, "", false, errors.New("duplicate field")
-		}
-		var value json.RawMessage
-		if err = decoder.Decode(&value); err != nil {
-			return nil, "", false, err
-		}
-		fields[name] = value
-	}
-	if _, err = decoder.Token(); err != nil {
-		return nil, "", false, err
-	}
-	if _, err = decoder.Token(); err != io.EOF {
-		return nil, "", false, errors.New("trailing data")
-	}
-	var model string
-	var stream bool
-	if err = json.Unmarshal(fields["model"], &model); err != nil || model == "" {
-		return nil, "", false, errors.New("invalid model")
-	}
-	if value, ok := fields["stream"]; ok {
-		if string(value) == "null" || json.Unmarshal(value, &stream) != nil {
-			return nil, "", false, errors.New("invalid stream")
-		}
-	}
-	return fields, model, stream, nil
 }
 func chatURL(base string) (string, error) {
 	u, err := url.Parse(base)
