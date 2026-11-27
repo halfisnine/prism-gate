@@ -57,10 +57,8 @@ func (s *SQLStore) migrateLogs(ctx context.Context) error {
 		if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_expiry SELECT request_id,started_at FROM requests`); err != nil {
 			return err
 		}
-		for _, table := range []string{"attempts", "failure_snapshots"} {
-			if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_expiry SELECT DISTINCT request_id,? FROM `+table, s.now().Format(storedTime)); err != nil {
-				return err
-			}
+		if err = backfillOrphanLogExpiry(ctx, tx, s.now()); err != nil {
+			return err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO log_expiry_migration VALUES(1)`); err != nil {
 			return err

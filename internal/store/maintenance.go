@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -147,4 +148,60 @@ func (s *SQLStore) logBudgetUsage(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return n - free*page, nil
+}
+
+// Backfill only orphan attempts: normal request rows already have canonical
+// timestamps. Page keys stay independent of inserted expiry records so later
+// pages can still lower the timestamp to the earliest known attempt.
+func backfillOrphanLogExpiry(ctx context.Context, tx *dbTx, now time.Time) error {
+	expression := `CASE WHEN json_valid(a.log_json) THEN json_extract(a.log_json,'$.started_at') ELSE NULL END`
+	if tx.pg {
+		expression = `a.log_json::jsonb->>'started_at'`
+	}
+	lastID := ""
+	lastSequence := 0
+	cutoff := now.UTC().Add(-RequestRetention).Format(storedTime)
+	for {
+		rows, err := tx.QueryContext(ctx, `SELECT a.request_id,a.sequence,`+expression+` FROM attempts a WHERE NOT EXISTS(SELECT 1 FROM requests r WHERE r.request_id=a.request_id) AND (a.request_id>? OR (a.request_id=? AND a.sequence>?)) ORDER BY a.request_id,a.sequence LIMIT 200`, lastID, lastID, lastSequence)
+		if err != nil {
+			return err
+		}
+		type entry struct {
+			id       string
+			sequence int
+			started  sql.NullString
+		}
+		batch := make([]entry, 0, 200)
+		for rows.Next() {
+			var v entry
+			if err = rows.Scan(&v.id, &v.sequence, &v.started); err != nil {
+				rows.Close()
+				return err
+			}
+			batch = append(batch, v)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		for _, v := range batch {
+			if at, e := time.Parse(time.RFC3339Nano, v.started.String); e == nil && !at.After(now) {
+				if err = recordLogExpiry(ctx, tx, v.id, at.UTC().Format(storedTime)); err != nil {
+					return err
+				}
+			}
+			lastID, lastSequence = v.id, v.sequence
+		}
+		if len(batch) < 200 {
+			break
+		}
+	}
+	// A body without any timestamp cannot safely receive another seven days.
+	for _, table := range []string{"attempts", "failure_snapshots"} {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_expiry SELECT DISTINCT request_id,? FROM `+table, cutoff); err != nil {
+			return err
+		}
+	}
+	return nil
 }

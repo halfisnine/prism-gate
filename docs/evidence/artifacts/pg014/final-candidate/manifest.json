@@ -1,0 +1,7 @@
+{
+  "source_commit": "cf426e8",
+  "binary_sha256": "ed5dcfbf6f2c3394aebd0caaa4e290b412e75e47d145e3c02c00340a40068a00",
+  "purpose": "verify final candidate after cached unknown-state and bounded cleanup-continuation refinements",
+  "result": "PASS",
+  "same_parameters": true
+}
