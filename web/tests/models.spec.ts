@@ -199,6 +199,19 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     [true, 5],
     [false, 1],
   ]);
+  await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
+  await page.getByLabel("搜索模型", { exact: true }).fill("ui-other");
+  await expect(
+    page.getByLabel("ui-main 输入报价", { exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    page
+      .getByText("已选择", { exact: false })
+      .filter({ hasText: "筛选外 1 个" }),
+  ).toBeVisible();
+  await page.getByLabel("搜索模型", { exact: true }).fill("");
+  await page.getByLabel("选择渠道", { exact: true }).selectOption(ch);
+  await expect(page.getByRole("button", { name: /批量定价/ })).toBeDisabled();
   await page.screenshot({
     path: testInfo.outputPath("models-desktop.png"),
     fullPage: true,

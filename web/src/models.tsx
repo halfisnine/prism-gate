@@ -201,7 +201,12 @@ export function ModelsWorkspace({
             aria-label="选择渠道"
             value={channel}
             disabled={busy}
-            onChange={(e) => guard(() => setChannel(e.target.value))}
+            onChange={(e) =>
+              guard(() => {
+                setChannel(e.target.value);
+                setSelected({});
+              })
+            }
           >
             <option value="">全部渠道</option>
             {draft.config.channels.map((c) => (
@@ -235,7 +240,7 @@ export function ModelsWorkspace({
             <select
               aria-label="计费方式筛选"
               value={billing}
-              onChange={(e) => setBilling(e.target.value)}
+              onChange={(e) => guard(() => setBilling(e.target.value))}
             >
               <option value="all">全部计费方式</option>
               <option value="token">按 Token</option>
@@ -447,7 +452,13 @@ export function ModelsWorkspace({
         <div className="pricing-save-bar">
           <div>
             <span>
-              已选择 <strong>{selectedRows.length}</strong> 个模型
+              已选择 <strong>{selectedRows.length}</strong>{" "}
+              个模型（当前页或筛选外{" "}
+              {
+                selectedRows.filter((r) => !shown.some((v) => v.id === r.id))
+                  .length
+              }{" "}
+              个）
             </span>
             <span>未保存修改：{Object.keys(edits).length} 个模型</span>
           </div>
