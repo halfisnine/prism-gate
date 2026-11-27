@@ -11,6 +11,7 @@ import (
 )
 
 var ErrInvalidJSON = errors.New("invalid JSON, unknown field or trailing data")
+var ErrNoChange = errors.New("no configuration changes")
 var ErrConflict = errors.New("revision conflict")
 var ErrNotFound = errors.New("entity not found")
 

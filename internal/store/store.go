@@ -8,6 +8,12 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	WriteModel(context.Context, string, domain.ModelWrite) (domain.Draft, error)
+	DeleteModel(context.Context, string, domain.DraftRevision) (domain.Draft, error)
+	Models(context.Context, string, string, int, int, domain.DraftRevision) (domain.ModelPage, error)
+	WritePrices(context.Context, domain.PricesWrite) (domain.Draft, error)
+	PreviewPrices(context.Context, domain.BatchPriceRequest) (domain.BatchPriceResult, error)
+	ApplyPrices(context.Context, domain.BatchPriceRequest) (domain.BatchPriceResult, error)
 	WriteChannel(context.Context, string, domain.ChannelWrite, int) (domain.Draft, error)
 	DeleteChannel(context.Context, string, domain.DraftRevision) (domain.Draft, error)
 	ImportKeys(context.Context, domain.KeyImport) (domain.ImportResult, error)

@@ -6,20 +6,30 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export async function get<T>(path: string, key: string): Promise<T> {
+export async function send<T>(
+  path: string,
+  key: string,
+  method = "GET",
+  payload?: unknown,
+): Promise<T> {
   const response = await fetch(`/api/admin/${path}`, {
-    headers: { Authorization: `Bearer ${key}` },
+    method,
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+    headers: {
+      Authorization: `Bearer ${key}`,
+      ...(payload === undefined ? {} : { "Content-Type": "application/json" }),
+    },
     credentials: "omit",
     cache: "no-store",
     signal: AbortSignal.timeout(10000),
   });
   const body = await response.json();
   if (!response.ok)
-    throw new ApiError(
-      response.status,
-      body.error?.message || "请求失败，请稍后重试。",
-    );
+    throw new ApiError(response.status, managementMessage(body.error));
   return body.data as T;
+}
+export function get<T>(path: string, key: string): Promise<T> {
+  return send<T>(path, key);
 }
 export type { Draft, Release } from "./contracts";
 export type Runtime = {
@@ -37,3 +47,23 @@ export type Runtime = {
   inference_ready: boolean;
   max_request_duration_seconds: number;
 };
+
+function managementMessage(error?: {
+  message?: string;
+  fields?: Array<{ field: string; code: string }>;
+}): string {
+  const messages: Record<string, string> = {
+    duplicate: "名称或凭证重复，请检查后重试。",
+    duplicate_or_invalid_target: "目标模型名称无效或重复，请检查目标路由。",
+    duplicate_or_invalid_id: "目标路由标识重复，请刷新后重新编辑。",
+    foreign_or_unknown: "目标路由不属于当前模型和渠道，请重新添加目标。",
+    channel_mismatch: "所选协议不在渠道声明的能力范围内。",
+    no_enabled_target: "至少需要一条启用的目标路由。",
+    invalid_weight: "目标权重必须为1至1000000之间的整数。",
+    overflow_or_invalid: "调价结果超出允许范围，请减小金额或倍数。",
+    invalid_or_mixed_billing: "Token报价和按次报价需要分别调整。",
+    missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
+  };
+  const code = error?.fields?.[0]?.code;
+  return (code && messages[code]) || error?.message || "请求失败，请稍后重试。";
+}

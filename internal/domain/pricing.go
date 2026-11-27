@@ -1,0 +1,253 @@
+package domain
+
+import (
+	"fmt"
+	"math/big"
+	"strings"
+)
+
+const MaxModels = 2000
+const MaxModelRoutes = 128
+
+var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million", "cache_read_usd_per_million", "cache_write_usd_per_million"}
+
+const RequestPriceField = "usd_per_request"
+
+type ModelInput struct {
+	PublicName      string          `json:"public_name"`
+	ChannelID       string          `json:"channel_id"`
+	Protocols       []Protocol      `json:"protocols"`
+	RoutingStrategy RoutingStrategy `json:"routing_strategy"`
+	Routes          []TargetRoute   `json:"routes"`
+}
+type PriceInput struct {
+	BillingType   BillingType `json:"billing_type"`
+	Input         *Money      `json:"input_usd_per_million"`
+	Output        *Money      `json:"output_usd_per_million"`
+	CacheRead     *Money      `json:"cache_read_usd_per_million"`
+	CacheWrite    *Money      `json:"cache_write_usd_per_million"`
+	PerRequest    *Money      `json:"usd_per_request"`
+	FreeConfirmed bool        `json:"free_confirmed"`
+}
+type ModelWrite struct {
+	DraftRevision DraftRevision `json:"draft_revision"`
+	ModelInput
+	Price *PriceInput `json:"price,omitempty"`
+}
+type PricePatch struct {
+	ModelID       string            `json:"model_id"`
+	BillingType   *BillingType      `json:"billing_type,omitempty"`
+	Values        map[string]*Money `json:"values"`
+	FreeConfirmed *bool             `json:"free_confirmed,omitempty"`
+}
+type PricesWrite struct {
+	DraftRevision DraftRevision `json:"draft_revision"`
+	Items         []PricePatch  `json:"items"`
+}
+type BatchPriceRequest struct {
+	DraftRevision DraftRevision `json:"draft_revision"`
+	ModelIDs      []string      `json:"model_ids"`
+	Fields        []string      `json:"fields"`
+	Operation     string        `json:"operation"`
+	Value         *Money        `json:"value"`
+	ConfirmFree   bool          `json:"confirm_free"`
+}
+type PriceFieldChange struct {
+	Field      string `json:"field"`
+	Before     *Money `json:"before"`
+	After      *Money `json:"after"`
+	Difference string `json:"difference"`
+	Skipped    string `json:"skipped,omitempty"`
+}
+type BatchPriceItem struct {
+	FreeBefore bool               `json:"free_confirmed_before"`
+	FreeAfter  bool               `json:"free_confirmed_after"`
+	ModelID    string             `json:"model_id"`
+	PublicName string             `json:"public_name"`
+	Changes    []PriceFieldChange `json:"changes"`
+	Skipped    string             `json:"skipped,omitempty"`
+}
+type BatchPriceResult struct {
+	DraftRevision DraftRevision    `json:"draft_revision"`
+	Items         []BatchPriceItem `json:"items"`
+	ChangedModels int              `json:"changed_models"`
+	ChangedFields int              `json:"changed_fields"`
+	NoChanges     bool             `json:"no_changes"`
+}
+type ModelRow struct {
+	Model
+	Price         Price        `json:"price"`
+	Published     bool         `json:"published"`
+	PublishErrors []FieldError `json:"publish_errors"`
+}
+type ModelPage struct {
+	Items         []ModelRow    `json:"items"`
+	DraftRevision DraftRevision `json:"draft_revision"`
+	ActiveVersion VersionID     `json:"active_version"`
+	Total         int           `json:"total"`
+	NextCursor    *string       `json:"next_cursor"`
+}
+
+func PriceFromInput(id string, p PriceInput) Price {
+	return Price{ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
+}
+func (p *Price) Field(name string) **Money {
+	switch name {
+	case TokenPriceFields[0]:
+		return &p.Input
+	case TokenPriceFields[1]:
+		return &p.Output
+	case TokenPriceFields[2]:
+		return &p.CacheRead
+	case TokenPriceFields[3]:
+		return &p.CacheWrite
+	case RequestPriceField:
+		return &p.PerRequest
+	}
+	return nil
+}
+func (p Price) ApplicableFields() []string {
+	if p.BillingType == RequestBilling {
+		return []string{RequestPriceField}
+	}
+	return TokenPriceFields
+}
+func (p Price) ValidateDraft() error {
+	if p.BillingType != TokenBilling && p.BillingType != RequestBilling {
+		return Invalid("billing_type", "invalid")
+	}
+	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.PerRequest} {
+		if v != nil && *v < 0 {
+			return Invalid("price", "negative")
+		}
+	}
+	return nil
+}
+func (p Price) ValidatePublish() error {
+	if err := p.ValidateDraft(); err != nil {
+		return err
+	}
+	allZero := true
+	for _, f := range p.ApplicableFields() {
+		v := *p.Field(f)
+		if v == nil {
+			return Invalid(f, "missing_price")
+		}
+		if *v != 0 {
+			allZero = false
+		}
+	}
+	if p.BillingType == TokenBilling && p.Input != nil && *p.Input == 0 && !allZero {
+		return Invalid("input_usd_per_million", "zero_input_nonzero_output")
+	}
+	if allZero && !p.FreeConfirmed {
+		return Invalid("free_confirmed", "confirmation_required")
+	}
+	return nil
+}
+
+// PriceRatio returns an exact rational; the protocol exporter decides its JSON representation.
+func PriceRatio(numerator, denominator Money) (*big.Rat, error) {
+	if numerator < 0 || denominator <= 0 {
+		return nil, ErrMoney
+	}
+	return new(big.Rat).SetFrac(big.NewInt(int64(numerator)), big.NewInt(int64(denominator))), nil
+}
+func AdjustPrice(old Money, operation string, value Money) (Money, error) {
+	if old < 0 || value < 0 {
+		return 0, ErrMoney
+	}
+	switch operation {
+	case "set":
+		return value, nil
+	case "add":
+		return old.Add(value)
+	case "multiply":
+		return old.Multiply(value)
+	case "up", "down":
+		base := big.NewInt(100 * MoneyScale)
+		factor := new(big.Int).Set(base)
+		if operation == "up" {
+			factor.Add(factor, big.NewInt(int64(value)))
+		} else {
+			factor.Sub(factor, big.NewInt(int64(value)))
+			if factor.Sign() < 0 {
+				return 0, ErrMoney
+			}
+		}
+		product := new(big.Int).Mul(big.NewInt(int64(old)), factor)
+		q, r := new(big.Int), new(big.Int)
+		q.QuoRem(product, base, r)
+		if new(big.Int).Lsh(r, 1).Cmp(base) >= 0 {
+			q.Add(q, big.NewInt(1))
+		}
+		if !q.IsInt64() {
+			return 0, ErrMoney
+		}
+		return Money(q.Int64()), nil
+	}
+	return 0, Invalid("operation", "invalid")
+}
+func MoneyDifference(before, after *Money) string {
+	if before == nil || after == nil {
+		return "未配置"
+	}
+	d := int64(*after) - int64(*before)
+	if d < 0 {
+		return "-" + Money(-d).String()
+	}
+	if d > 0 {
+		return "+" + Money(d).String()
+	}
+	return "0"
+}
+func (m ModelInput) Validate(channel Channel) error {
+	if !ValidName(m.PublicName, 256) || strings.TrimSpace(m.PublicName) != m.PublicName {
+		return Invalid("public_name", "invalid")
+	}
+	if m.RoutingStrategy != RoundRobin && m.RoutingStrategy != Weighted {
+		return Invalid("routing_strategy", "invalid")
+	}
+	if len(m.Protocols) == 0 || len(m.Protocols) > 4 {
+		return Invalid("protocols", "invalid")
+	}
+	seen := map[Protocol]bool{}
+	for _, p := range m.Protocols {
+		allowed := false
+		for _, v := range channel.Protocols {
+			if p == v {
+				allowed = true
+			}
+		}
+		if !allowed || seen[p] {
+			return Invalid("protocols", "channel_mismatch")
+		}
+		seen[p] = true
+	}
+	if len(m.Routes) < 1 || len(m.Routes) > MaxModelRoutes {
+		return Invalid("routes", "invalid_count")
+	}
+	names, ids := map[string]bool{}, map[string]bool{}
+	enabled := false
+	for i, r := range m.Routes {
+		field := fmt.Sprintf("routes.%d", i)
+		if !ValidName(r.DownstreamName, 256) || strings.TrimSpace(r.DownstreamName) != r.DownstreamName || names[r.DownstreamName] {
+			return Invalid(field, "duplicate_or_invalid_target")
+		}
+		names[r.DownstreamName] = true
+		if r.ID != "" {
+			if !ValidID(r.ID) || ids[r.ID] {
+				return Invalid(field, "duplicate_or_invalid_id")
+			}
+			ids[r.ID] = true
+		}
+		if r.Weight < 1 || r.Weight > 1000000 {
+			return Invalid(field, "invalid_weight")
+		}
+		enabled = enabled || r.Enabled
+	}
+	if !enabled {
+		return Invalid("routes", "no_enabled_target")
+	}
+	return nil
+}

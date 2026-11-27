@@ -108,6 +108,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
 		return
 	}
+	if s.manageModels(w, r) {
+		return
+	}
 	if s.manageEntities(w, r) {
 		return
 	}

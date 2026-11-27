@@ -30,6 +30,29 @@ export type AuditRecord = {
   version_id?: VersionID;
   details: AuditDetails;
 };
+export type BatchPriceItem = {
+  free_confirmed_before: boolean;
+  free_confirmed_after: boolean;
+  model_id: string;
+  public_name: string;
+  changes: Array<PriceFieldChange>;
+  skipped?: string;
+};
+export type BatchPriceRequest = {
+  draft_revision: DraftRevision;
+  model_ids: Array<string>;
+  fields: Array<string>;
+  operation: string;
+  value: Money | null;
+  confirm_free: boolean;
+};
+export type BatchPriceResult = {
+  draft_revision: DraftRevision;
+  items: Array<BatchPriceItem>;
+  changed_models: number;
+  changed_fields: number;
+  no_changes: boolean;
+};
 export type BillingType = "token" | "request";
 export type BusinessConfig = {
   schema_version: number;
@@ -167,6 +190,33 @@ export type Model = {
   routing_strategy: RoutingStrategy;
   routes: Array<TargetRoute>;
 };
+export type ModelPage = {
+  items: Array<ModelRow>;
+  draft_revision: DraftRevision;
+  active_version: VersionID;
+  total: number;
+  next_cursor: string | null;
+};
+export type ModelRow = {
+  id: string;
+  public_name: string;
+  channel_id: string;
+  protocols: Array<Protocol>;
+  routing_strategy: RoutingStrategy;
+  routes: Array<TargetRoute>;
+  price: Price;
+  published: boolean;
+  publish_errors: Array<FieldError>;
+};
+export type ModelWrite = {
+  draft_revision: DraftRevision;
+  public_name: string;
+  channel_id: string;
+  protocols: Array<Protocol>;
+  routing_strategy: RoutingStrategy;
+  routes: Array<TargetRoute>;
+  price?: PriceInput | null;
+};
 export type Money = string;
 export type Price = {
   model_id: string;
@@ -182,6 +232,32 @@ export type PriceChange = {
   draft_revision: DraftRevision;
   model_id: string;
   values: Record<string, Money | null>;
+};
+export type PriceFieldChange = {
+  field: string;
+  before: Money | null;
+  after: Money | null;
+  difference: string;
+  skipped?: string;
+};
+export type PriceInput = {
+  billing_type: BillingType;
+  input_usd_per_million: Money | null;
+  output_usd_per_million: Money | null;
+  cache_read_usd_per_million: Money | null;
+  cache_write_usd_per_million: Money | null;
+  usd_per_request: Money | null;
+  free_confirmed: boolean;
+};
+export type PricePatch = {
+  model_id: string;
+  billing_type?: BillingType | null;
+  values: Record<string, Money | null>;
+  free_confirmed?: boolean | null;
+};
+export type PricesWrite = {
+  draft_revision: DraftRevision;
+  items: Array<PricePatch>;
 };
 export type Protocol = "openai_chat" | "openai_responses" | "anthropic_messages" | "gemini";
 export type QuotaResponse = {

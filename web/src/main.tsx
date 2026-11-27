@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
+import { ModelsWorkspace } from "./models";
 import "./styles.css";
 
 const pages = [
@@ -56,14 +57,25 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [modelsDirty, setModelsDirty] = useState(false);
   useEffect(() => {
     const handler = () => {
-      setPage(activePage());
+      const next = activePage();
+      if (modelsDirty && next !== page) {
+        history.replaceState(null, "", `#${page}`);
+        setError("请先保存或放弃模型与报价中的未保存修改，再离开页面。");
+        return;
+      }
+      setError("");
+      setPage(next);
       setMenu(false);
     };
     window.addEventListener("hashchange", handler);
     return () => window.removeEventListener("hashchange", handler);
-  }, []);
+  }, [modelsDirty, page]);
+  useEffect(() => {
+    if (!modelsDirty) setError("");
+  }, [modelsDirty]);
   async function load(key: string) {
     await get("session", key);
     const [draft, runtime, releases] = await Promise.all([
@@ -187,7 +199,13 @@ function App() {
             控制台 <span className="breadcrumb">›</span>{" "}
             <strong>{current.name}</strong>
           </span>
-          <button onClick={logout} className="logout">
+          <button
+            onClick={() => {
+              if (modelsDirty) setError("请先保存或放弃未保存的报价，再退出。");
+              else logout();
+            }}
+            className="logout"
+          >
             <LogOut size={15} />
             退出
           </button>
@@ -196,7 +214,11 @@ function App() {
           <div className="page-head">
             <div>
               <h1>{current.name}</h1>
-              <p>连接本实例的真实管理数据。</p>
+              <p>
+                {page === "models"
+                  ? "统一管理模型映射和对上游报价。"
+                  : "连接本实例的真实管理数据。"}
+              </p>
             </div>
             <button className="button" disabled={busy} onClick={refresh}>
               <RefreshCw size={14} />
@@ -204,7 +226,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            当前已接通管理基础服务，配置编辑和推理转发尚未开放。
+            配置保存为草稿；推理转发与发布将在对应功能完成后开放。
           </div>
           {error && (
             <div className="error" role="alert">
@@ -249,7 +271,7 @@ function App() {
               </section>
             </>
           )}
-          {(["channels", "keys", "models"] as string[]).includes(page) && (
+          {(["channels", "keys"] as string[]).includes(page) && (
             <section className="card empty">
               <current.icon size={30} />
               <h2>
@@ -261,6 +283,17 @@ function App() {
               </h2>
               <p>当前数据库为空。配置管理功能将在下一阶段接入。</p>
             </section>
+          )}
+          {page === "models" && (
+            <ModelsWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={(next) =>
+                setState((prev) => (prev ? { ...prev, draft: next } : prev))
+              }
+              onUnauthorized={logout}
+              onDirtyChange={setModelsDirty}
+            />
           )}
           {page === "logs" && (
             <section className="card empty">

@@ -1,0 +1,1322 @@
+import { useEffect, useRef, useState } from "react";
+import { Plus, Pencil, Play, Sparkles, CheckCheck, Trash2 } from "lucide-react";
+import { ApiError, get, send } from "./api";
+import type {
+  BatchPriceRequest,
+  BatchPriceResult,
+  Channel,
+  Draft,
+  ModelRow,
+  ModelPage,
+  ModelWrite,
+  Price,
+  PriceInput,
+  PricePatch,
+  Protocol,
+  TargetRoute,
+} from "./contracts";
+import {
+  Modal,
+  moneyFields,
+  requestField,
+  priceLabels,
+  checkMoney,
+  validMoney,
+} from "./ui";
+
+const protocolNames: Record<Protocol, string> = {
+  openai_chat: "OpenAI Chat",
+  openai_responses: "Responses",
+  anthropic_messages: "Claude Messages",
+  gemini: "Gemini",
+};
+type Props = {
+  credential: string;
+  draft: Draft;
+  onDraft: (d: Draft) => void;
+  onUnauthorized: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+};
+type Edit = {
+  billing_type?: Price["billing_type"];
+  values: Record<string, string | null>;
+  free_confirmed?: boolean;
+};
+const priceValue = (p: Price, field: string) =>
+  p[field as keyof Price] as string | null;
+function errorText(e: unknown) {
+  if (e instanceof ApiError && e.status === 409)
+    return "草稿已被其他操作修改，输入已保留。请放弃当前修改并刷新后重试。";
+  return e instanceof Error ? e.message : "请求失败，请重试。";
+}
+export function ModelsWorkspace({
+  credential,
+  draft,
+  onDraft,
+  onUnauthorized,
+  onDirtyChange,
+}: Props) {
+  const [page, setPage] = useState<ModelPage | null>(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [channel, setChannel] = useState(""),
+    [query, setQuery] = useState(""),
+    [billing, setBilling] = useState("all");
+  const [edits, setEdits] = useState<Record<string, Edit>>({}),
+    [selected, setSelected] = useState<Record<string, ModelRow>>({});
+  const [editing, setEditing] = useState<ModelRow | "new" | null>(null),
+    [preview, setPreview] = useState<ModelRow | null>(null),
+    [batch, setBatch] = useState(false);
+  const [cursors, setCursors] = useState<string[]>([""]),
+    [position, setPosition] = useState(0);
+  const requestSeq = useRef(0),
+    dirty = Object.keys(edits).length > 0;
+  function fail(e: unknown) {
+    if (e instanceof ApiError && e.status === 401) onUnauthorized();
+    setError(errorText(e));
+  }
+  async function load(cursor = "") {
+    const seq = ++requestSeq.current;
+    setBusy(true);
+    try {
+      const q = new URLSearchParams({
+        limit: "50",
+        channel_id: channel,
+        query,
+      });
+      if (cursor) q.set("cursor", cursor);
+      const data = await get<ModelPage>(`models?${q}`, credential);
+      if (seq === requestSeq.current) setPage(data);
+    } catch (e) {
+      if (seq === requestSeq.current) fail(e);
+    } finally {
+      if (seq === requestSeq.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (dirty) {
+      setError("草稿已刷新，当前未保存输入仍保留；保存前请确认版本。");
+      return;
+    }
+    const timer = setTimeout(() => {
+      setCursors([""]);
+      setPosition(0);
+      void load();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [channel, query, draft.revision]);
+  useEffect(
+    () => () => {
+      requestSeq.current++;
+    },
+    [],
+  );
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
+  function guard(action: () => void) {
+    if (dirty) {
+      setError("请先保存或放弃行内未保存的报价，再进行此操作。");
+      return;
+    }
+    setError("");
+    action();
+  }
+  function edit(row: ModelRow, patch: Partial<Edit>) {
+    setEdits((prev) => {
+      const current = prev[row.id] || { values: {} };
+      return {
+        ...prev,
+        [row.id]: {
+          ...current,
+          ...patch,
+          values: { ...current.values, ...patch.values },
+        },
+      };
+    });
+  }
+  async function saveRows() {
+    if (!page) return;
+    setError("");
+    for (const e of Object.values(edits)) {
+      const invalid = checkMoney(e.values);
+      if (invalid) {
+        setError(invalid);
+        return;
+      }
+    }
+    const items: PricePatch[] = Object.entries(edits).map(([model_id, e]) => ({
+      model_id,
+      values: Object.fromEntries(
+        Object.entries(e.values).map(([k, v]) => [k, v === "" ? null : v]),
+      ),
+      ...(e.billing_type ? { billing_type: e.billing_type } : {}),
+      ...(e.free_confirmed === undefined
+        ? {}
+        : { free_confirmed: e.free_confirmed }),
+    }));
+    setBusy(true);
+    try {
+      const next = await send<Draft>("prices", credential, "PATCH", {
+        draft_revision: page.draft_revision,
+        items,
+      });
+      setEdits({});
+      setSelected({});
+      onDraft(next);
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saved(next?: Draft) {
+    setEditing(null);
+    setBatch(false);
+    setSelected({});
+    onDraft(next ?? (await get<Draft>("draft", credential)));
+    await load();
+  }
+  const shown = (page?.items || []).filter(
+    (r) => billing === "all" || r.price.billing_type === billing,
+  );
+  const selectedRows = Object.values(selected);
+  return (
+    <div className="pricing-page">
+      <div className="pricing-channel-bar">
+        <label className="field">
+          <span className="field-label">选择渠道</span>
+          <select
+            aria-label="选择渠道"
+            value={channel}
+            disabled={busy}
+            onChange={(e) => guard(() => setChannel(e.target.value))}
+          >
+            <option value="">全部渠道</option>
+            {draft.config.channels.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="hint">
+          {page?.total ?? 0} 个模型 · 草稿{" "}
+          {page?.draft_revision ?? draft.revision}
+        </span>
+      </div>
+      {error && (
+        <div role="alert" className="error">
+          {error}
+        </div>
+      )}
+      <section className="card pricing-card">
+        <div className="pricing-workspace-toolbar">
+          <div>
+            <input
+              className="search-input"
+              aria-label="搜索模型"
+              placeholder="搜索对外或目标模型"
+              value={query}
+              disabled={busy}
+              onChange={(e) => guard(() => setQuery(e.target.value))}
+            />
+            <select
+              aria-label="计费方式筛选"
+              value={billing}
+              onChange={(e) => setBilling(e.target.value)}
+            >
+              <option value="all">全部计费方式</option>
+              <option value="token">按 Token</option>
+              <option value="request">按次</option>
+            </select>
+          </div>
+          <div>
+            <button
+              className="button"
+              disabled={!selectedRows.length || busy}
+              onClick={() => guard(() => setBatch(true))}
+            >
+              批量定价{" "}
+              <span className="selected-counter">{selectedRows.length}</span>
+            </button>
+            <button
+              className="primary"
+              disabled={!draft.config.channels.length || busy}
+              onClick={() => guard(() => setEditing("new"))}
+            >
+              <Plus size={14} />
+              新增模型
+            </button>
+          </div>
+        </div>
+        <div className="pricing-units">
+          <span>
+            Token报价：<strong>USD / 百万 Token</strong>
+          </span>
+          <span>
+            按次报价：<strong>USD / 次</strong>
+          </span>
+          <span>空白表示未配置，保存草稿后需发布。</span>
+        </div>
+        <div className="table-scroll">
+          <table className="pricing-workbench-table">
+            <thead>
+              <tr>
+                <th className="check-cell">
+                  <input
+                    type="checkbox"
+                    aria-label="选择本页模型"
+                    checked={
+                      shown.length > 0 && shown.every((r) => !!selected[r.id])
+                    }
+                    onChange={(e) =>
+                      setSelected((prev) => {
+                        const next = { ...prev };
+                        for (const r of shown)
+                          if (e.target.checked) next[r.id] = r;
+                          else delete next[r.id];
+                        return next;
+                      })
+                    }
+                  />
+                </th>
+                <th>对外模型</th>
+                <th>计费方式</th>
+                <th>对上游报价（USD）</th>
+                <th>渠道 / 策略</th>
+                <th>启用路由 / 总数</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => {
+                const e = edits[row.id],
+                  mode = e?.billing_type || row.price.billing_type;
+                return (
+                  <tr key={row.id} className={e ? "price-row-dirty" : ""}>
+                    <td className="check-cell">
+                      <input
+                        type="checkbox"
+                        aria-label={`选择报价模型 ${row.public_name}`}
+                        checked={!!selected[row.id]}
+                        onChange={(event) =>
+                          setSelected((prev) => {
+                            const next = { ...prev };
+                            if (event.target.checked) next[row.id] = row;
+                            else delete next[row.id];
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <div className="pricing-model-title">
+                        <Sparkles size={15} />
+                        <strong>{row.public_name}</strong>
+                      </div>
+                    </td>
+                    <td>
+                      <select
+                        className="billing-select"
+                        aria-label={`${row.public_name} 计费方式`}
+                        value={mode}
+                        onChange={(event) =>
+                          edit(row, {
+                            billing_type: event.target
+                              .value as Price["billing_type"],
+                          })
+                        }
+                      >
+                        <option value="token">按 Token</option>
+                        <option value="request">按次</option>
+                      </select>
+                    </td>
+                    <td>
+                      <div
+                        className={
+                          mode === "token"
+                            ? "inline-token-prices"
+                            : "inline-call-price"
+                        }
+                      >
+                        {(mode === "token" ? moneyFields : [requestField]).map(
+                          (f) => (
+                            <label className="inline-price" key={f}>
+                              <span>{priceLabels[f]}</span>
+                              <input
+                                aria-label={`${row.public_name} ${priceLabels[f]}报价`}
+                                inputMode="decimal"
+                                placeholder="未配置"
+                                value={
+                                  e?.values[f] !== undefined
+                                    ? (e.values[f] ?? "")
+                                    : (priceValue(row.price, f) ?? "")
+                                }
+                                onChange={(event) =>
+                                  edit(row, {
+                                    values: { [f]: event.target.value },
+                                  })
+                                }
+                              />
+                            </label>
+                          ),
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="workbench-route-summary">
+                        <strong>
+                          {
+                            draft.config.channels.find(
+                              (c) => c.id === row.channel_id,
+                            )?.name
+                          }
+                          <span className="badge">
+                            {row.routing_strategy === "weighted"
+                              ? "按权重"
+                              : "轮询"}
+                          </span>
+                        </strong>
+                      </div>
+                    </td>
+                    <td className="workbench-route-count">
+                      {row.routes.filter((r) => r.enabled).length} /{" "}
+                      {row.routes.length}
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${e || !row.published ? "amber" : ""}`}
+                      >
+                        {e ? "未保存" : row.published ? "已发布" : "待发布"}
+                      </span>
+                      {row.publish_errors.length > 0 && (
+                        <span
+                          className="publish-warning"
+                          title="报价未配置完整或免费报价尚未确认"
+                        >
+                          需检查报价
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="pricing-row-actions">
+                        <button
+                          className="text-link"
+                          onClick={() => guard(() => setEditing(row))}
+                        >
+                          编辑
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          className="text-link"
+                          onClick={() => setPreview(row)}
+                        >
+                          路由预览
+                          <Play size={12} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!shown.length && (
+            <div className="empty compact-empty">
+              {busy
+                ? "读取中…"
+                : draft.config.channels.length
+                  ? "暂无模型，可手工新增目标模型和报价。"
+                  : "请先配置渠道，再新增模型映射。"}
+            </div>
+          )}
+        </div>
+        <div className="pricing-save-bar">
+          <div>
+            <span>
+              已选择 <strong>{selectedRows.length}</strong> 个模型
+            </span>
+            <span>未保存修改：{Object.keys(edits).length} 个模型</span>
+          </div>
+          <div>
+            <button
+              className="button"
+              disabled={!dirty || busy}
+              onClick={() => {
+                setEdits({});
+                setError("");
+                void load();
+              }}
+            >
+              放弃修改
+            </button>
+            <button
+              className="primary"
+              disabled={!dirty || busy}
+              onClick={() => void saveRows()}
+            >
+              <CheckCheck size={14} />
+              检查并保存草稿
+            </button>
+          </div>
+        </div>
+        <div className="table-pagination">
+          <span>
+            第 {position + 1} 页 · 共 {page?.total ?? 0} 个
+          </span>
+          <button
+            className="button"
+            disabled={position === 0 || busy}
+            onClick={() =>
+              guard(() => {
+                setPosition(position - 1);
+                void load(cursors[position - 1]);
+              })
+            }
+          >
+            上一页
+          </button>
+          <button
+            className="button"
+            disabled={!page?.next_cursor || busy}
+            onClick={() =>
+              guard(() => {
+                const next = page!.next_cursor!;
+                setCursors([...cursors.slice(0, position + 1), next]);
+                setPosition(position + 1);
+                void load(next);
+              })
+            }
+          >
+            下一页
+          </button>
+        </div>
+      </section>
+      {editing && (
+        <ModelEditor
+          row={editing === "new" ? undefined : editing}
+          channels={draft.config.channels}
+          revision={page?.draft_revision ?? draft.revision}
+          credential={credential}
+          onClose={() => setEditing(null)}
+          onSave={saved}
+          onError={fail}
+        />
+      )}
+      {preview && (
+        <RoutePreview
+          row={preview}
+          channel={draft.config.channels.find(
+            (c) => c.id === preview.channel_id,
+          )}
+          onClose={() => setPreview(null)}
+        />
+      )}
+      {batch && page && (
+        <BatchPrices
+          rows={selectedRows}
+          revision={page.draft_revision}
+          credential={credential}
+          onClose={() => setBatch(false)}
+          onSave={() => saved()}
+          onError={fail}
+        />
+      )}
+    </div>
+  );
+}
+const emptyPrice = (): PriceInput => ({
+  billing_type: "token",
+  input_usd_per_million: null,
+  output_usd_per_million: null,
+  cache_read_usd_per_million: null,
+  cache_write_usd_per_million: null,
+  usd_per_request: null,
+  free_confirmed: false,
+});
+function ModelEditor({
+  row,
+  channels,
+  revision,
+  credential,
+  onClose,
+  onSave,
+  onError,
+}: {
+  row?: ModelRow;
+  channels: Channel[];
+  revision: number;
+  credential: string;
+  onClose: () => void;
+  onSave: (d: Draft) => Promise<void>;
+  onError: (e: unknown) => void;
+}) {
+  const [name, setName] = useState(row?.public_name || ""),
+    [channel, setChannel] = useState(row?.channel_id || channels[0]?.id || ""),
+    [protocols, setProtocols] = useState<Protocol[]>(
+      row?.protocols || channels[0]?.protocols.slice(0, 1) || [],
+    );
+  const [routes, setRoutes] = useState<TargetRoute[]>(
+    row?.routes.map((r) => ({ ...r })) || [
+      { target_route_id: "", downstream_name: "", enabled: true, weight: 1 },
+    ],
+  );
+  const [strategy, setStrategy] = useState(
+      row?.routing_strategy || "round_robin",
+    ),
+    [price, setPrice] = useState<PriceInput>(
+      row ? { ...row.price } : emptyPrice(),
+    ),
+    [tab, setTab] = useState("routes"),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  // Only editable price fields are sent; model_id is not accepted in the price input.
+  function priceInput(): PriceInput {
+    return {
+      billing_type: price.billing_type,
+      input_usd_per_million: price.input_usd_per_million,
+      output_usd_per_million: price.output_usd_per_million,
+      cache_read_usd_per_million: price.cache_read_usd_per_million,
+      cache_write_usd_per_million: price.cache_write_usd_per_million,
+      usd_per_request: price.usd_per_request,
+      free_confirmed: price.free_confirmed,
+    };
+  }
+  async function save() {
+    setError("");
+    const invalid = checkMoney(
+      Object.fromEntries(
+        [...moneyFields, requestField].map((f) => [
+          f,
+          price[f as keyof PriceInput] as string | null,
+        ]),
+      ),
+    );
+    if (invalid) {
+      setError(invalid);
+      setTab("pricing");
+      return;
+    }
+    if (
+      !name.trim() ||
+      !protocols.length ||
+      !routes.length ||
+      !routes.some((r) => r.enabled) ||
+      routes.some(
+        (r) =>
+          !r.downstream_name.trim() ||
+          !Number.isSafeInteger(r.weight) ||
+          r.weight < 1,
+      )
+    ) {
+      setError(
+        "请填写模型名、协议和目标路由；至少启用一个目标，权重须为正整数。",
+      );
+      return;
+    }
+    const body: ModelWrite = {
+      draft_revision: revision,
+      public_name: name.trim(),
+      channel_id: channel,
+      protocols,
+      routing_strategy: strategy,
+      routes: routes.map((r) => ({
+        ...r,
+        downstream_name: r.downstream_name.trim(),
+      })),
+      price: priceInput(),
+    };
+    setBusy(true);
+    try {
+      const d = await send<Draft>(
+        row ? `models/${row.id}` : "models",
+        credential,
+        row ? "PATCH" : "POST",
+        body,
+      );
+      await onSave(d);
+    } catch (e) {
+      setError(errorText(e));
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    if (!row || !window.confirm(`从草稿删除模型“${row.public_name}”及其报价？`))
+      return;
+    setBusy(true);
+    try {
+      await onSave(
+        await send<Draft>(`models/${row.id}`, credential, "DELETE", {
+          draft_revision: revision,
+        }),
+      );
+    } catch (e) {
+      setError(errorText(e));
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const selectedChannel = channels.find((c) => c.id === channel);
+  return (
+    <Modal
+      title={row ? "编辑模型与报价" : "新增模型映射"}
+      subtitle="一个对外模型绑定一个渠道，在渠道内的多个目标模型之间分配请求。"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <div className="dialog-body">
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="form-grid model-identity">
+          <label>
+            对外模型名称
+            <input
+              aria-label="对外模型名称"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            绑定渠道
+            <select
+              aria-label="绑定渠道"
+              value={channel}
+              onChange={(e) => {
+                const next = channels.find((c) => c.id === e.target.value)!;
+                setChannel(next.id);
+                setProtocols(next.protocols.slice(0, 1));
+                setRoutes(routes.map((r) => ({ ...r, target_route_id: "" })));
+              }}
+            >
+              {channels.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="protocol-checks">
+          {selectedChannel?.protocols.map((p) => (
+            <label key={p}>
+              <input
+                type="checkbox"
+                checked={protocols.includes(p)}
+                onChange={(e) =>
+                  setProtocols(
+                    e.target.checked
+                      ? [...protocols, p]
+                      : protocols.filter((v) => v !== p),
+                  )
+                }
+              />
+              {protocolNames[p]}
+            </label>
+          ))}
+        </div>
+        <div className="tabs">
+          <button
+            className={tab === "routes" ? "active" : ""}
+            onClick={() => setTab("routes")}
+          >
+            下游模型路由 ({routes.length})
+          </button>
+          <button
+            className={tab === "pricing" ? "active" : ""}
+            onClick={() => setTab("pricing")}
+          >
+            统一对外报价
+          </button>
+        </div>
+        {tab === "routes" ? (
+          <>
+            <div className="routing-strategies">
+              <label>
+                <input
+                  type="radio"
+                  name="strategy"
+                  checked={strategy === "round_robin"}
+                  onChange={() => setStrategy("round_robin")}
+                />
+                轮询
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="strategy"
+                  checked={strategy === "weighted"}
+                  onChange={() => setStrategy("weighted")}
+                />
+                按权重
+              </label>
+            </div>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>启用</th>
+                    <th>下游目标模型</th>
+                    <th>权重</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {routes.map((r, i) => (
+                    <tr key={i}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`路由${i + 1}启用`}
+                          checked={r.enabled}
+                          onChange={(e) =>
+                            setRoutes(
+                              routes.map((v, j) =>
+                                j === i
+                                  ? { ...v, enabled: e.target.checked }
+                                  : v,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          aria-label={`目标模型${i + 1}`}
+                          placeholder="手工填写下游模型名"
+                          value={r.downstream_name}
+                          onChange={(e) =>
+                            setRoutes(
+                              routes.map((v, j) =>
+                                j === i
+                                  ? { ...v, downstream_name: e.target.value }
+                                  : v,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="weight-input"
+                          type="number"
+                          min="1"
+                          max="1000000"
+                          aria-label={`路由${i + 1}权重`}
+                          value={r.weight}
+                          onChange={(e) =>
+                            setRoutes(
+                              routes.map((v, j) =>
+                                j === i
+                                  ? { ...v, weight: Number(e.target.value) }
+                                  : v,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <button
+                          className="text-link"
+                          onClick={() =>
+                            setRoutes(routes.filter((_, j) => j !== i))
+                          }
+                        >
+                          移除
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button
+              className="button"
+              onClick={() =>
+                setRoutes([
+                  ...routes,
+                  {
+                    target_route_id: "",
+                    downstream_name: "",
+                    enabled: true,
+                    weight: 1,
+                  },
+                ])
+              }
+            >
+              <Plus size={14} />
+              添加目标模型
+            </button>
+            <p className="hint">
+              轮询忽略权重；按权重仅在启用的目标间分配。这里的修改保存到草稿。
+            </p>
+          </>
+        ) : (
+          <>
+            <label>
+              计费方式
+              <select
+                aria-label="模型计费方式"
+                value={price.billing_type}
+                onChange={(e) =>
+                  setPrice({
+                    ...price,
+                    billing_type: e.target.value as Price["billing_type"],
+                  })
+                }
+              >
+                <option value="token">按 Token（USD / 百万 Token）</option>
+                <option value="request">按次（USD / 次）</option>
+              </select>
+            </label>
+            <div className="form-grid">
+              {(price.billing_type === "token"
+                ? moneyFields
+                : [requestField]
+              ).map((f) => (
+                <label key={f}>
+                  {priceLabels[f]}报价
+                  <input
+                    aria-label={`模型${priceLabels[f]}报价`}
+                    inputMode="decimal"
+                    placeholder="未配置"
+                    value={
+                      (price[f as keyof PriceInput] as string | null) ?? ""
+                    }
+                    onChange={(e) =>
+                      setPrice({
+                        ...price,
+                        [f]: e.target.value === "" ? null : e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={price.free_confirmed}
+                onChange={(e) =>
+                  setPrice({ ...price, free_confirmed: e.target.checked })
+                }
+              />
+              明确确认为免费报价（仅适用于所有适用价格为0）
+            </label>
+            <p className="hint">
+              未填写的价格保持未配置，发布前需补齐。输入价为0且其他价格非0时无法发布。
+            </p>
+          </>
+        )}
+      </div>
+      <div className="dialog-footer">
+        {row && (
+          <button
+            className="text-link danger"
+            disabled={busy}
+            onClick={() => void remove()}
+          >
+            <Trash2 size={14} />
+            删除模型
+          </button>
+        )}
+        <button className="button" disabled={busy} onClick={onClose}>
+          取消
+        </button>
+        <button className="primary" disabled={busy} onClick={() => void save()}>
+          保存模型草稿
+        </button>
+      </div>
+    </Modal>
+  );
+}
+function RoutePreview({
+  row,
+  channel,
+  onClose,
+}: {
+  row: ModelRow;
+  channel?: Channel;
+  onClose: () => void;
+}) {
+  const enabled = row.routes.filter((r) => r.enabled),
+    total = enabled.reduce(
+      (n, r) => n + (row.routing_strategy === "weighted" ? r.weight : 1),
+      0,
+    );
+  return (
+    <Modal
+      title="路由分配预览"
+      subtitle="根据当前配置计算的模拟比例；不调用下游，也不是实时调度结果。"
+      onClose={onClose}
+    >
+      <div className="dialog-body">
+        <p>
+          {row.public_name} · {channel?.name} ·{" "}
+          {row.routing_strategy === "weighted" ? "按权重" : "轮询"}
+        </p>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>目标模型</th>
+                <th>状态</th>
+                <th>权重</th>
+                <th>预期比例</th>
+              </tr>
+            </thead>
+            <tbody>
+              {row.routes.map((r) => (
+                <tr key={r.target_route_id}>
+                  <td>{r.downstream_name}</td>
+                  <td>{r.enabled ? "启用" : "关闭"}</td>
+                  <td>{r.weight}</td>
+                  <td>
+                    {r.enabled && total
+                      ? (
+                          ((row.routing_strategy === "weighted"
+                            ? r.weight
+                            : 1) /
+                            total) *
+                          100
+                        ).toFixed(1)
+                      : "0"}
+                    %
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">所有目标共用渠道Key池与同一份对外报价。</p>
+      </div>
+      <div className="dialog-footer">
+        <button className="button" onClick={onClose}>
+          关闭
+        </button>
+      </div>
+    </Modal>
+  );
+}
+function BatchPrices({
+  rows,
+  revision,
+  credential,
+  onClose,
+  onSave,
+  onError,
+}: {
+  rows: ModelRow[];
+  revision: number;
+  credential: string;
+  onClose: () => void;
+  onSave: () => Promise<void>;
+  onError: (e: unknown) => void;
+}) {
+  const [ids, setIDs] = useState(rows.map((r) => r.id)),
+    [field, setField] = useState<string>(
+      rows.every((r) => r.price.billing_type === "request")
+        ? requestField
+        : moneyFields[1],
+    ),
+    [operation, setOperation] = useState("up"),
+    [value, setValue] = useState("20"),
+    [confirm, setConfirm] = useState(false);
+  const [result, setResult] = useState<BatchPriceResult | null>(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+  function invalidate() {
+    seq.current++;
+    setResult(null);
+    setError("");
+  }
+  useEffect(
+    () => () => {
+      seq.current++;
+    },
+    [],
+  );
+  const fields = field === "all" ? [...moneyFields] : [field],
+    unit = field === requestField ? "USD / 次" : "USD / 百万 Token";
+  const body: BatchPriceRequest = {
+    draft_revision: revision,
+    model_ids: ids,
+    fields,
+    operation,
+    value,
+    confirm_free: confirm,
+  };
+  async function preview() {
+    setError("");
+    if (!ids.length || !validMoney(value)) {
+      setError("请选择模型，并填写有效的非负十进制数（最多9位小数）。");
+      return;
+    }
+    setBusy(true);
+    const current = ++seq.current;
+    try {
+      const out = await send<BatchPriceResult>(
+        "prices/preview",
+        credential,
+        "POST",
+        body,
+      );
+      if (current === seq.current) setResult(out);
+    } catch (e) {
+      if (current === seq.current) {
+        setError(errorText(e));
+        onError(e);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save() {
+    if (!result || result.no_changes) return;
+    setBusy(true);
+    try {
+      await send<BatchPriceResult>("prices/apply", credential, "POST", body);
+      await onSave();
+    } catch (e) {
+      setError(errorText(e));
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const verb: Record<string, string> = {
+    up: "上调百分比",
+    down: "下调百分比",
+    set: "统一设价",
+    add: "加固定金额",
+    multiply: "乘以倍数",
+  };
+  const example = result?.items
+    .flatMap((i) => i.changes.map((c) => ({ name: i.public_name, ...c })))
+    .find((c) => !c.skipped);
+  return (
+    <Modal
+      title="批量定价"
+      subtitle={`只调整从报价表中勾选的${rows.length}个模型，基于当前草稿报价。`}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <div className="dialog-body batch-pricing">
+        <div className="batch-basis">
+          <strong>调整的是对上游的报价</strong>
+          <span className="badge">基于草稿 {revision}</span>
+        </div>
+        <div className="form-grid three">
+          <label>
+            调整哪项报价
+            <select
+              aria-label="调整哪项报价"
+              value={field}
+              disabled={busy}
+              onChange={(e) => {
+                invalidate();
+                setField(e.target.value);
+              }}
+            >
+              {moneyFields.map((f) => (
+                <option key={f} value={f}>
+                  {priceLabels[f]}报价
+                </option>
+              ))}
+              <option value="all">全部四项 Token 报价</option>
+              <option value={requestField}>按次报价</option>
+            </select>
+          </label>
+          <label>
+            怎么调整
+            <select
+              aria-label="怎么调整"
+              value={operation}
+              disabled={busy}
+              onChange={(e) => {
+                invalidate();
+                setOperation(e.target.value);
+              }}
+            >
+              {Object.entries(verb).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {operation === "up" || operation === "down"
+              ? "幅度（%）"
+              : operation === "multiply"
+                ? "倍数"
+                : `金额（${unit}）`}
+            <input
+              aria-label="批量数值"
+              inputMode="decimal"
+              value={value}
+              disabled={busy}
+              onChange={(e) => {
+                invalidate();
+                setValue(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={confirm}
+            disabled={busy}
+            onChange={(e) => {
+              invalidate();
+              setConfirm(e.target.checked);
+            }}
+          />
+          对本次产生的全0报价明确确认为免费
+        </label>
+        <p className="hint">
+          单位：{unit}
+          。未配置的值只有“统一设价”才会填写；其余操作跳过。按次与Token模型互不混用。
+        </p>
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+        {example && (
+          <div className="batch-explanation">
+            算例：{example.name} · {priceLabels[example.field]}{" "}
+            {example.before ?? "未配置"} → {example.after ?? "未配置"}（
+            {verb[operation]} {value}
+            {operation === "up" || operation === "down" ? "%" : ""}），变动{" "}
+            {example.difference}
+          </div>
+        )}
+        <div className="table-scroll">
+          <table className="batch-preview-table">
+            <thead>
+              <tr>
+                <th>选择 / 模型</th>
+                <th>报价项</th>
+                <th>原价</th>
+                <th>新价</th>
+                <th>变动</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const item = result?.items.find((i) => i.model_id === row.id);
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          aria-label={`批量选择 ${row.public_name}`}
+                          checked={ids.includes(row.id)}
+                          disabled={busy}
+                          onChange={(e) => {
+                            invalidate();
+                            setIDs(
+                              e.target.checked
+                                ? [...ids, row.id]
+                                : ids.filter((id) => id !== row.id),
+                            );
+                          }}
+                        />
+                        {row.public_name}
+                      </label>
+                    </td>
+                    {item && !item.skipped ? (
+                      <>
+                        <td>
+                          {item.changes.map((c) => (
+                            <div key={c.field}>
+                              {priceLabels[c.field]}
+                              {c.skipped ? "（未配置，跳过）" : ""}
+                            </div>
+                          ))}
+                        </td>
+                        <td>
+                          {item.changes.map((c) => (
+                            <div key={c.field}>{c.before ?? "未配置"}</div>
+                          ))}
+                        </td>
+                        <td>
+                          {item.changes.map((c) => (
+                            <div key={c.field}>{c.after ?? "未配置"}</div>
+                          ))}
+                        </td>
+                        <td>
+                          {item.changes.map((c) => (
+                            <div key={c.field}>{c.difference}</div>
+                          ))}
+                        </td>
+                      </>
+                    ) : (
+                      <td colSpan={4}>
+                        {!ids.includes(row.id)
+                          ? "未选择，不修改"
+                          : item?.skipped
+                            ? "计费方式不适用，不修改"
+                            : "点击预览查看逐项原价、新价和变动"}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {result && (
+          <p className="hint">
+            {result.no_changes
+              ? "没有实际修改，不会创建新草稿版本。"
+              : `将修改${result.changed_models}个模型的${result.changed_fields}个价格项。`}
+          </p>
+        )}
+      </div>
+      <div className="dialog-footer">
+        <button className="button" disabled={busy} onClick={onClose}>
+          取消
+        </button>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => void preview()}
+        >
+          计算预览
+        </button>
+        <button
+          className="primary"
+          disabled={busy || !result || result.no_changes}
+          onClick={() => void save()}
+        >
+          保存批量草稿
+        </button>
+      </div>
+    </Modal>
+  );
+}

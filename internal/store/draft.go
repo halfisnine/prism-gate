@@ -38,10 +38,13 @@ func (s *SQLite) mutateDraftTx(ctx context.Context, expected domain.DraftRevisio
 		return d, err
 	}
 	events, err := mutate(&d.Config, tx)
+	if errors.Is(err, domain.ErrNoChange) {
+		return d, nil
+	}
 	if err != nil {
 		return d, err
 	}
-	if len(events) == 0 || len(events) > domain.MaxImportItems+1 {
+	if len(events) == 0 || len(events) > domain.MaxModels+1 {
 		return d, errors.New("draft mutation requires bounded audit events")
 	}
 	encoded, err := json.Marshal(d.Config)

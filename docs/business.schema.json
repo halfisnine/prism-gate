@@ -158,6 +158,116 @@
       ],
       "type": "object"
     },
+    "BatchPriceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/PriceFieldChange"
+          },
+          "type": "array"
+        },
+        "free_confirmed_after": {
+          "type": "boolean"
+        },
+        "free_confirmed_before": {
+          "type": "boolean"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "free_confirmed_before",
+        "free_confirmed_after",
+        "model_id",
+        "public_name",
+        "changes"
+      ],
+      "type": "object"
+    },
+    "BatchPriceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm_free": {
+          "type": "boolean"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "model_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "draft_revision",
+        "model_ids",
+        "fields",
+        "operation",
+        "value",
+        "confirm_free"
+      ],
+      "type": "object"
+    },
+    "BatchPriceResult": {
+      "additionalProperties": false,
+      "properties": {
+        "changed_fields": {
+          "type": "integer"
+        },
+        "changed_models": {
+          "type": "integer"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BatchPriceItem"
+          },
+          "type": "array"
+        },
+        "no_changes": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items",
+        "changed_models",
+        "changed_fields",
+        "no_changes"
+      ],
+      "type": "object"
+    },
     "BillingType": {
       "enum": [
         "token",
@@ -802,6 +912,145 @@
       ],
       "type": "object"
     },
+    "ModelPage": {
+      "additionalProperties": false,
+      "properties": {
+        "active_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ModelRow"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "draft_revision",
+        "active_version",
+        "total",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "ModelRow": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/Price"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "publish_errors": {
+          "items": {
+            "$ref": "#/$defs/FieldError"
+          },
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/TargetRoute"
+          },
+          "type": "array"
+        },
+        "routing_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
+        }
+      },
+      "required": [
+        "id",
+        "public_name",
+        "channel_id",
+        "protocols",
+        "routing_strategy",
+        "routes",
+        "price",
+        "published",
+        "publish_errors"
+      ],
+      "type": "object"
+    },
+    "ModelWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/TargetRoute"
+          },
+          "type": "array"
+        },
+        "routing_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "public_name",
+        "channel_id",
+        "protocols",
+        "routing_strategy",
+        "routes"
+      ],
+      "type": "object"
+    },
     "Money": {
       "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden.",
       "maxLength": 20,
@@ -910,6 +1159,183 @@
         "draft_revision",
         "model_id",
         "values"
+      ],
+      "type": "object"
+    },
+    "PriceFieldChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "difference": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after",
+        "difference"
+      ],
+      "type": "object"
+    },
+    "PriceInput": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "cache_read_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "free_confirmed": {
+          "type": "boolean"
+        },
+        "input_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "usd_per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "billing_type",
+        "input_usd_per_million",
+        "output_usd_per_million",
+        "cache_read_usd_per_million",
+        "cache_write_usd_per_million",
+        "usd_per_request",
+        "free_confirmed"
+      ],
+      "type": "object"
+    },
+    "PricePatch": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BillingType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "free_confirmed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "model_id",
+        "values"
+      ],
+      "type": "object"
+    },
+    "PricesWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PricePatch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items"
       ],
       "type": "object"
     },

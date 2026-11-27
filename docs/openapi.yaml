@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.3.0-channel-key-management
+  version: 0.4.0-model-pricing
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型写入、发布、推理与集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；发布、推理与集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价；该价格操作尚未开放。
@@ -13,6 +13,195 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /api/admin/models:
+    parameters:
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: cursor, schema: { type: string }, description: 返回的revision.offset游标 }
+      - { in: query, name: channel_id, schema: { type: string } }
+      - { in: query, name: query, schema: { type: string }, description: 按公开或目标名称搜索 }
+    get:
+      operationId: listModels
+      description: 返回模型及单份报价、发布差异及报价发布错误。
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ModelPage" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: createModel
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ModelWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/models/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateModel
+      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ModelWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: deleteModel
+      description: 删除草稿模型及其唯一报价，不修改活动配置。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/prices:
+    patch:
+      operationId: writePrices
+      description: 最多2000项；values缺字段保持、null清空、字符串0设置零；billing_type/free_confirmed可选。全无变化不递增revision或写审计。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/PricesWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/prices/preview:
+    post:
+      operationId: previewPrices
+      description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；预览不修改任何持久状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchPriceRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/BatchPriceResult" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/prices/apply:
+    post:
+      operationId: applyPrices
+      description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；重新计算并事务保存与审计；结果与同输入同revision预览一致，no_changes时不递增revision。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchPriceRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/BatchPriceResult" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 草稿revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/capabilities:
     get:
       operationId: managementCapabilities

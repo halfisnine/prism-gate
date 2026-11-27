@@ -1,0 +1,299 @@
+import {
+  test,
+  expect,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
+const admin = "foundation-test-admin-" + "a".repeat(32);
+const headers = { Authorization: `Bearer ${admin}` };
+async function draft(request: APIRequestContext) {
+  return (await (await request.get("/api/admin/draft", { headers })).json())
+    .data;
+}
+async function channel(request: APIRequestContext, name: string) {
+  const d = await draft(request);
+  const response = await request.post("/api/admin/channels", {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      name,
+      adapter: "newapi",
+      base_url: "https://example.test",
+      enabled: true,
+      protocols: ["openai_chat", "anthropic_messages"],
+      timeouts: {},
+      error_rules: [],
+    },
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data.config.channels.at(-1).id as string;
+}
+async function model(
+  request: APIRequestContext,
+  ch: string,
+  name: string,
+  billing = "token",
+) {
+  const d = await draft(request);
+  const response = await request.post("/api/admin/models", {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      public_name: name,
+      channel_id: ch,
+      protocols: ["openai_chat"],
+      routing_strategy: "weighted",
+      routes: [
+        {
+          target_route_id: "",
+          downstream_name: name + "-target",
+          enabled: true,
+          weight: 1,
+        },
+      ],
+      price: {
+        billing_type: billing,
+        input_usd_per_million: "2",
+        output_usd_per_million: "10",
+        cache_read_usd_per_million: "0.2",
+        cache_write_usd_per_million: "2.5",
+        usd_per_request: "0.1",
+        free_confirmed: false,
+      },
+    },
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).data.config.models.at(-1).id as string;
+}
+async function login(page: Page) {
+  await page.goto("/admin/#models");
+  await page.getByLabel("管理员 Key").fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "模型与报价", exact: true }),
+  ).toBeVisible();
+}
+
+test("模型报价真实保存、紧凑表格、未保存保护与精确批量预览", async ({
+  page,
+  request,
+}, testInfo) => {
+  const ch = await channel(request, "报价测试渠道");
+  await model(request, ch, "ui-other");
+  const callID = await model(request, ch, "ui-call", "request");
+  await login(page);
+  await page.getByRole("button", { name: "新增模型", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "新增模型映射" });
+  await editor.getByLabel("对外模型名称", { exact: true }).fill("ui-main");
+  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(ch);
+  await editor.getByLabel("目标模型1", { exact: true }).fill("target-primary");
+  await editor.getByRole("button", { name: "添加目标模型" }).click();
+  await editor.getByLabel("目标模型2", { exact: true }).fill("target-backup");
+  await editor.getByLabel("按权重", { exact: true }).check();
+  await editor.getByLabel("路由1权重", { exact: true }).fill("3");
+  await editor.getByRole("button", { name: "统一对外报价" }).click();
+  for (const [label, v] of [
+    ["输入", "2"],
+    ["输出", "10"],
+    ["缓存读", "0.2"],
+    ["缓存写", "2.5"],
+  ])
+    await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(v);
+  await editor.getByRole("button", { name: "保存模型草稿" }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(
+    page.getByLabel("ui-main 输入报价", { exact: true }),
+  ).toHaveValue("2");
+  const row = page
+    .locator(".pricing-workbench-table tbody tr")
+    .filter({ hasText: "ui-main" });
+  await expect(
+    row.getByRole("cell", { name: "2 / 2", exact: true }),
+  ).toBeVisible();
+  await expect(row).not.toContainText("target-primary");
+  await expect(row).not.toContainText("OpenAI");
+  const boxes = await row
+    .locator(".inline-price")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().y));
+  expect(new Set(boxes).size).toBe(1);
+  const actions = await row
+    .locator(".pricing-row-actions button")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().y));
+  expect(new Set(actions).size).toBe(1);
+  await row.getByRole("button", { name: "路由预览" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "路由分配预览" }),
+  ).toContainText("75.0%");
+  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.getByLabel("ui-main 输入报价", { exact: true }).fill("0.1");
+  await page.getByRole("link", { name: "运行概览", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "模型与报价", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("请先保存或放弃模型与报价中的未保存修改，再离开页面。"),
+  ).toBeVisible();
+  await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
+  await page.getByRole("button", { name: /批量定价/ }).click();
+  await expect(page.locator(".pricing-page").getByRole("alert")).toContainText(
+    "先保存或放弃",
+  );
+  await expect(
+    page.getByRole("dialog", { name: "批量定价" }),
+  ).not.toBeVisible();
+  await page.getByRole("button", { name: "检查并保存草稿" }).click();
+  await expect(row.getByText("未保存", { exact: true })).not.toBeVisible();
+  await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
+  await page.getByLabel("选择报价模型 ui-call", { exact: true }).check();
+  await page.getByRole("button", { name: /批量定价/ }).click();
+  const batch = page.getByRole("dialog", { name: "批量定价" });
+  await batch
+    .getByLabel("调整哪项报价", { exact: true })
+    .selectOption("input_usd_per_million");
+  await batch.getByLabel("怎么调整", { exact: true }).selectOption("multiply");
+  await batch.getByLabel("批量数值", { exact: true }).fill("3");
+  const before = await draft(request);
+  await batch.getByRole("button", { name: "计算预览" }).click();
+  await expect(batch.locator(".batch-explanation")).toContainText("0.1 → 0.3");
+  await expect(batch).toContainText("计费方式不适用");
+  expect((await draft(request)).revision).toBe(before.revision);
+  await batch.getByLabel("批量选择 ui-main", { exact: true }).uncheck();
+  await expect(
+    batch.getByRole("button", { name: "保存批量草稿" }),
+  ).toBeDisabled();
+  await expect(batch.locator(".batch-explanation")).not.toBeVisible();
+  await batch.getByRole("button", { name: "计算预览" }).click();
+  await expect(batch).toContainText("没有实际修改");
+  await batch.getByRole("button", { name: "取消", exact: true }).click();
+  expect((await draft(request)).revision).toBe(before.revision);
+  await page.getByRole("button", { name: /批量定价/ }).click();
+  await batch
+    .getByLabel("调整哪项报价", { exact: true })
+    .selectOption("input_usd_per_million");
+  await batch.getByLabel("怎么调整", { exact: true }).selectOption("multiply");
+  await batch.getByLabel("批量数值", { exact: true }).fill("3");
+  await batch.getByRole("button", { name: "计算预览" }).click();
+  await batch.getByRole("button", { name: "保存批量草稿" }).click();
+  await expect(batch).not.toBeVisible();
+  await expect(
+    page.getByLabel("ui-main 输入报价", { exact: true }),
+  ).toHaveValue("0.3");
+  const after = await draft(request);
+  expect(
+    after.config.prices.find((p: any) => p.model_id === callID).usd_per_request,
+  ).toBe("0.1");
+  await row.getByRole("button", { name: "编辑", exact: true }).click();
+  const updatedEditor = page.getByRole("dialog", { name: "编辑模型与报价" });
+  await updatedEditor.getByLabel("路由2启用", { exact: true }).uncheck();
+  await updatedEditor.getByLabel("路由1权重", { exact: true }).fill("5");
+  await updatedEditor.getByRole("button", { name: "保存模型草稿" }).click();
+  await expect(updatedEditor).not.toBeVisible();
+  await expect(
+    row.getByRole("cell", { name: "1 / 2", exact: true }),
+  ).toBeVisible();
+  const persisted = await draft(request);
+  const mapped = persisted.config.models.find(
+    (m: any) => m.public_name === "ui-main",
+  );
+  expect(mapped.routes.map((r: any) => [r.enabled, r.weight])).toEqual([
+    [true, 5],
+    [false, 1],
+  ]);
+  await page.screenshot({
+    path: testInfo.outputPath("models-desktop.png"),
+    fullPage: true,
+  });
+});
+
+test("报价409保留输入、非法精度拒绝、模型编辑取消无副作用", async ({
+  page,
+  request,
+}) => {
+  const ch = await channel(request, "冲突测试渠道");
+  await model(request, ch, "conflict-model");
+  await login(page);
+  await expect(
+    page.getByLabel("conflict-model 输入报价", { exact: true }),
+  ).toHaveValue("2");
+  await page
+    .getByLabel("conflict-model 输入报价", { exact: true })
+    .fill("0.1234567891");
+  await page.getByRole("button", { name: "检查并保存草稿" }).click();
+  await expect(page.getByRole("alert")).toContainText("最多9位小数");
+  await page.getByLabel("conflict-model 输入报价", { exact: true }).fill("7");
+  const d = await draft(request);
+  await request.patch("/api/admin/draft", {
+    headers,
+    data: { draft_revision: d.revision, settings: d.config.settings },
+  });
+  await page.getByRole("button", { name: "检查并保存草稿" }).click();
+  await expect(page.getByRole("alert")).toContainText("草稿已被其他操作修改");
+  await expect(
+    page.getByLabel("conflict-model 输入报价", { exact: true }),
+  ).toHaveValue("7");
+  await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await expect(
+    page.getByLabel("conflict-model 输入报价", { exact: true }),
+  ).toHaveValue("2");
+  const row = page
+    .locator(".pricing-workbench-table tbody tr")
+    .filter({ hasText: "conflict-model" });
+  await row.getByRole("button", { name: "编辑", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "编辑模型与报价" });
+  const before = await draft(request);
+  await editor.getByLabel("目标模型1", { exact: true }).fill("unsaved-target");
+  await editor.getByRole("button", { name: "取消", exact: true }).click();
+  expect((await draft(request)).revision).toBe(before.revision);
+});
+
+test("手机渠道筛选同行、四价预览与免费确认真实保存", async ({
+  page,
+  request,
+}, testInfo) => {
+  const ch = await channel(request, "手机测试渠道");
+  const id = await model(request, ch, "mobile-model");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByLabel("选择渠道", { exact: true }).selectOption(ch);
+  await expect(
+    page.getByLabel("选择报价模型 mobile-model", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  const label = await page
+    .locator(".pricing-channel-bar .field-label")
+    .boundingBox();
+  const select = await page
+    .getByLabel("选择渠道", { exact: true })
+    .boundingBox();
+  expect(
+    Math.abs(label!.y + label!.height / 2 - select!.y - select!.height / 2),
+  ).toBeLessThan(2);
+  await page.getByLabel("选择报价模型 mobile-model", { exact: true }).check();
+  await page.getByRole("button", { name: /批量定价/ }).click();
+  const batch = page.getByRole("dialog", { name: "批量定价" });
+  await batch.getByLabel("调整哪项报价", { exact: true }).selectOption("all");
+  await batch.getByLabel("怎么调整", { exact: true }).selectOption("set");
+  await batch.getByLabel("批量数值", { exact: true }).fill("0");
+  await batch.getByLabel("对本次产生的全0报价明确确认为免费").check();
+  await batch.getByRole("button", { name: "计算预览" }).click();
+  await expect(
+    batch.locator(".batch-preview-table tbody tr td:nth-child(2) div"),
+  ).toHaveCount(4);
+  await page.screenshot({
+    path: testInfo.outputPath("batch-mobile.png"),
+    fullPage: true,
+  });
+  await batch.getByRole("button", { name: "保存批量草稿" }).click();
+  await expect(batch).not.toBeVisible();
+  const d = await draft(request);
+  const price = d.config.prices.find((p: any) => p.model_id === id);
+  expect(price.free_confirmed).toBe(true);
+  expect([
+    price.input_usd_per_million,
+    price.output_usd_per_million,
+    price.cache_read_usd_per_million,
+    price.cache_write_usd_per_million,
+  ]).toEqual(["0", "0", "0", "0"]);
+});
