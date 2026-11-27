@@ -233,7 +233,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat、Messages、Gemini及流式转发，明确欠费按提交边界换Key。
+            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat、Responses、Messages、Gemini及流式转发；Responses续接固定原Key与目标，明确欠费按提交边界处理。
           </div>
           {error && (
             <div className="error" role="alert">
@@ -355,7 +355,7 @@ function App() {
                   <dt>推理就绪</dt>
                   <dd>
                     {runtime.inference_ready
-                      ? "是 · Chat / Messages / Gemini"
+                      ? "是 · Chat / Responses / Messages / Gemini"
                       : "否 · 暂不可接入"}
                   </dd>
                 </div>

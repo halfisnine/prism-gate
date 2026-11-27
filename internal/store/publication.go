@@ -50,10 +50,6 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 	if err := domain.ValidateConfig(candidate, maxSeconds); err != nil {
 		return result, err
 	}
-	encoded, err := json.Marshal(candidate)
-	if err != nil {
-		return result, err
-	}
 	tx, err := s.config.BeginTx(ctx, nil)
 	if err != nil {
 		return result, err
@@ -82,6 +78,20 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 	if err != nil {
 		return result, err
 	}
+	var activeRaw string
+	if err = tx.QueryRowContext(ctx, `SELECT config_json FROM config_versions WHERE id=?`, active).Scan(&activeRaw); err != nil {
+		return result, err
+	}
+	activeConfig, err := domain.DecodeConfig([]byte(activeRaw))
+	if err != nil {
+		return result, err
+	}
+	domain.AssignRouteIdentities(&expected, activeConfig, active)
+	domain.AssignRouteIdentities(&candidate, activeConfig, active)
+	encoded, err := json.Marshal(candidate)
+	if err != nil {
+		return result, err
+	}
 	if !equalJSON(expected, candidate) {
 		return result, domain.ErrConflict
 	}
@@ -95,6 +105,9 @@ func (s *SQLite) PublishConfig(ctx context.Context, req domain.PublishRequest, c
 		}
 	}
 	for _, ch := range candidate.Channels {
+		if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO route_identities(id,channel_id,fingerprint) VALUES(?,?,?)`, ch.RouteIdentityID, ch.ID, domain.RouteFingerprint(ch)); err != nil {
+			return result, err
+		}
 		for key, ip := range ch.IPRewrite.Bindings {
 			var found bool
 			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM key_secrets WHERE id=? AND channel_id=?)`, key, ch.ID).Scan(&found); err != nil {

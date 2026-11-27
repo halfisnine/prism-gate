@@ -54,6 +54,9 @@ func responseUsage(raw []byte) domain.LogUsage {
 		Details    struct {
 			Cached *int64 `json:"cached_tokens"`
 		} `json:"prompt_tokens_details"`
+		InputDetails struct {
+			Cached *int64 `json:"cached_tokens"`
+		} `json:"input_tokens_details"`
 		Read  *int64 `json:"cache_read_input_tokens"`
 		Write *int64 `json:"cache_creation_input_tokens"`
 	}
@@ -68,6 +71,9 @@ func responseUsage(raw []byte) domain.LogUsage {
 	}
 	if u.Read == nil {
 		u.Read = u.Details.Cached
+		if u.Read == nil {
+			u.Read = u.InputDetails.Cached
+		}
 	}
 	nonnegative := func(p *int64) *int64 {
 		if p != nil && *p >= 0 && *p <= 1e12 {
@@ -117,8 +123,12 @@ func responseUsageFor(p domain.Protocol, raw []byte) domain.LogUsage {
 	if len(raw) > snapshotBodyLimit || !json.Valid(raw) {
 		return domain.LogUsage{}
 	}
-	if p == domain.Messages {
-		message, ok := jsonfield.Field(raw, "message")
+	if p == domain.Messages || p == domain.Responses {
+		field := "message"
+		if p == domain.Responses {
+			field = "response"
+		}
+		message, ok := jsonfield.Field(raw, field)
 		if ok {
 			raw = message
 		}

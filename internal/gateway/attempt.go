@@ -65,6 +65,7 @@ func (s *spool) prefix(limit int64) ([]byte, error) {
 }
 
 type attemptResponse struct {
+	responseSequence          int64
 	releaseStream             func()
 	sse, committed            bool
 	totalBytes, upstreamBytes int64

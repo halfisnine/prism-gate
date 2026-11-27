@@ -77,7 +77,7 @@ func TestNativeAuthenticationFormsAndUnsupportedHelpers(t *testing.T) {
 		}
 	}
 	before := calls.Load()
-	for _, path := range []string{"/v1/messages/count_tokens", "/v1beta/models/native-public:countTokens", "/v1/files", "/v1/files/remote", "/v1/batches", "/v1/responses", "/v1beta/models/native-public:unknown"} {
+	for _, path := range []string{"/v1/messages/count_tokens", "/v1beta/models/native-public:countTokens", "/v1/files", "/v1/files/remote", "/v1/batches", "/v1beta/models/native-public:unknown"} {
 		r, _ := http.NewRequest("POST", f.http.URL+path, strings.NewReader(`{}`))
 		r.Header.Set("X-Api-Key", token)
 		response, err := f.http.Client().Do(r)

@@ -53,7 +53,9 @@ test("真实状态缓存、持久初始版本、手机导航与未实现接口",
   await page.getByRole("button", { name: "打开导航" }).click();
   await page.getByRole("link", { name: "系统状态", exact: true }).click();
   await expect(page.getByText("go1.26.10", { exact: true })).toBeVisible();
-  await expect(page.getByText("是 · Chat / Messages / Gemini")).toBeVisible();
+  await expect(
+    page.getByText("是 · Chat / Responses / Messages / Gemini"),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);

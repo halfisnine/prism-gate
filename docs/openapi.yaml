@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.9.0-request-logs
+  version: 0.11.0-responses-affinity
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；其他协议和集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现单实例持久续接；集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -161,6 +161,37 @@ paths:
         '502': { description: 下游连接或协议错误，不停用Key }
         '503': { description: 最终规则替换、候选耗尽、状态或资源不可用 }
         '504': { description: 首响应、无数据或总时长超时 }
+  /v1/responses:
+    post:
+      operationId: forwardResponses
+      description: |
+        原生Responses JSON/SSE；保留input、工具、reasoning、缓存、内联多模态及扩展字段，仅改写model。
+        previous_response_id按协议、上游凭证槽位和ID摘要查询持久关联，固定原Key、目标、渠道身份；续接不轮询或换Key。
+        每个新response ID在输出前事务保存，默认保留24小时、容量50000，可用启动项responses.retention/capacity配置；满时不驱逐未过期关联。
+        未登记文件/缓存、conversation及item_reference引用不支持。store=false不保证下游保存状态。
+        改下游地址、适配器或账号路由头后旧关联本地409；报价/权重调整不影响续接；回滚不复活旧身份。
+      security: *nativeSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model: { type: string }
+                stream: { type: boolean, default: false }
+                previous_response_id: { type: [string, 'null'], maxLength: 1024 }
+              additionalProperties: true
+      responses:
+        '200': { description: 原生JSON或SSE；先提交关联再输出ID，已提交流失败输出原生error事件并结束，不重放 }
+        '400': { description: 非法请求或未登记资源引用 }
+        '401': { description: 接入鉴权失败或下游认证错误 }
+        '404': { description: conversation_not_found（含其他槽位ID），或公开模型不存在 }
+        '409': { description: conversation_route_changed、conversation_expired、conversation_key_retired/disabled/unavailable、conversation_capacity_exhausted、conversation_id_conflict、conversation_store_unavailable、conversation_invalid_response；本地关联错误不被最终规则替换 }
+        '413': { description: 请求或暂存超限 }
+        '503': { description: 新建请求最终规则、无可用Key或资源不足；只有明确欠费可按上限换Key }
+        '504': { description: 请求阶段或总时长超时 }
   /v1beta/models/{model}:generateContent:
     post:
       operationId: forwardGeminiContent

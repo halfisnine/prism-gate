@@ -3,11 +3,14 @@ package store
 import (
 	"context"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"time"
 )
 
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	ResponseAffinity(context.Context, domain.Protocol, string, string, time.Time) (domain.ResponseAffinity, error)
+	SaveResponseAffinity(context.Context, domain.ResponseAffinity, int) error
 	StartLogs(context.Context, int64) (domain.LogHealth, error)
 	WriteLogBatch(context.Context, domain.LogBatch) error
 	FinishLogs(context.Context) error

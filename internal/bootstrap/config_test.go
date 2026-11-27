@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGeneratedConfigIsPrivateValidAndNotOverwritten(t *testing.T) {
@@ -79,5 +80,12 @@ func TestSSELimitsAreConfiguredAndBounded(t *testing.T) {
 	c.Limits.SSEFirstBytes = 32 << 10
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestResponsesRetentionAndCapacityDefaults(t *testing.T) {
+	c := Defaults()
+	if c.Responses.Retention != 24*time.Hour || c.Responses.Capacity != 50000 {
+		t.Fatal(c.Responses)
 	}
 }

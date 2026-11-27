@@ -31,7 +31,7 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == http.MethodGet {
 		switch path {
 		case "capabilities":
-			data(w, map[string]any{"max_channels": domain.MaxChannels, "max_import_items": domain.MaxImportItems, "max_management_body_bytes": 1 << 20, "management_concurrency": cap(s.managementSlots), "max_request_duration_seconds": int(s.config.Limits.MaxRequestDuration.Seconds()), "adapters": []domain.Adapter{domain.NewAPI, domain.Sub2API, domain.Compatible}, "configurable_protocols": []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, "channel_write": true, "model_write": true, "price_write": true, "key_write": true, "header_ip_write": true, "key_state_write": true, "probe": false, "model_discovery": false, "inference": true, "chat_nonstream": true, "chat_stream": false})
+			data(w, map[string]any{"max_channels": domain.MaxChannels, "max_import_items": domain.MaxImportItems, "max_management_body_bytes": 1 << 20, "management_concurrency": cap(s.managementSlots), "max_request_duration_seconds": int(s.config.Limits.MaxRequestDuration.Seconds()), "adapters": []domain.Adapter{domain.NewAPI, domain.Sub2API, domain.Compatible}, "configurable_protocols": []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, "channel_write": true, "model_write": true, "price_write": true, "key_write": true, "header_ip_write": true, "key_state_write": true, "probe": false, "model_discovery": false, "inference": true, "chat_nonstream": true, "chat_stream": true, "responses": true, "response_affinity": true})
 			return true
 		case "channels":
 			s.listChannels(ctx, w, r)

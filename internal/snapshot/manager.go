@@ -60,6 +60,7 @@ func (s *Snapshot) ForwardChannel(id string) (domain.Channel, bool) {
 		return domain.Channel{}, false
 	}
 	ch := s.config.Channels[i]
+	ch.RouteIdentityID = domain.EffectiveRouteIdentity(ch, s.version)
 	ch.Protocols = append([]domain.Protocol{}, ch.Protocols...)
 	ch.HeaderSet = maps.Clone(ch.HeaderSet)
 	ch.HeaderRemove = append([]string{}, ch.HeaderRemove...)
@@ -444,6 +445,17 @@ func (m *Manager) Publish(ctx context.Context, req domain.PublishRequest) (domai
 		if e != nil {
 			return result, e
 		}
+	}
+	if len(candidate.Channels) > 0 {
+		activeRaw, err := m.repo.VersionConfig(ctx, domain.VersionID(active))
+		if err != nil {
+			return result, err
+		}
+		activeConfig, err := domain.DecodeConfig([]byte(activeRaw))
+		if err != nil {
+			return result, err
+		}
+		domain.AssignRouteIdentities(&candidate, activeConfig, domain.VersionID(active))
 	}
 	raw, err := json.Marshal(candidate)
 	if err != nil {

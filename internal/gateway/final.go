@@ -63,7 +63,7 @@ func finalClassification(c adapter.Classification) (category, code string) {
 	case "rate_limited":
 		category = "rate_limit"
 	}
-	for _, path := range []string{"error.code", "response.error.code", "data.error.code"} {
+	for _, path := range []string{"error.code", "response.error.code", "data.error.code", "event.code"} {
 		if v := c.Evidence[path]; v != "" {
 			code = v
 			break

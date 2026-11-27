@@ -202,6 +202,13 @@ func NativeError(p domain.Protocol, raw string) bool {
 			node, ok = jsonfield.Field(response, "error")
 		}
 	}
+	if !ok && p == domain.Responses {
+		kind, _ := jsonfield.Field(b, "type")
+		if string(kind) == `"error"` {
+			node = b
+			ok = true
+		}
+	}
 	if !ok {
 		return false
 	}

@@ -1342,7 +1342,7 @@
         "PG-009",
         "PG-010"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "实现Responses非流式/SSE及持久会话关联，连续请求始终使用创建状态时的原Key、原目标和下游身份。",
       "setup": "通用SSE、发布、状态、错误及日志能力；SQLite关联表与可记录身份的Responses模拟下游。",
       "verification": "真实Responses HTTP/SSE及重启续接；关联事务失败/身份变化/过期/容量测试。",
@@ -1454,7 +1454,8 @@
           "owner": "PG-013-V3-AC14",
           "reason": "该集成行为由目标任务的已实现能力验收；本项只按上述本期AC关闭。"
         }
-      ]
+      ],
+      "evidence_path": "../evidence/PG-011.md"
     },
     {
       "id": "PG-012",

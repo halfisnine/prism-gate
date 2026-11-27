@@ -3,6 +3,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -251,6 +252,14 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		fail(400, "unsupported_resource_reference", "不支持未登记的下游文件或缓存资源引用。")
 		return
 	}
+	var affinity *domain.ResponseAffinity
+	if protocol == domain.Responses {
+		affinity, err = e.previousResponse(ctx, h.Snapshot, slot, model, raw)
+		if a, ok := affinityFailure(err); ok {
+			fail(a.status, a.code, "无法续接此响应，请检查会话关联或新建会话。")
+			return
+		}
+	}
 	m, ok := h.Snapshot.Model(model)
 	if !ok {
 		fail(404, "model_not_found", "对外模型未发布。")
@@ -275,35 +284,40 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		fail(504, "total_timeout", "请求总时长已到期。")
 		return
 	}
-	targetSelector, keySelector := e.selectors.get(meta.Version, m, h.Snapshot.EntityIDs)
-	target, ok := targetSelector.next()
-	if !ok {
-		fail(503, "no_available_target", "没有启用的目标模型。")
-		return
-	}
-	meta.TargetID = target.ID
-	meta.TargetName = target.DownstreamName
-	candidateBudget := int64(h.Snapshot.ChannelKeyCount(ch.ID)) * 512
-	if !e.parse.take(candidateBudget) {
-		fail(503, "parse_budget_exhausted", "候选Key内存预算不足。")
-		return
-	}
-	defer e.parse.give(candidateBudget)
-	candidates := []domain.KeyConfig{}
-	for _, key := range h.Snapshot.ChannelKeys(ch.ID) {
-		state, known := e.states.Cached(key.ID)
-		if !known {
-			state, err = e.states.Read(ctx, key.ID)
-			if err != nil {
-				fail(503, "state_unavailable", "无法确认Key运行状态。")
-				return
+	var target domain.TargetRoute
+	var candidates []domain.KeyConfig
+	if affinity != nil {
+		target = domain.TargetRoute{ID: affinity.TargetID, DownstreamName: affinity.DownstreamModel, Enabled: true}
+		candidates = []domain.KeyConfig{{ID: affinity.KeyID, ChannelID: ch.ID}}
+	} else {
+		targetSelector, keySelector := e.selectors.get(meta.Version, m, h.Snapshot.EntityIDs)
+		target, ok = targetSelector.next()
+		if !ok {
+			fail(503, "no_available_target", "没有启用的目标模型。")
+			return
+		}
+		candidateBudget := int64(h.Snapshot.ChannelKeyCount(ch.ID)) * 512
+		if !e.parse.take(candidateBudget) {
+			fail(503, "parse_budget_exhausted", "候选Key内存预算不足。")
+			return
+		}
+		defer e.parse.give(candidateBudget)
+		for _, key := range h.Snapshot.ChannelKeys(ch.ID) {
+			state, known := e.states.Cached(key.ID)
+			if !known {
+				state, err = e.states.Read(ctx, key.ID)
+				if err != nil {
+					fail(503, "state_unavailable", "无法确认Key运行状态。")
+					return
+				}
+			}
+			if state.Enabled {
+				candidates = append(candidates, key)
 			}
 		}
-		if state.Enabled {
-			candidates = append(candidates, key)
-		}
+		candidates = keySelector.order(candidates)
 	}
-	candidates = keySelector.order(candidates)
+	meta.TargetID, meta.TargetName = target.ID, target.DownstreamName
 	if len(candidates) == 0 {
 		fail(503, "no_available_key", "当前渠道没有可用Key。")
 		return
@@ -350,10 +364,18 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			return
 		}
 		if !state.Enabled {
+			if affinity != nil {
+				fail(409, "conversation_key_disabled", "原Key已停用。")
+				return
+			}
 			continue
 		}
 		secret, resolveErr := e.repo.ResolveSecret(ctx, selected.ID, ch.ID)
 		if resolveErr != nil {
+			if affinity != nil {
+				fail(409, "conversation_key_unavailable", "原Key凭证不可读取，无法续接。")
+				return
+			}
 			fail(503, "credential_unavailable", "无法读取下游凭证。")
 			return
 		}
@@ -378,6 +400,10 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			return
 		}
 		if !state.Enabled {
+			if affinity != nil {
+				fail(409, "conversation_key_disabled", "原Key已停用。")
+				return
+			}
 			continue
 		}
 		if ctx.Err() != nil {
@@ -398,8 +424,14 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		lastResponseHeaders = nil
 		var result *attemptResponse
 		var attemptErr error
+		var persistedID string
 		if stream {
-			result, attemptErr = e.callStream(ctx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification { return h.Snapshot.Classify(ch.ID, status, raw) })
+			result, attemptErr = e.callStream(ctx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification { return h.Snapshot.Classify(ch.ID, status, raw) }, func(event []byte) error {
+				if protocol == domain.Responses {
+					return e.saveResponseIDs(ctx, event, true, responseAssociation(meta, ch), &persistedID)
+				}
+				return nil
+			})
 		} else {
 			result, attemptErr = e.call(ctx, destination, headers, body, timeouts)
 		}
@@ -444,8 +476,26 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			}
 			meta.Usage = usage
 		}
+		_, associationFailed := affinityFailure(attemptErr)
+		classified := attemptErr == nil || associationFailed
+		if protocol == domain.Responses && result != nil && !result.sse && attemptErr == nil {
+			amount := result.body.size*3 + 1024
+			if !e.parse.take(amount) {
+				attemptErr = ErrLimit
+			} else {
+				data, readErr := result.body.bytes()
+				if readErr != nil {
+					attemptErr = readErr
+				} else {
+					if classification.Category == "success" || json.Valid(data) {
+						attemptErr = e.saveResponseIDs(ctx, data, false, responseAssociation(meta, ch))
+					}
+				}
+				e.parse.give(amount)
+			}
+		}
 		var changeErr error
-		if attemptErr == nil && classification.Category == "quota_insufficient" && ctx.Err() == nil {
+		if classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
 			_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
 		}
 		if e.ObserveAttempt != nil {
@@ -491,6 +541,10 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		}
 		if ctx.Err() != nil {
 			fail(504, "total_timeout", "请求总时长已到期。")
+			return
+		}
+		if a, ok := affinityFailure(attemptErr); ok {
+			fail(a.status, a.code, "无法持久保存响应关联，未输出该响应ID。")
 			return
 		}
 		if attemptErr != nil {

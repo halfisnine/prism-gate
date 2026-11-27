@@ -25,7 +25,10 @@ type errorNode struct {
 	Status  string          `json:"status"`
 }
 type envelope struct {
-	Error    *errorNode `json:"error"`
+	Type     string          `json:"type"`
+	Code     json.RawMessage `json:"code"`
+	Message  string          `json:"message"`
+	Error    *errorNode      `json:"error"`
 	Response struct {
 		Error *errorNode `json:"error"`
 	} `json:"response"`
@@ -35,8 +38,8 @@ type envelope struct {
 }
 
 // Bounded complete JSON only. Oversized/compressed/malformed evidence never
-// authorizes auto-disable. Nested positions are parser fixtures, not a claim of
-// forwarding support for Responses/Messages/Gemini in this development phase.
+// authorizes auto-disable. Native error events and nested response/data errors
+// use the same adapter-specific evidence rules.
 func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.CompiledQuotaRule) Classification {
 	result := Classification{Category: "provider_error"}
 	if status < 400 {
@@ -64,6 +67,10 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 	}
 	if n == nil {
 		n, path = e.Data.Error, "data.error"
+	}
+	if n == nil && e.Type == "error" {
+		n = &errorNode{Code: e.Code, Message: e.Message}
+		path = "event"
 	}
 	if n == nil {
 		if status < 400 {

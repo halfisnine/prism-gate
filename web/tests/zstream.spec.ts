@@ -11,13 +11,18 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
     req.resume();
     req.on("end", () => {
       const messages = req.url?.includes("/messages");
+      const responses = req.url?.includes("/responses");
       res.setHeader("content-type", "text/event-stream");
-      const start = messages
-        ? `event: message_start\ndata: {"type":"message_start","message":{"id":"browser-message"}}\n\n`
-        : `data: {"candidates":[{"content":{"parts":[{"text":"你好"}]}}]}\n\n`;
-      const error = messages
-        ? `event: error\ndata: {"type":"error","error":{"type":"api_error","message":"browser-messages-failed"}}\n\n`
-        : `data: {"error":{"code":500,"status":"INTERNAL","message":"browser-gemini-failed"}}\n\n`;
+      const start = responses
+        ? `event: response.created\ndata: {"type":"response.created","response":{"id":"browser-response"}}\n\n`
+        : messages
+          ? `event: message_start\ndata: {"type":"message_start","message":{"id":"browser-message"}}\n\n`
+          : `data: {"candidates":[{"content":{"parts":[{"text":"你好"}]}}]}\n\n`;
+      const error = responses
+        ? `event: error\ndata: {"type":"error","code":"provider_error","message":"browser-responses-failed","sequence_number":1}\n\n`
+        : messages
+          ? `event: error\ndata: {"type":"error","error":{"type":"api_error","message":"browser-messages-failed"}}\n\n`
+          : `data: {"error":{"code":500,"status":"INTERNAL","message":"browser-gemini-failed"}}\n\n`;
       res.write(start);
       res.end(error + "data: [DONE]\n\n");
     });
@@ -39,7 +44,12 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       expected_draft_revision: d.revision,
       expected_active_version: runtime.active_version_id,
     });
-    const protocols = ["openai_chat", "anthropic_messages", "gemini"];
+    const protocols = [
+      "openai_chat",
+      "anthropic_messages",
+      "gemini",
+      "openai_responses",
+    ];
     d = await post("channels", {
       draft_revision: d.revision,
       name: "stream-browser-channel",
@@ -87,24 +97,63 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       expected_active_version: runtime.active_version_id,
       note: "stream browser fixture",
     });
-    for (const p of ["messages", "gemini"]) {
+    for (const p of ["messages", "gemini", "responses"]) {
       const path =
-        p === "messages"
-          ? "/v1/messages"
-          : "/v1beta/models/zstream-public:streamGenerateContent?alt=sse";
+        p === "responses"
+          ? "/v1/responses"
+          : p === "messages"
+            ? "/v1/messages"
+            : "/v1beta/models/zstream-public:streamGenerateContent?alt=sse";
       const r = await request.post(path, {
         headers: { "x-api-key": upstream },
         data:
-          p === "messages"
+          p !== "gemini"
             ? { model: "zstream-public", stream: true }
             : { contents: [] },
       });
       expect(r.status()).toBe(200);
       expect(await r.text()).not.toContain("[DONE]");
     }
+    // Publish an account-routing change; the old ID must fail locally and be visible in logs.
+    d = await read("draft");
+    const current = d.config.channels.find((c: { id: string }) => c.id === ch);
+    d = await (
+      await request.patch(`/api/admin/channels/${ch}`, {
+        headers,
+        data: {
+          draft_revision: d.revision,
+          name: current.name,
+          adapter: current.adapter,
+          base_url: current.base_url,
+          enabled: true,
+          protocols,
+          timeouts: {},
+          error_rules: [],
+          header_set: { "OpenAI-Project": "different-browser-account" },
+          header_remove: [],
+        },
+      })
+    )
+      .json()
+      .then((v) => v.data);
+    expect(d).toBeTruthy();
+    await post("draft/publish", {
+      expected_draft_revision: d.revision,
+      expected_active_version: (await read("runtime")).active_version_id,
+      note: "change route identity",
+    });
+    const continuation = await request.post("/v1/responses", {
+      headers: { Authorization: `Bearer ${upstream}` },
+      data: {
+        model: "zstream-public",
+        previous_response_id: "browser-response",
+      },
+    });
+    expect(continuation.status()).toBe(409);
+    expect(await continuation.text()).toContain("conversation_route_changed");
     await expect
       .poll(async () => (await read("logs?model=zstream-public")).items.length)
-      .toBe(2);
+      .toBe(4);
     await page.goto("/admin/#logs");
     await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
     await page.getByRole("button", { name: "登录", exact: true }).click();
@@ -113,11 +162,13 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       .fill("zstream-public");
     await page.getByRole("button", { name: "筛选", exact: true }).click();
     const rows = page.locator(".request-table tbody tr");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText("Gemini");
-    await expect(rows.nth(1)).toContainText("Messages");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(0)).toContainText("Responses");
+    await expect(rows.nth(1)).toContainText("Responses");
+    await expect(rows.nth(2)).toContainText("Gemini");
+    await expect(rows.nth(3)).toContainText("Messages");
     await rows
-      .nth(0)
+      .nth(1)
       .getByRole("button", { name: "详情", exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "请求详情", exact: true });
@@ -127,7 +178,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       .getByRole("button", { name: "对上游响应", exact: true })
       .click();
     await expect(dialog.locator(".log-code")).toContainText(
-      "browser-gemini-failed",
+      "browser-responses-failed",
     );
     await dialog.locator(".dialog-body").evaluate((n) => n.scrollTo(0, 0));
     await page.screenshot({
@@ -145,6 +196,18 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
     ).toBeLessThanOrEqual(390);
     await dialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await rows
+      .nth(0)
+      .getByRole("button", { name: "详情", exact: true })
+      .click();
+    await expect(dialog).toContainText("409");
+    await dialog
+      .getByRole("button", { name: "对上游响应", exact: true })
+      .click();
+    await expect(dialog.locator(".log-code")).toContainText(
+      "conversation_route_changed",
+    );
+    await dialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
     await page.getByRole("link", { name: "渠道管理", exact: true }).click();
     const row = page
       .locator(".channel-table tbody tr")
@@ -155,6 +218,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       editor.getByLabel("Claude Messages", { exact: true }),
     ).toBeChecked();
     await expect(editor.getByLabel("Gemini", { exact: true })).toBeChecked();
+    await expect(editor.getByLabel("Responses", { exact: true })).toBeChecked();
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((e) => (e ? reject(e) : resolve())),

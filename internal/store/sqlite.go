@@ -127,7 +127,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 5 || index == 1 && version > 2 {
+		if version > 6 || index == 1 && version > 2 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -137,6 +137,10 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 	for _, stmt := range []string{
+		`CREATE TABLE IF NOT EXISTS route_identities (id TEXT PRIMARY KEY,channel_id TEXT NOT NULL,fingerprint TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS response_affinities (protocol TEXT NOT NULL,upstream_slot TEXT NOT NULL,response_hash TEXT NOT NULL,key_id TEXT NOT NULL,expires_at INTEGER NOT NULL,affinity_json TEXT NOT NULL,PRIMARY KEY(protocol,upstream_slot,response_hash))`,
+		`CREATE INDEX IF NOT EXISTS idx_affinity_expiry ON response_affinities(expires_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_affinity_key ON response_affinities(key_id,expires_at)`,
 		`CREATE TABLE IF NOT EXISTS app_meta (id INTEGER PRIMARY KEY CHECK(id=1), active_version_id INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, note TEXT NOT NULL, config_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS config_drafts (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, base_version_id INTEGER NOT NULL, config_json TEXT NOT NULL)`,
@@ -177,7 +181,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			return err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 5`); err != nil {
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 6`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

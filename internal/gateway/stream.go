@@ -171,7 +171,7 @@ func (r idleReader) Read(p []byte) (int, error) {
 	return n, e
 }
 
-func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destination string, headers http.Header, body []byte, t domain.Timeouts, p domain.Protocol, classify func(int, []byte) adapter.Classification) (*attemptResponse, error) {
+func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destination string, headers http.Header, body []byte, t domain.Timeouts, p domain.Protocol, classify func(int, []byte) adapter.Classification, beforeOutput ...func([]byte) error) (*attemptResponse, error) {
 	started := time.Now()
 	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
 	defer cancel(nil)
@@ -292,6 +292,15 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			if classification.Category == "success" && (frame.event == "error" || strings.HasSuffix(frame.event, ".failed") || name == "error" || strings.HasSuffix(name, ".failed") || hasErrorEnvelope(frame.data)) {
 				classification.Category = "provider_error"
 			}
+			for _, before := range beforeOutput {
+				if err := before(frame.data); err != nil {
+					result.classification = classification
+					if classification.Category == "success" {
+						result.classification.Category = "provider_error"
+					}
+					return result, err
+				}
+			}
 			if classification.Category != "success" {
 				savedReserve := reader.reserved
 				reader.reserved = 0
@@ -303,6 +312,13 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 					result.firstByte = time.Since(started)
 				}
 				return result, nil
+			}
+			if p == domain.Responses {
+				seq, _ := jsonfield.Field(frame.data, "sequence_number")
+				var n int64
+				if json.Unmarshal(seq, &n) == nil && n >= 0 && n < domain.MaxRevision {
+					result.responseSequence = n
+				}
 			}
 			mergeUsage(&result.usage, responseUsageFor(p, frame.data))
 		}
@@ -335,12 +351,28 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 		}
 	}
 }
-func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []byte) []byte {
+func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []byte, sequence ...int64) []byte {
 	if result.Passthrough && len(original) > 0 {
 		return original
 	}
+	if p == domain.Responses {
+		var envelope struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+				Param   any    `json:"param"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal([]byte(result.Body), &envelope)
+		n := int64(0)
+		if len(sequence) > 0 {
+			n = sequence[0] + 1
+		}
+		body, _ := json.Marshal(map[string]any{"type": "error", "sequence_number": n, "code": envelope.Error.Code, "message": envelope.Error.Message, "param": envelope.Error.Param})
+		return []byte("event: error\ndata: " + string(body) + "\n\n")
+	}
 	prefix := ""
-	if p == domain.Messages {
+	if p == domain.Messages || p == domain.Responses {
 		prefix = "event: error\n"
 	}
 	// A JSON envelope is encoded on a single data line; never emit a success marker.
@@ -384,7 +416,12 @@ func (e *Engine) finishStream(ctx context.Context, w http.ResponseWriter, r *htt
 		}
 	}
 	result := pinned.ResolveFinal(channel, p, terminal)
-	frame := streamErrorFrame(p, result, a.errorFrame)
+	if ae, ok := affinityFailure(err); ok {
+		meta.Reason = ae.code
+		terminal.Code = ae.code
+		result = finalerror.Result{Status: meta.Status, Body: inboundErrorBody(p, ae.status, ae.code, "无法保存后续响应关联，流已结束。"), Passthrough: true, Reason: "outside_scope"}
+	}
+	frame := streamErrorFrame(p, result, a.errorFrame, a.responseSequence)
 	result.Body = string(frame)
 	result.Status = meta.Status
 	meta.Final = makeFinal(meta.Version, terminal, result, r, original)

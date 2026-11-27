@@ -49,11 +49,14 @@ func inferenceURL(base string, p domain.Protocol, target string, stream bool, in
 		return "", err
 	}
 	path := strings.TrimRight(u.Path, "/")
-	if p == domain.Messages {
+	if p == domain.Messages || p == domain.Responses {
 		if !strings.HasSuffix(path, "/v1") {
 			path += "/v1"
 		}
 		u.Path = path + "/messages"
+		if p == domain.Responses {
+			u.Path = path + "/responses"
+		}
 	} else if p == domain.Gemini {
 		if strings.ContainsAny(target, "/:\\?#") {
 			return "", errors.New("invalid Gemini target model")
@@ -216,6 +219,18 @@ func externalReference(p domain.Protocol, raw []byte) bool {
 			return true
 		}
 		return eachField(raw, "contents", func(c []byte) bool { return walkArray(c, parts) })
+	}
+	if p == domain.Responses {
+		if present(raw, "conversation") || eachField(raw, "input", func(v []byte) bool {
+			if blocks(v) {
+				return true
+			}
+			return walkArray(v, func(item []byte) bool {
+				return eachField(item, "type", func(kind []byte) bool { return bytes.Equal(kind, []byte(`"item_reference"`)) })
+			})
+		}) {
+			return true
+		}
 	}
 	if eachField(raw, "system", blocks) {
 		return true

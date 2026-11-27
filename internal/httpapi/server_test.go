@@ -78,7 +78,7 @@ func TestCredentialBoundariesAndConflicts(t *testing.T) {
 }
 func TestProtocolStubsAndPublicPricing(t *testing.T) {
 	s, c := fixture(t)
-	for _, p := range []string{"/v1/responses", "/v1/messages/count_tokens", "/v1beta/models/example:countTokens", "/v1/files", "/v1/batches"} {
+	for _, p := range []string{"/v1/messages/count_tokens", "/v1beta/models/example:countTokens", "/v1/files", "/v1/batches"} {
 		status, body := request(t, s, "POST", p, map[string]string{"Authorization": "Bearer " + c.Auth.UpstreamKeys[0].Value})
 		if status != 501 || !json.Valid([]byte(body)) {
 			t.Fatalf("invalid unimplemented response: %d %s", status, body)

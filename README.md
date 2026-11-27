@@ -8,7 +8,7 @@
 
 PG-001至PG-010已通过逐项独立验收：可运行Go/SQLite基础、渠道与Key草稿管理、凭证加密、模型多目标映射、精确报价/批量调价、请求头与固定IP、即时Key启停及对应正式React页面。原子发布、回滚与系统设置页面已通过验收，Chat非流式转发、资源限制与调度已独立验收，明确欠费停用及有限Key重试已独立验收，最终错误规则与正式编辑器已独立验收，PG-009轻量日志、失败快照与概览已独立验收；PG-010 Chat、Messages、Gemini原生JSON/SSE已独立验收。
 
-**当前开放Chat、Messages、Gemini的JSON/SSE及明确欠费换Key重试，仍未完成首期全部推理能力。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；Responses、PostgreSQL集群及Docker Compose部署仍按后续Issue实现。已开放协议使用已发布模型与真实下游；Responses、Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
+**当前开放Chat、Responses、Messages、Gemini的JSON/SSE；PG-011新增Responses单实例持久续接，候选待独立验收。** 模型与报价、渠道、Key池、草稿与发布及系统设置页面已经连接真实管理API；PostgreSQL集群及Docker Compose部署仍按后续Issue实现。已开放协议使用已发布模型与真实下游；Token计数及文件/批任务辅助接口返回协议适用`501`。`/readyz`校验快照/状态健康及排空状态，不代表所有协议已完成。
 
 - [PRD.md](PRD.md)：需求与验收场景。
 - [DESIGN.md](DESIGN.md)：完整目标设计；未标为完成的能力仍待实现。
@@ -44,6 +44,8 @@ build/dev/prismgate serve --config .dev/private/config.yaml
 浏览器访问 `http://127.0.0.1:4181/admin/`，输入生成文件中 `auth.admin_key` 的值。`init-config` 生成三份不同的随机凭证，文件权限为 `0600`；不会覆盖已有文件，也不会把凭证打印到终端。相对数据目录以配置文件所在目录为基准。
 
 驻留配置快照预算通过启动配置 `limits.snapshot_bytes` 调整，默认16MiB。采用保守对象估算，发布同时计入活动、在途及待发布快照；预算不足返回503，释放在途引用后可再试，不驱逐在途版本。
+
+Responses关联启动项`responses.retention`默认`24h`、`responses.capacity`默认`50000`；容量满不驱逐未过期记录，未登记资源/失效关联明确拒绝。续接不依赖进程内会话缓存，仍只使用原Key/原目标/原渠道身份。成功正文不因关联额外落入日志。
 
 默认监听 `:8080`，默认使用 SQLite。指定 PostgreSQL 会明确拒绝启动，直到集群存储阶段完成；不能让多个实例共用或复制 SQLite 文件来模拟集群。
 

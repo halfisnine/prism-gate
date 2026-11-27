@@ -24,6 +24,10 @@ type UpstreamKey struct {
 }
 
 type Config struct {
+	Responses struct {
+		Retention time.Duration `yaml:"retention"`
+		Capacity  int           `yaml:"capacity"`
+	} `yaml:"responses"`
 	Server struct {
 		Listen string `yaml:"listen"`
 	} `yaml:"server"`
@@ -58,6 +62,8 @@ type Config struct {
 
 func Defaults() Config {
 	var c Config
+	c.Responses.Retention = 24 * time.Hour
+	c.Responses.Capacity = 50000
 	c.Server.Listen = ":8080"
 	c.Storage.Driver = "sqlite"
 	c.Storage.DataDir = "data"
@@ -115,6 +121,9 @@ func Load(path string) (Config, error) {
 }
 
 func (c Config) Validate() error {
+	if c.Responses.Retention <= 0 || c.Responses.Retention > 365*24*time.Hour || c.Responses.Capacity < 1 || c.Responses.Capacity > 1000000 {
+		return errors.New("invalid responses retention or capacity")
+	}
 	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
 		return errors.New("server.listen must be host:port")
 	}

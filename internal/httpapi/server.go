@@ -278,7 +278,7 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 		s.protocolError(w, r, 401, "unauthorized", "上游凭证无效或缺失。")
 		return
 	}
-	if r.URL.Path == "/v1/responses" || strings.HasPrefix(r.URL.Path, "/v1/messages/") || strings.HasPrefix(r.URL.Path, "/v1/files") || strings.HasPrefix(r.URL.Path, "/v1/batches") || strings.HasSuffix(r.URL.Path, ":countTokens") {
+	if strings.HasPrefix(r.URL.Path, "/v1/messages/") || strings.HasPrefix(r.URL.Path, "/v1/files") || strings.HasPrefix(r.URL.Path, "/v1/batches") || strings.HasSuffix(r.URL.Path, ":countTokens") {
 		s.protocolError(w, r, 501, "feature_not_implemented", "此辅助接口或协议尚未实现。")
 		return
 	}
@@ -288,6 +288,10 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/v1/chat/completions" {
 		s.engine.Inference(w, r, s.auth.upstreamSlot(r), domain.Chat)
+		return
+	}
+	if r.URL.Path == "/v1/responses" {
+		s.engine.Inference(w, r, s.auth.upstreamSlot(r), domain.Responses)
 		return
 	}
 	if r.URL.Path == "/v1/messages" {
