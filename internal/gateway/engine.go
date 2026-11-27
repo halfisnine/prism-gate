@@ -248,6 +248,18 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	}
 	meta.Model = model
 	meta.Stream = stream
+	if protocol == domain.Responses {
+		query, queryErr := url.ParseQuery(r.URL.RawQuery)
+		for name := range query {
+			if name != "key" {
+				queryErr = errors.New("unsupported Responses query")
+			}
+		}
+		if queryErr != nil {
+			fail(400, "unsupported_request_query", "Responses请求URL仅支持接入key；账号路由参数请配置在渠道Base URL。")
+			return
+		}
+	}
 	if externalReference(protocol, raw) {
 		fail(400, "unsupported_resource_reference", "不支持未登记的下游文件或缓存资源引用。")
 		return

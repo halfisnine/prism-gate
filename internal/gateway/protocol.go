@@ -81,7 +81,7 @@ func inferenceURL(base string, p domain.Protocol, target string, stream bool, in
 		return "", err
 	}
 	for k, vs := range iq {
-		if k != "key" {
+		if k != "key" && p != domain.Responses {
 			q[k] = vs
 		}
 	}
@@ -221,12 +221,57 @@ func externalReference(p domain.Protocol, raw []byte) bool {
 		return eachField(raw, "contents", func(c []byte) bool { return walkArray(c, parts) })
 	}
 	if p == domain.Responses {
+		hasIDs := func(node []byte, name string) bool {
+			return eachField(node, name, func(v []byte) bool {
+				if bytes.Equal(v, []byte("null")) {
+					return false
+				}
+				if len(v) > 0 && v[0] == '[' {
+					i := skipSpace(v, 1)
+					if i < len(v) && v[i] == ']' {
+						return false
+					}
+				}
+				return true
+			})
+		}
+		typeIs := func(node []byte, want string) bool {
+			return eachField(node, "type", func(v []byte) bool { var s string; return len(v) <= 1024 && json.Unmarshal(v, &s) == nil && s == want })
+		}
+		if eachField(raw, "tools", func(tools []byte) bool {
+			return walkArray(tools, func(tool []byte) bool {
+				if typeIs(tool, "file_search") && hasIDs(tool, "vector_store_ids") {
+					return true
+				}
+				if typeIs(tool, "code_interpreter") {
+					return eachField(tool, "container", func(container []byte) bool {
+						if bytes.Equal(container, []byte("null")) {
+							return false
+						}
+						if len(container) > 0 && container[0] == '"' {
+							var value string
+							return json.Unmarshal(container, &value) != nil || value != "auto"
+						}
+						return !typeIs(container, "auto") || hasIDs(container, "file_ids")
+					})
+				}
+				return false
+			})
+		}) {
+			return true
+		}
+		if eachField(raw, "prompt", func(prompt []byte) bool { return present(prompt, "id") }) {
+			return true
+		}
 		if present(raw, "conversation") || eachField(raw, "input", func(v []byte) bool {
 			if blocks(v) {
 				return true
 			}
 			return walkArray(v, func(item []byte) bool {
-				return eachField(item, "type", func(kind []byte) bool { return bytes.Equal(kind, []byte(`"item_reference"`)) })
+				return eachField(item, "type", func(kind []byte) bool {
+					var value string
+					return json.Unmarshal(kind, &value) == nil && value == "item_reference"
+				})
 			})
 		}) {
 			return true

@@ -22,7 +22,9 @@ func TestActualResponsesAssociationsLogsAndSuccessPrivacy(t *testing.T) {
 				id := fmt.Sprintf("resp_http_%d", n)
 				if stream {
 					w.Header().Set("Content-Type", "text/event-stream")
-					fmt.Fprintf(w, "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":%q,\"output\":[\"private-success-body\"]}}\n\n", id)
+					fmt.Fprintf(w, "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":%q,\"output\":[\"private-success-body\"]}}\n\n", id)
+					w.(http.Flusher).Flush()
+					<-r.Context().Done()
 					return
 				}
 				fmt.Fprintf(w, `{"id":%q,"output":["private-success-body"]}`, id)

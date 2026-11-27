@@ -450,7 +450,7 @@ HTTP 503、自定义消息或原始错误仍可能命中上游禁用关键词，
 
 PG-011候选实现：`response_affinities`位于配置库schema6，组合主键为协议/槽位/ID摘要，并索引到期时间和Key引用；无进程内会话缓存。启动项`responses.retention`默认24h、`responses.capacity`默认50000，分别支持正值至365天/1000000条。新建JSON完成检查后、SSE每个含响应ID的完整事件输出前持久提交；请求内只记最近一次已保存ID摘要以避免重复事件写库，不代替续接仓储查询。容量满返回409，不淘汰未过期记录；同ID与不同身份碰撞409。成功回答不落盘为日志正文。
 
-本地关联错误在未提交时保持404/409，绕过普通最终错误规则；已提交时保持HTTP状态，输出Responses原生`type=error`事件（含code/message/param/sequence_number），不发送保存失败的新ID。回滚对比当前活动身份重新生成代次。已退役Key的秘密/状态仍保留，已发布旧版本和在途可读取；活动配置移除后续接明确conversation_key_retired，不借其他Key恢复。旧资源物理回收仍由PG-013完成。
+本地关联错误在未提交时保持404/409，绕过普通最终错误规则；已提交时保持HTTP状态，输出Responses原生`type=error`事件（含code/message/param/sequence_number），不发送保存失败的新ID。回滚对比当前活动身份重新生成代次。Responses入站query只允许接入key，其他参数本地400 unsupported_request_query；实际账号路由参数在渠道Base URL配置并纳入身份，不能被入站URL覆盖。未登记item_reference（包括Unicode转义）、file_search向量库、已有code_interpreter容器/文件及已存prompt ID拒绝；auto新容器与内联工具业务参数仍保留。原生response.completed/incomplete按事件名或type终止，不等待socket EOF、不附加idle错误。已退役Key的秘密/状态仍保留，已发布旧版本和在途可读取；活动配置移除后续接明确conversation_key_retired，不借其他Key恢复。旧资源物理回收仍由PG-013完成。
 
 ### 9.1 下游身份如何生成和保存
 

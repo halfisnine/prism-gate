@@ -289,6 +289,9 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			kind, _ := jsonfield.Field(frame.data, "type")
 			var name string
 			_ = json.Unmarshal(kind, &name)
+			if p == domain.Responses && (responseTerminal(name) || responseTerminal(frame.event)) {
+				frame.done = true
+			}
 			if classification.Category == "success" && (frame.event == "error" || strings.HasSuffix(frame.event, ".failed") || name == "error" || strings.HasSuffix(name, ".failed") || hasErrorEnvelope(frame.data)) {
 				classification.Category = "provider_error"
 			}

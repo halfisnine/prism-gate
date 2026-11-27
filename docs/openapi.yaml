@@ -168,7 +168,8 @@ paths:
         原生Responses JSON/SSE；保留input、工具、reasoning、缓存、内联多模态及扩展字段，仅改写model。
         previous_response_id按协议、上游凭证槽位和ID摘要查询持久关联，固定原Key、目标、渠道身份；续接不轮询或换Key。
         每个新response ID在输出前事务保存，默认保留24小时、容量50000，可用启动项responses.retention/capacity配置；满时不驱逐未过期关联。
-        未登记文件/缓存、conversation及item_reference引用不支持。store=false不保证下游保存状态。
+        未登记文件/缓存、conversation、item_reference、向量库/已有容器/已存prompt引用不支持；内联工具参数保持不变。
+        入站query仅允许接入key，其他参数400 unsupported_request_query；账号路由query必须配置在渠道Base URL并纳入身份。store=false不保证下游保存状态。
         改下游地址、适配器或账号路由头后旧关联本地409；报价/权重调整不影响续接；回滚不复活旧身份。
       security: *nativeSecurity
       requestBody:

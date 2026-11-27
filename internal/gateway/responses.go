@@ -172,3 +172,7 @@ func affinityFailure(err error) (*affinityError, bool) {
 	ok := errors.As(err, &a)
 	return a, ok
 }
+
+func responseTerminal(name string) bool {
+	return name == "response.completed" || name == "response.incomplete"
+}

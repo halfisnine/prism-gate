@@ -522,3 +522,109 @@ func TestResponsesAssociationFailureDoesNotSuppressConfirmedQuotaDisable(t *test
 		})
 	}
 }
+
+func TestResponsesNativeTerminalEventDoesNotWaitForSocketEOF(t *testing.T) {
+	for _, kind := range []string{"response.completed", "response.incomplete", "event-name-only"} {
+		t.Run(kind, func(t *testing.T) {
+			f := responsesFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				if kind == "event-name-only" {
+					io.WriteString(w, "event: response.completed\ndata: {\"response\":{\"id\":\"resp_terminal\"}}\n\n")
+				} else {
+					fmt.Fprintf(w, "event: %s\ndata: {\"type\":%q,\"response\":{\"id\":\"resp_terminal\",\"status\":\"completed\"}}\n\n", kind, kind)
+				}
+				w.(http.Flusher).Flush()
+				<-r.Context().Done()
+			})
+			idle := 1
+			in := f.channelInput()
+			in.Timeouts.Idle = &idle
+			f.changeChannel(in)
+			f.publish()
+			start := time.Now()
+			status, raw, m := f.responseCall(`{"model":"public-a","stream":true}`, "")
+			if status != 200 || m.Reason != "" || time.Since(start) > 900*time.Millisecond || (kind != "event-name-only" && !strings.Contains(raw, kind)) {
+				t.Fatal(status, raw, m, time.Since(start))
+			}
+			assertReleased(t, f)
+		})
+	}
+}
+
+func TestResponsesRoutingQueryCannotOverrideBoundIdentity(t *testing.T) {
+	var calls atomic.Int32
+	f := responsesFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Query().Get("tenant") != "configured-account" || r.URL.Query().Get("key") != "" {
+			t.Error("routing query changed", r.URL.String())
+		}
+		io.WriteString(w, `{"id":"resp_tenant"}`)
+	})
+	in := f.channelInput()
+	in.BaseURL += "?tenant=configured-account"
+	f.changeChannel(in)
+	f.publish()
+	status, raw, _ := f.responseCall(`{"model":"public-a"}`, "")
+	if status != 200 {
+		t.Fatal(status, raw)
+	}
+	for _, body := range []string{`{"model":"public-a"}`, `{"model":"public-a","previous_response_id":"resp_tenant"}`} {
+		r, _ := http.NewRequest("POST", f.server.URL+"/v1/responses?tenant=other-account", strings.NewReader(body))
+		resp, err := f.server.Client().Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		<-f.events
+		if resp.StatusCode != 400 || !strings.Contains(string(b), "unsupported_request_query") || calls.Load() != 1 {
+			t.Fatal(resp.StatusCode, string(b), calls.Load())
+		}
+	}
+	r, _ := http.NewRequest("POST", f.server.URL+"/v1/responses?key=upstream-only", strings.NewReader(`{"model":"public-a","previous_response_id":"resp_tenant"}`))
+	resp, err := f.server.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	<-f.events
+	if resp.StatusCode != 200 || calls.Load() != 2 {
+		t.Fatal(resp.StatusCode, calls.Load())
+	}
+}
+func TestResponsesAccountResourcesRejectEscapesButKeepInlineTools(t *testing.T) {
+	var calls atomic.Int32
+	f := responsesFixture(t, func(w http.ResponseWriter, r *http.Request) { calls.Add(1); io.WriteString(w, `{"output":[]}`) })
+	blocked := []string{
+		`"input":[{"type":"\u0069tem_reference","id":"msg_external"}]`,
+		`"input":[{"type":"item_reference","id":"msg_external"}]`,
+		`"tools":[{"type":"file_search","vector_store_ids":["vs_external"]}]`,
+		`"tools":[{"type":"\u0066ile_search","vector_store_ids":["vs_external"]}]`,
+		`"tools":[{"type":"file_search","vector_store_ids":[],"vector_store_ids":["vs_external"]}]`,
+		`"tools":[{"type":"code_interpreter","container":"cntr_external"}]`,
+		`"tools":[{"type":"code_interpreter","container":{"type":"auto","file_ids":["file_external"]}}]`,
+		`"tools":[{"type":"code_interpreter","container":{"id":"cntr_external"}}]`,
+		`"prompt":{"id":"pmpt_external","version":"1"}`,
+	}
+	for _, extra := range blocked {
+		status, raw, _ := f.responseCall(`{"model":"public-a",`+extra+`}`, "")
+		if status != 400 || !strings.Contains(raw, "unsupported_resource_reference") || calls.Load() != 0 {
+			t.Fatal(extra, status, raw, calls.Load())
+		}
+	}
+	for _, extra := range []string{
+		`"tools":[{"type":"code_interpreter","container":{"type":"auto","file_ids":[  ]}}]`,
+		`"tools":[{"type":"code_interpreter","container":"auto"}]`,
+		`"tools":[{"type":"file_search","vector_store_ids":[]}]`,
+		`"tools":[{"type":"function","name":"test","parameters":{"file_id":"business","container":"business","vector_store_ids":["business"]}}],"input":[{"type":"function_call_output","call_id":"inline","output":"external"}]`,
+	} {
+		status, raw, _ := f.responseCall(`{"model":"public-a",`+extra+`}`, "")
+		if status != 200 {
+			t.Fatal(extra, status, raw)
+		}
+	}
+	if calls.Load() != 4 {
+		t.Fatal(calls.Load())
+	}
+}
