@@ -85,6 +85,9 @@ export type ChannelPage = {
 };
 export type ChannelWrite = {
   draft_revision: DraftRevision;
+  header_set?: Record<string, string> | null;
+  header_remove?: Array<string> | null;
+  ip_rewrite?: IPInput | null;
   name: string;
   adapter: Adapter;
   base_url: string;
@@ -120,6 +123,12 @@ export type ErrorRule = {
 export type FieldError = {
   field: string;
   code: string;
+};
+export type IPInput = {
+  enabled: boolean;
+  headers: Array<string>;
+  addresses: Array<string>;
+  rebind_keys?: Array<string>;
 };
 export type IPRewrite = {
   enabled: boolean;
@@ -171,7 +180,18 @@ export type KeyReplace = {
   note: string;
   credential: string;
 };
+export type KeyState = {
+  key_id: string;
+  enabled: boolean;
+  revision: StateRevision;
+  reason: string;
+  updated_at: string;
+};
 export type KeyView = {
+  bound_ip: string;
+  ip_rewrite_enabled: boolean;
+  disabled_reason: string;
+  state_updated_at: string;
   id: string;
   channel_id: string;
   name: string;
@@ -302,7 +322,24 @@ export type SettingsPatch = {
   draft_revision: DraftRevision;
   settings: Settings;
 };
+export type StateItem = {
+  key_id: string;
+  expected_revision: StateRevision;
+};
+export type StateResult = {
+  key_id: string;
+  status: string;
+  state?: KeyState | null;
+};
+export type StateResults = {
+  items: Array<StateResult>;
+  healthy: boolean;
+};
 export type StateRevision = number;
+export type StateWrite = {
+  enabled: boolean;
+  items: Array<StateItem>;
+};
 export type TargetRoute = {
   target_route_id: string;
   downstream_name: string;

@@ -40,6 +40,9 @@ func (s *SQLite) insertKey(ctx context.Context, tx *sql.Tx, c *domain.BusinessCo
 	if _, err = tx.ExecContext(ctx, `INSERT INTO key_states(key_id,enabled,revision,updated_at) VALUES(?,1,1,?)`, key.ID, stamp); err != nil {
 		return key, false, err
 	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO key_labels(key_id,name,note) VALUES(?,?,?)`, key.ID, key.Name, key.Note); err != nil {
+		return key, false, err
+	}
 	c.Keys = append(c.Keys, key)
 	return key, true, nil
 }
@@ -100,7 +103,11 @@ func (s *SQLite) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.I
 			result.Items = append(result.Items, item)
 		}
 		events = append(events, domain.AuditEvent{Action: domain.AuditImport, EntityID: req.ChannelID, Details: domain.AuditDetails{Created: result.Created, Duplicate: result.Duplicate, Invalid: result.Invalid}})
-		return events, nil
+		more, err := allocateIPs(ctx, tx, c, findChannel(c, req.ChannelID), nil)
+		if err != nil {
+			return nil, err
+		}
+		return append(events, more...), nil
 	})
 	if err != nil {
 		return domain.ImportResult{}, err
@@ -109,7 +116,7 @@ func (s *SQLite) ImportKeys(ctx context.Context, req domain.KeyImport) (domain.I
 	return result, nil
 }
 func (s *SQLite) EditKey(ctx context.Context, id string, req domain.KeyEdit) (domain.Draft, error) {
-	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
 		index := findKey(c, id)
 		if index < 0 {
 			return nil, domain.ErrNotFound
@@ -119,6 +126,9 @@ func (s *SQLite) EditKey(ctx context.Context, id string, req domain.KeyEdit) (do
 		}
 		c.Keys[index].Name = req.Name
 		c.Keys[index].Note = req.Note
+		if _, err := tx.ExecContext(ctx, `INSERT INTO key_labels(key_id,name,note) VALUES(?,?,?) ON CONFLICT(key_id) DO UPDATE SET name=excluded.name,note=excluded.note`, id, req.Name, req.Note); err != nil {
+			return nil, err
+		}
 		return []domain.AuditEvent{{Action: domain.AuditKeyUpdate, EntityID: id}}, nil
 	})
 }
@@ -175,7 +185,11 @@ func (s *SQLite) ReplaceKey(ctx context.Context, id string, req domain.KeyReplac
 		}
 		c.Keys = append(c.Keys[:index], c.Keys[index+1:]...)
 		result.NewKeyID = key.ID
-		return []domain.AuditEvent{{Action: domain.AuditKeyRetire, EntityID: id, Details: domain.AuditDetails{Retired: 1}}, {Action: domain.AuditImport, EntityID: key.ID, Details: domain.AuditDetails{Created: 1}}}, nil
+		events, err := allocateIPs(ctx, tx, c, findChannel(c, old.ChannelID), nil)
+		if err != nil {
+			return nil, err
+		}
+		return append(events, domain.AuditEvent{Action: domain.AuditKeyRetire, EntityID: id, Details: domain.AuditDetails{Retired: 1}}, domain.AuditEvent{Action: domain.AuditImport, EntityID: key.ID, Details: domain.AuditDetails{Created: 1}}), nil
 	})
 	if err != nil {
 		return domain.ReplacementResult{}, err
@@ -184,12 +198,12 @@ func (s *SQLite) ReplaceKey(ctx context.Context, id string, req domain.KeyReplac
 	result.Retired.DraftRevision = d.Revision
 	return result, nil
 }
-func (s *SQLite) Keys(ctx context.Context, channel, status string, q domain.PageQuery) (domain.KeyPage, error) {
+func (s *SQLite) Keys(ctx context.Context, channel, status, query string, q domain.PageQuery) (domain.KeyPage, error) {
 	page := domain.KeyPage{Items: []domain.KeyView{}}
-	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
+	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 || len(query) > 256 {
 		return page, domain.Invalid("pagination", "invalid")
 	}
-	if status != "" && status != "enabled" && status != "disabled" {
+	if status != "" && status != "enabled" && status != "disabled" && status != "unbound" {
 		return page, domain.Invalid("status", "invalid")
 	}
 	tx, err := s.config.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -216,7 +230,7 @@ func (s *SQLite) Keys(ctx context.Context, channel, status string, q domain.Page
 	for _, k := range active.Keys {
 		am[k.ID] = k
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision FROM key_secrets k JOIN key_states s ON s.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR s.enabled=?) ORDER BY k.seq LIMIT ?`, q.Before, channel, channel, status, status == "enabled", q.Limit+1)
+	rows, err := tx.QueryContext(ctx, `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id AND json_extract(c.value,'$.ip_rewrite.enabled')=1 AND COALESCE(json_extract(c.value,'$.ip_rewrite.bindings.'||k.id),'')='')) AND instr(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT json_extract(c.value,'$.ip_rewrite.bindings.'||k.id) FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`, q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query, q.Limit+1)
 	if err != nil {
 		return page, err
 	}
@@ -225,7 +239,7 @@ func (s *SQLite) Keys(ctx context.Context, channel, status string, q domain.Page
 	for rows.Next() {
 		var seq int64
 		var v domain.KeyView
-		if err = rows.Scan(&seq, &v.ID, &v.ChannelID, &v.Enabled, &v.StateRevision); err != nil {
+		if err = rows.Scan(&seq, &v.ID, &v.ChannelID, &v.Enabled, &v.StateRevision, &v.DisabledReason, &v.StateUpdatedAt, &v.Name, &v.Note); err != nil {
 			return page, err
 		}
 		if len(page.Items) == q.Limit {
@@ -238,7 +252,6 @@ func (s *SQLite) Keys(ctx context.Context, channel, status string, q domain.Page
 		v.DraftMember = dok
 		v.PublishedMember = aok
 		v.CredentialConfigured = true
-		v.Name = v.ID
 		if aok {
 			v.Name = ak.Name
 			v.Note = ak.Note
@@ -246,6 +259,12 @@ func (s *SQLite) Keys(ctx context.Context, channel, status string, q domain.Page
 		if dok {
 			v.Name = dk.Name
 			v.Note = dk.Note
+		}
+		for _, ch := range draft.Channels {
+			if ch.ID == v.ChannelID {
+				v.BoundIP = ch.IPRewrite.Bindings[v.ID]
+				v.IPRewriteEnabled = ch.IPRewrite.Enabled
+			}
 		}
 		page.Items = append(page.Items, v)
 		last = seq

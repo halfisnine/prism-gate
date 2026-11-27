@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -30,7 +31,7 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == http.MethodGet {
 		switch path {
 		case "capabilities":
-			data(w, map[string]any{"max_channels": domain.MaxChannels, "max_import_items": domain.MaxImportItems, "max_management_body_bytes": 1 << 20, "management_concurrency": cap(s.managementSlots), "max_request_duration_seconds": int(s.config.Limits.MaxRequestDuration.Seconds()), "adapters": []domain.Adapter{domain.NewAPI, domain.Sub2API, domain.Compatible}, "configurable_protocols": []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, "channel_write": true, "model_write":true, "price_write":true, "key_write": true, "header_ip_write": false, "inference": false})
+			data(w, map[string]any{"max_channels": domain.MaxChannels, "max_import_items": domain.MaxImportItems, "max_management_body_bytes": 1 << 20, "management_concurrency": cap(s.managementSlots), "max_request_duration_seconds": int(s.config.Limits.MaxRequestDuration.Seconds()), "adapters": []domain.Adapter{domain.NewAPI, domain.Sub2API, domain.Compatible}, "configurable_protocols": []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, "channel_write": true, "model_write": true, "price_write": true, "key_write": true, "header_ip_write": true, "key_state_write": true, "probe": false, "model_discovery": false, "inference": false})
 			return true
 		case "channels":
 			s.listChannels(ctx, w, r)
@@ -41,7 +42,7 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 				writeError(w, 400, "invalid_pagination", "分页参数无效。")
 				return true
 			}
-			page, err := s.repo.Keys(ctx, r.URL.Query().Get("channel_id"), r.URL.Query().Get("status"), q)
+			page, err := s.repo.Keys(ctx, r.URL.Query().Get("channel_id"), r.URL.Query().Get("status"), r.URL.Query().Get("query"), q)
 			if err != nil {
 				s.managementError(w, err)
 			} else {
@@ -73,6 +74,54 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 			s.managementError(w, err)
 		} else {
 			data(w, result)
+		}
+		return true
+	}
+
+	if path == "keys/state" && r.Method == http.MethodPost {
+		var req domain.StateWrite
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		if len(req.Items) < 1 || len(req.Items) > domain.MaxImportItems {
+			s.managementError(w, domain.Invalid("items", "invalid_count"))
+			return true
+		}
+		seen := map[string]bool{}
+		for _, item := range req.Items {
+			if !domain.ValidID(item.KeyID) || item.ExpectedRevision < 1 || int64(item.ExpectedRevision) >= domain.MaxRevision || seen[item.KeyID] {
+				s.managementError(w, domain.Invalid("items", "invalid_or_duplicate"))
+				return true
+			}
+			seen[item.KeyID] = true
+		}
+		out := domain.StateResults{Items: []domain.StateResult{}}
+		for _, item := range req.Items {
+			state, err := s.states.Change(ctx, item.KeyID, item.ExpectedRevision, req.Enabled, "管理员手动停用", false)
+			result := domain.StateResult{KeyID: item.KeyID, Status: "success"}
+			switch {
+			case err == nil:
+				result.State = &state
+			case errors.Is(err, domain.ErrConflict):
+				result.Status = "conflict"
+				result.State = &state
+			case errors.Is(err, domain.ErrNotFound):
+				result.Status = "not_found"
+			default:
+				result.Status = "unavailable"
+			}
+			out.Items = append(out.Items, result)
+		}
+		out.Healthy = s.states.Healthy()
+		data(w, out)
+		return true
+	}
+	if path == "keys/reconcile" && r.Method == http.MethodPost {
+		err := s.states.Reconcile(ctx)
+		if err != nil {
+			writeError(w, 503, "state_unavailable", "状态尚不能确认，请稍后核对。")
+		} else {
+			data(w, map[string]bool{"healthy": true})
 		}
 		return true
 	}
@@ -185,6 +234,18 @@ func (s *Server) listChannels(ctx context.Context, w http.ResponseWriter, r *htt
 			return
 		}
 	}
+	query := strings.ToLower(values.Get("query"))
+	if len(query) > 256 {
+		writeError(w, 400, "invalid_query", "搜索条件过长。")
+		return
+	}
+	filtered := []domain.Channel{}
+	for _, ch := range draft.Config.Channels {
+		if strings.Contains(strings.ToLower(ch.Name+" "+ch.BaseURL), query) {
+			filtered = append(filtered, ch)
+		}
+	}
+	draft.Config.Channels = filtered
 	if offset > len(draft.Config.Channels) {
 		writeError(w, 400, "invalid_pagination", "游标无效。")
 		return

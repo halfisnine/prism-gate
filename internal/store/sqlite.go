@@ -127,7 +127,7 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version > 4 || index == 1 && version > 1 {
+		if version > 5 || index == 1 && version > 1 {
 			return errors.New("database schema is newer than this application")
 		}
 	}
@@ -141,6 +141,8 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		`CREATE TABLE IF NOT EXISTS config_versions (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, note TEXT NOT NULL, config_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS config_drafts (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, base_version_id INTEGER NOT NULL, config_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS operation_audits (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, event_json TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS key_labels (key_id TEXT PRIMARY KEY REFERENCES key_secrets(id),name TEXT NOT NULL,note TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS ip_claims (channel_id TEXT NOT NULL,address TEXT NOT NULL,key_id TEXT NOT NULL,PRIMARY KEY(channel_id,address))`,
 		`CREATE INDEX IF NOT EXISTS idx_operation_audits_time ON operation_audits(created_at,id)`,
 	} {
 		if _, err = tx.ExecContext(ctx, stmt); err != nil {
@@ -166,7 +168,16 @@ func (s *SQLite) migrate(ctx context.Context) error {
 	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO config_drafts VALUES (1, 1, 1, ?)`, string(data)); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 4`); err != nil {
+	// Recover labels from current draft first, then newest retained version.
+	for _, query := range []string{
+		`INSERT OR IGNORE INTO key_labels SELECT json_extract(k.value,'$.id'),json_extract(k.value,'$.name'),COALESCE(json_extract(k.value,'$.note'),'') FROM config_drafts d,json_each(d.config_json,'$.keys') k WHERE EXISTS(SELECT 1 FROM key_secrets s WHERE s.id=json_extract(k.value,'$.id'))`,
+		`INSERT OR IGNORE INTO key_labels SELECT json_extract(k.value,'$.id'),json_extract(k.value,'$.name'),COALESCE(json_extract(k.value,'$.note'),'') FROM config_versions v,json_each(v.config_json,'$.keys') k WHERE EXISTS(SELECT 1 FROM key_secrets s WHERE s.id=json_extract(k.value,'$.id')) ORDER BY v.id DESC`,
+	} {
+		if _, err = tx.ExecContext(ctx, query); err != nil {
+			return err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, `PRAGMA user_version = 5`); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.4.0-model-pricing
+  version: 0.5.0-channel-operations
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
-    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；发布、推理与集群尚未开放。
+    已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置与即时启停已开放；发布、推理与集群尚未开放。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
-    金额变更 values 中缺字段保持、null 清空、"0" 明确零价；该价格操作尚未开放。
+    金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
 servers:
   - url: /
 security:
@@ -202,6 +202,49 @@ paths:
         "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
         "429": { description: 管理操作并发槽位已满 }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/keys/state:
+    post:
+      operationId: changeKeyStates
+      description: 即时单个或批量启停，与配置草稿revision无关。每项携带独立expected_revision，成功及审计同事务；按项返回success/conflict/not_found/unavailable及权威state，批量允许部分冲突。提交不明healthy=false阻止新尝试，核对后恢复，不把失败当成功。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/StateWrite" }
+      responses:
+        "200":
+          description: 逐项状态结果，必须检查每项status及healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/StateResults" }
+        "400": { description: JSON或未知字段无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { description: 正文超过1MiB }
+        "422": { description: items须1至1000个，Key ID及revision有效且不重复 }
+        "429": { description: 两个管理写槽已满 }
+  /api/admin/keys/reconcile:
+    post:
+      operationId: reconcileKeyStates
+      description: 核对提交结果不明的Key，只有不低于本地已知revision的权威读取才解除阻断；后台低频循环也会尝试核对。
+      responses:
+        "200":
+          description: 已核对，无未确认状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      healthy: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: 两个管理写槽已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/capabilities:
     get:
       operationId: managementCapabilities
@@ -228,6 +271,7 @@ paths:
     parameters:
       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       - { in: query, name: cursor, schema: { type: string }, description: 列表返回的revision.offset游标；草稿变化后返回409 }
+      - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按名称或地址搜索后分页 }
     get:
       operationId: listChannels
       description: 读取有界渠道列表。
@@ -251,7 +295,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     post:
       operationId: createChannel
-      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。请求只含基础/调度/错误字段，头与IP由后续接口开放。
+      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
         content:
@@ -280,7 +324,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: string } }
     patch:
       operationId: updateChannel
-      description: 整体更新渠道基础字段；保留尚未编辑的头/IP及生成的身份字段。
+      description: 整体更新渠道基础字段；header_set/header_remove/ip_rewrite省略时保留原值，传入时替换对应配置。IPInput仅接受开关、目标头、完整地址列表与rebind_keys；禁止客户端指定绑定。启用或补充地址自动首次分配，旧配置占用保守保留，取消编辑不调用API。
       requestBody:
         required: true
         content:
@@ -333,9 +377,10 @@ paths:
   /api/admin/keys:
     parameters:
       - { in: query, name: channel_id, schema: { type: string } }
-      - { in: query, name: status, schema: { enum: [enabled, disabled] } }
+      - { in: query, name: status, schema: { enum: [enabled, disabled, unbound] } }
       - { in: query, name: cursor, schema: { type: string }, description: 返回的不透明递增游标 }
       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部Key中按名称、标识或绑定IP搜索后分页 }
     get:
       operationId: listKeys
       description: 读取配置标识、当前状态及草稿/活动成员关系；不返回凭证或秘密引用。

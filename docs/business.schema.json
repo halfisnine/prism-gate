@@ -467,6 +467,42 @@
           },
           "type": "array"
         },
+        "header_remove": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "header_set": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ip_rewrite": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IPInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -609,6 +645,38 @@
       "required": [
         "field",
         "code"
+      ],
+      "type": "object"
+    },
+    "IPInput": {
+      "additionalProperties": false,
+      "properties": {
+        "addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "headers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rebind_keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "headers",
+        "addresses"
       ],
       "type": "object"
     },
@@ -830,14 +898,48 @@
       ],
       "type": "object"
     },
+    "KeyState": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/StateRevision"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_id",
+        "enabled",
+        "revision",
+        "reason",
+        "updated_at"
+      ],
+      "type": "object"
+    },
     "KeyView": {
       "additionalProperties": false,
       "properties": {
+        "bound_ip": {
+          "type": "string"
+        },
         "channel_id": {
           "type": "string"
         },
         "credential_configured": {
           "type": "boolean"
+        },
+        "disabled_reason": {
+          "type": "string"
         },
         "draft_member": {
           "type": "boolean"
@@ -847,6 +949,9 @@
         },
         "id": {
           "type": "string"
+        },
+        "ip_rewrite_enabled": {
+          "type": "boolean"
         },
         "name": {
           "type": "string"
@@ -859,9 +964,16 @@
         },
         "state_revision": {
           "$ref": "#/$defs/StateRevision"
+        },
+        "state_updated_at": {
+          "type": "string"
         }
       },
       "required": [
+        "bound_ip",
+        "ip_rewrite_enabled",
+        "disabled_reason",
+        "state_updated_at",
         "id",
         "channel_id",
         "name",
@@ -1538,10 +1650,90 @@
       ],
       "type": "object"
     },
+    "StateItem": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/StateRevision"
+        },
+        "key_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_id",
+        "expected_revision"
+      ],
+      "type": "object"
+    },
+    "StateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeyState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "StateResults": {
+      "additionalProperties": false,
+      "properties": {
+        "healthy": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/StateResult"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items",
+        "healthy"
+      ],
+      "type": "object"
+    },
     "StateRevision": {
       "maximum": 9007199254740991,
       "minimum": 1,
       "type": "integer"
+    },
+    "StateWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/StateItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "items"
+      ],
+      "type": "object"
     },
     "TargetRoute": {
       "additionalProperties": false,

@@ -53,6 +53,12 @@ function managementMessage(error?: {
   fields?: Array<{ field: string; code: string }>;
 }): string {
   const messages: Record<string, string> = {
+    address_still_bound: "该IP仍被Key绑定，不能直接移除。请先处理绑定。",
+    historical_reference: "该IP仍被历史配置引用，暂时不能移除。",
+    no_free_ip:
+      "没有可用于换绑的空闲IP，请先补充地址。已有绑定及旧配置占用保留。",
+    reserved_by_other_key: "该IP仍由另一个Key占用，请使用其他地址。",
+    invalid_or_protected: "请求头名称无效或属于认证、传输、IP专用字段。",
     duplicate: "名称或凭证重复，请检查后重试。",
     duplicate_or_invalid_target: "目标模型名称无效或重复，请检查目标路由。",
     duplicate_or_invalid_id: "目标路由标识重复，请刷新后重新编辑。",

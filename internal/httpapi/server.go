@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
+	"github.com/halfisnine/prism-gate/internal/keystate"
 	"github.com/halfisnine/prism-gate/internal/store"
 )
 
 type Server struct {
+	states          *keystate.Service
 	managementSlots chan struct{}
 	config          bootstrap.Config
 	repo            store.Repository
@@ -34,7 +36,7 @@ type resourceSample struct {
 }
 
 func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string) *Server {
-	s := &Server{managementSlots: make(chan struct{}, 2), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
+	s := &Server{managementSlots: make(chan struct{}, 2), states: keystate.New(repo), config: c, repo: repo, auth: newCredentials(c), started: time.Now(), assets: assets, version: version}
 	s.sampleResources()
 	return s
 }
@@ -52,6 +54,11 @@ func (s *Server) RunSampler(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.sampleResources()
+			if !s.states.Healthy() {
+				reconcile, cancel := context.WithTimeout(ctx, 3*time.Second)
+				_ = s.states.Reconcile(reconcile)
+				cancel()
+			}
 		}
 	}
 }

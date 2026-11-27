@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
 import { ModelsWorkspace } from "./models";
+import { ChannelsWorkspace } from "./channels";
+import { KeysWorkspace } from "./keys";
 import "./styles.css";
 
 const pages = [
@@ -63,7 +65,7 @@ function App() {
       const next = activePage();
       if (modelsDirty && next !== page) {
         history.replaceState(null, "", `#${page}`);
-        setError("请先保存或放弃模型与报价中的未保存修改，再离开页面。");
+        setError("请先保存或放弃当前页面中的未保存修改，再离开页面。");
         return;
       }
       setError("");
@@ -201,7 +203,7 @@ function App() {
           </span>
           <button
             onClick={() => {
-              if (modelsDirty) setError("请先保存或放弃未保存的报价，再退出。");
+              if (modelsDirty) setError("请先保存或放弃当前编辑，再退出。");
               else logout();
             }}
             className="logout"
@@ -271,18 +273,27 @@ function App() {
               </section>
             </>
           )}
-          {(["channels", "keys"] as string[]).includes(page) && (
-            <section className="card empty">
-              <current.icon size={30} />
-              <h2>
-                {page === "channels"
-                  ? "暂无渠道"
-                  : page === "keys"
-                    ? "暂无 Key"
-                    : "暂无模型与报价"}
-              </h2>
-              <p>当前数据库为空。配置管理功能将在下一阶段接入。</p>
-            </section>
+          {page === "channels" && (
+            <ChannelsWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={(next) =>
+                setState((prev) => (prev ? { ...prev, draft: next } : prev))
+              }
+              onUnauthorized={logout}
+              onDirtyChange={setModelsDirty}
+            />
+          )}
+          {page === "keys" && (
+            <KeysWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={(next) =>
+                setState((prev) => (prev ? { ...prev, draft: next } : prev))
+              }
+              onUnauthorized={logout}
+              onDirtyChange={setModelsDirty}
+            />
           )}
           {page === "models" && (
             <ModelsWorkspace

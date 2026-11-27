@@ -25,7 +25,9 @@ test("真实管理员鉴权、空库读取、退出与刷新不保存凭证", as
   expect(body.data.config.keys).toEqual([]);
   expect(body.data.revision).toBe(1);
   await page.getByRole("link", { name: "渠道管理", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "暂无渠道" })).toBeVisible();
+  await expect(
+    page.getByText("暂无渠道，点击新增渠道开始配置。", { exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => ({
       local: localStorage.length,

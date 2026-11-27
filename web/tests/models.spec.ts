@@ -131,7 +131,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     page.getByRole("heading", { name: "模型与报价", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("请先保存或放弃模型与报价中的未保存修改，再离开页面。"),
+    page.getByText("请先保存或放弃当前页面中的未保存修改，再离开页面。"),
   ).toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
   await page.getByRole("button", { name: /批量定价/ }).click();

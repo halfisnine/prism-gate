@@ -10,15 +10,18 @@ const MaxImportItems = 1000
 const MaxCredentialBytes = 8192
 
 type ChannelInput struct {
-	Name               string           `json:"name"`
-	Adapter            Adapter          `json:"adapter"`
-	BaseURL            string           `json:"base_url"`
-	Enabled            bool             `json:"enabled"`
-	Protocols          []Protocol       `json:"protocols"`
-	AttemptPolicy      *AttemptPolicy   `json:"attempt_policy,omitempty"`
-	Timeouts           TimeoutOverrides `json:"timeouts"`
-	ErrorRules         []ErrorRule      `json:"error_rules"`
-	QuotaErrorResponse *QuotaResponse   `json:"quota_error_response,omitempty"`
+	HeaderSet          *map[string]string `json:"header_set,omitempty"`
+	HeaderRemove       *[]string          `json:"header_remove,omitempty"`
+	IPRewrite          *IPInput           `json:"ip_rewrite,omitempty"`
+	Name               string             `json:"name"`
+	Adapter            Adapter            `json:"adapter"`
+	BaseURL            string             `json:"base_url"`
+	Enabled            bool               `json:"enabled"`
+	Protocols          []Protocol         `json:"protocols"`
+	AttemptPolicy      *AttemptPolicy     `json:"attempt_policy,omitempty"`
+	Timeouts           TimeoutOverrides   `json:"timeouts"`
+	ErrorRules         []ErrorRule        `json:"error_rules"`
+	QuotaErrorResponse *QuotaResponse     `json:"quota_error_response,omitempty"`
 }
 type ChannelWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
@@ -71,6 +74,10 @@ type ReplacementResult struct {
 	Retired       RetirementResult `json:"retired"`
 }
 type KeyView struct {
+	BoundIP              string        `json:"bound_ip"`
+	IPRewriteEnabled     bool          `json:"ip_rewrite_enabled"`
+	DisabledReason       string        `json:"disabled_reason"`
+	StateUpdatedAt       string        `json:"state_updated_at"`
 	ID                   string        `json:"id"`
 	ChannelID            string        `json:"channel_id"`
 	Name                 string        `json:"name"`

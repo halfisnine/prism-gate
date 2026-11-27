@@ -8,6 +8,8 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	ReadState(context.Context, string) (domain.KeyState, error)
+	ChangeState(context.Context, string, domain.StateRevision, bool, string, bool) (domain.KeyState, error)
 	WriteModel(context.Context, string, domain.ModelWrite) (domain.Draft, error)
 	DeleteModel(context.Context, string, domain.DraftRevision) (domain.Draft, error)
 	Models(context.Context, string, string, int, int, domain.DraftRevision) (domain.ModelPage, error)
@@ -20,7 +22,7 @@ type Repository interface {
 	EditKey(context.Context, string, domain.KeyEdit) (domain.Draft, error)
 	RetireKey(context.Context, string, domain.DraftRevision) (domain.RetirementResult, error)
 	ReplaceKey(context.Context, string, domain.KeyReplace) (domain.ReplacementResult, error)
-	Keys(context.Context, string, string, domain.PageQuery) (domain.KeyPage, error)
+	Keys(context.Context, string, string, string, domain.PageQuery) (domain.KeyPage, error)
 	Draft(context.Context) (domain.Draft, error)
 	MutateDraft(context.Context, domain.DraftRevision, func(*domain.BusinessConfig) ([]domain.AuditEvent, error)) (domain.Draft, error)
 	Audits(context.Context, domain.PageQuery) (domain.AuditPage, error)

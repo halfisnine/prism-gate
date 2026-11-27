@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"github.com/halfisnine/prism-gate/internal/domain"
 )
 
@@ -22,7 +23,7 @@ func findKey(c *domain.BusinessConfig, id string) int {
 	return -1
 }
 func (s *SQLite) WriteChannel(ctx context.Context, id string, req domain.ChannelWrite, maxSeconds int) (domain.Draft, error) {
-	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *sql.Tx) ([]domain.AuditEvent, error) {
 		if err := req.ChannelInput.Validate(c.Settings, maxSeconds); err != nil {
 			return nil, err
 		}
@@ -64,7 +65,11 @@ func (s *SQLite) WriteChannel(ctx context.Context, id string, req domain.Channel
 				}
 			}
 		}
-		return []domain.AuditEvent{{Action: action, EntityID: id, Details: domain.AuditDetails{BeforeEnabled: before, AfterEnabled: &channel.Enabled}}}, nil
+		events, err := s.configureNetwork(ctx, tx, c, index, req.ChannelInput)
+		if err != nil {
+			return nil, err
+		}
+		return append(events, domain.AuditEvent{Action: action, EntityID: id, Details: domain.AuditDetails{BeforeEnabled: before, AfterEnabled: &channel.Enabled}}), nil
 	})
 }
 func (s *SQLite) DeleteChannel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {

@@ -6,11 +6,13 @@ export function Modal({
   subtitle,
   children,
   onClose,
+  drawer = false,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   onClose: () => void;
+  drawer?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -21,7 +23,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="management-dialog"
+      className={`management-dialog${drawer ? " management-drawer" : ""}`}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
