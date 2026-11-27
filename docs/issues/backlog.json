@@ -1775,7 +1775,7 @@
         "PG-009",
         "PG-013"
       ],
-      "status": "planned",
+      "status": "verified",
       "goal": "完成日志/审计保留、备份恢复、有限资源采样和资源限制下的压力测量。",
       "setup": "双存储后端和完整协议可运行；冻结时钟、磁盘预算故障环境、可施加CPU/内存限额的容器。",
       "verification": "保留边界和备份恢复测试；固定负载参数后的真实测量、原始指标工件；状态开关对照。",
@@ -1884,7 +1884,9 @@
           ]
         }
       ],
-      "handoffs": []
+      "handoffs": [],
+      "evidence_path": "docs/evidence/PG-014.md",
+      "accepted_commit": "b14f274"
     },
     {
       "id": "PG-015",
@@ -3571,5 +3573,5 @@
     }
   ],
   "source_digest": "63058d70e92578eae301e457b48e591b9abce2ecfc983ddcbd749c0e86d9e6f2",
-  "active_issue": "PG-014"
+  "active_issue": "PG-015"
 }
