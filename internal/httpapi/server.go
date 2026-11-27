@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
+	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/keystate"
 	"github.com/halfisnine/prism-gate/internal/requestlog"
@@ -92,7 +93,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/pricing", s.pricing)
 	mux.HandleFunc("GET /v1/models", s.models)
 	mux.HandleFunc("GET /v1beta/models", s.models)
-	for _, p := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1beta/models/"} {
+	for _, p := range []string{"/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/messages/", "/v1beta/models/", "/v1/files", "/v1/files/", "/v1/batches", "/v1/batches/"} {
 		mux.HandleFunc(p, s.inference)
 	}
 	mux.HandleFunc("/admin/", s.static)
@@ -233,7 +234,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		metrics := s.sample.Load()
-		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": false, "cluster": false}})
+		data(w, map[string]any{"version": s.version, "go_version": runtime.Version(), "mode": "standalone", "database": "sqlite", "database_tls": false, "uptime_seconds": int64(time.Since(s.started).Seconds()), "heap_alloc_bytes": metrics.Heap, "goroutines": metrics.Goroutines, "active_version_id": version, "sampled_at": metrics.At, "admin_ready": true, "inference_ready": !s.draining.Load() && s.engine.Ready(ctx), "max_request_duration_seconds": int64(s.config.Limits.MaxRequestDuration.Seconds()), "capabilities": map[string]bool{"admin_read": true, "config_write": true, "inference": true, "request_logs": true, "cluster": false}})
 	default:
 		writeError(w, 404, "not_found", "接口不存在。")
 	}
@@ -277,15 +278,27 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 		s.protocolError(w, r, 401, "unauthorized", "上游凭证无效或缺失。")
 		return
 	}
+	if r.URL.Path == "/v1/responses" || strings.HasPrefix(r.URL.Path, "/v1/messages/") || strings.HasPrefix(r.URL.Path, "/v1/files") || strings.HasPrefix(r.URL.Path, "/v1/batches") || strings.HasSuffix(r.URL.Path, ":countTokens") {
+		s.protocolError(w, r, 501, "feature_not_implemented", "此辅助接口或协议尚未实现。")
+		return
+	}
 	if r.Method != http.MethodPost {
 		s.protocolError(w, r, 405, "method_not_allowed", "该接口需要 POST 请求。")
 		return
 	}
 	if r.URL.Path == "/v1/chat/completions" {
-		s.engine.Chat(w, r, s.auth.upstreamSlot(r))
+		s.engine.Inference(w, r, s.auth.upstreamSlot(r), domain.Chat)
 		return
 	}
-	s.protocolError(w, r, 501, "feature_not_implemented", "推理转发尚未实现，当前仅提供管理基础服务。")
+	if r.URL.Path == "/v1/messages" {
+		s.engine.Inference(w, r, s.auth.upstreamSlot(r), domain.Messages)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1beta/models/") && (strings.HasSuffix(r.URL.Path, ":generateContent") || strings.HasSuffix(r.URL.Path, ":streamGenerateContent")) {
+		s.engine.Inference(w, r, s.auth.upstreamSlot(r), domain.Gemini)
+		return
+	}
+	s.protocolError(w, r, 501, "feature_not_implemented", "此辅助接口或协议尚未实现。")
 }
 func (s *Server) protocolError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	if strings.HasPrefix(r.URL.Path, "/v1beta/") {
@@ -302,7 +315,7 @@ func (s *Server) protocolError(w http.ResponseWriter, r *http.Request, status in
 		writeJSON(w, status, map[string]any{"error": map[string]any{"code": status, "status": name, "message": message}})
 		return
 	}
-	if r.URL.Path == "/v1/messages" {
+	if strings.HasPrefix(r.URL.Path, "/v1/messages") {
 		kind := "api_error"
 		if status == 401 {
 			kind = "authentication_error"

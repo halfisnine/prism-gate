@@ -65,14 +65,29 @@ func (s *spool) prefix(limit int64) ([]byte, error) {
 }
 
 type attemptResponse struct {
-	firstByte time.Duration
-	response  *http.Response
-	body      *spool
+	releaseStream             func()
+	sse, committed            bool
+	totalBytes, upstreamBytes int64
+	classification            adapter.Classification
+	errorData, errorFrame     []byte
+	usage                     domain.LogUsage
+	firstByte                 time.Duration
+	response                  *http.Response
+	body                      *spool
 }
 
 var errResponseRead = errors.New("response_read_failed")
 
 func resultReason(err error) string {
+	if errors.Is(err, errFirstResponse) {
+		return "first_response_timeout"
+	}
+	if errors.Is(err, errStreamIdle) {
+		return "stream_idle_timeout"
+	}
+	if errors.Is(err, errSSELimit) || errors.Is(err, errSSEProtocol) {
+		return "stream_protocol_error"
+	}
 	if errors.Is(err, ErrLimit) {
 		return "response_too_large"
 	}
@@ -119,4 +134,12 @@ func (e *Engine) call(ctx context.Context, destination string, headers http.Head
 		return result, err
 	}
 	return result, nil
+}
+
+func (a *attemptResponse) close() {
+	a.body.close()
+	if a.releaseStream != nil {
+		a.releaseStream()
+		a.releaseStream = nil
+	}
 }

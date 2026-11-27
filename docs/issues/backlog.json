@@ -1217,7 +1217,7 @@
         "PG-008",
         "PG-009"
       ],
-      "status": "planned",
+      "status": "implemented_pending_independent_acceptance",
       "goal": "实现SSE提交边界及Messages/Gemini原生非流式和流式，接通重试、最终错误和日志。",
       "setup": "资源保护、欠费重试、错误规则及日志已经完成；可逐字节/事件发送的HTTP模拟下游。",
       "verification": "真实HTTP拆合包/心跳/阻塞/取消测试；三协议非流式与流式矩阵，断言实际发送字节、调用次数及持久日志。",
@@ -1325,7 +1325,8 @@
           ]
         }
       ],
-      "handoffs": []
+      "handoffs": [],
+      "evidence_path": "../evidence/PG-010.md"
     },
     {
       "id": "PG-011",

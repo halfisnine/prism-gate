@@ -545,6 +545,11 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   r.config_version === null ? "未知" : `v${r.config_version}`,
                 选中模型路由: r.target_id,
                 实际下游模型: r.target_name,
+                SSE已提交: !r.stream
+                  ? "非流式"
+                  : r.response_committed
+                    ? "是（提交后不重放）"
+                    : "否",
                 "首字节（请求起算）": millis(r.first_response_ms),
                 "输入 / 输出 Token": `${r.usage.input ?? "未知"} / ${r.usage.output ?? "未知"}`,
                 "缓存读取 / 写入 Token": `${r.usage.cache_read ?? "未知"} / ${r.usage.cache_write ?? "未知"}`,
@@ -598,7 +603,12 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                     {categoryNames[a.category] || a.category} · {a.key_id}
                   </small>
                   <small>
-                    {a.target_name} · {millis(a.duration_ms)}
+                    {a.target_name} · {millis(a.duration_ms)} ·{" "}
+                    {!a.stream
+                      ? "非流式"
+                      : a.response_committed
+                        ? "SSE已提交"
+                        : "SSE未提交"}
                   </small>
                 </button>
               ))}

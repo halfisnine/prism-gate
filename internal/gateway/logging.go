@@ -98,3 +98,51 @@ func outboundHeaders(h http.Header, destination string, size int) http.Header {
 	}
 	return result
 }
+
+func mergeUsage(dst *domain.LogUsage, src domain.LogUsage) {
+	if src.Input != nil {
+		dst.Input = src.Input
+	}
+	if src.Output != nil {
+		dst.Output = src.Output
+	}
+	if src.CacheRead != nil {
+		dst.CacheRead = src.CacheRead
+	}
+	if src.CacheWrite != nil {
+		dst.CacheWrite = src.CacheWrite
+	}
+}
+func responseUsageFor(p domain.Protocol, raw []byte) domain.LogUsage {
+	if len(raw) > snapshotBodyLimit || !json.Valid(raw) {
+		return domain.LogUsage{}
+	}
+	if p == domain.Messages {
+		message, ok := jsonfield.Field(raw, "message")
+		if ok {
+			raw = message
+		}
+	}
+	if p != domain.Gemini {
+		return responseUsage(raw)
+	}
+	node, ok := jsonfield.Field(raw, "usageMetadata")
+	if !ok {
+		return domain.LogUsage{}
+	}
+	var usage struct {
+		Input  *int64 `json:"promptTokenCount"`
+		Output *int64 `json:"candidatesTokenCount"`
+		Cache  *int64 `json:"cachedContentTokenCount"`
+	}
+	if json.Unmarshal(node, &usage) != nil {
+		return domain.LogUsage{}
+	}
+	valid := func(n *int64) *int64 {
+		if n != nil && *n >= 0 && *n <= 1e12 {
+			return n
+		}
+		return nil
+	}
+	return domain.LogUsage{Input: valid(usage.Input), Output: valid(usage.Output), CacheRead: valid(usage.Cache)}
+}

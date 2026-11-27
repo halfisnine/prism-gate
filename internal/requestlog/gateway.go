@@ -18,10 +18,10 @@ func (l *Logger) Request(m gateway.Metadata) {
 	if !m.Accepted {
 		result = "rejected"
 	}
-	if m.Reason == "total_timeout" {
+	if m.Reason == "total_timeout" || m.Reason == "first_response_timeout" || m.Reason == "stream_idle_timeout" {
 		result = "timeout"
 	}
-	r := &domain.LogRequest{ID: m.RequestID, StartedAt: m.StartedAt.UTC().Format(time.RFC3339Nano), UpstreamSlot: m.UpstreamSlot, Protocol: m.Protocol, Model: m.Model, ChannelID: m.Channel, TargetID: m.TargetID, TargetName: m.TargetName, KeyID: m.KeyID, Result: result, Status: m.Status, Reason: m.Reason, DurationMS: m.Duration.Milliseconds(), FirstResponseMS: m.FirstResponseMS, Attempts: m.Attempts, Accepted: m.Accepted, Usage: m.Usage}
+	r := &domain.LogRequest{Stream: m.Stream, ResponseCommitted: m.Committed, ID: m.RequestID, StartedAt: m.StartedAt.UTC().Format(time.RFC3339Nano), UpstreamSlot: m.UpstreamSlot, Protocol: m.Protocol, Model: m.Model, ChannelID: m.Channel, TargetID: m.TargetID, TargetName: m.TargetName, KeyID: m.KeyID, Result: result, Status: m.Status, Reason: m.Reason, DurationMS: m.Duration.Milliseconds(), FirstResponseMS: m.FirstResponseMS, Attempts: m.Attempts, Accepted: m.Accepted, Usage: m.Usage}
 	if m.Version > 0 {
 		version := m.Version
 		r.Version = &version
@@ -50,7 +50,7 @@ func (l *Logger) Request(m gateway.Metadata) {
 	l.Submit(domain.LogEvent{Request: r}, snap)
 }
 func (l *Logger) Attempt(a gateway.Attempt) {
-	r := &domain.LogAttempt{RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
+	r := &domain.LogAttempt{Stream: a.Stream, ResponseCommitted: a.Committed, RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
 	for _, key := range []string{"error.code", "response.error.code", "data.error.code"} {
 		if code := a.Classification.Evidence[key]; code != "" {
 			r.ErrorCode = code

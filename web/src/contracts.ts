@@ -243,6 +243,8 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  stream: boolean;
+  response_committed: boolean;
   request_id: string;
   sequence: number;
   started_at: string;
@@ -328,6 +330,8 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  stream: boolean;
+  response_committed: boolean;
   id: string;
   started_at: string;
   upstream_slot: string;

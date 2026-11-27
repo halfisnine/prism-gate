@@ -1199,6 +1199,9 @@
         "request_id": {
           "type": "string"
         },
+        "response_committed": {
+          "type": "boolean"
+        },
         "sequence": {
           "type": "integer"
         },
@@ -1214,6 +1217,9 @@
         "status": {
           "type": "integer"
         },
+        "stream": {
+          "type": "boolean"
+        },
         "target_id": {
           "type": "string"
         },
@@ -1225,6 +1231,8 @@
         }
       },
       "required": [
+        "stream",
+        "response_committed",
         "request_id",
         "sequence",
         "started_at",
@@ -1595,6 +1603,9 @@
         "reason": {
           "type": "string"
         },
+        "response_committed": {
+          "type": "boolean"
+        },
         "result": {
           "type": "string"
         },
@@ -1606,6 +1617,9 @@
         },
         "status": {
           "type": "integer"
+        },
+        "stream": {
+          "type": "boolean"
         },
         "target_id": {
           "type": "string"
@@ -1621,6 +1635,8 @@
         }
       },
       "required": [
+        "stream",
+        "response_committed",
         "id",
         "started_at",
         "upstream_slot",

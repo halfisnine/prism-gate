@@ -802,7 +802,7 @@ func TestNoFallbackForProtocolModelAndOrdinaryDownstreamFailures(t *testing.T) {
 		}
 	}
 	before := calls.Load()
-	for _, body := range []string{`{"model":"unknown"}`, `{"model":"public-a","stream":true}`, `{"model":"public-a","model":"public-b"}`} {
+	for _, body := range []string{`{"model":"unknown"}`, `{"model":"public-a","model":"public-b"}`} {
 		status, _, m := f.call(body, nil)
 		if status < 400 || m.Attempts != 0 {
 			t.Fatal(status, m)

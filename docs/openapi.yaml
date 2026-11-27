@@ -99,7 +99,7 @@ paths:
   /v1/chat/completions:
     post:
       operationId: forwardChat
-      description: 已发布配置的Chat非流式转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true仍501。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
+      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -117,7 +117,7 @@ paths:
                 stream: { type: boolean, default: false }
               additionalProperties: true
       responses:
-        "200": { description: 下游原始非流式响应；完整读取且未超限后发送 }
+        "200": { description: JSON完整检查后发送；SSE首业务事件检查后按完整事件持续传送 }
         "3XX": { description: 下游重定向原状态/正文，不跟随且不转发Location }
         "400": { description: 非法JSON/重复model或stream/缺model/协议不符 }
         "401": { description: 上游鉴权失败，或下游原始认证失败 }
@@ -127,10 +127,77 @@ paths:
         "415": { description: 不支持入站压缩正文 }
         "431": { description: 请求头超过32KiB }
         "429": { description: 下游原始限流，不重试/停用 }
-        "501": { description: stream=true尚未实现 }
         "502": { description: TLS/网络/响应读取失败或非流式响应超限，不停用Key }
         "503": { description: 无可用渠道/Key、状态不确定、并发/队列/内存预算耗尽或下游原始503 }
         "504": { description: 总deadline到期，不重试/停用 }
+  /v1/messages:
+    post:
+      operationId: forwardMessages
+      description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；首业务事件前欠费可换Key，提交后不重放。
+      security: &nativeSecurity
+        - UpstreamBearer: []
+        - UpstreamApiKey: []
+        - UpstreamGoogleKey: []
+        - UpstreamQueryKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model: { type: string }
+                stream: { type: boolean }
+              additionalProperties: true
+      responses: &nativeResponses
+        '200': { description: 原生JSON或SSE；已提交流失败时维持原HTTP状态并结束，无成功结束标记 }
+        '400': { description: 非法输入、协议不符、未知外部资源引用 }
+        '401': { description: 接入鉴权失败或下游原生错误 }
+        '404': { description: 未发布模型或下游原生错误 }
+        '413': { description: 请求或暂存超限 }
+        '415': { description: 不支持的入站编码 }
+        '429': { description: 下游原生限流，不停用Key }
+        '502': { description: 下游连接或协议错误，不停用Key }
+        '503': { description: 最终规则替换、候选耗尽、状态或资源不可用 }
+        '504': { description: 首响应、无数据或总时长超时 }
+  /v1beta/models/{model}:generateContent:
+    post:
+      operationId: forwardGeminiContent
+      description: Gemini原生JSON；模型在URL中改写，正文原字节保留，key查询认证被替换为下游x-goog-api-key。保留其他query；拒绝未登记cachedContent和fileData引用。
+      security: *nativeSecurity
+      parameters:
+        - { in: path, name: model, required: true, schema: { type: string } }
+      requestBody: &geminiBody
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: *nativeResponses
+  /v1beta/models/{model}:streamGenerateContent:
+    post:
+      operationId: forwardGeminiStream
+      description: Gemini原生SSE，alt省略时补sse，其他值400；路由、认证、欠费与错误处理同其他协议，保留原生事件。
+      security: *nativeSecurity
+      parameters:
+        - { in: path, name: model, required: true, schema: { type: string } }
+        - { in: query, name: alt, schema: { type: string, enum: [sse], default: sse } }
+      requestBody: *geminiBody
+      responses: *nativeResponses
+  /v1/messages/count_tokens:
+    post:
+      operationId: unsupportedMessagesCount
+      security: *nativeSecurity
+      responses:
+        '501': { description: 明确的Messages原生未实现错误，不调用下游或伪造计数 }
+  /v1beta/models/{model}:countTokens:
+    post:
+      operationId: unsupportedGeminiCount
+      security: *nativeSecurity
+      parameters:
+        - { in: path, name: model, required: true, schema: { type: string } }
+      responses:
+        '501': { description: 明确的Gemini UNIMPLEMENTED错误，不调用下游或伪造计数 }
   /api/admin/error-rules/new-id:
     post:
       operationId: newErrorRuleID
@@ -1114,7 +1181,7 @@ components:
             admin_read: { const: true }
             config_write: { const: true }
             inference: { const: true }
-            request_logs: { const: false }
+            request_logs: { const: true }
             cluster: { const: false }
     Money:
       $ref: "./business.schema.json#/$defs/Money"

@@ -56,3 +56,28 @@ func TestInvalidConfigurationDoesNotEchoSecret(t *testing.T) {
 		}
 	}
 }
+
+func TestSSELimitsAreConfiguredAndBounded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := Generate(path); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Limits.SSEFirstBytes != 64<<10 || c.Limits.SSEEventBytes != 1<<20 {
+		t.Fatal(c.Limits)
+	}
+	for _, limits := range [][2]int64{{0, 1 << 20}, {65536, 32768}, {65536, (1 << 20) + 1}} {
+		next := c
+		next.Limits.SSEFirstBytes, next.Limits.SSEEventBytes = limits[0], limits[1]
+		if next.Validate() == nil {
+			t.Fatal("invalid SSE bounds accepted", limits)
+		}
+	}
+	c.Limits.SSEFirstBytes = 32 << 10
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

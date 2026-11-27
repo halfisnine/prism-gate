@@ -1,0 +1,412 @@
+package gateway
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/halfisnine/prism-gate/internal/adapter"
+	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/finalerror"
+	"github.com/halfisnine/prism-gate/internal/jsonfield"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
+)
+
+var errSSELimit = errors.New("SSE inspection or event limit exceeded")
+var errSSEProtocol = errors.New("invalid SSE event")
+var errFirstResponse = errors.New("first business response timeout")
+var errStreamIdle = errors.New("stream idle timeout")
+var errStreamWrite = errors.New("upstream stream write failed")
+
+type sseFrame struct {
+	raw, data       []byte
+	event           string
+	heartbeat, done bool
+}
+
+// SSE lines may use LF, CRLF or CR. Reads are bounded even if a peer sends an
+// unbroken line. A CR is resolved immediately; a subsequent LF is skipped.
+type sseReader struct {
+	r             *bufio.Reader
+	skipLF        bool
+	max, capacity int
+	budget        *budget
+	reserved      int64
+}
+
+func newSSEReader(r io.Reader, first, max int, b *budget) (*sseReader, error) {
+	n := int64(first) * 4
+	if !b.take(n) {
+		return nil, ErrLimit
+	}
+	return &sseReader{r: bufio.NewReaderSize(r, 16<<10), max: max, capacity: first, budget: b, reserved: n}, nil
+}
+func (s *sseReader) close() { s.budget.give(s.reserved) }
+func (s *sseReader) next(limit int) (sseFrame, error) {
+	f := sseFrame{raw: make([]byte, 0, s.capacity)}
+	lineStart := 0
+	for {
+		b, err := s.r.ReadByte()
+		if err != nil {
+			if err == io.EOF && len(f.raw) == 1 && f.raw[0] == '\n' && lineStart == 1 {
+				f.heartbeat = true
+				return f, nil
+			}
+			if len(f.raw) > 0 && err == io.EOF {
+				err = io.ErrUnexpectedEOF
+			}
+			return f, err
+		}
+		if s.skipLF {
+			s.skipLF = false
+			if b == '\n' {
+				if len(f.raw) >= limit {
+					return f, errSSELimit
+				}
+				f.raw = append(f.raw, b)
+				lineStart = len(f.raw)
+				continue
+			}
+		}
+		if len(f.raw) >= limit {
+			return f, errSSELimit
+		}
+		if len(f.raw) == cap(f.raw) {
+			if s.capacity >= s.max {
+				return f, errSSELimit
+			}
+			extra := int64(s.max-s.capacity) * 4
+			if !s.budget.take(extra) {
+				return f, ErrLimit
+			}
+			s.reserved += extra
+			s.capacity = s.max
+			grown := make([]byte, len(f.raw), s.capacity)
+			copy(grown, f.raw)
+			f.raw = grown
+		}
+		f.raw = append(f.raw, b)
+		if b != '\n' && b != '\r' {
+			continue
+		}
+		if b == '\r' {
+			s.skipLF = true
+		}
+		line := f.raw[lineStart : len(f.raw)-1]
+		lineStart = len(f.raw)
+		if len(line) == 0 {
+			if b == '\r' && s.r.Buffered() > 0 {
+				peek, _ := s.r.Peek(1)
+				if len(peek) > 0 && peek[0] == '\n' {
+					if len(f.raw) >= limit {
+						return f, errSSELimit
+					}
+					_, _ = s.r.ReadByte()
+					f.raw = append(f.raw, '\n')
+					s.skipLF = false
+				}
+			}
+			break
+		}
+		if line[0] == ':' {
+			continue
+		}
+		name, value, ok := bytes.Cut(line, []byte{':'})
+		if !ok {
+			value = nil
+		}
+		if len(value) > 0 && value[0] == ' ' {
+			value = value[1:]
+		}
+		if bytes.Equal(name, []byte("data")) {
+			f.data = append(f.data, value...)
+			f.data = append(f.data, '\n')
+		} else if bytes.Equal(name, []byte("event")) {
+			f.event = string(value)
+		}
+	}
+	if len(f.data) == 0 {
+		if f.event == "error" || strings.HasSuffix(f.event, ".failed") {
+			return f, errSSEProtocol
+		}
+		f.heartbeat = true
+		return f, nil
+	}
+	f.data = f.data[:len(f.data)-1]
+	if bytes.Equal(f.data, []byte("[DONE]")) {
+		f.done = true
+		return f, nil
+	}
+	if !utf8.Valid(f.data) || !json.Valid(f.data) {
+		return f, errSSEProtocol
+	}
+	kind, _ := jsonfield.Field(f.data, "type")
+	f.heartbeat = f.event == "ping" || string(kind) == `"ping"`
+	f.done = string(kind) == `"message_stop"`
+	return f, nil
+}
+
+// idleReader only renews idle time on actual downstream bytes. Comment frames
+// cannot renew the independent first-business-event deadline.
+// idleReader retains its duration explicitly rather than inspecting timer state.
+type idleReader struct {
+	r     io.Reader
+	timer *time.Timer
+	idle  time.Duration
+}
+
+func (r idleReader) Read(p []byte) (int, error) {
+	n, e := r.r.Read(p)
+	if n > 0 {
+		r.timer.Reset(r.idle)
+	}
+	return n, e
+}
+
+func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destination string, headers http.Header, body []byte, t domain.Timeouts, p domain.Protocol, classify func(int, []byte) adapter.Classification) (*attemptResponse, error) {
+	started := time.Now()
+	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
+	defer cancel(nil)
+	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { cancel(errFirstResponse) })
+	defer first.Stop()
+	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, destination, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.GetBody = nil
+	req.Header = headers
+	response, err := e.client.Do(req)
+	if err != nil {
+		return nil, errors.Join(err, context.Cause(attemptCtx))
+	}
+	defer response.Body.Close()
+	result := &attemptResponse{response: response, body: &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}}
+	media, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if media != "text/event-stream" || response.StatusCode >= 400 {
+		var one [1]byte
+		n, readErr := response.Body.Read(one[:])
+		first.Stop()
+		if n > 0 {
+			result.firstByte = time.Since(started)
+			_, err = result.body.Write(one[:n])
+		}
+		if err == nil && readErr != nil && readErr != io.EOF {
+			err = readErr
+		}
+		if err == nil && readErr != io.EOF {
+			_, err = io.CopyBuffer(result.body, response.Body, make([]byte, 32<<10))
+		}
+		if err == nil && response.StatusCode < 400 {
+			probe, _ := result.body.prefix(adapter.MaxErrorBytes + 1)
+			if classify(response.StatusCode, probe).Category == "success" {
+				err = errSSEProtocol
+			}
+		}
+		if err != nil {
+			return result, errors.Join(errResponseRead, err, context.Cause(attemptCtx))
+		}
+		return result, nil
+	}
+	result.sse = true
+	result.classification = adapter.Classification{Category: "success"}
+	result.body.limit = 32 << 10 // bounded prefix only; never spool the complete stream
+	capture := func(raw []byte) {
+		result.totalBytes += int64(len(raw))
+		remaining := int(result.body.limit - result.body.size)
+		if len(raw) > remaining {
+			raw = raw[:remaining]
+		}
+		if len(raw) > 0 {
+			_, _ = result.body.Write(raw)
+		}
+	}
+	idle := time.AfterFunc(time.Duration(t.Idle)*time.Second, func() { cancel(errStreamIdle) })
+	defer idle.Stop()
+	reader, err := newSSEReader(idleReader{response.Body, idle, time.Duration(t.Idle) * time.Second}, int(e.config.Limits.SSEFirstBytes), int(e.config.Limits.SSEEventBytes), &e.parse)
+	if err != nil {
+		result.classification.Category = "provider_error"
+		return result, err
+	}
+	defer reader.close()
+	prelude := make([]byte, 0, e.config.Limits.SSEFirstBytes)
+	controller := http.NewResponseController(w)
+	write := func(raw []byte) error {
+		if attemptCtx.Err() != nil {
+			return context.Cause(attemptCtx)
+		}
+		_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
+		done := make(chan struct{})
+		stopWrite := context.AfterFunc(attemptCtx, func() { _ = controller.SetWriteDeadline(time.Now()); close(done) })
+		defer func() {
+			if !stopWrite() {
+				<-done
+			}
+		}()
+		if attemptCtx.Err() != nil {
+			return context.Cause(attemptCtx)
+		}
+		n, err := w.Write(raw)
+		result.upstreamBytes += int64(n)
+		if err == nil {
+			err = controller.Flush()
+		}
+		if err != nil {
+			return errors.Join(errStreamWrite, err, context.Cause(attemptCtx))
+		}
+		return nil
+	}
+	for {
+		limit := int(e.config.Limits.SSEEventBytes)
+		if !result.committed {
+			limit = int(e.config.Limits.SSEFirstBytes) - len(prelude)
+		}
+		frame, readErr := reader.next(limit)
+		capture(frame.raw)
+		if attemptCtx.Err() != nil {
+			result.classification.Category = "provider_error"
+			return result, errors.Join(errResponseRead, context.Cause(attemptCtx))
+		}
+		if readErr != nil {
+			if readErr == io.EOF && result.committed {
+				return result, nil
+			}
+			if readErr == io.EOF {
+				readErr = io.ErrUnexpectedEOF
+			}
+			result.classification = adapter.Classification{Category: "provider_error"}
+			return result, errors.Join(errResponseRead, readErr, context.Cause(attemptCtx))
+		}
+		if len(frame.data) > 0 && !bytes.Equal(frame.data, []byte("[DONE]")) {
+			classification := classify(response.StatusCode, frame.data)
+			kind, _ := jsonfield.Field(frame.data, "type")
+			var name string
+			_ = json.Unmarshal(kind, &name)
+			if classification.Category == "success" && (frame.event == "error" || strings.HasSuffix(frame.event, ".failed") || name == "error" || strings.HasSuffix(name, ".failed") || hasErrorEnvelope(frame.data)) {
+				classification.Category = "provider_error"
+			}
+			if classification.Category != "success" {
+				savedReserve := reader.reserved
+				reader.reserved = 0
+				result.releaseStream = func() { reader.budget.give(savedReserve) }
+				result.classification = classification
+				result.errorData = frame.data
+				result.errorFrame = frame.raw
+				if !result.committed {
+					result.firstByte = time.Since(started)
+				}
+				return result, nil
+			}
+			mergeUsage(&result.usage, responseUsageFor(p, frame.data))
+		}
+		if !result.committed {
+			prelude = append(prelude, frame.raw...)
+			if frame.heartbeat {
+				continue
+			}
+			first.Stop()
+			if attemptCtx.Err() != nil {
+				return result, errors.Join(errResponseRead, context.Cause(attemptCtx))
+			}
+			result.firstByte = time.Since(started)
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("X-Accel-Buffering", "no")
+			w.WriteHeader(response.StatusCode)
+			result.committed = true
+			if err = write(prelude); err != nil {
+				result.classification.Category = "provider_error"
+				return result, err
+			}
+			prelude = nil
+		} else if err = write(frame.raw); err != nil {
+			result.classification.Category = "provider_error"
+			return result, err
+		}
+		if frame.done {
+			return result, nil
+		}
+	}
+}
+func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []byte) []byte {
+	if result.Passthrough && len(original) > 0 {
+		return original
+	}
+	prefix := ""
+	if p == domain.Messages {
+		prefix = "event: error\n"
+	}
+	// A JSON envelope is encoded on a single data line; never emit a success marker.
+	return []byte(prefix + "data: " + strings.TrimSpace(result.Body) + "\n\n")
+}
+func (e *Engine) finishStream(ctx context.Context, w http.ResponseWriter, r *http.Request, p domain.Protocol, meta *Metadata, a *attemptResponse, err error, pinned *snapshot.Snapshot, channel string, original []byte, capture func(*FinalRecord)) {
+	meta.Status = a.response.StatusCode
+	meta.Committed = true
+	meta.Usage = a.usage
+	if err == nil && a.classification.Category == "success" {
+		meta.Reason = ""
+		return
+	}
+	localTimeout := errors.Is(err, errStreamIdle) || errors.Is(err, errFirstResponse) || errors.Is(err, context.DeadlineExceeded)
+	deadlinePassed := false
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		deadlinePassed = true
+		localTimeout = true
+	}
+	if r.Context().Err() != nil && !localTimeout {
+		meta.Reason = "client_canceled"
+		return
+	}
+	terminal := finalerror.Error{Source: "downstream", Status: a.response.StatusCode, Attempt: meta.Attempts, Body: string(a.errorData)}
+	terminal.Category, terminal.Code = finalClassification(a.classification)
+	meta.Reason = "downstream_error"
+	if err != nil {
+		terminal.Source = "local"
+		terminal.LocalReason = "internal_error"
+		terminal.Body = err.Error()
+		meta.Reason = "stream_failed"
+		if errors.Is(err, errStreamIdle) {
+			meta.Reason = "stream_idle_timeout"
+		}
+		if errors.Is(err, errSSEProtocol) || errors.Is(err, errSSELimit) {
+			meta.Reason = "stream_protocol_error"
+		}
+		if errors.Is(err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded || deadlinePassed {
+			terminal.LocalReason = "total_timeout"
+			meta.Reason = "total_timeout"
+		}
+	}
+	result := pinned.ResolveFinal(channel, p, terminal)
+	frame := streamErrorFrame(p, result, a.errorFrame)
+	result.Body = string(frame)
+	result.Status = meta.Status
+	meta.Final = makeFinal(meta.Version, terminal, result, r, original)
+	capture(meta.Final)
+	// Once client writes fail, no second write is attempted. Cancellation/deadline
+	// also prevents another frame; the recorded generated frame has WriteError.
+	if errors.Is(err, errStreamWrite) || ctx.Err() != nil {
+		if err != nil {
+			meta.Final.WriteError = err.Error()
+		} else {
+			meta.Final.WriteError = ctx.Err().Error()
+		}
+		return
+	}
+	controller := http.NewResponseController(w)
+	_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
+	n, writeErr := w.Write(frame)
+	a.upstreamBytes += int64(n)
+	if writeErr == nil {
+		writeErr = controller.Flush()
+	}
+	if writeErr != nil {
+		meta.Final.WriteError = writeErr.Error()
+	}
+}

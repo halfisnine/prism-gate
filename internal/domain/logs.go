@@ -22,29 +22,33 @@ type LogFinal struct {
 	WriteError     string `json:"write_error"`
 }
 type LogRequest struct {
-	ID              string     `json:"id"`
-	StartedAt       string     `json:"started_at"`
-	UpstreamSlot    string     `json:"upstream_slot"`
-	Protocol        Protocol   `json:"protocol"`
-	Model           string     `json:"model"`
-	ChannelID       string     `json:"channel_id"`
-	TargetID        string     `json:"target_id"`
-	TargetName      string     `json:"target_name"`
-	KeyID           string     `json:"key_id"`
-	Version         *VersionID `json:"config_version"`
-	Result          string     `json:"result"`
-	Status          int        `json:"status"`
-	Reason          string     `json:"reason"`
-	DurationMS      int64      `json:"duration_ms"`
-	FirstResponseMS *int64     `json:"first_response_ms"`
-	Attempts        int        `json:"attempts"`
-	Accepted        bool       `json:"accepted"`
-	Usage           LogUsage   `json:"usage"`
-	Final           *LogFinal  `json:"final"`
-	SnapshotID      string     `json:"snapshot_id"`
-	CaptureState    string     `json:"capture_state"`
+	Stream            bool       `json:"stream"`
+	ResponseCommitted bool       `json:"response_committed"`
+	ID                string     `json:"id"`
+	StartedAt         string     `json:"started_at"`
+	UpstreamSlot      string     `json:"upstream_slot"`
+	Protocol          Protocol   `json:"protocol"`
+	Model             string     `json:"model"`
+	ChannelID         string     `json:"channel_id"`
+	TargetID          string     `json:"target_id"`
+	TargetName        string     `json:"target_name"`
+	KeyID             string     `json:"key_id"`
+	Version           *VersionID `json:"config_version"`
+	Result            string     `json:"result"`
+	Status            int        `json:"status"`
+	Reason            string     `json:"reason"`
+	DurationMS        int64      `json:"duration_ms"`
+	FirstResponseMS   *int64     `json:"first_response_ms"`
+	Attempts          int        `json:"attempts"`
+	Accepted          bool       `json:"accepted"`
+	Usage             LogUsage   `json:"usage"`
+	Final             *LogFinal  `json:"final"`
+	SnapshotID        string     `json:"snapshot_id"`
+	CaptureState      string     `json:"capture_state"`
 }
 type LogAttempt struct {
+	Stream             bool          `json:"stream"`
+	ResponseCommitted  bool          `json:"response_committed"`
 	RequestID          string        `json:"request_id"`
 	Sequence           int           `json:"sequence"`
 	StartedAt          string        `json:"started_at"`

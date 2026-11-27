@@ -37,6 +37,8 @@ type Config struct {
 		DSNFile string `yaml:"dsn_file,omitempty"`
 	} `yaml:"storage"`
 	Limits struct {
+		SSEFirstBytes        int64         `yaml:"sse_first_bytes"`
+		SSEEventBytes        int64         `yaml:"sse_event_bytes"`
 		InferenceConcurrency int           `yaml:"inference_concurrency"`
 		AdmissionQueue       int           `yaml:"admission_queue"`
 		AdmissionWait        time.Duration `yaml:"admission_wait"`
@@ -59,6 +61,8 @@ func Defaults() Config {
 	c.Server.Listen = ":8080"
 	c.Storage.Driver = "sqlite"
 	c.Storage.DataDir = "data"
+	c.Limits.SSEFirstBytes = 64 << 10
+	c.Limits.SSEEventBytes = 1 << 20
 	c.Limits.InferenceConcurrency = 16
 	c.Limits.AdmissionQueue = 8
 	c.Limits.AdmissionWait = 2 * time.Second
@@ -144,6 +148,9 @@ func (c Config) Validate() error {
 			return errors.New("admin and upstream credentials must be distinct")
 		}
 		seenKey[digest] = true
+	}
+	if c.Limits.SSEFirstBytes < 1024 || c.Limits.SSEEventBytes < c.Limits.SSEFirstBytes || c.Limits.SSEEventBytes > 1<<20 {
+		return errors.New("SSE limits require 1024 <= sse_first_bytes <= sse_event_bytes <= 1048576")
 	}
 	if c.Limits.InferenceConcurrency < 1 || c.Limits.AdmissionQueue < 0 || c.Limits.AdmissionWait <= 0 || c.Limits.RequestBodyBytes < 1 || c.Limits.ResponseBodyBytes < 1 || c.Limits.MaxRequestDuration < 900*time.Second || c.Limits.ParseMemoryBytes < 1 || c.Limits.TemporaryBytes < 1 || c.Limits.LogsDatabaseBytes < 1 || c.Limits.SnapshotBytes < 1 {
 		return errors.New("invalid resource limits; max_request_duration must allow the initial 900s business default")
