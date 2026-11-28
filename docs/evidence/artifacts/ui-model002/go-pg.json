@@ -1,0 +1,73 @@
+{
+  "source": "go-pg.json",
+  "cases": [
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverTwoPGNodesShareStateBudgetAndAffinity",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresResourceLifecycles",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres/SQLite",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresDraftOnlyToolRetention",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresOrphanLogUpgradePreservesAge",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres/Postgres",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresRetentionBoundaries",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresSharedBudgetAndBoundedHeartbeat",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestMultiChannelPostgresLifecycle",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresSharedBasicContract",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresMigrationRegistrationAndUncertainCommit",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestRoutingPolicyPostgresContract",
+      "result": "pass"
+    }
+  ],
+  "counts": {
+    "pass": 13
+  }
+}

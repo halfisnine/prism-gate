@@ -111,7 +111,6 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(
       editor.getByLabel("渠道1目标模型2", { exact: true }),
     ).toHaveValue("discover-b");
-    await editor.getByRole("button", { name: "统一对外报价" }).click();
     for (const [field, value] of [
       ["输入", "2"],
       ["输出", "10"],
@@ -137,6 +136,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       note: "tools browser",
     });
     // New editor loads fresh draft; failed discovery leaves manual entry and prices intact.
+    await page.locator(".model-more-actions summary").click();
     await Promise.all([
       page.waitForResponse(
         (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
@@ -190,6 +190,12 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         (p: any) => p.model_id === price.model_id,
       ),
     ).toEqual(price);
+    if (
+      !(await page
+        .locator(".model-more-actions")
+        .evaluate((e) => (e as HTMLDetailsElement).open))
+    )
+      await page.locator(".model-more-actions summary").click();
     await page.getByRole("button", { name: "同步预览", exact: true }).click();
     const preview = page.getByRole("dialog", { name: "上游同步预览" });
     await expect(preview).toContainText("tools-public");

@@ -9,6 +9,7 @@ import type {
   DiscoveryResult,
   ProbeResult,
   KeyView,
+  KeyPage,
 } from "./contracts";
 import { Modal } from "./ui";
 const names: Record<Protocol, string> = {
@@ -241,12 +242,24 @@ export function ProbeModal({
   draft,
   onClose,
   onError,
-}: Common & { row: KeyView; channel: Channel }) {
-  const [protocol, setProtocol] = useState<Protocol>(channel.protocols[0]),
+  initialModel,
+  initialProtocol,
+}: Common & {
+  row: KeyView;
+  channel: Channel;
+  initialModel?: string;
+  initialProtocol?: Protocol;
+}) {
+  const [protocol, setProtocol] = useState<Protocol>(
+      initialProtocol ?? channel.protocols[0],
+    ),
     [model, setModel] = useState(
-      draft.config.models
-        .flatMap(m=>modelBindings(m)).find(b=>b.channel_id===channel.id)
-        ?.routes.find((r) => r.enabled)?.downstream_name || "",
+      initialModel ??
+        (draft.config.models
+          .flatMap((m) => modelBindings(m))
+          .find((b) => b.channel_id === channel.id)
+          ?.routes.find((r) => r.enabled)?.downstream_name ||
+          ""),
     ),
     [result, setResult] = useState<ProbeResult | null>(null),
     [error, setError] = useState(""),
@@ -417,5 +430,114 @@ export function CatalogPreview({
         </button>
       </div>
     </Modal>
+  );
+}
+
+// Opening a target test only reads this channel's bounded Key list. A paid
+// downstream call still requires selecting a Key and pressing Start in ProbeModal.
+export function TargetProbeModal({
+  channel,
+  model,
+  protocol,
+  ...common
+}: Common & {
+  channel: Channel;
+  model: string;
+  protocol?: Protocol;
+}) {
+  const [cursor, setCursor] = useState("");
+  const [keys, setKeys] = useState<KeyPage | null>(null);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState<KeyView | null>(null);
+  useEffect(() => {
+    let live = true;
+    setKeys(null);
+    setError("");
+    const params = new URLSearchParams({
+      channel_id: channel.id,
+      limit: "50",
+    });
+    if (cursor) params.set("cursor", cursor);
+    get<KeyPage>(`keys?${params}`, common.credential)
+      .then((r) => {
+        if (live) setKeys(r);
+      })
+      .catch((e) => {
+        if (live) {
+          setError(e instanceof Error ? e.message : "读取 Key 失败");
+          common.onError(e);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [channel.id, cursor, common.credential]);
+  return (
+    <>
+      <Modal
+        title="选择拨测 Key"
+        subtitle={`${channel.name} → ${model}`}
+        onClose={common.onClose}
+      >
+        <div className="dialog-body">
+          <p className="hint">
+            选择本渠道的 Key
+            后确认拨测。打开此窗口不会调用下游，也不会自动启用或停用 Key。
+          </p>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {!keys && !error && <p>正在读取 Key…</p>}
+          {keys && !keys.items.length && (
+            <p>该渠道暂无 Key，请先在渠道管理中导入。</p>
+          )}
+          <div className="mapping-choices">
+            {keys?.items.map((k) => (
+              <button
+                className="button target-probe-key"
+                key={k.id}
+                onClick={() => setSelected(k)}
+              >
+                <strong>{k.name || k.id}</strong>
+                <span>
+                  {k.enabled ? "已启用" : "已停用"} ·{" "}
+                  {k.published_member ? "已发布" : "草稿"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="dialog-footer">
+          {cursor && (
+            <button className="button" onClick={() => setCursor("")}>
+              返回首页
+            </button>
+          )}
+          {keys?.next_cursor && (
+            <button
+              className="button"
+              onClick={() => setCursor(keys.next_cursor!)}
+            >
+              下一页 Key
+            </button>
+          )}
+          <button className="button" onClick={common.onClose}>
+            取消
+          </button>
+        </div>
+      </Modal>
+      {selected && (
+        <ProbeModal
+          {...common}
+          row={selected}
+          channel={channel}
+          initialModel={model}
+          initialProtocol={protocol}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </>
   );
 }

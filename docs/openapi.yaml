@@ -654,7 +654,7 @@ paths:
     post:
       operationId: createModel
       summary: Create model
-      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
       requestBody:
         required: true
         content:
@@ -684,7 +684,7 @@ paths:
     patch:
       operationId: updateModel
       summary: Update model
-      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。
+      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
       requestBody:
         required: true
         content:

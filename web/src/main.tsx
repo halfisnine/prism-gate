@@ -28,6 +28,7 @@ import { LogsWorkspace, OverviewWorkspace } from "./logs";
 import "./styles.css";
 import "./next-ui.css";
 import "./fidelity.css";
+import "./models-design.css";
 import { Modal } from "./ui";
 
 const pages = [
@@ -274,7 +275,7 @@ function App() {
           </div>
         </header>
         <main className={`page page-${page}`}>
-          {["channels", "models", "releases", "settings"].includes(page) && (
+          {["channels", "releases", "settings"].includes(page) && (
             <div className="notice">
               <strong>变更策略：</strong>
               渠道、模型映射与报价先保存草稿，再统一发布；

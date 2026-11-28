@@ -1,0 +1,804 @@
+{
+  "source": "go-race.json",
+  "cases": [
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRouteIdentityNormalizationAndGenerations",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestLegacyQuotaMigrationAndRuleLimits",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestReorderedRulesDecodeWithoutDefaultBuiltinResidue",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestFullLegacyRulesAndReservedIDsMigrateLosslessly",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestMultiChannelLegacyReadMigrationAndProtocolValidation",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestMoneyExactBoundsAndJSON",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPricePresenceAndStrictContract",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestMoneySchemaMatchesParser",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestHeaderPolicyAndDedicatedIP",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestNormalizeIPOrderAndMappedDuplicates",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPrecisePriceOperationsAndPublishGate",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/channel-reference",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-model",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-channel",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-route-identity",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-key",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/credential-reference",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/invalid-note",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/protocol-mismatch",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-route",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/invalid-weight",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/no-enabled-target",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/missing-price",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/duplicate-price",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/dangling-price",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/zero-input-nonzero-output",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/protected-header",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/invalid-ip",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/non-normalized-ip",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/binding-outside-pool",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/timeout-protection",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation/config-size",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestPublicationConfigValidation",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestDifferencesExcludeRawValuesAndOrder",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestAllAttemptPolicySurvivesConfigRoundTrip",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestDetailedDifferencesExactValuesAndBoundedUnicodePreview",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestQuotaRulesBoundedRE2",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingPolicyDefaultsStrictWireAndCopies",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingPolicyHistoricalDecodeDoesNotEnableFailover",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingErrorRuleCollisionAndCompatibilitySlot",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestAffinityCapacityPersistenceIsolationAndFailure",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestEncryptedSecretsRestartWrongMasterAndTamper",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestPublishedCatalogNativePaginationVersionsAndStoppedKeys",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualPublicPricingUsesFixedSilvermoonParser",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualDiscoveryAndProbeAreBoundedReadOnlyManagement/openai_chat",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualDiscoveryAndProbeAreBoundedReadOnlyManagement/openai_responses",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualDiscoveryAndProbeAreBoundedReadOnlyManagement/anthropic_messages",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestChannelLimitAndModelReference",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSchemaThreeSecretMigrationPreservesConfiguration",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualDiscoveryAndProbeAreBoundedReadOnlyManagement/gemini",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualDiscoveryAndProbeAreBoundedReadOnlyManagement",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestDraftTransactionAuditAndConflict",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestDiscoveryConcurrencyAndUnsupportedFailure",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestAuditsActionsAndPagination",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSchemaOneMigrationPreservesDataAndRestart",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestChannelManagementValidationAndDraftIsolation",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestInterruptedMigrationRollsBackAndCanRetry",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestKeyImportEncryptionReplacementAndRetirement",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestAuditClockMigrationAndIndexedTimeRange",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/channel_create",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/channel_update",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/channel_delete",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/import",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/retire",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/replace",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers/edit",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementAuditFailureRollsBackRealProducers",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementImportLimitsAndConcurrency",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteResourceLifecycles",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresResourceLifecycles",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRulePreviewUsesStagedConfigAndHasNoPersistentSideEffects",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteDraftOnlyToolRetention",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresDraftOnlyToolRetention",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRuleSaveSortToggleDeletePublishRollbackAuditAndKeyState",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFullLegacyRulesLoadPublishAndRollbackWithoutLoss",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestSettingsCannotForgeOrRestoreLegacyExtraSlot",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverTwoPGNodesShareStateBudgetAndAffinity",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteOrphanLogUpgradePreservesAge",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresOrphanLogUpgradePreservesAge",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres/SQLite",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres/Postgres",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverRealLogsSQLiteAndPostgres",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestLogStoragePersistenceTransactionAndUncleanShutdown",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestActualSQLiteFullRollsBackLogBatch",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFailoverPlain429HasPersistentClassificationEvidence",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestAuthenticatedChatEntryUsesPublishedConfiguration",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestEntryURLAndHeaderLimits",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestAuthenticatedChatQuotaRetryUsesRealStateAndPublishedSupplement",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestLoggedChatQuotaRetrySuccessPreservesOnlyFailedAttempt",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestLoggedFinalResponseIsHistoricalAndQueriesAreBounded",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestLogDiskWriteFailureDoesNotBlockInferenceOrStateAudit",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestLoggedBinaryErrorAndLargeRequestFieldLengths",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestModelDisplayNameCompatibilityAndValidation",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestModelDisplayNamePublishAndRollback",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestModelMappingIdentityValidationAndPagination",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestPricePresenceExactBatchPreviewAndAtomicSave",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestModelAndPriceProducersRollBackOnAuditFailure",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestModelUnknownRouteFieldsRejected",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestChannelNetworkAllocationRebindAndAtomicAudit",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestImmediateStateBatchCASAuditAndRestart",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestLogOverviewSevenDayBoundedWindows",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteRetentionBoundaries",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresRetentionBoundaries",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteBusyAndWALBudgetDoNotBreakConfiguration",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteLogPageFullAndCleanupRecovery",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresSharedBudgetAndBoundedHeartbeat",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestMultiChannelSQLiteLifecycle",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestMultiChannelPostgresLifecycle",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresSharedBasicContract",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteSameBehaviorContract",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPostgresMigrationRegistrationAndUncertainCommit",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestRoutingPolicySQLiteContract",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestRoutingPolicyPostgresContract",
+      "result": "skip"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestSQLiteInitializationLockAndRestart",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestMissingMasterAndNewerSchemaRefused",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestReleasePagination",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestStateDatabasePoolWaitHonorsDeadline",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestPersistentLateQuotaCannotOverrideManualRecovery",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestChannelLimitAndModelReference",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestHistoricalIPClaimsAreReservedWithoutReassigning",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRealPublicationRollbackValidationAndAudit",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestPublicationInvalidPricesReferencesAndDiscard",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRollbackRevalidatesRetainedReferences/secret",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRollbackRevalidatesRetainedReferences/ip",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRollbackRevalidatesRetainedReferences",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualResponsesAssociationsLogsAndSuccessPrivacy/false",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualResponsesAssociationsLogsAndSuccessPrivacy/true",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualResponsesAssociationsLogsAndSuccessPrivacy",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRoutingPolicyRealManagementDefaultsConflictsAndActivation",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRoutingExhaustionPreviewIgnoresChannelRules",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRuntimeRefreshIsCacheOnlyAndStaleIsUnknown",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestOnlyOneSamplerRunsAndCloseCancels",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/anonymous_admin",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/upstream_is_not_admin",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/valid_admin",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/admin_query_forbidden",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/admin_is_not_upstream",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/conflicting_inference_auth",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/Gemini_query_auth",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/malformed_query_rejected",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/ambiguous_repeated_query",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/bad_page_size",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/bad_cursor",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/noncanonical_cursor",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/repeated_page_size",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/unsupported_write_not_mocked",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/Chat_engine_ready",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts/alive",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestCredentialBoundariesAndConflicts",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestProtocolStubsAndPublicPricing",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRuntimeUsesCachedSampleAndStaticAssets",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestSettingsWritesAndAuditPermissions",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestManagementBodyAndMessageBounds",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestNativeAuthenticationFormsAndUnsupportedHelpers",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualSSEMidstreamFailureLogsBoundedPrefixAndCommittedFlag",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualSSESuccessAndDisconnectPersistWithoutCompleteSuccessBody/success",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualSSESuccessAndDisconnectPersistWithoutCompleteSuccessBody/disconnect",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualSSESuccessAndDisconnectPersistWithoutCompleteSuccessBody",
+      "result": "pass"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestActualSSEIdleTimeoutIsLoggedAsTimeout",
+      "result": "pass"
+    }
+  ],
+  "counts": {
+    "pass": 148,
+    "skip": 11
+  }
+}

@@ -12,15 +12,19 @@ export function PageActions({ children }: { children: ReactNode }) {
 export function Modal({
   title,
   subtitle,
+  heading,
   children,
   onClose,
   drawer = false,
+  className = "",
 }: {
   title: string;
   subtitle?: string;
+  heading?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   drawer?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,7 +35,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`management-dialog${drawer ? " management-drawer" : ""}`}
+      className={`management-dialog${drawer ? " management-drawer" : ""} ${className}`}
       aria-label={title}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -52,7 +56,7 @@ export function Modal({
     >
       <div className="dialog-heading">
         <div>
-          <h2>{title}</h2>
+          <h2>{heading ?? title}</h2>
           {subtitle && <p className="hint">{subtitle}</p>}
         </div>
         <button

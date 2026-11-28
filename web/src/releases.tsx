@@ -43,6 +43,7 @@ const labels: Record<string, string> = {
   quota_rules: "欠费识别补充规则",
   error_rules: "错误规则",
   public_name: "公开名称",
+  display_name: "显示友好别名",
   channel_id: "绑定渠道",
   channel_bindings: "渠道关联与目标",
   channel_strategy: "渠道调度策略",

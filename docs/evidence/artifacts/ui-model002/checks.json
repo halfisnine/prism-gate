@@ -1,0 +1,28 @@
+{
+  "baseline": "0c43afd",
+  "browser_before_target_probe": {
+    "passed": 32,
+    "failed": 0,
+    "skipped": 0,
+    "log": ".dev/private/model-visual/browser3.log"
+  },
+  "browser_after_target_probe": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "log": ".dev/private/model-visual/browser5.log"
+  },
+  "browser_final_visual_css": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "log": ".dev/private/model-visual/reference-final.log"
+  },
+  "go_combined_cases": {
+    "pass": 159
+  },
+  "build": "make build, build9.log passed",
+  "contract_check": "contracts.log passed",
+  "vet": "vet.log passed",
+  "git_diff_check": "passed"
+}

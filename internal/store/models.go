@@ -95,6 +95,13 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 				}
 			}
 		}
+		displayName := ""
+		if index >= 0 {
+			displayName = c.Models[index].DisplayName
+		}
+		if req.DisplayName != nil {
+			displayName = *req.DisplayName
+		}
 		if id == "" {
 			if len(c.Models) >= domain.MaxModels {
 				return nil, domain.Invalid("models", "too_many")
@@ -103,7 +110,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			index = len(c.Models)
 			c.Models = append(c.Models, domain.Model{})
 		}
-		c.Models[index] = domain.Model{RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+		c.Models[index] = domain.Model{DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
 		if c.Models[index].ChannelStrategy == "" {
 			c.Models[index].ChannelStrategy = domain.RoundRobin
 		}
@@ -187,7 +194,7 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 	}
 	query = strings.ToLower(query)
 	for _, m := range c.Models {
-		match := strings.Contains(strings.ToLower(m.PublicName), query)
+		match := strings.Contains(strings.ToLower(m.PublicName), query) || strings.Contains(strings.ToLower(m.DisplayName), query)
 		for _, b := range m.Bindings() {
 			match = match || strings.Contains(channelNames[b.ChannelID], query)
 			for _, r := range b.Routes {

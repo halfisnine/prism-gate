@@ -14,6 +14,7 @@ var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million
 const RequestPriceField = "usd_per_request"
 
 type ModelInput struct {
+	DisplayName     *string         `json:"display_name,omitempty"`
 	RoutingPolicy   *RoutingPolicy  `json:"routing_policy,omitempty"`
 	PublicName      string          `json:"public_name"`
 	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
@@ -205,6 +206,9 @@ func MoneyDifference(before, after *Money) string {
 	return "0"
 }
 func (m ModelInput) Validate(channel Channel) error {
+	if m.DisplayName != nil && *m.DisplayName != "" && (!ValidName(*m.DisplayName, 80) || strings.TrimSpace(*m.DisplayName) != *m.DisplayName) {
+		return Invalid("display_name", "invalid")
+	}
 	if !ValidName(m.PublicName, 256) || strings.TrimSpace(m.PublicName) != m.PublicName {
 		return Invalid("public_name", "invalid")
 	}

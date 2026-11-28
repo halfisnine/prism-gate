@@ -75,6 +75,7 @@ type TargetRoute struct {
 	Weight         int    `json:"weight"`
 }
 type Model struct {
+	DisplayName     string          `json:"display_name,omitempty"`
 	RoutingPolicy   *RoutingPolicy  `json:"routing_policy"`
 	ID              string          `json:"id"`
 	PublicName      string          `json:"public_name"`

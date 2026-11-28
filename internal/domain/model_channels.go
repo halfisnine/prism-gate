@@ -39,7 +39,7 @@ func (m Model) UsesChannel(id string) bool {
 	return false
 }
 func (m Model) Input() ModelInput {
-	return ModelInput{RoutingPolicy: m.RoutingPolicy.Clone(), PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes, ChannelBindings: m.ChannelBindings, ChannelStrategy: m.ChannelStrategy}
+	return ModelInput{DisplayName: &m.DisplayName, RoutingPolicy: m.RoutingPolicy.Clone(), PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes, ChannelBindings: m.ChannelBindings, ChannelStrategy: m.ChannelStrategy}
 }
 func (m ModelInput) ValidateChannels(channels []Channel) error {
 	byID := map[string]Channel{}
@@ -101,7 +101,7 @@ func (m ModelInput) ValidateChannels(channels []Channel) error {
 		if len(intersection) == 0 {
 			return Invalid("protocols", "channel_mismatch")
 		}
-		in := ModelInput{PublicName: m.PublicName, Protocols: intersection, RoutingStrategy: b.RoutingStrategy, Routes: b.Routes}
+		in := ModelInput{DisplayName: m.DisplayName, PublicName: m.PublicName, Protocols: intersection, RoutingStrategy: b.RoutingStrategy, Routes: b.Routes}
 		if err := in.Validate(ch); err != nil {
 			return err
 		}

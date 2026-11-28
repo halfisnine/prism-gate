@@ -1,5 +1,8 @@
 # PrismGate · 棱镜网关
 
+2026-11-28模型页追加确认：按用户最新三张截图还原对外模型透视、宽编排弹窗及渠道巡检；原图、完整AC与兼容边界见[本轮界面计划](docs/workstreams/models-reference-ui.md)。可选友好别名只供后台展示/搜索，沿用草稿发布；保留精确报价、四项模型预算、Responses限制及现有转发规则。正式实现及1轮独立验收已通过，证据见[专项记录](docs/evidence/UI-MODEL-002.md)；当前4181运行预览尚未更新本轮代码。
+
+
 面向低资源 VPS 的多协议模型网关，使用 Go 服务与 React/TypeScript 中文后台，目标支持单实例及共享数据库的多实例部署。
 
 仓库：https://github.com/halfisnine/prism-gate

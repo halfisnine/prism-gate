@@ -403,7 +403,10 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   await expect(
     editor.getByLabel("渠道1路由1启用", { exact: true }),
   ).toBeChecked();
-  await card.getByRole("button", { name: "移除", exact: true }).first().click();
+  await card
+    .getByRole("button", { name: "移除 渠道1目标模型1", exact: true })
+    .first()
+    .click();
   await expect(
     editor.getByLabel("渠道1目标模型2", { exact: true }),
   ).toBeVisible();

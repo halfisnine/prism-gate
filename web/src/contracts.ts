@@ -433,6 +433,7 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;
   public_name: string;
@@ -459,6 +460,7 @@ export type ModelPage = {
   next_cursor: string | null;
 };
 export type ModelRow = {
+  display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;
   public_name: string;
@@ -474,6 +476,7 @@ export type ModelRow = {
 };
 export type ModelWrite = {
   draft_revision: DraftRevision;
+  display_name?: string | null;
   routing_policy?: RoutingPolicy;
   public_name: string;
   channel_bindings?: Array<ModelChannel>;

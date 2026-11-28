@@ -2060,6 +2060,9 @@
         "channel_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
         },
+        "display_name": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -2183,6 +2186,9 @@
         "channel_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
         },
+        "display_name": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -2247,6 +2253,16 @@
         },
         "channel_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
