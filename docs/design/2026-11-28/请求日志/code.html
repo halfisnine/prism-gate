@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-error-container": "#93000a", "primary": "#00523d", "on-secondary-fixed": "#2f1500", "on-tertiary-fixed": "#410002", "on-secondary": "#ffffff", "on-tertiary": "#ffffff", "on-primary-fixed-variant": "#00513d", "tertiary-fixed-dim": "#ffb4ab", "background": "#f8f9ff", "secondary-container": "#fe932c", "surface-container-low": "#eff4ff", "on-surface-variant": "#3f4944", "primary-fixed": "#a3f3d3", "surface-dim": "#cbdbf5", "on-secondary-fixed-variant": "#6e3900", "on-secondary-container": "#663500", "inverse-on-surface": "#eaf1ff", "on-tertiary-fixed-variant": "#93000b", "on-error": "#ffffff", "secondary": "#904d00", "on-tertiary-container": "#ffcfc9", "secondary-fixed": "#ffdcc3", "on-primary-fixed": "#002117", "outline": "#6f7974", "surface-bright": "#f8f9ff", "surface-container-high": "#dce9ff", "tertiary-container": "#c00815", "on-primary": "#ffffff", "surface-container": "#e5eeff", "inverse-surface": "#213145", "tertiary": "#95000c", "surface-container-highest": "#d3e4fe", "outline-variant": "#bec9c2", "inverse-primary": "#87d6b7", "on-surface": "#0b1c30", "on-background": "#0b1c30", "secondary-fixed-dim": "#ffb77d", "surface-container-lowest": "#ffffff", "surface-variant": "#d3e4fe", "primary-container": "#146c53", "primary-fixed-dim": "#87d6b7", "tertiary-fixed": "#ffdad6", "surface": "#f8f9ff", "error": "#ba1a1a", "on-primary-container": "#9aeaca", "error-container": "#ffdad6", "surface-tint": "#126b52" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xs": "0.25rem", "space-lg": "1rem", "space-md": "0.75rem", "margin": "1.5rem", "space-xl": "1.5rem", "gutter": "1rem", "space-sm": "0.5rem" }, "fontFamily": { "headline-lg-mobile": [ "Inter" ], "headline-lg": [ "Inter" ], "label-md": [ "Inter" ], "label-sm": [ "Inter" ], "headline-sm": [ "Inter" ], "label-lg": [ "Inter" ], "body-sm": [ "Inter" ], "headline-md": [ "Inter" ], "mono-sm": [ "JetBrains Mono" ], "body-md": [ "Inter" ] }, "fontSize": { "headline-lg-mobile": [ "20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "headline-lg": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" } ], "label-md": [ "12px", { "lineHeight": "16px", "fontWeight": "500" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "headline-sm": [ "15px", { "lineHeight": "22px", "fontWeight": "600" } ], "label-lg": [ "13px", { "lineHeight": "18px", "fontWeight": "500" } ], "body-sm": [ "12px", { "lineHeight": "18px", "fontWeight": "400" } ], "headline-md": [ "18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "mono-sm": [ "12px", { "lineHeight": "18px", "fontWeight": "400" } ], "body-md": [ "13px", { "lineHeight": "20px", "fontWeight": "400" } ] } } } }</script></head><body class="bg-background font-body-md text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed"><aside class="fixed left-0 top-0 h-full w-[220px] bg-surface-container-lowest z-50 flex flex-col justify-between border-r border-outline-variant/30 select-none"><div class="flex flex-col"><div class="h-14 px-space-lg flex items-center gap-space-sm border-b border-outline-variant/20"><div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[18px]">token</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm tracking-tight text-on-surface leading-tight">PrismGate</span><span class="font-label-sm text-label-sm text-on-surface-variant font-mono-sm tracking-wider uppercase">棱镜网关 v2.4</span></div></div><div class="pt-space-md pb-space-sm px-space-md"><span class="px-space-sm font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">工作空间</span></div><nav class="flex flex-col gap-0.5 px-space-sm" data-active-classes="bg-primary-container text-on-primary font-medium rounded-lg"><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="overview" href="#"><span class="material-symbols-outlined text-[18px]">dashboard</span><span>运行概览</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="channel-management" href="#"><span class="material-symbols-outlined text-[18px]">alt_route</span><span>渠道管理</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="models-pricing" href="#"><span class="material-symbols-outlined text-[18px]">view_in_ar</span><span>模型与报价</span></a></nav><div class="pt-space-lg pb-space-sm px-space-md mt-space-xs"><span class="px-space-sm font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">管理与运维</span></div><nav class="flex flex-col gap-0.5 px-space-sm" data-active-classes="bg-primary-container text-on-primary font-medium rounded-lg"><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="request-logs" href="#"><span class="material-symbols-outlined text-[18px]">troubleshoot</span><span>请求日志</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="drafts-deployments" href="#"><span class="material-symbols-outlined text-[18px]">published_with_changes</span><span>草稿与发布</span><span class="ml-auto bg-surface-container-high text-on-surface font-label-sm text-[10px] px-1.5 py-0.2 rounded-full">2</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="system-settings" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span>系统设置</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="system-status" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span>系统状态</span></a></nav></div><div class="p-space-md border-t border-outline-variant/20 flex flex-col gap-space-xs"><div class="flex items-center justify-between px-space-sm py-1 bg-surface-container-low rounded-lg"><div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-primary animate-pulse"></div><span class="font-label-sm text-label-sm text-on-surface">集群健康</span></div><span class="font-mono-sm text-[11px] text-primary font-medium">99.98%</span></div><div class="flex items-center gap-space-sm px-space-sm py-space-xs text-on-surface-variant text-label-sm font-label-sm"><span class="material-symbols-outlined text-[16px]">dns</span><span>Region: ap-east-1</span></div></div></aside><div class="pl-[220px] flex flex-col min-h-screen"><header class="fixed top-0 left-[220px] right-0 h-14 bg-surface-container-lowest/90 backdrop-blur-md z-40 border-b border-outline-variant/30 flex items-center justify-between px-margin"><div class="flex items-center gap-space-md"><div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm"><span class="hover:text-on-surface cursor-pointer">运维中心</span><span class="material-symbols-outlined text-[14px]">chevron_right</span><span class="text-on-surface font-semibold">诊断与监控</span></div><div class="h-3.5 w-px bg-outline-variant/40 mx-space-xs hidden sm:block"></div><div class="hidden sm:flex items-center gap-space-xs text-outline font-label-sm text-label-sm"><span class="material-symbols-outlined text-[16px]">speed</span><span>平均延迟: 42ms</span></div></div><div class="flex items-center gap-space-md"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-2.5 text-[16px] text-outline pointer-events-none">search</span><input class="w-48 lg:w-64 h-8 pl-8 pr-2 text-label-sm font-label-sm bg-surface-container-low border border-outline-variant/40 rounded-lg text-on-surface placeholder-outline focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 transition-all" placeholder="按 Request ID / Trace 检索..." type="text"/></div><button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="w-1.5 h-1.5 rounded-full bg-secondary-container absolute top-1.5 right-1.5"></span></button><button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">help_outline</span></button><div class="h-4 w-px bg-outline-variant/30"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden md:flex flex-col text-left"><span class="font-label-sm text-label-sm text-on-surface leading-tight font-medium">DevOps Admin</span><span class="font-mono-sm text-[10px] text-on-surface-variant leading-tight">root@prismgate.internal</span></div></div></div></header><main class="w-full pt-14 px-margin pb-margin bg-background flex-1 flex flex-col min-h-screen box-border"><div class="flex flex-col w-full">
+<!-- Top Advisory Notification Banner -->
+<div class="mb-space-md bg-secondary-fixed/40 text-on-secondary-fixed px-space-md py-space-sm rounded-lg flex items-center justify-between text-body-sm font-body-sm shadow-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[18px] text-secondary">warning</span>
+<span><strong>业务配置优先保存草稿并统一发布：</strong>Key 启停立即生效。已开放 Chat、Responses、Messages、Gemini 及流式转发；Responses 续接固定原 Key 与目标，明确欠费按提交边界处理。</span>
+</div>
+<div class="flex items-center gap-space-md text-label-sm font-label-sm text-secondary">
+<span>策略保留：7 天</span>
+<span class="w-1 h-1 rounded-full bg-secondary"></span>
+<span>失败快照正文留存</span>
+</div>
+</div>
+<!-- Page Header & Metrics Summary Row -->
+<div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-md mb-space-lg">
+<div>
+<div class="flex items-center gap-space-sm">
+<h1 class="text-headline-lg font-headline-lg text-on-surface tracking-tight">请求日志</h1>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          实时流已挂载
+        </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+        连接本实例的真实管理数据，毫秒级捕捉网关路由与下游模型交互细节。
+      </p>
+</div>
+<!-- Right Header Actions & Cluster Metrics -->
+<div class="flex items-center gap-space-sm flex-wrap self-stretch lg:self-auto justify-end">
+<div class="hidden xl:flex items-center gap-space-md px-space-md py-1 bg-surface-container-lowest rounded-lg text-label-sm font-label-sm text-on-surface-variant shadow-sm">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">schedule</span>
+<span>快照留存: 7 天</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>队列: 0/256</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span>快照池: 0/16</span>
+</div>
+</div>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md flex items-center gap-1.5 shadow-sm" id="btnExportCsv">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>导出 CSV</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md flex items-center gap-1.5 shadow-sm" id="btnPollingToggle">
+<span class="w-2 h-2 rounded-full bg-primary" id="pollDot"></span>
+<span id="pollText">自动轮询 (5s)</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary transition-colors font-label-md text-label-md flex items-center gap-1.5 shadow-sm" id="btnRefresh">
+<span class="material-symbols-outlined text-[16px]">refresh</span>
+<span>刷新日志</span>
+</button>
+</div>
+</div>
+<!-- Primary Filter Surface & Control Bar -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm mb-space-md flex flex-col gap-space-md">
+<!-- Top Filter Row: Category Pills and Counter Badges -->
+<div class="flex items-center justify-between flex-wrap gap-space-sm border-b border-surface-container pb-space-sm">
+<div class="flex items-center gap-space-xs flex-wrap" id="statusFilterPills">
+<button class="px-space-md py-1 rounded-full text-label-md font-label-md bg-primary-container text-on-primary flex items-center gap-1.5 transition-all" data-filter="all">
+<span>全部请求</span>
+<span class="px-1.5 py-0.2 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-mono-sm">1,420</span>
+</button>
+<button class="px-space-md py-1 rounded-full text-label-md font-label-md bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center gap-1.5 transition-all" data-filter="failed">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span>失败请求</span>
+<span class="px-1.5 py-0.2 rounded-full bg-error-container text-on-error-container text-[10px] font-mono-sm">38</span>
+</button>
+<button class="px-space-md py-1 rounded-full text-label-md font-label-md bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center gap-1.5 transition-all" data-filter="key_switched">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span>换 Key 成功</span>
+<span class="px-1.5 py-0.2 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[10px] font-mono-sm">12</span>
+</button>
+<button class="px-space-md py-1 rounded-full text-label-md font-label-md bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center gap-1.5 transition-all" data-filter="slow">
+<span>慢请求 (&gt;3s)</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-high text-on-surface text-[10px] font-mono-sm">4</span>
+</button>
+</div>
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-outline">
+<span class="material-symbols-outlined text-[15px]">info</span>
+<span>默认展示最近 20 条事件记录</span>
+</div>
+</div>
+<!-- Search and Query Inputs Matrix -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-space-sm">
+<!-- Req ID -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">请求 ID</label>
+<input class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterReqId" placeholder="如: bc93efbc307db3..." type="text"/>
+</div>
+<!-- Logic Model -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">逻辑模型名称</label>
+<select class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterModel">
+<option value="">全部逻辑模型</option>
+<option value="gpt-new">gpt-new</option>
+<option value="gpt-4o">gpt-4o</option>
+<option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+<option value="gemini-1.5-pro">gemini-1.5-pro</option>
+</select>
+</div>
+<!-- Target Channel -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">目标渠道</label>
+<select class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterChannel">
+<option value="">全部渠道</option>
+<option value="newapi">newapi (权重 75%)</option>
+<option value="kiro2cc">kiro2cc (主备)</option>
+<option value="azure-relay">azure-relay (专线直达)</option>
+<option value="anthropic-direct">anthropic-direct</option>
+</select>
+</div>
+<!-- Key Identity -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">Key 标识 / 别名</label>
+<input class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterKey" placeholder="输入 Key 前缀或备注..." type="text"/>
+</div>
+<!-- Protocol -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">调用协议</label>
+<select class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterProtocol">
+<option value="">全部协议</option>
+<option value="Chat">Chat (/v1/chat/completions)</option>
+<option value="Responses">Responses</option>
+<option value="Messages">Messages</option>
+<option value="Gemini">Gemini Native</option>
+</select>
+</div>
+<!-- Execution Status -->
+<div class="flex flex-col gap-1">
+<label class="text-label-sm font-label-sm text-on-surface-variant">执行结果</label>
+<select class="h-8 px-2 text-label-sm font-label-sm rounded-lg bg-surface-container-low text-on-surface focus:outline-none focus:ring-1 focus:ring-primary-container" id="filterStatus">
+<option value="">全部结果</option>
+<option value="failed">失败 (HTTP 5xx / 4xx)</option>
+<option value="key_switched">换 Key 成功</option>
+<option value="success">成功 200</option>
+</select>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-end gap-space-xs">
+<button class="flex-1 h-8 bg-primary-container hover:bg-primary text-on-primary rounded-lg font-label-md text-label-md flex items-center justify-center gap-1 shadow-sm transition-colors" id="btnApplyFilter">
+<span class="material-symbols-outlined text-[16px]">filter_alt</span>
+<span>筛选</span>
+</button>
+<button class="w-8 h-8 bg-surface-container text-on-surface-variant hover:text-on-surface rounded-lg flex items-center justify-center transition-colors" id="btnResetFilter" title="重置筛选">
+<span class="material-symbols-outlined text-[16px]">restart_alt</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Enterprise Full-Width Log Table Container -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col mb-space-lg">
+<div class="overflow-x-auto w-full">
+<table class="w-full text-left border-collapse min-w-[980px]">
+<thead>
+<tr class="bg-surface-container-low/70 text-on-surface-variant text-label-sm font-label-sm border-b border-surface-container">
+<th class="py-3 px-space-md font-semibold w-[220px]">时间 / 请求 ID</th>
+<th class="py-3 px-space-md font-semibold w-[140px]">逻辑模型</th>
+<th class="py-3 px-space-md font-semibold w-[100px]">协议</th>
+<th class="py-3 px-space-md font-semibold w-[130px]">渠道</th>
+<th class="py-3 px-space-md font-semibold">实际下游物理目标</th>
+<th class="py-3 px-space-md font-semibold w-[120px]">执行结果</th>
+<th class="py-3 px-space-md font-semibold w-[80px]">重试</th>
+<th class="py-3 px-space-md font-semibold w-[100px]">总耗时</th>
+<th class="py-3 px-space-md font-semibold w-[90px] text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-low text-body-sm font-body-sm" id="logTableBody">
+<!-- Row 1: Selected / Highlighted Failure (Matches Inspiration) -->
+<tr class="log-row bg-surface-container-low/40 hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-01">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:31:31</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">bc93efbc307db316c3966c57...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">newapi</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-5.6-sol-x</span>
+<span class="font-label-sm text-[11px] text-outline">权重分流: 75%</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container/70 text-on-error-container font-medium">
+                失败 503
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">1 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-error">517 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-02">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:31:27</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">8a7bb826dd2d29060dfc94b1...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">newapi</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-5.6-sol-x</span>
+<span class="font-label-sm text-[11px] text-outline">权重分流: 75%</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container/70 text-on-error-container font-medium">
+                失败
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">1 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-error">784 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 3: Key Switched Success -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-03">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:28:40</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">fe7129ca081e4b939f1c7e92...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-mono-sm text-[11px]">Responses</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">kiro2cc</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-4o-2024-08-06</span>
+<span class="font-label-sm text-[11px] text-secondary">容灾换 Key</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-secondary-fixed text-on-secondary-fixed font-medium">
+                换 Key 成功
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface font-medium text-secondary">2 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-on-surface">1,240 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-04">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:16:12</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">aac5f7a20b6edb3e9592856c...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">newapi</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-5.6-sol-x</span>
+<span class="font-label-sm text-[11px] text-outline">权重分流: 75%</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container/70 text-on-error-container font-medium">
+                失败
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">1 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-error">556 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-05">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:16:09</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">c8d3dcee9bdea162377cf017...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">newapi</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-5.6-sol-x</span>
+<span class="font-label-sm text-[11px] text-outline">权重分流: 75%</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container/70 text-on-error-container font-medium">
+                失败
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">1 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-error">551 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 6: Success 200 -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-06">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:14:02</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">12af8b29c9a04db9b823e421...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-4o</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">azure-relay</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-4o-global</span>
+<span class="font-label-sm text-[11px] text-primary">专线直达</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-primary-fixed/70 text-on-primary-fixed font-medium">
+                成功 200
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">0 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-primary">328 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- Row 7: Circuit Breaker Immediate Reject -->
+<tr class="log-row hover:bg-surface-container-low transition-colors cursor-pointer group" data-row-id="REQ-07">
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-[12px] text-on-surface font-medium">2026/11/27 21:13:30</span>
+<span class="font-mono-sm text-[11px] text-outline truncate w-44 hover:text-primary transition-colors">c9208b159e114fd147ea9c58...</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">memory</span>
+<span>gpt-new</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono-sm text-[11px]">Chat</span>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span class="font-mono-sm text-on-surface text-[12px]">newapi</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<div class="flex flex-col">
+<span class="font-mono-sm text-on-surface font-medium text-[12px]">gpt-5.6-sol-x</span>
+<span class="font-label-sm text-[11px] text-error font-medium">熔断拒绝</span>
+</div>
+</td>
+<td class="py-3 px-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container/70 text-on-error-container font-medium">
+                失败
+              </span>
+</td>
+<td class="py-3 px-space-md font-mono-sm text-on-surface">0 次</td>
+<td class="py-3 px-space-md">
+<span class="font-mono-sm font-medium text-outline">0 ms</span>
+</td>
+<td class="py-3 px-space-md text-right">
+<button class="btn-inspect-detail inline-flex items-center gap-0.5 text-primary hover:text-primary-container font-label-md text-label-md">
+<span>详情</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Pagination Bar -->
+<div class="px-space-md py-space-sm bg-surface-container-lowest flex items-center justify-between border-t border-surface-container flex-wrap gap-space-sm text-label-md font-label-md text-on-surface-variant">
+<div>
+        共 <span class="font-semibold text-on-surface">1,420</span> 条日志，当前第 <span class="font-semibold text-on-surface">1 / 71</span> 页
+      </div>
+<div class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded bg-surface-container text-outline hover:text-on-surface transition-colors disabled:opacity-50" disabled="">上一页</button>
+<button class="w-7 h-7 rounded bg-primary-container text-on-primary font-medium flex items-center justify-center">1</button>
+<button class="w-7 h-7 rounded bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors">2</button>
+<button class="w-7 h-7 rounded bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors">3</button>
+<span class="px-1 text-outline">...</span>
+<button class="w-7 h-7 rounded bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors">71</button>
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">下一页</button>
+</div>
+</div>
+</div>
+<!-- SLIDE-OVER DRAWER OVERLAY (Slide-in diagnostic panel) -->
+<div class="fixed inset-0 z-50 transition-opacity duration-300 pointer-events-none opacity-0 bg-inverse-surface/30 backdrop-blur-[2px]" id="drawerOverlay">
+<!-- Click backdrop to close -->
+<div class="absolute inset-0" id="drawerBackdrop"></div>
+<!-- Right Drawer Surface (600px width for unconstrained inspection) -->
+<aside class="absolute right-0 top-0 h-full w-full max-w-[620px] bg-surface-container-lowest shadow-2xl flex flex-col transform translate-x-full transition-transform duration-300 ease-out border-l border-surface-container" id="drawerContent">
+<!-- Drawer Top Bar -->
+<div class="p-space-md border-b border-surface-container flex flex-col gap-space-xs bg-surface-container-low/50">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">请求排障详情</span>
+<span class="px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container text-on-error-container font-semibold" id="drawerStatusBadge">
+              失败 · HTTP 503
+            </span>
+</div>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container transition-colors" id="btnCloseDrawer" title="关闭 (ESC)">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between text-label-sm font-label-sm text-on-surface-variant flex-wrap gap-1 mt-1">
+<div class="flex items-center gap-1 font-mono-sm text-[12px] text-on-surface">
+<span id="drawerReqId">bc93efbc307db316c3966c576758bba1</span>
+<button class="text-outline hover:text-primary transition-colors" id="btnCopyReqId" title="复制请求 ID">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-mono-sm text-outline" id="drawerTime">2026/11/27 21:31:31</span>
+<span class="w-1 h-1 rounded-full bg-outline"></span>
+<span class="font-mono-sm text-error font-medium" id="drawerLatency">517 ms</span>
+</div>
+</div>
+</div>
+<!-- Drawer Scrollable Body -->
+<div class="flex-1 overflow-y-auto p-space-md flex flex-col gap-space-md">
+<!-- Section 1: Route & Dispatch Metadata -->
+<div class="bg-surface-container-low/40 rounded-xl p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase font-semibold tracking-wider text-outline">路由与调度元数据</span>
+<span class="inline-flex items-center gap-1 font-mono-sm text-[11px] text-primary bg-primary-fixed/50 px-2 py-0.5 rounded">
+<span class="material-symbols-outlined text-[13px]">check_circle</span>
+              Route Match: OK
+            </span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm text-body-sm font-body-sm pt-1">
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">逻辑模型 (对外)</span>
+<span class="font-mono-sm text-on-surface font-semibold text-[13px]" id="drawerMetaModel">gpt-new</span>
+</div>
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">调用协议</span>
+<span class="font-mono-sm text-on-surface text-[13px]" id="drawerMetaProtocol">Chat</span>
+</div>
+<div class="flex flex-col col-span-2">
+<span class="text-outline text-[11px]">命中渠道 ID</span>
+<span class="font-mono-sm text-on-surface text-[12px] bg-surface-container px-2 py-1 rounded select-all mt-0.5" id="drawerMetaChannelId">
+                ch_d4dc700b442fdb0447116031254c34a7
+              </span>
+</div>
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">上游槽位</span>
+<span class="font-mono-sm text-on-surface text-[12px]">upstream-b</span>
+</div>
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">配置版本</span>
+<span class="font-mono-sm text-on-surface text-[12px]">v6</span>
+</div>
+<div class="flex flex-col col-span-2">
+<span class="text-outline text-[11px]">选中模型路由 Target</span>
+<span class="font-mono-sm text-outline text-[11px] truncate">target_d468b1fffa9d2ed9ead6ca56a796d5ad</span>
+</div>
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">实际下游物理模型</span>
+<span class="font-mono-sm text-on-surface font-semibold text-[12px]" id="drawerMetaDownstreamModel">gpt-5.6-sol-x</span>
+</div>
+<div class="flex flex-col">
+<span class="text-outline text-[11px]">SSE 流式已提交</span>
+<span class="font-mono-sm text-on-surface text-[12px]">否</span>
+</div>
+</div>
+</div>
+<!-- Section 2: Precise Latency & Token Accounting -->
+<div class="bg-surface-container-low/40 rounded-xl p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase font-semibold tracking-wider text-outline">耗时与 Token 核算</span>
+<span class="font-mono-sm text-[11px] text-outline">Precise Latency</span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<div class="p-space-sm rounded-lg bg-surface-container-lowest shadow-sm flex flex-col">
+<span class="text-outline text-[11px]">首字节耗时 (请求起算)</span>
+<span class="font-mono-sm text-[20px] font-semibold text-error mt-0.5 leading-tight" id="drawerTtfb">517 ms</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-lowest shadow-sm flex flex-col">
+<span class="text-outline text-[11px]">输入 / 输出 Token</span>
+<span class="font-mono-sm text-[16px] font-semibold text-on-surface mt-0.5 leading-tight">未知 / 未知</span>
+</div>
+</div>
+<div class="flex items-center justify-between px-2 py-1 text-label-sm font-label-sm text-outline bg-surface-container-lowest/60 rounded">
+<span>缓存读取 / 写入 Token</span>
+<span class="font-mono-sm">未命中上下文快照</span>
+</div>
+</div>
+<!-- Section 3: Root Cause & Matching Rule Alert Box -->
+<div class="bg-error-container/20 rounded-xl p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-error-container font-semibold font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px]">error</span>
+<span>请求当时的最终错误响应</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-error">info</span>
+</div>
+<div class="text-body-sm font-body-sm flex flex-col gap-1.5 pt-1">
+<div>
+<span class="text-outline text-[11px]">最终原因:</span>
+<span class="font-mono-sm text-on-surface font-semibold text-[13px] ml-1">downstream / model · 尝试 1</span>
+</div>
+<div>
+<span class="text-outline text-[11px]">命中规则:</span>
+<div class="bg-surface-container-lowest p-2 rounded text-error font-mono-sm text-[11px] leading-relaxed mt-1">
+                模型不可用 (错误码) · model_code · global · HTTP 503 · 配置 v6
+              </div>
+</div>
+<p class="text-[11px] text-outline font-label-sm pt-0.5">
+              * 历史记录固定保存，不按当前规则重算。
+            </p>
+<div class="flex items-center gap-space-sm pt-2">
+<button class="flex-1 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md shadow-sm transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">play_arrow</span>
+<span>带入规则测试</span>
+</button>
+<button class="flex-1 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-md text-label-md shadow-sm transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">code</span>
+<span>查看原始报文</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Section 4: End-to-End Trace Timeline -->
+<div class="bg-surface-container-low/40 rounded-xl p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase font-semibold tracking-wider text-outline">全链路执行时序 (TRACE TRACK)</span>
+<span class="font-mono-sm text-[11px] text-outline">5 Steps</span>
+</div>
+<!-- Timeline Steps -->
+<div class="relative pl-6 flex flex-col gap-space-md pt-2">
+<!-- Continuous line -->
+<div class="absolute left-2.5 top-3 bottom-3 w-0.5 bg-surface-container"></div>
+<!-- Step 1 -->
+<div class="relative flex flex-col">
+<span class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-surface-container-lowest"></span>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">网关接收请求</span>
+<span class="font-mono-sm text-[11px] text-outline">21:31:31.000</span>
+</div>
+<span class="text-body-sm font-body-sm text-on-surface-variant text-[12px]">Token 验签通过，客户端 IP: 10.12.8.44</span>
+</div>
+<!-- Step 2 -->
+<div class="relative flex flex-col">
+<span class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-surface-container-lowest"></span>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">路由决策计算</span>
+<span class="font-mono-sm text-[11px] text-primary">+2.1ms</span>
+</div>
+<span class="text-body-sm font-body-sm text-on-surface-variant text-[12px]">匹配拓扑: upstream-b (newapi), 权重 75%</span>
+</div>
+<!-- Step 3 -->
+<div class="relative flex flex-col">
+<span class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-surface-container-lowest"></span>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">下游连接池转发</span>
+<span class="font-mono-sm text-[11px] text-primary">+3.8ms</span>
+</div>
+<span class="text-body-sm font-body-sm text-on-surface-variant text-[12px]">挂载 Key sk-...311，建立 TCP 握手</span>
+</div>
+<!-- Step 4: Red Step -->
+<div class="relative flex flex-col">
+<span class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-error ring-4 ring-surface-container-lowest"></span>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-error">下游抛出 HTTP 503</span>
+<span class="font-mono-sm text-[11px] text-error font-medium">+517.2ms</span>
+</div>
+<span class="text-body-sm font-body-sm text-error text-[12px]">Remote response: model unavailable capacity_exceeded</span>
+</div>
+<!-- Step 5 -->
+<div class="relative flex flex-col">
+<span class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-outline ring-4 ring-surface-container-lowest"></span>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">网关错误快照并响应</span>
+<span class="font-mono-sm text-[11px] text-outline">+0.4ms</span>
+</div>
+<span class="text-body-sm font-body-sm text-on-surface-variant text-[12px]">捕获状态至本地快照池并向客户端返回 503</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Drawer Bottom Actions (Sticky Footer) -->
+<div class="p-space-md border-t border-surface-container bg-surface-container-lowest flex items-center justify-between gap-space-sm">
+<button class="px-space-md py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors" id="btnFooterClose">
+          收起详情 (ESC)
+        </button>
+<div class="flex items-center gap-space-sm">
+<button class="px-space-md py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5" id="btnCopyTraceId">
+<span class="material-symbols-outlined text-[16px]">data_object</span>
+<span>复制 TraceID</span>
+</button>
+<button class="px-space-md py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md shadow-sm transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]">alt_route</span>
+<span>调整该渠道路由</span>
+</button>
+</div>
+</div>
+</aside>
+</div>
+</div>
+<script>
+  (function initLogDrawer() {
+    // Select elements
+    const overlay = document.getElementById('drawerOverlay');
+    const backdrop = document.getElementById('drawerBackdrop');
+    const drawerContent = document.getElementById('drawerContent');
+    const btnClose = document.getElementById('btnCloseDrawer');
+    const btnFooterClose = document.getElementById('btnFooterClose');
+    const logRows = document.querySelectorAll('.log-row');
+    const statusBadges = document.querySelectorAll('#statusFilterPills button');
+    const btnPolling = document.getElementById('btnPollingToggle');
+    const pollDot = document.getElementById('pollDot');
+    const pollText = document.getElementById('pollText');
+    const btnCopyReqId = document.getElementById('btnCopyReqId');
+    const btnCopyTraceId = document.getElementById('btnCopyTraceId');
+
+    let isPolling = true;
+
+    // Open Drawer Function
+    function openDrawer(rowEl) {
+      if (!rowEl) return;
+      
+      // Update selected row visually
+      logRows.forEach(r => r.classList.remove('bg-surface-container-low/60', 'font-medium'));
+      rowEl.classList.add('bg-surface-container-low/60');
+
+      // Update text details based on row
+      const reqIdText = rowEl.querySelector('td:first-child span.truncate')?.innerText || 'bc93efbc307db316c3966c57...';
+      const timeText = rowEl.querySelector('td:first-child span:first-child')?.innerText || '2026/11/27 21:31:31';
+      const modelText = rowEl.querySelector('td:nth-child(2) span:last-child')?.innerText || 'gpt-new';
+      const protoText = rowEl.querySelector('td:nth-child(3) span')?.innerText || 'Chat';
+      const downstreamModelText = rowEl.querySelector('td:nth-child(5) span:first-child')?.innerText || 'gpt-5.6-sol-x';
+      const latencyText = rowEl.querySelector('td:nth-child(8) span')?.innerText || '517 ms';
+      const statusBadgeNode = rowEl.querySelector('td:nth-child(6) span');
+      const isFailed = statusBadgeNode?.innerText?.includes('失败');
+      const isSwitched = statusBadgeNode?.innerText?.includes('换 Key');
+
+      // Populate Drawer
+      document.getElementById('drawerReqId').innerText = reqIdText.length > 25 ? reqIdText : reqIdText + '966c576758bba1';
+      document.getElementById('drawerTime').innerText = timeText;
+      document.getElementById('drawerLatency').innerText = latencyText;
+      document.getElementById('drawerMetaModel').innerText = modelText;
+      document.getElementById('drawerMetaProtocol').innerText = protoText;
+      document.getElementById('drawerMetaDownstreamModel').innerText = downstreamModelText;
+      document.getElementById('drawerTtfb').innerText = latencyText;
+
+      const drawerBadge = document.getElementById('drawerStatusBadge');
+      if (isFailed) {
+        drawerBadge.className = 'px-2 py-0.5 rounded font-label-sm text-[11px] bg-error-container text-on-error-container font-semibold';
+        drawerBadge.innerText = '失败 · HTTP 503';
+        document.getElementById('drawerLatency').className = 'font-mono-sm text-error font-medium';
+        document.getElementById('drawerTtfb').className = 'font-mono-sm text-[20px] font-semibold text-error mt-0.5 leading-tight';
+      } else if (isSwitched) {
+        drawerBadge.className = 'px-2 py-0.5 rounded font-label-sm text-[11px] bg-secondary-fixed text-on-secondary-fixed font-semibold';
+        drawerBadge.innerText = '重试成功 · 换 Key';
+        document.getElementById('drawerLatency').className = 'font-mono-sm text-secondary font-medium';
+        document.getElementById('drawerTtfb').className = 'font-mono-sm text-[20px] font-semibold text-secondary mt-0.5 leading-tight';
+      } else {
+        drawerBadge.className = 'px-2 py-0.5 rounded font-label-sm text-[11px] bg-primary-fixed text-on-primary-fixed font-semibold';
+        drawerBadge.innerText = '成功 · HTTP 200';
+        document.getElementById('drawerLatency').className = 'font-mono-sm text-primary font-medium';
+        document.getElementById('drawerTtfb').className = 'font-mono-sm text-[20px] font-semibold text-primary mt-0.5 leading-tight';
+      }
+
+      // Show drawer
+      overlay.classList.remove('pointer-events-none', 'opacity-0');
+      overlay.classList.add('opacity-100');
+      drawerContent.classList.remove('translate-x-full');
+      drawerContent.classList.add('translate-x-0');
+    }
+
+    // Close Drawer Function
+    function closeDrawer() {
+      drawerContent.classList.remove('translate-x-0');
+      drawerContent.classList.add('translate-x-full');
+      overlay.classList.remove('opacity-100');
+      overlay.classList.add('opacity-0');
+      setTimeout(() => {
+        overlay.classList.add('pointer-events-none');
+      }, 300);
+    }
+
+    // Attach Row Click
+    logRows.forEach(row => {
+      row.addEventListener('click', () => {
+        openDrawer(row);
+      });
+    });
+
+    // Close on backdrop or buttons
+    backdrop.addEventListener('click', closeDrawer);
+    btnClose.addEventListener('click', closeDrawer);
+    btnFooterClose.addEventListener('click', closeDrawer);
+
+    // ESC key closes drawer
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDrawer();
+      }
+    });
+
+    // Filter pills toggles
+    statusBadges.forEach(btn => {
+      btn.addEventListener('click', () => {
+        statusBadges.forEach(b => {
+          b.className = 'px-space-md py-1 rounded-full text-label-md font-label-md bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center gap-1.5 transition-all';
+        });
+        btn.className = 'px-space-md py-1 rounded-full text-label-md font-label-md bg-primary-container text-on-primary flex items-center gap-1.5 transition-all';
+      });
+    });
+
+    // Polling toggle button
+    btnPolling.addEventListener('click', () => {
+      isPolling = !isPolling;
+      if (isPolling) {
+        pollDot.className = 'w-2 h-2 rounded-full bg-primary';
+        pollText.innerText = '自动轮询 (5s)';
+      } else {
+        pollDot.className = 'w-2 h-2 rounded-full bg-outline';
+        pollText.innerText = '轮询已暂停';
+      }
+    });
+
+    // Copy Toast Helper
+    function showCopyFeedback(btn, label) {
+      const orig = btn.innerHTML;
+      btn.innerHTML = `<span class="material-symbols-outlined text-[15px] text-primary">done</span>`;
+      setTimeout(() => {
+        btn.innerHTML = orig;
+      }, 1500);
+    }
+
+    if (btnCopyReqId) {
+      btnCopyReqId.addEventListener('click', (e) => {
+        e.stopPropagation();
+        navigator.clipboard?.writeText(document.getElementById('drawerReqId').innerText);
+        showCopyFeedback(btnCopyReqId);
+      });
+    }
+
+    if (btnCopyTraceId) {
+      btnCopyTraceId.addEventListener('click', () => {
+        navigator.clipboard?.writeText('trace-89af4101e42bb31-prism');
+        showCopyFeedback(btnCopyTraceId);
+      });
+    }
+  })();
+</script></main></div></body></html>

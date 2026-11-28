@@ -1,0 +1,1120 @@
+<!DOCTYPE html><html lang="zh-CN" data-immersive-translate-page-theme="light"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"primary":"#00523d","secondary-container":"#fe932c","on-primary-fixed":"#002117","inverse-surface":"#213145","on-surface-variant":"#3f4944","tertiary-container":"#c00815","surface-variant":"#d3e4fe","on-secondary-fixed-variant":"#6e3900","surface-tint":"#126b52","error-container":"#ffdad6","secondary":"#904d00","tertiary":"#95000c","on-secondary-fixed":"#2f1500","surface-container-low":"#eff4ff","on-primary-container":"#9aeaca","secondary-fixed-dim":"#ffb77d","surface":"#f8f9ff","outline-variant":"#bec9c2","error":"#ba1a1a","surface-dim":"#cbdbf5","surface-container-highest":"#d3e4fe","primary-fixed":"#a3f3d3","background":"#f8f9ff","on-error-container":"#93000a","on-error":"#ffffff","primary-fixed-dim":"#87d6b7","on-tertiary-container":"#ffcfc9","inverse-primary":"#87d6b7","on-tertiary-fixed":"#410002","surface-container-high":"#dce9ff","on-primary":"#ffffff","surface-container":"#e5eeff","surface-container-lowest":"#ffffff","surface-bright":"#f8f9ff","on-background":"#0b1c30","on-secondary":"#ffffff","tertiary-fixed":"#ffdad6","outline":"#6f7974","on-tertiary":"#ffffff","on-surface":"#0b1c30","secondary-fixed":"#ffdcc3","primary-container":"#146c53","inverse-on-surface":"#eaf1ff","on-tertiary-fixed-variant":"#93000b","on-secondary-container":"#663500","on-primary-fixed-variant":"#00513d","tertiary-fixed-dim":"#ffb4ab"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-lg":"1rem","margin":"1.5rem","space-sm":"0.5rem","space-md":"0.75rem","space-xs":"0.25rem","space-xl":"1.5rem","gutter":"1rem"},"fontFamily":{"headline-lg":["Inter"],"headline-sm":["Inter"],"mono-sm":["JetBrains Mono"],"body-md":["Inter"],"headline-md":["Inter"],"label-lg":["Inter"],"headline-lg-mobile":["Inter"],"label-md":["Inter"],"label-sm":["Inter"],"body-sm":["Inter"]},"fontSize":{"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"600"}],"headline-sm":["15px",{"lineHeight":"22px","fontWeight":"600"}],"mono-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}],"body-md":["13px",{"lineHeight":"20px","fontWeight":"400"}],"headline-md":["18px",{"lineHeight":"26px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-lg":["13px",{"lineHeight":"18px","fontWeight":"500"}],"headline-lg-mobile":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"500"}],"body-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}]}}}}</script><style data-id="immersive-translate-input-injected-css"></style></head><body class="bg-surface font-body-md text-body-md text-on-surface"><aside class="fixed left-0 top-0 h-full w-[210px] bg-surface-container-lowest z-30 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 overflow-y-auto"><div class="h-14 px-space-lg flex items-center gap-space-sm"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">hub</span></div><div class="flex flex-col leading-none"><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">PrismGate</span><span class="font-label-sm text-label-sm text-on-surface-variant">棱镜网关</span></div></div><nav class="flex-1 px-space-sm py-space-sm flex flex-col gap-space-lg"><div><div class="px-space-sm mb-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider">工作空间</div><div class="flex flex-col gap-space-xs"><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">dashboard</span><span>运行概览</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">hub</span><span>渠道管理</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">key</span><span>Key 池</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg bg-primary-container text-on-primary-container font-medium" href="#"><span class="material-symbols-outlined text-[18px]">model_training</span><span>模型与报价</span></a></div></div><div><div class="px-space-sm mb-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider">管理与运维</div><div class="flex flex-col gap-space-xs"><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">receipt_long</span><span>请求日志</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">publish</span><span>草稿与发布</span></span><span class="px-1.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">3</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">settings</span><span>系统设置</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span>系统状态</span></a></div></div></nav></div><div class="px-space-lg py-space-md bg-surface-container-low/60 flex items-center gap-space-sm"><span class="w-2 h-2 rounded-full bg-primary shrink-0"></span><span class="font-label-md text-label-md text-on-surface-variant">管理服务已连接</span></div></aside><div class="pl-[210px]"><header class="fixed top-0 left-[210px] right-0 h-14 bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-30"><div class="h-14 w-full px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm font-label-lg text-label-lg text-on-surface-variant"><span class="hover:text-on-surface cursor-pointer transition-colors">控制台</span><span class="material-symbols-outlined text-[16px] text-outline">chevron_right</span><span class="text-on-surface font-medium">模型与报价</span></div><div class="flex items-center gap-space-md"><button class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" title="规则说明" type="button"><span class="material-symbols-outlined text-[16px]">help</span><span>规则说明</span></button><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-low text-on-surface font-mono-sm text-mono-sm"><span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span><span>v2.4.1 · 3 项草稿待发布</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-14 w-full px-margin bg-surface pb-16"><div class="flex flex-col w-full pt-4">
+<!-- 顶部业务规则与草稿状态提醒条 -->
+<div class="mb-space-md bg-secondary-fixed/30 rounded-xl p-space-sm px-space-md flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-space-sm text-on-surface">
+<span class="material-symbols-outlined text-[18px] text-secondary">info</span>
+<span class="font-body-sm text-body-sm">
+<strong>架构升级提示：</strong>模型与渠道已演进为 <strong>N:M 级联拓扑</strong>。对外统一定价，支持在多渠道与内部目标模型间配置<strong>轮询</strong>或<strong>按权重</strong>负载分流。
+        <span class="text-on-surface-variant ml-space-xs font-mono-sm text-mono-sm">版本草稿: 3 项待发布变更</span>
+</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-space-xs px-space-sm py-1 rounded-lg bg-surface-container-lowest text-primary hover:bg-surface-container-high transition-colors font-label-sm text-label-sm shadow-sm" onclick="openSyncDrawer('newapi')" type="button">
+<span class="material-symbols-outlined text-[15px]">travel_explore</span>
+<span>下游模型发现</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-sm py-1 rounded-lg bg-secondary-container text-on-secondary-container hover:opacity-90 font-label-sm text-label-sm font-medium shadow-sm transition-all" type="button">
+<span class="material-symbols-outlined text-[15px]">publish</span>
+<span>立即全量发布 (3)</span>
+</button>
+</div>
+</div>
+<!-- 主操作与筛选区 -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md mb-space-md">
+<div class="flex items-center p-0.5 bg-surface-container-high rounded-lg self-start">
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-primary font-label-md text-label-md shadow-sm transition-all" id="tab-model-view" onclick="switchView('model')">
+<span class="material-symbols-outlined text-[16px]">account_tree</span>
+<span>按对外模型透视</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container text-on-surface-variant font-mono-sm text-[10px]">4</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" id="tab-channel-view" onclick="switchView('channel')">
+<span class="material-symbols-outlined text-[16px]">hub</span>
+<span>按渠道聚合巡检 (默认)</span>
+<span class="px-1.5 py-0.2 rounded-full bg-primary-container/20 text-primary font-mono-sm text-[10px]">4</span>
+</button>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm">
+<div class="relative min-w-[240px]">
+<span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-outline">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface-container-lowest font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-sm" placeholder="搜索对外模型、渠道、下游目标..." type="text">
+</div>
+<select class="px-space-sm py-1.5 rounded-lg bg-surface-container-lowest font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer">
+<option>全部渠道 (4)</option>
+<option>newapi (主力)</option>
+<option>kiro2cc (备用)</option>
+<option>azure-relay</option>
+<option>anthropic-direct</option>
+</select>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-on-primary font-label-md text-label-md shadow-sm transition-all" onclick="openMatrixModal()" type="button"><span class="material-symbols-outlined text-[16px]">hub</span><span>拓扑矩阵</span></button>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md shadow-sm transition-all" onclick="openModal()" type="button">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+<span>编辑模型与多渠道路由</span>
+</button>
+</div>
+</div>
+<!-- 视图 2：按渠道聚合巡检 (展示在主视图) -->
+<div class="flex-col gap-space-xs mb-space-xl hidden" id="view-channel-container">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-xs bg-surface-container-low/70 rounded-lg text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider items-center select-none">
+<div class="col-span-3 flex items-center gap-space-sm">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" type="checkbox">
+<span>渠道标识 / 接口地址 (Channel &amp; Base URL)</span>
+</div>
+<div class="col-span-2">Key池状态 / 协议</div>
+<div class="col-span-4">已映射对外模型 (Public Models) 及流量承担比</div>
+<div class="col-span-2 text-center">渠道综合可用率</div>
+<div class="col-span-1 text-right">操作</div>
+</div>
+<!-- 渠道 1: newapi -->
+<div class="group bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-150">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-sm items-center hover:bg-surface-container-low/30 cursor-pointer" onclick="toggleChannelDetail('ch-detail-newapi')">
+<div class="col-span-3 flex items-center gap-space-sm min-w-0">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" onclick="event.stopPropagation()" type="checkbox">
+<button class="text-outline hover:text-primary transition-transform" id="icon-ch-newapi" style="transform: rotate(90deg);" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+<div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">hub</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono-sm truncate">newapi</span>
+<span class="px-1.5 py-0.2 rounded-md bg-primary-fixed/60 text-on-primary-fixed font-label-sm text-[10px]">主力网关</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate font-mono-sm text-[11px]">https://api.newapi-relay.internal/v1</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col font-mono-sm text-mono-sm">
+<div class="flex items-center gap-space-xs text-on-surface font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Key: 2/2 充足</span>
+</div>
+<span class="text-on-surface-variant text-[11px]">OpenAI Chat / Responses</span>
+</div>
+<div class="col-span-4 flex items-center gap-space-xs flex-wrap">
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">gpt-4o</span>
+<span class="text-primary font-bold font-mono-sm text-[11px]">70% 流量 (按权重 3:1)</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">gpt-4o-mini</span>
+<span class="text-primary font-bold font-mono-sm text-[11px]">100% 独占</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col items-center">
+<div class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-sm text-mono-sm text-primary font-medium">99.98% 健康</span>
+</div>
+<span class="font-label-sm text-[11px] text-on-surface-variant">平均延迟 ~180ms</span>
+</div>
+<div class="col-span-1 flex items-center justify-end gap-space-xs" onclick="event.stopPropagation()">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors" onclick="openSyncDrawer('newapi')" title="下游模型发现">
+<span class="material-symbols-outlined text-[18px]">travel_explore</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-secondary transition-colors" onclick="openModal()" title="编排挂载模型">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+<div class="bg-surface-container-low/40 px-space-xl py-space-md border-t-0 shadow-inner" id="ch-detail-newapi">
+<div class="flex flex-col gap-space-sm pl-space-md">
+<div class="flex items-center justify-between pb-1 border-b border-outline-variant/30">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface font-semibold">该渠道承载的 2 个对外公开模型分发拓扑</span>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono-sm text-[11px]">支持【轮询】与【按权重】双重分流</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="text-primary hover:underline font-label-sm text-label-sm flex items-center gap-1 font-medium" onclick="openSyncDrawer('newapi')">
+<span class="material-symbols-outlined text-[15px]">travel_explore</span>
+<span>从下游发现选择拉取</span>
+</button>
+<button class="text-primary hover:underline font-label-sm text-label-sm flex items-center gap-1 font-medium" onclick="openModal()">
+<span class="material-symbols-outlined text-[15px]">tune</span>
+<span>调整模型路由策略</span>
+</button>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<div class="p-space-sm rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-xs border border-primary/20">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary">psychology</span>
+<strong>对外: gpt-4o</strong>
+<span class="px-1.5 py-0.2 rounded bg-surface-container font-mono-sm text-[10px] text-on-surface-variant">调度: 按权重</span>
+</div>
+<span class="px-2 py-0.2 rounded bg-primary/10 text-primary font-mono-sm text-[11px] font-bold">渠道承担 70% 流量</span>
+</div>
+<div class="space-y-1 font-mono-sm text-[11px]">
+<div class="flex items-center justify-between p-1.5 rounded bg-surface-container-low">
+<span class="text-on-surface">↳ 下游目标 1: gpt-4o-2024-08-06</span>
+<span class="text-primary font-semibold">权重 3 (75.0% 内部)</span>
+</div>
+<div class="flex items-center justify-between p-1.5 rounded bg-surface-container-low">
+<span class="text-on-surface">↳ 下游目标 2: gpt-4o-latest</span>
+<span class="text-primary font-semibold">权重 1 (25.0% 内部)</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-xs border border-outline-variant/30">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary">bolt</span>
+<strong>对外: gpt-4o-mini</strong>
+<span class="px-1.5 py-0.2 rounded bg-surface-container font-mono-sm text-[10px] text-on-surface-variant">单目标直连</span>
+</div>
+<span class="px-2 py-0.2 rounded bg-primary/10 text-primary font-mono-sm text-[11px] font-bold">100% 独占</span>
+</div>
+<div class="space-y-1 font-mono-sm text-[11px]">
+<div class="flex items-center justify-between p-1.5 rounded bg-surface-container-low">
+<span class="text-on-surface">↳ 下游目标: gpt-4o-mini-2024-07-18</span>
+<span class="text-primary font-medium">独占 100%</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 渠道 2: kiro2cc -->
+<div class="group bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-150">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-sm items-center hover:bg-surface-container-low/30 cursor-pointer" onclick="toggleChannelDetail('ch-detail-kiro')">
+<div class="col-span-3 flex items-center gap-space-sm min-w-0">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" onclick="event.stopPropagation()" type="checkbox">
+<button class="text-outline hover:text-primary transition-transform" id="icon-ch-kiro" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+<div class="w-7 h-7 rounded-lg bg-secondary-container/20 text-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">router</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono-sm truncate">kiro2cc</span>
+<span class="px-1.5 py-0.2 rounded-md bg-secondary-fixed/50 text-on-secondary-fixed font-label-sm text-[10px]">高防备用</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate font-mono-sm text-[11px]">https://gateway.kiro2cc.net/v1</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col font-mono-sm text-mono-sm">
+<div class="flex items-center gap-space-xs text-on-surface font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span>Key: 1/1 在线</span>
+</div>
+<span class="text-on-surface-variant text-[11px]">OpenAI Chat / Claude</span>
+</div>
+<div class="col-span-4 flex items-center gap-space-xs flex-wrap">
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">gpt-4o</span>
+<span class="text-secondary font-bold font-mono-sm text-[11px]">30% 流量</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">claude-3-5-sonnet</span>
+<span class="text-outline font-medium font-mono-sm text-[11px]">冷备 (Standby)</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col items-center">
+<div class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-sm text-mono-sm text-primary font-medium">就绪备用中</span>
+</div>
+<span class="font-label-sm text-[11px] text-on-surface-variant">延迟 ~340ms</span>
+</div>
+<div class="col-span-1 flex items-center justify-end gap-space-xs" onclick="event.stopPropagation()">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors" onclick="openSyncDrawer('kiro2cc')" title="下游模型发现">
+<span class="material-symbols-outlined text-[18px]">travel_explore</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-secondary transition-colors" onclick="openModal()" title="编排挂载模型">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+<div class="bg-surface-container-low/40 px-space-xl py-space-md border-t-0 shadow-inner" id="ch-detail-kiro">
+<div class="flex flex-col gap-space-sm pl-space-md">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<div class="p-space-sm rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary">dns</span>
+<strong>对外: gpt-4o</strong>
+</div>
+<span class="px-2 py-0.2 rounded bg-secondary-fixed/50 text-on-secondary-fixed font-mono-sm text-[11px] font-bold">承担 30% 流量</span>
+</div>
+<div class="space-y-1 font-mono-sm text-[11px]">
+<div class="flex items-center justify-between p-1.5 rounded bg-surface-container-low">
+<span class="text-on-surface">↳ 下游目标: gpt-4o-direct</span>
+<span class="text-secondary font-medium">单目标直连 100%</span>
+</div>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-outline">security</span>
+<strong>对外: claude-3-5-sonnet</strong>
+</div>
+<span class="px-2 py-0.2 rounded bg-surface-container text-on-surface-variant font-mono-sm text-[11px]">主备容灾 Standby</span>
+</div>
+<div class="space-y-1 font-mono-sm text-[11px]">
+<div class="flex items-center justify-between p-1.5 rounded bg-surface-container-low">
+<span class="text-on-surface">↳ 下游目标: claude-3-5-sonnet-hk</span>
+<span class="text-outline font-medium">anthropic-direct 熔断时切入</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 渠道 3: anthropic-direct -->
+<div class="group bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-150">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-sm items-center hover:bg-surface-container-low/30 cursor-pointer">
+<div class="col-span-3 flex items-center gap-space-sm min-w-0">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" onclick="event.stopPropagation()" type="checkbox">
+<button class="text-outline" type="button">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+<div class="w-7 h-7 rounded-lg bg-primary-container/20 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">bolt</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono-sm truncate">anthropic-direct</span>
+<span class="px-1.5 py-0.2 rounded-md bg-primary-fixed/60 text-on-primary-fixed font-label-sm text-[10px]">原厂直签</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate font-mono-sm text-[11px]">https://api.anthropic.com/v1</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col font-mono-sm text-mono-sm">
+<div class="flex items-center gap-space-xs text-on-surface font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Key: 3/3 充足</span>
+</div>
+<span class="text-on-surface-variant text-[11px]">Claude Messages 原生</span>
+</div>
+<div class="col-span-4 flex items-center gap-space-xs flex-wrap">
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">claude-3-5-sonnet</span>
+<span class="text-primary font-bold font-mono-sm text-[11px]">主路线 (Primary 100%)</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">claude-3-haiku</span>
+<span class="text-primary font-bold font-mono-sm text-[11px]">独占 (100%)</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col items-center">
+<div class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-sm text-mono-sm text-primary font-medium">全绿低时延</span>
+</div>
+<span class="font-label-sm text-[11px] text-on-surface-variant">延迟 ~210ms</span>
+</div>
+<div class="col-span-1 flex items-center justify-end gap-space-xs" onclick="event.stopPropagation()">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors" onclick="openSyncDrawer('anthropic-direct')" title="下游模型发现">
+<span class="material-symbols-outlined text-[18px]">travel_explore</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-secondary transition-colors" onclick="openModal()" title="编排挂载模型">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 渠道 4: azure-relay -->
+<div class="group bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden transition-all duration-150">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-sm items-center hover:bg-surface-container-low/30 cursor-pointer">
+<div class="col-span-3 flex items-center gap-space-sm min-w-0">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" onclick="event.stopPropagation()" type="checkbox">
+<button class="text-outline" type="button">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+<div class="w-7 h-7 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">cloud_done</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono-sm truncate">azure-relay</span>
+<span class="px-1.5 py-0.2 rounded-md bg-surface-container text-on-surface-variant font-label-sm text-[10px]">专网节点</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate font-mono-sm text-[11px]">https://openai.azure.internal.domain/</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col font-mono-sm text-mono-sm">
+<div class="flex items-center gap-space-xs text-on-surface font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>Key: 4/4 充足</span>
+</div>
+<span class="text-on-surface-variant text-[11px]">Azure Deployment API</span>
+</div>
+<div class="col-span-4 flex items-center gap-space-xs flex-wrap">
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm">
+<span class="font-mono-sm font-semibold">text-embedding-3-small</span>
+<span class="text-primary font-bold font-mono-sm text-[11px]">100% 独占</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col items-center">
+<div class="flex items-center gap-space-xs">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-sm text-mono-sm text-primary font-medium">稳定承载</span>
+</div>
+<span class="font-label-sm text-[11px] text-on-surface-variant">延迟 ~80ms (专线)</span>
+</div>
+<div class="col-span-1 flex items-center justify-end gap-space-xs" onclick="event.stopPropagation()">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors" onclick="openSyncDrawer('azure-relay')" title="下游模型发现">
+<span class="material-symbols-outlined text-[18px]">travel_explore</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-secondary transition-colors" onclick="openModal()" title="编排挂载模型">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- 视图 1：按对外模型透视 (可通过切换 Tab 呼出) -->
+<div class="flex-col gap-space-xs mb-space-xl flex" id="view-model-container">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-xs bg-surface-container-low/70 rounded-lg text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider items-center select-none">
+<div class="col-span-3 flex items-center gap-space-sm">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" type="checkbox">
+<span>对外公开模型 (Public ID)</span>
+</div>
+<div class="col-span-2">计费方式 / 基准定价 (USD)</div>
+<div class="col-span-4"><div class="flex items-center gap-1"><span>下游渠道分发 &amp; 映射目标模型拓扑</span><span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-mono-sm text-[10px] normal-case">Channel ➔ Target Model</span></div></div>
+<div class="col-span-2 text-center">综合运行健康度</div>
+<div class="col-span-1 text-right">操作</div>
+</div>
+<div class="group bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="grid grid-cols-12 gap-space-sm px-space-md py-space-sm items-center hover:bg-surface-container-low/30 cursor-pointer" onclick="openModal()">
+<div class="col-span-3 flex items-center gap-space-sm min-w-0">
+<input class="w-3.5 h-3.5 rounded accent-primary cursor-pointer" onclick="event.stopPropagation()" type="checkbox">
+<div class="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[15px]">auto_awesome</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono-sm truncate">gpt-4o</span>
+<span class="px-1.5 py-0.2 rounded-md bg-secondary-fixed/50 text-on-secondary-fixed font-label-sm text-[10px]">待发草稿</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">全能旗舰模型 · 2 渠道 3 目标</span>
+</div>
+</div>
+<div class="col-span-2 flex flex-col font-mono-sm text-mono-sm">
+<div class="flex items-center gap-space-xs text-on-surface font-medium">
+<span class="px-1 py-0.2 rounded bg-surface-container text-[11px] font-label-sm">按 Token</span>
+<span>入 $2.5 / 出 $10.0</span>
+</div>
+</div>
+<div class="col-span-4 flex items-center gap-space-xs flex-wrap font-mono-sm text-[11px]">
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-primary font-medium">newapi (70%) ➔ 2 目标</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-low text-secondary font-medium">kiro2cc (30%) ➔ 1 目标</span>
+</div>
+<div class="col-span-2 flex flex-col items-center">
+<span class="font-mono-sm text-mono-sm text-primary font-medium">100% 可用</span>
+</div>
+<div class="col-span-1 flex items-center justify-end gap-space-xs" onclick="event.stopPropagation()">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors" onclick="openModal()">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- 分页栏 -->
+<div class="flex items-center justify-between px-space-sm py-space-sm bg-surface-container-low/60 rounded-xl mb-space-xl">
+<div class="flex items-center gap-space-md font-body-sm text-body-sm text-on-surface-variant">
+<span>已选择 <strong class="text-on-surface">0</strong> 个渠道</span>
+<span>当前共 <strong class="text-on-surface">4</strong> 个上游渠道 · <strong class="text-on-surface">3</strong> 项草稿待发布</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm shadow-sm disabled:opacity-40" disabled="">上一页</button>
+<span class="px-space-sm font-mono-sm text-mono-sm text-on-surface">1 / 1</span>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm shadow-sm disabled:opacity-40" disabled="">下一页</button>
+</div>
+</div>
+</div>
+<!-- ======================================================== -->
+<!-- 核心模态弹窗：编辑模型与多渠道路由编排 (完全遵照真实截图) -->
+<!-- ======================================================== -->
+<div class="fixed inset-0 z-40 items-center justify-center p-space-md bg-inverse-surface/40 backdrop-blur-sm transition-opacity hidden" id="routing-modal">
+<div class="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden border border-outline-variant/30">
+<!-- 弹窗 Header -->
+<div class="px-space-xl py-space-md bg-surface-container-low flex items-center justify-between shrink-0 border-b border-outline-variant/30">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">account_tree</span>
+</div>
+<div>
+<div class="flex items-center gap-space-sm">
+<h2 class="font-headline-md text-headline-md text-on-surface">编辑模型与多渠道路由编排</h2>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-[10px] font-semibold">草稿模式</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">统一对外计费口径，支持在渠道内下游目标物理模型间配置【按权重】或【轮询】调度。</p>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" onclick="closeModal()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- 弹窗 Body (可滚动) -->
+<div class="p-space-xl overflow-y-auto flex flex-col gap-space-lg flex-1">
+<!-- 第一部分：基础对外模型标识与支持协议 -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md p-space-md rounded-xl bg-surface-container-low/40 border border-outline-variant/20">
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">对外公开模型标识 (Model ID)</label>
+<input class="px-3 py-1.5 rounded-lg bg-surface-container-lowest font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm border border-outline-variant/30" type="text" value="gpt-4o">
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">显示友好别名</label>
+<input class="px-3 py-1.5 rounded-lg bg-surface-container-lowest font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm border border-outline-variant/30" type="text" value="GPT-4o 旗舰 (智能聚合)">
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">上游支持协议 (可多选)</label>
+<div class="flex items-center gap-space-sm pt-1.5">
+<label class="flex items-center gap-1 font-label-sm text-label-sm text-on-surface cursor-pointer">
+<input checked="" class="rounded accent-primary" type="checkbox"> OpenAI Chat
+</label>
+<label class="flex items-center gap-1 font-label-sm text-label-sm text-on-surface cursor-pointer">
+<input checked="" class="rounded accent-primary" type="checkbox"> Responses
+</label>
+<label class="flex items-center gap-1 font-label-sm text-label-sm text-on-surface cursor-pointer">
+<input class="rounded accent-primary" type="checkbox"> Claude
+</label>
+</div>
+</div>
+</div>
+<!-- 第二部分：渠道与内部下游模型选择 & 调度策略 (完全对齐真实截图 IMAGE_23, IMAGE_10, IMAGE_14) -->
+<div class="flex flex-col gap-space-md"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-xs border-b border-outline-variant/30"><div class="flex items-center gap-space-sm"><div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[18px]">alt_route</span></div><div><div class="flex items-center gap-2"><span class="font-headline-sm text-headline-sm text-on-surface">下游渠道分发与目标模型编排</span><span class="px-2 py-0.2 rounded-full bg-primary-fixed/60 text-on-primary-fixed font-mono-sm text-[10px] font-bold">两级分流架构</span></div><span class="text-on-surface-variant font-body-sm text-[12px] block">第一级决定流量打向哪个渠道；第二级在渠道内将请求派发至下游目标模型</span></div></div><div class="flex items-center gap-space-sm"><button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-on-primary font-label-sm text-label-sm font-medium transition-all shadow-sm" onclick="openRoutePreviewModal()" type="button"><span class="material-symbols-outlined text-[16px]">pie_chart</span><span>路由分配预览</span></button></div></div><div class="p-space-md rounded-xl bg-surface-container-low border border-primary/20 flex flex-col gap-space-xs shadow-sm"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm"><div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded bg-primary text-on-primary font-label-sm text-[11px] font-semibold">第一级</span><span class="font-label-md text-label-md font-semibold text-on-surface">跨渠道调度策略 (Channel-level Routing)</span></div><div class="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/30"><label class="flex items-center gap-1 px-2.5 py-1 rounded text-label-sm text-label-sm cursor-pointer transition-colors bg-primary text-on-primary" id="lbl-channel-strategy-weight"><input checked="" class="hidden" name="global_channel_strategy" onchange="toggleChannelLevelStrategy('weight')" type="radio" value="weight"><span>按权重分流 (Weight-based)</span></label><label class="flex items-center gap-1 px-2.5 py-1 rounded text-label-sm text-label-sm cursor-pointer transition-colors text-on-surface-variant hover:text-on-surface" id="lbl-channel-strategy-rr"><input class="hidden" name="global_channel_strategy" onchange="toggleChannelLevelStrategy('roundrobin')" type="radio" value="roundrobin"><span>轮询 (Round-Robin)</span></label></div></div><div class="p-2 rounded-lg bg-surface-container-lowest border border-outline-variant/30 text-[11px] text-on-surface-variant flex items-center justify-between" id="channel-strategy-hint-bar"><div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-primary">info</span><span id="channel-strategy-hint-text">按权重分流：为每个挂载渠道配置固定权重（如 70 : 30），流量按权重比例实时计算并分发。</span></div><span class="font-mono-sm text-[11px] text-primary font-bold" id="channel-strategy-ratio-badge">当前比例: 70% (newapi) : 30% (kiro2cc)</span></div></div><div class="p-space-md rounded-xl bg-surface-container-low border border-primary/20 flex flex-col gap-space-md shadow-sm"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-xs border-b border-outline-variant/30"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-outline cursor-grab">drag_indicator</span><div class="flex items-center gap-space-xs font-label-lg text-label-lg text-on-surface"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span><strong>渠道 1: newapi</strong><span class="px-2 py-0.2 rounded bg-primary/10 text-primary font-mono-sm text-[11px]">主力网关</span></div><div class="flex items-center gap-1 font-mono-sm text-mono-sm text-on-surface-variant ml-2" id="ch1-weight-ctrl-wrapper"><span>第一级分配权重:</span><input class="w-14 px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-center font-bold text-primary" id="ch1-weight" oninput="recalcCh1()" type="number" value="70"><span class="text-primary font-bold" id="ch1-pct-badge">70%</span></div></div><div class="flex items-center gap-space-sm bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/30"><span class="font-label-sm text-[11px] text-outline px-1">第二级内部分流:</span><label class="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors bg-primary text-on-primary" id="lbl-strategy-weight"><input checked="" class="hidden" name="ch1_strategy" onchange="toggleStrategy('weight')" type="radio" value="weight"><span>按权重</span></label><label class="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors text-on-surface-variant hover:text-on-surface" id="lbl-strategy-roundrobin"><input class="hidden" name="ch1_strategy" onchange="toggleStrategy('roundrobin')" type="radio" value="roundrobin"><span>轮询</span></label></div></div><div class="p-2 rounded-lg bg-surface-container-highest/60 border border-outline-variant/30 font-label-sm text-[11px] text-on-surface-variant flex items-center justify-between" id="strategy-hint-bar"><div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-primary">info</span><span id="strategy-hint-text">按权重分流：支持为每个启用的目标模型设定权重，系统实时计算预期分配比。</span></div><span class="font-mono-sm text-[11px] text-primary font-semibold" id="strategy-hint-sub">当前总权重: 4 ➔ 预期比例: 75% / 25%</span></div><div class="flex flex-col gap-space-xs" id="ch1-target-list"><div class="grid grid-cols-12 gap-space-sm px-space-sm font-label-sm text-[11px] text-outline uppercase tracking-wider items-center select-none"><div class="col-span-6 flex items-center gap-2"><span>启/停</span><span>下游目标模型名称 (Target Model)</span></div><div class="col-span-3 text-center" id="col-header-weight">内部调度权重 · 预期比例</div><div class="col-span-3 text-right">操作</div></div><div class="grid grid-cols-12 gap-space-sm items-center p-space-sm rounded-lg bg-surface-container-lowest shadow-sm border border-outline-variant/30" id="target-row-1"><div class="col-span-6 flex items-center gap-2"><input checked="" class="rounded accent-primary w-4 h-4 cursor-pointer" onchange="recalcCh1()" type="checkbox"><input class="flex-1 px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-mono-sm text-on-surface border border-transparent focus:border-primary focus:bg-surface-container-lowest focus:outline-none" type="text" value="gpt-4o-2024-08-06"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px] shrink-0">快照主力</span></div><div class="col-span-3 flex items-center justify-center gap-2"><div class="flex items-center gap-1 ch1-weight-box"><span class="text-[11px] text-outline">权重</span><input class="w-14 px-2 py-0.5 rounded bg-surface-container-low font-mono-sm text-mono-sm text-center text-on-surface border border-outline-variant/40" id="t1-weight-input" oninput="recalcCh1()" type="number" value="3"></div><span class="font-mono-sm text-[11px] font-semibold text-primary" id="t1-pct">75.0%</span></div><div class="col-span-3 flex items-center justify-end gap-space-sm"><button class="flex items-center gap-0.5 text-primary hover:underline font-label-sm text-[11px]" title="拨测下游接口可用性"><span class="material-symbols-outlined text-[14px]">bolt</span><span>拨测</span></button><button class="text-outline hover:text-tertiary transition-colors" onclick="removeTargetRow('target-row-1')" title="移除此目标"><span class="material-symbols-outlined text-[16px]">delete</span></button></div></div><div class="grid grid-cols-12 gap-space-sm items-center p-space-sm rounded-lg bg-surface-container-lowest shadow-sm border border-outline-variant/30" id="target-row-2"><div class="col-span-6 flex items-center gap-2"><input checked="" class="rounded accent-primary w-4 h-4 cursor-pointer" onchange="recalcCh1()" type="checkbox"><input class="flex-1 px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-mono-sm text-on-surface border border-transparent focus:border-primary focus:bg-surface-container-lowest focus:outline-none" type="text" value="gpt-4o-latest"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px] shrink-0">滚动最新</span></div><div class="col-span-3 flex items-center justify-center gap-2"><div class="flex items-center gap-1 ch1-weight-box"><span class="text-[11px] text-outline">权重</span><input class="w-14 px-2 py-0.5 rounded bg-surface-container-low font-mono-sm text-mono-sm text-center text-on-surface border border-outline-variant/40" id="t2-weight-input" oninput="recalcCh1()" type="number" value="1"></div><span class="font-mono-sm text-[11px] font-semibold text-primary" id="t2-pct">25.0%</span></div><div class="col-span-3 flex items-center justify-end gap-space-sm"><button class="flex items-center gap-0.5 text-primary hover:underline font-label-sm text-[11px]" title="拨测下游接口可用性"><span class="material-symbols-outlined text-[14px]">bolt</span><span>拨测</span></button><button class="text-outline hover:text-tertiary transition-colors" onclick="removeTargetRow('target-row-2')" title="移除此目标"><span class="material-symbols-outlined text-[16px]">delete</span></button></div></div></div><div class="flex items-center gap-space-sm pt-space-xs"><button class="flex items-center gap-1 px-space-sm py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-sm text-label-sm shadow-sm transition-colors border border-outline-variant/40" onclick="addTargetRowManually()"><span class="material-symbols-outlined text-[15px]">add</span><span>+ 添加目标模型</span></button><button class="flex items-center gap-1 px-space-sm py-1.5 rounded-lg bg-primary-fixed text-on-primary-fixed-variant hover:bg-primary-fixed/80 font-label-sm text-label-sm font-medium shadow-sm transition-all" onclick="openSyncDrawer('newapi')"><span class="material-symbols-outlined text-[15px]">travel_explore</span><span>从下游发现选择 (149 个可用)</span></button></div></div><div class="p-space-md rounded-xl bg-surface-container-low border border-secondary/20 flex flex-col gap-space-md shadow-sm"><div class="flex items-center justify-between pb-space-xs border-b border-outline-variant/30"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-outline cursor-grab">drag_indicator</span><div class="flex items-center gap-space-xs font-label-lg text-label-lg text-on-surface"><span class="w-2.5 h-2.5 rounded-full bg-secondary-container"></span><strong>渠道 2: kiro2cc</strong><span class="px-2 py-0.2 rounded bg-secondary-fixed/50 text-on-secondary-fixed font-mono-sm text-[11px]">高防备用</span></div><div class="flex items-center gap-1 font-mono-sm text-mono-sm text-on-surface-variant ml-2" id="ch2-weight-ctrl-wrapper"><span>第一级分配权重:</span><input class="w-14 px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/40 text-center font-bold text-secondary" id="ch2-weight" oninput="recalcCh1()" type="number" value="30"><span class="text-secondary font-bold" id="ch2-pct-badge">30%</span></div></div><div class="flex items-center gap-space-sm"><span class="px-2 py-0.5 rounded bg-surface-container-lowest text-outline font-label-sm text-[11px] border border-outline-variant/30">单目标独占</span><button class="text-outline hover:text-tertiary transition-colors" title="移除此渠道"><span class="material-symbols-outlined text-[18px]">delete</span></button></div></div><div class="flex items-center justify-between p-space-sm rounded-lg bg-surface-container-lowest shadow-sm border border-outline-variant/30"><div class="flex items-center gap-2 flex-1"><input checked="" class="rounded accent-secondary w-4 h-4 cursor-pointer" type="checkbox"><input class="max-w-xs px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-mono-sm text-on-surface border border-transparent" type="text" value="gpt-4o-direct"><span class="px-1.5 py-0.2 rounded bg-secondary-fixed/40 text-on-secondary-fixed font-label-sm text-[10px]">原厂直连专线</span></div><div class="flex items-center gap-space-sm font-mono-sm text-[11px]"><span class="text-on-surface-variant" id="ch2-status-note">独占 100% (承接该渠道全量 30%)</span></div><button class="flex items-center gap-0.5 text-secondary hover:underline font-label-sm text-[11px] ml-4"><span class="material-symbols-outlined text-[14px]">bolt</span><span>拨测</span></button></div><div class="flex items-center gap-space-sm pt-space-xs"><button class="flex items-center gap-1 px-space-sm py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-sm text-label-sm shadow-sm transition-colors border border-outline-variant/40"><span class="material-symbols-outlined text-[15px]">add</span><span>+ 添加目标模型</span></button><button class="flex items-center gap-1 px-space-sm py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-primary font-label-sm text-label-sm shadow-sm transition-colors border border-outline-variant/40" onclick="openSyncDrawer('kiro2cc')"><span class="material-symbols-outlined text-[15px]">travel_explore</span><span>从下游发现选择</span></button></div></div><button class="flex items-center justify-center gap-space-xs p-space-sm rounded-xl border-dashed border-2 border-outline-variant/60 hover:border-primary text-on-surface-variant hover:text-primary transition-all"><span class="material-symbols-outlined text-[18px]">add_circle</span><span class="font-label-md text-label-md font-medium">关联挂载更多渠道 (如 azure-relay, anthropic-direct)</span></button></div>
+<!-- 第三部分：全局统一对外报价 (USD) -->
+<div class="flex flex-col gap-space-sm p-space-md rounded-xl bg-surface-container-low/50 border border-outline-variant/30">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px] text-primary">payments</span>
+<span class="font-label-lg text-label-lg text-on-surface font-semibold">全局统一对外报价 (Unified Pricing)</span>
+<span class="text-on-surface-variant font-body-sm text-[12px]">(无论最终路由至哪个渠道或目标，终端调用扣费保持统一)</span>
+</div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-space-md font-mono-sm text-mono-sm">
+<div class="flex flex-col gap-1">
+<span class="text-on-surface-variant text-[11px]">输入价格 (USD / M)</span>
+<input class="px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline-variant/40" type="number" value="2.500">
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-on-surface-variant text-[11px]">输出价格 (USD / M)</span>
+<input class="px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline-variant/40" type="number" value="10.000">
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-on-surface-variant text-[11px]">Prompt 缓存命中读</span>
+<input class="px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline-variant/40" type="number" value="1.250">
+</div>
+<div class="flex flex-col gap-1">
+<span class="text-on-surface-variant text-[11px]">Prompt 缓存写入</span>
+<input class="px-2.5 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline-variant/40" type="number" value="2.500">
+</div>
+</div>
+</div>
+</div>
+<!-- 弹窗 Footer -->
+<div class="px-space-xl py-space-sm bg-surface-container-low flex items-center justify-between shrink-0 border-t border-outline-variant/30">
+<button class="text-error hover:underline font-label-md text-label-md flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>废弃此模型草稿</span>
+</button>
+<div class="flex items-center gap-space-sm">
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-md text-label-md shadow-sm border border-outline-variant/40 transition-colors" onclick="closeModal()">
+取消
+</button>
+<button class="px-space-md py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold shadow-sm transition-all" onclick="saveAndCloseModal()">
+保存修改到草稿
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ======================================================== -->
+<!-- 真实还原：下游模型发现 (拉取下游模型) 抽屉 / 弹层           -->
+<!-- 严格对齐用户实际截图：IMAGE_10, IMAGE_11, IMAGE_12, IMAGE_13 -->
+<!-- ======================================================== -->
+<div class="fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-surface-container-lowest shadow-2xl flex flex-col transition-transform duration-300 translate-x-0 border-l border-outline-variant/30 translate-x-full" id="sync-drawer">
+<!-- 抽屉顶部 Header -->
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-b border-outline-variant/30">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">travel_explore</span>
+</div>
+<div>
+<div class="flex items-center gap-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold">下游模型发现</h3>
+<span class="px-2 py-0.2 rounded bg-primary/10 text-primary font-mono-sm text-[11px] font-bold" id="drawer-channel-badge">newapi</span>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant">读取下游模型清单，不拉取价格、不修改报价或自动发布。失败时仍可手工填写目标模型。</span>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors shrink-0" onclick="closeSyncDrawer()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- 抽屉主体表单与模型列表 -->
+<div class="p-space-lg overflow-y-auto flex-1 flex flex-col gap-space-md">
+<!-- 参数配置卡片：协议选择、Key选择、拉取下游模型按钮 -->
+<div class="p-space-md rounded-xl bg-surface-container-low/70 border border-outline-variant/30 flex flex-col gap-space-sm">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">发现协议</label>
+<select class="px-3 py-1.5 rounded-lg bg-surface-container-lowest font-body-sm text-body-sm text-on-surface border border-outline-variant/40 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer">
+<option selected="">OpenAI Chat (v1/chat/completions)</option>
+<option>Responses (v1/responses)</option>
+<option>Claude Messages (v1/messages)</option>
+<option>Gemini Content (v1beta/models)</option>
+<option>Embeddings (v1/embeddings)</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">使用 Key</label>
+<select class="px-3 py-1.5 rounded-lg bg-surface-container-lowest font-body-sm text-body-sm text-on-surface border border-outline-variant/40 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer">
+<option selected="">渠道第一个草稿Key (sk-newapi-live***)</option>
+<option>Key ddc311 (备用专线Key)</option>
+<option>Key 9e53c9 (高优先级Key)</option>
+</select>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-medium shadow-sm transition-all" onclick="simulateRefreshDiscovery()">
+<span class="material-symbols-outlined text-[16px]" id="refresh-spin-icon">sync</span>
+<span>拉取下游模型</span>
+</button>
+<span class="font-mono-sm text-[11px] text-outline">端点: GET /v1/models</span>
+</div>
+<!-- 拉取状态反馈提示条 (完全复刻用户截图 IMAGE_10) -->
+<div class="p-2 rounded-lg bg-primary-fixed/20 border border-primary/20 text-on-surface font-body-sm text-[11px] flex items-start gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5">check_circle</span>
+<div class="leading-relaxed">
+<strong class="text-primary font-semibold">发现 149 个模型</strong> · 耗时 760ms。
+<span class="text-on-surface-variant block">未声明的协议能力仅按所选协议展示，需实际拨测确认。</span>
+</div>
+</div>
+</div>
+<!-- 快速过滤搜索栏 & 全选统计 -->
+<div class="flex items-center justify-between gap-space-sm">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-outline">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface-container-low font-body-sm text-body-sm text-on-surface placeholder:text-outline border border-outline-variant/40 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm" id="search-discovery-input" oninput="filterDiscoveryModels()" placeholder="搜索下游模型名称 (如 4o, claude, deepseek)..." type="text">
+</div>
+<div class="font-mono-sm text-[11px] text-on-surface-variant shrink-0">
+已勾选 <span class="text-primary font-bold" id="discovery-selected-count">2</span> / 149
+</div>
+</div>
+<!-- 下游模型多选表格 (支持多选Checkbox、模型名称、协议能力标签) -->
+<div class="flex flex-col border border-outline-variant/30 rounded-xl overflow-hidden bg-surface-container-lowest">
+<div class="grid grid-cols-12 gap-2 px-space-md py-2 bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider items-center select-none border-b border-outline-variant/30">
+<div class="col-span-1 flex items-center">
+<input class="w-4 h-4 rounded accent-primary cursor-pointer" id="select-all-discovery" onchange="toggleSelectAllDiscovery(this)" type="checkbox">
+</div>
+<div class="col-span-7">下游模型名称 (Model ID)</div>
+<div class="col-span-4 text-right">协议能力标签</div>
+</div>
+<div class="max-h-[360px] overflow-y-auto divide-y divide-outline-variant/20" id="discovery-table-body">
+<!-- 模型行 1 (已勾选) -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="gpt-4o-2024-08-06">
+<div class="col-span-1 flex items-center">
+<input checked="" class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="gpt-4o-2024-08-06">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm font-semibold text-on-surface">
+gpt-4o-2024-08-06
+<span class="block font-sans font-normal text-[11px] text-outline">OpenAI 官方快照版本</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-label-sm text-[10px] font-medium">OpenAI Chat</span>
+</div>
+</label>
+<!-- 模型行 2 (已勾选) -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="gpt-4o-latest">
+<div class="col-span-1 flex items-center">
+<input checked="" class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="gpt-4o-latest">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm font-semibold text-on-surface">
+gpt-4o-latest
+<span class="block font-sans font-normal text-[11px] text-outline">滚动最新旗舰模型</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-label-sm text-[10px] font-medium">OpenAI Chat</span>
+</div>
+</label>
+<!-- 模型行 3 -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="gpt-4o-mini-2024-07-18">
+<div class="col-span-1 flex items-center">
+<input class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="gpt-4o-mini-2024-07-18">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm text-on-surface">
+gpt-4o-mini-2024-07-18
+<span class="block font-sans font-normal text-[11px] text-outline">高性价比小型模型</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">OpenAI Chat</span>
+</div>
+</label>
+<!-- 模型行 4 -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="o1-preview">
+<div class="col-span-1 flex items-center">
+<input class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="o1-preview">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm text-on-surface">
+o1-preview
+<span class="block font-sans font-normal text-[11px] text-outline">深度推理与思维链模型</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">Responses</span>
+</div>
+</label>
+<!-- 模型行 5 -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="claude-3-5-sonnet-20241022">
+<div class="col-span-1 flex items-center">
+<input class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="claude-3-5-sonnet-20241022">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm text-on-surface">
+claude-3-5-sonnet-20241022
+<span class="block font-sans font-normal text-[11px] text-outline">新一代编程代码能力之王</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed/50 text-on-secondary-fixed font-label-sm text-[10px]">Claude</span>
+</div>
+</label>
+<!-- 模型行 6 -->
+<label class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center hover:bg-surface-container-low/40 cursor-pointer discovery-item" data-name="deepseek-chat">
+<div class="col-span-1 flex items-center">
+<input class="w-4 h-4 rounded accent-primary cursor-pointer discovery-chk" onchange="updateDiscoverySelection()" type="checkbox" value="deepseek-chat">
+</div>
+<div class="col-span-7 font-mono-sm text-mono-sm text-on-surface">
+deepseek-chat
+<span class="block font-sans font-normal text-[11px] text-outline">DeepSeek-V3 对齐版</span>
+</div>
+<div class="col-span-4 flex items-center justify-end gap-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">OpenAI Chat</span>
+</div>
+</label>
+</div>
+</div>
+</div>
+<!-- 抽屉底部操作栏 -->
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-t border-outline-variant/30">
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md border border-outline-variant/40 shadow-sm hover:bg-surface-container transition-colors" onclick="closeSyncDrawer()">
+取消
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold shadow-sm transition-all" onclick="addSelectedDiscoveryToRoute()">
+<span class="material-symbols-outlined text-[16px]">add_task</span>
+<span>将所选加入目标路由 (<span id="btn-add-count">2</span>)</span>
+</button>
+</div>
+</div>
+<!-- ======================================================== -->
+<!-- 路由分配预览弹窗 (严格对齐真实截图 IMAGE_14)                -->
+<!-- ======================================================== -->
+<div class="fixed inset-0 z-50 items-center justify-center p-space-md bg-inverse-surface/40 backdrop-blur-sm transition-opacity hidden" id="route-preview-modal">
+<div class="relative w-full max-w-2xl bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden border border-outline-variant/30 flex flex-col">
+<div class="px-space-xl py-space-md bg-surface-container-low flex items-center justify-between border-b border-outline-variant/30">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">pie_chart</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface">路由分配预览</h3>
+<p class="font-body-sm text-[11px] text-on-surface-variant">针对对外公开模型 gpt-4o 在 newapi 渠道内的分发模拟比例</p>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" onclick="closeRoutePreviewModal()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-xl flex flex-col gap-space-md">
+<!-- 进度条可视化 -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-on-surface">
+<span>模拟分配比例条</span>
+<span class="font-mono-sm text-outline">总计: 100.0%</span>
+</div>
+<div class="w-full h-4 rounded-full overflow-hidden flex bg-surface-container shadow-inner">
+<div class="bg-primary transition-all duration-300" id="prev-bar-1" style="width: 75.0%;" title="gpt-4o-2024-08-06 (75%)"></div>
+<div class="bg-primary-fixed-dim transition-all duration-300" id="prev-bar-2" style="width: 25.0%;" title="gpt-4o-latest (25%)"></div>
+</div>
+</div>
+<!-- 分配表格 (对应用户截图 IMAGE_14) -->
+<div class="border border-outline-variant/30 rounded-xl overflow-hidden">
+<div class="grid grid-cols-12 gap-2 px-space-md py-2 bg-surface-container-low font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">
+<div class="col-span-5">目标模型 (Target Model)</div>
+<div class="col-span-2 text-center">状态</div>
+<div class="col-span-2 text-center">权重</div>
+<div class="col-span-3 text-right">预期比例</div>
+</div>
+<div class="divide-y divide-outline-variant/20 font-mono-sm text-mono-sm text-[12px]">
+<div class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center">
+<div class="col-span-5 font-semibold text-on-surface">gpt-4o-2024-08-06</div>
+<div class="col-span-2 text-center"><span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-sans font-medium">启用</span></div>
+<div class="col-span-2 text-center font-bold text-on-surface" id="prev-w-1">3</div>
+<div class="col-span-3 text-right font-bold text-primary" id="prev-pct-1">75.0%</div>
+</div>
+<div class="grid grid-cols-12 gap-2 px-space-md py-2.5 items-center">
+<div class="col-span-5 font-semibold text-on-surface">gpt-4o-latest</div>
+<div class="col-span-2 text-center"><span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-sans font-medium">启用</span></div>
+<div class="col-span-2 text-center font-bold text-on-surface" id="prev-w-2">1</div>
+<div class="col-span-3 text-right font-bold text-primary" id="prev-pct-2">25.0%</div>
+</div>
+</div>
+</div>
+</div>
+<div class="px-space-xl py-space-sm bg-surface-container-low flex justify-end border-t border-outline-variant/30">
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md border border-outline-variant/40 shadow-sm" onclick="closeRoutePreviewModal()">
+关闭
+</button>
+</div>
+</div>
+</div>
+<!-- ======================================================== -->
+<!-- 全局映射拓扑矩阵 (Topology Matrix 弹窗)                     -->
+<!-- ======================================================== -->
+<div class="fixed inset-0 z-50 items-center justify-center p-space-md bg-inverse-surface/40 backdrop-blur-sm transition-opacity hidden" id="matrix-modal">
+<div class="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden border border-outline-variant/30">
+<div class="px-space-xl py-space-md bg-surface-container-low flex items-center justify-between border-b border-outline-variant/30">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">hub</span></div>
+<div>
+<div class="flex items-center gap-space-xs"><h2 class="font-headline-md text-headline-md text-on-surface">对外模型与渠道下游模型映射矩阵 (N:M Topology Matrix)</h2></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">查看客户端公开请求名如何按策略分发并在各渠道中映射至真实目标模型</p>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" onclick="closeMatrixModal()"><span class="material-symbols-outlined text-[20px]">close</span></button>
+</div>
+<div class="p-space-xl overflow-y-auto flex flex-col gap-space-md">
+<div class="p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/40 shadow-sm flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1 border-b border-outline-variant/30">
+<div class="flex items-center gap-space-xs font-mono-sm font-bold text-on-surface text-[14px]">
+<span class="material-symbols-outlined text-primary text-[16px]">auto_awesome</span>
+<span>gpt-4o</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-[10px] text-on-surface-variant font-normal font-sans">双渠道 3 目标分流</span>
+</div>
+<span class="font-label-sm text-[11px] text-outline font-mono-sm">Unified Token Pricing ($2.5 / $10.0)</span>
+</div>
+<div class="grid grid-cols-12 gap-space-sm items-center py-2 text-mono-sm text-[12px]">
+<div class="col-span-3 text-on-surface-variant pl-4">↳ newapi (70%)</div>
+<div class="col-span-3"><span class="px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">权重负载 70%</span></div>
+<div class="col-span-4 flex flex-col gap-1">
+<div class="flex items-center justify-between bg-surface-container-low px-2 py-1 rounded"><span class="text-on-surface font-semibold">gpt-4o-2024-08-06</span><span class="text-primary font-bold text-[11px]">75%</span></div>
+<div class="flex items-center justify-between bg-surface-container-low px-2 py-1 rounded"><span class="text-on-surface font-semibold">gpt-4o-latest</span><span class="text-primary font-bold text-[11px]">25%</span></div>
+</div>
+<div class="col-span-2 text-right font-bold text-primary">52.5%<br><span class="font-normal text-on-surface-variant">17.5%</span></div>
+</div>
+<div class="grid grid-cols-12 gap-space-sm items-center py-2 text-mono-sm text-[12px] border-t border-dashed border-outline-variant/30">
+<div class="col-span-3 text-on-surface-variant pl-4">↳ kiro2cc (30%)</div>
+<div class="col-span-3"><span class="px-2 py-0.5 rounded bg-secondary-fixed/50 text-on-secondary-fixed font-semibold">权重负载 30%</span></div>
+<div class="col-span-4"><div class="flex items-center justify-between bg-surface-container-low px-2 py-1 rounded"><span class="text-on-surface font-semibold">gpt-4o-direct</span><span class="text-outline text-[11px]">独占 100%</span></div></div>
+<div class="col-span-2 text-right font-bold text-secondary">30.0%</div>
+</div>
+</div>
+</div>
+<div class="px-space-xl py-space-sm bg-surface-container-low flex justify-end">
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md shadow-sm border border-outline-variant/40" onclick="closeMatrixModal()">关闭</button>
+</div>
+</div>
+</div>
+<script>
+  let currentStrategy = 'weight'; // 'weight' or 'roundrobin'
+
+  // 视角切换交互
+  function switchView(type) {
+    const modelContainer = document.getElementById('view-model-container');
+    const channelContainer = document.getElementById('view-channel-container');
+    const tabModel = document.getElementById('tab-model-view');
+    const tabChannel = document.getElementById('tab-channel-view');
+
+    if (type === 'model') {
+      modelContainer.classList.remove('hidden');
+      modelContainer.classList.add('flex');
+      channelContainer.classList.add('hidden');
+      channelContainer.classList.remove('flex');
+
+      tabModel.className = 'flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-primary font-label-md text-label-md shadow-sm transition-all';
+      tabChannel.className = 'flex items-center gap-space-xs px-space-md py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all';
+    } else {
+      modelContainer.classList.add('hidden');
+      modelContainer.classList.remove('flex');
+      channelContainer.classList.remove('hidden');
+      channelContainer.classList.add('flex');
+
+      tabChannel.className = 'flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-primary font-label-md text-label-md shadow-sm transition-all';
+      tabModel.className = 'flex items-center gap-space-xs px-space-md py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all';
+    }
+  }
+
+  function toggleChannelDetail(id) {
+    const el = document.getElementById(id);
+    const icon = document.getElementById('icon-ch-newapi');
+    if (!el) return;
+    if (el.classList.contains('hidden')) {
+      el.classList.remove('hidden');
+      if (icon) icon.style.transform = 'rotate(90deg)';
+    } else {
+      el.classList.add('hidden');
+      if (icon) icon.style.transform = 'rotate(0deg)';
+    }
+  }
+
+  // 编排弹窗控制
+  function openModal() {
+    const m = document.getElementById('routing-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+
+  function closeModal() {
+    const m = document.getElementById('routing-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  function saveAndCloseModal() {
+    closeModal();
+  }
+
+  // 下游模型发现抽屉控制 (严格复刻截图)
+  function openSyncDrawer(channelName) {
+    const d = document.getElementById('sync-drawer');
+    const badge = document.getElementById('drawer-channel-badge');
+    if (badge && channelName) badge.innerText = channelName;
+    d.classList.remove('translate-x-full');
+  }
+
+  function closeSyncDrawer() {
+    const d = document.getElementById('sync-drawer');
+    d.classList.add('translate-x-full');
+  }
+
+  // 调度策略切换：按权重 vs 轮询 (严格对齐截图与要求)
+  function toggleStrategy(strategy) {
+    currentStrategy = strategy;
+    const lblWeight = document.getElementById('lbl-strategy-weight');
+    const lblRR = document.getElementById('lbl-strategy-roundrobin');
+    const hintText = document.getElementById('strategy-hint-text');
+    const hintSub = document.getElementById('strategy-hint-sub');
+    const colHeader = document.getElementById('col-header-weight');
+    const weightBoxes = document.querySelectorAll('.ch1-weight-box');
+
+    if (strategy === 'roundrobin') {
+      lblRR.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors bg-primary text-on-primary';
+      lblWeight.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors text-on-surface-variant hover:text-on-surface';
+      hintText.innerText = '轮询忽略权重；按启用目标平分请求。系统将循环按序分派调用。';
+      colHeader.innerText = '轮询调度模式 · 均等分配';
+      weightBoxes.forEach(el => el.classList.add('opacity-30', 'pointer-events-none'));
+    } else {
+      lblWeight.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors bg-primary text-on-primary';
+      lblRR.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-label-sm cursor-pointer transition-colors text-on-surface-variant hover:text-on-surface';
+      hintText.innerText = '按权重分流：支持为每个启用的目标模型设定权重，系统实时计算预期分配比。';
+      colHeader.innerText = '内部调度权重 · 预期比例';
+      weightBoxes.forEach(el => el.classList.remove('opacity-30', 'pointer-events-none'));
+    }
+    recalcCh1();
+  }
+
+  // 实时两级级联与内部比例重算
+  function recalcCh1() {
+    const ch1W = parseFloat(document.getElementById('ch1-weight')?.value) || 0;
+    const ch2W = parseFloat(document.getElementById('ch2-weight')?.value) || 0;
+    const totalCh = ch1W + ch2W || 1;
+    const pct1 = Math.round((ch1W / totalCh) * 100);
+    const pct2 = Math.round((ch2W / totalCh) * 100);
+
+    const b1 = document.getElementById('ch1-pct-badge');
+    const b2 = document.getElementById('ch2-pct-badge');
+    if (b1) b1.innerText = pct1 + '%';
+    if (b2) b2.innerText = pct2 + '%';
+
+    const t1Input = document.getElementById('t1-weight-input');
+    const t2Input = document.getElementById('t2-weight-input');
+    const t1Pct = document.getElementById('t1-pct');
+    const t2Pct = document.getElementById('t2-pct');
+    const hintSub = document.getElementById('strategy-hint-sub');
+
+    // 弹窗预览中的元素
+    const prevW1 = document.getElementById('prev-w-1');
+    const prevW2 = document.getElementById('prev-w-2');
+    const prevPct1 = document.getElementById('prev-pct-1');
+    const prevPct2 = document.getElementById('prev-pct-2');
+    const prevBar1 = document.getElementById('prev-bar-1');
+    const prevBar2 = document.getElementById('prev-bar-2');
+
+    if (currentStrategy === 'roundrobin') {
+      if (t1Pct) t1Pct.innerText = '50.0% (平分)';
+      if (t2Pct) t2Pct.innerText = '50.0% (平分)';
+      if (hintSub) hintSub.innerText = '当前启用 2 个目标 ➔ 各分摊 50.0%';
+      if (prevW1) prevW1.innerText = '-';
+      if (prevW2) prevW2.innerText = '-';
+      if (prevPct1) prevPct1.innerText = '50.0%';
+      if (prevPct2) prevPct2.innerText = '50.0%';
+      if (prevBar1) prevBar1.style.width = '50%';
+      if (prevBar2) prevBar2.style.width = '50%';
+    } else {
+      const w1 = parseFloat(t1Input?.value) || 0;
+      const w2 = parseFloat(t2Input?.value) || 0;
+      const totalT = w1 + w2 || 1;
+      const r1 = ((w1 / totalT) * 100).toFixed(1);
+      const r2 = ((w2 / totalT) * 100).toFixed(1);
+
+      if (t1Pct) t1Pct.innerText = r1 + '%';
+      if (t2Pct) t2Pct.innerText = r2 + '%';
+      if (hintSub) hintSub.innerText = `当前总权重: ${w1 + w2} ➔ 预期比例: ${r1}% / ${r2}%`;
+      if (prevW1) prevW1.innerText = w1;
+      if (prevW2) prevW2.innerText = w2;
+      if (prevPct1) prevPct1.innerText = r1 + '%';
+      if (prevPct2) prevPct2.innerText = r2 + '%';
+      if (prevBar1) prevBar1.style.width = r1 + '%';
+      if (prevBar2) prevBar2.style.width = r2 + '%';
+    }
+  }
+
+  // 路由分配预览弹窗 (IMAGE_14)
+  function openRoutePreviewModal() {
+    recalcCh1();
+    const m = document.getElementById('route-preview-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+
+  function closeRoutePreviewModal() {
+    const m = document.getElementById('route-preview-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  function openMatrixModal() {
+    const m = document.getElementById('matrix-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+
+  function closeMatrixModal() {
+    const m = document.getElementById('matrix-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  // 下游模型发现搜索过滤
+  function filterDiscoveryModels() {
+    const val = document.getElementById('search-discovery-input')?.value.toLowerCase().trim() || '';
+    const items = document.querySelectorAll('.discovery-item');
+    items.forEach(el => {
+      const name = el.getAttribute('data-name')?.toLowerCase() || '';
+      if (!val || name.includes(val)) {
+        el.classList.remove('hidden');
+        el.classList.add('grid');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('grid');
+      }
+    });
+  }
+
+  // 勾选计数
+  function updateDiscoverySelection() {
+    const checked = document.querySelectorAll('.discovery-chk:checked');
+    const cnt = checked.length;
+    const badge = document.getElementById('discovery-selected-count');
+    const btnCnt = document.getElementById('btn-add-count');
+    if (badge) badge.innerText = cnt;
+    if (btnCnt) btnCnt.innerText = cnt;
+  }
+
+  function toggleSelectAllDiscovery(master) {
+    const chks = document.querySelectorAll('.discovery-chk');
+    chks.forEach(chk => {
+      chk.checked = master.checked;
+    });
+    updateDiscoverySelection();
+  }
+
+  // 模拟拉取刷新
+  function simulateRefreshDiscovery() {
+    const icon = document.getElementById('refresh-spin-icon');
+    if (icon) icon.classList.add('animate-spin');
+    setTimeout(() => {
+      if (icon) icon.classList.remove('animate-spin');
+    }, 500);
+  }
+
+  // 手工添加目标模型行
+  function addTargetRowManually() {
+    const container = document.getElementById('ch1-target-list');
+    const newId = 'target-row-' + Date.now();
+    const row = document.createElement('div');
+    row.id = newId;
+    row.className = 'grid grid-cols-12 gap-space-sm items-center p-space-sm rounded-lg bg-surface-container-lowest shadow-sm border border-outline-variant/30';
+    row.innerHTML = `
+      <div class="col-span-6 flex items-center gap-2">
+        <input checked class="rounded accent-primary w-4 h-4 cursor-pointer" type="checkbox" onchange="recalcCh1()">
+        <input class="flex-1 px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-mono-sm text-on-surface border border-transparent focus:border-primary focus:bg-surface-container-lowest focus:outline-none" type="text" placeholder="输入下游模型名称 (如 gpt-4o-mini)">
+        <span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px] shrink-0">手工添加</span>
+      </div>
+      <div class="col-span-3 flex items-center justify-center gap-2">
+        <div class="flex items-center gap-1 ch1-weight-box ${currentStrategy === 'roundrobin' ? 'opacity-30 pointer-events-none' : ''}">
+          <span class="text-[11px] text-outline">权重</span>
+          <input class="w-14 px-2 py-0.5 rounded bg-surface-container-low font-mono-sm text-mono-sm text-center text-on-surface border border-outline-variant/40" type="number" value="1" oninput="recalcCh1()">
+        </div>
+        <span class="font-mono-sm text-[11px] font-semibold text-primary">新目标</span>
+      </div>
+      <div class="col-span-3 flex items-center justify-end gap-space-sm">
+        <button class="flex items-center gap-0.5 text-primary hover:underline font-label-sm text-[11px]" title="拨测下游接口可用性">
+          <span class="material-symbols-outlined text-[14px]">bolt</span>
+          <span>拨测</span>
+        </button>
+        <button class="text-outline hover:text-tertiary transition-colors" onclick="removeTargetRow('${newId}')" title="移除此目标">
+          <span class="material-symbols-outlined text-[16px]">delete</span>
+        </button>
+      </div>
+    `;
+    container.appendChild(row);
+    recalcCh1();
+  }
+
+  function removeTargetRow(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+    recalcCh1();
+  }
+
+  // 将选中的下游发现模型加入路由
+  function addSelectedDiscoveryToRoute() {
+    const checked = document.querySelectorAll('.discovery-chk:checked');
+    checked.forEach(chk => {
+      const modelName = chk.value;
+      const existing = Array.from(document.querySelectorAll('#ch1-target-list input[type="text"]')).some(input => input.value === modelName);
+      if (!existing) {
+        const container = document.getElementById('ch1-target-list');
+        const newId = 'target-row-' + Date.now() + Math.random().toString(36).substr(2, 4);
+        const row = document.createElement('div');
+        row.id = newId;
+        row.className = 'grid grid-cols-12 gap-space-sm items-center p-space-sm rounded-lg bg-surface-container-lowest shadow-sm border border-outline-variant/30';
+        row.innerHTML = `
+          <div class="col-span-6 flex items-center gap-2">
+            <input checked class="rounded accent-primary w-4 h-4 cursor-pointer" type="checkbox" onchange="recalcCh1()">
+            <input class="flex-1 px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-mono-sm text-on-surface border border-transparent focus:border-primary focus:bg-surface-container-lowest focus:outline-none" type="text" value="${modelName}">
+            <span class="px-1.5 py-0.2 rounded bg-primary-fixed/60 text-on-primary-fixed font-label-sm text-[10px] shrink-0">发现导入</span>
+          </div>
+          <div class="col-span-3 flex items-center justify-center gap-2">
+            <div class="flex items-center gap-1 ch1-weight-box ${currentStrategy === 'roundrobin' ? 'opacity-30 pointer-events-none' : ''}">
+              <span class="text-[11px] text-outline">权重</span>
+              <input class="w-14 px-2 py-0.5 rounded bg-surface-container-low font-mono-sm text-mono-sm text-center text-on-surface border border-outline-variant/40" type="number" value="1" oninput="recalcCh1()">
+            </div>
+            <span class="font-mono-sm text-[11px] font-semibold text-primary">已挂载</span>
+          </div>
+          <div class="col-span-3 flex items-center justify-end gap-space-sm">
+            <button class="flex items-center gap-0.5 text-primary hover:underline font-label-sm text-[11px]" title="拨测下游接口可用性">
+              <span class="material-symbols-outlined text-[14px]">bolt</span>
+              <span>拨测</span>
+            </button>
+            <button class="text-outline hover:text-tertiary transition-colors" onclick="removeTargetRow('${newId}')" title="移除此目标">
+              <span class="material-symbols-outlined text-[16px]">delete</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      }
+    });
+    closeSyncDrawer();
+    recalcCh1();
+  }
+</script>
+</main></div>
+
+</body></html>

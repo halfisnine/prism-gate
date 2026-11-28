@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"primary":"#00523d","secondary-container":"#fe932c","on-primary-fixed":"#002117","inverse-surface":"#213145","on-surface-variant":"#3f4944","tertiary-container":"#c00815","surface-variant":"#d3e4fe","on-secondary-fixed-variant":"#6e3900","surface-tint":"#126b52","error-container":"#ffdad6","secondary":"#904d00","tertiary":"#95000c","on-secondary-fixed":"#2f1500","surface-container-low":"#eff4ff","on-primary-container":"#9aeaca","secondary-fixed-dim":"#ffb77d","surface":"#f8f9ff","outline-variant":"#bec9c2","error":"#ba1a1a","surface-dim":"#cbdbf5","surface-container-highest":"#d3e4fe","primary-fixed":"#a3f3d3","background":"#f8f9ff","on-error-container":"#93000a","on-error":"#ffffff","primary-fixed-dim":"#87d6b7","on-tertiary-container":"#ffcfc9","inverse-primary":"#87d6b7","on-tertiary-fixed":"#410002","surface-container-high":"#dce9ff","on-primary":"#ffffff","surface-container":"#e5eeff","surface-container-lowest":"#ffffff","surface-bright":"#f8f9ff","on-background":"#0b1c30","on-secondary":"#ffffff","tertiary-fixed":"#ffdad6","outline":"#6f7974","on-tertiary":"#ffffff","on-surface":"#0b1c30","secondary-fixed":"#ffdcc3","primary-container":"#146c53","inverse-on-surface":"#eaf1ff","on-tertiary-fixed-variant":"#93000b","on-secondary-container":"#663500","on-primary-fixed-variant":"#00513d","tertiary-fixed-dim":"#ffb4ab"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-lg":"1rem","margin":"1.5rem","space-sm":"0.5rem","space-md":"0.75rem","space-xs":"0.25rem","space-xl":"1.5rem","gutter":"1rem"},"fontFamily":{"headline-lg":["Inter"],"headline-sm":["Inter"],"mono-sm":["JetBrains Mono"],"body-md":["Inter"],"headline-md":["Inter"],"label-lg":["Inter"],"headline-lg-mobile":["Inter"],"label-md":["Inter"],"label-sm":["Inter"],"body-sm":["Inter"]},"fontSize":{"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"600"}],"headline-sm":["15px",{"lineHeight":"22px","fontWeight":"600"}],"mono-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}],"body-md":["13px",{"lineHeight":"20px","fontWeight":"400"}],"headline-md":["18px",{"lineHeight":"26px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-lg":["13px",{"lineHeight":"18px","fontWeight":"500"}],"headline-lg-mobile":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"500"}],"body-sm":["12px",{"lineHeight":"18px","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface"><aside class="fixed left-0 top-0 h-full w-[210px] bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col flex-1 overflow-y-auto"><div class="h-14 px-space-lg flex items-center gap-space-sm"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">csv</span></div><div class="flex flex-col leading-none"><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">PrismGate</span><span class="font-label-sm text-label-sm text-on-surface-variant">棱镜网关</span></div></div><nav class="flex-1 px-space-sm py-space-sm flex flex-col gap-space-lg" data-active-classes="bg-primary-container text-on-primary-container font-medium"><div><div class="px-space-sm mb-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider">工作空间</div><div class="flex flex-col gap-space-xs"><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="运行概览" href="#"><span class="material-symbols-outlined text-[18px]">dashboard</span><span>运行概览</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="渠道管理" href="#"><span class="material-symbols-outlined text-[18px]">hub</span><span>渠道管理</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="key-池" href="#"><span class="material-symbols-outlined text-[18px]">key</span><span>Key 池</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="模型与报价" href="#"><span class="material-symbols-outlined text-[18px]">model_training</span><span>模型与报价</span></a></div></div><div><div class="px-space-sm mb-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider">管理与运维</div><div class="flex flex-col gap-space-xs"><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="请求日志" href="#"><span class="material-symbols-outlined text-[18px]">receipt_long</span><span>请求日志</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="草稿与发布" href="#"><span class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px]">publish</span><span>草稿与发布</span></span><span class="px-1.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">3</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="系统设置" href="#"><span class="material-symbols-outlined text-[18px]">settings</span><span>系统设置</span></a><a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="系统状态" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span>系统状态</span></a></div></div></nav></div><div class="px-space-lg py-space-md bg-surface-container-low/60 flex items-center gap-space-sm"><span class="w-2 h-2 rounded-full bg-primary shrink-0"></span><span class="font-label-md text-label-md text-on-surface-variant">管理服务已连接</span></div></aside><div class="pl-[210px]"><header class="fixed top-0 left-[210px] right-0 h-14 bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40"><div class="h-14 w-full px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm font-label-lg text-label-lg text-on-surface-variant"><span class="hover:text-on-surface cursor-pointer transition-colors">控制台</span><span class="material-symbols-outlined text-[16px] text-outline">chevron_right</span><span class="text-on-surface font-medium">渠道管理</span></div><div class="flex items-center gap-space-md"><button class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" title="规则说明" type="button"><span class="material-symbols-outlined text-[16px]">help</span><span>规则说明</span></button><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-low text-on-surface font-mono-sm text-mono-sm"><span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span><span>v2.4.1 · 3 项草稿待发布</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-14 w-full px-margin bg-surface"><div class="flex flex-col w-full gap-space-lg pb-space-xl">
+<!-- 顶部紧凑工具栏 -->
+<section class="flex flex-col md:flex-row md:items-center justify-between gap-space-md pt-space-md">
+<div class="flex flex-wrap items-center gap-space-md min-w-0">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">运行概览</h1>
+<div class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-full bg-surface-container-low text-on-surface-variant font-mono-sm text-mono-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+<span class="truncate">采集缺口：元数据 0 / 快照 0 · 存储失败 0 · 队列 0/256</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<div aria-label="时间范围切换" class="inline-flex items-center p-0.5 rounded-lg bg-surface-container-low" role="group">
+<button class="range-btn px-space-md py-1.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm transition-all" data-range="24h" type="button">
+          最近 24 小时
+        </button>
+<button class="range-btn px-space-md py-1.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" data-range="7d" type="button">
+          最近 7 天
+        </button>
+</div>
+<button class="inline-flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm hover:bg-surface-container-high transition-colors font-label-md text-label-md" id="refreshBtn" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary transition-transform duration-500" id="refreshIcon">refresh</span>
+<span>刷新</span>
+</button>
+</div>
+</section>
+<!-- 核心指标条 (4 个紧凑 KPI 卡片) -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+<!-- KPI 1: 请求总量 -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">请求总量</span>
+<span class="material-symbols-outlined text-[18px] text-primary">query_stats</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-lg text-headline-lg text-on-surface tabular-nums" id="kpiTotal">31</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm" id="kpiTotalDelta">近 24h</span>
+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant truncate" id="kpiTotalSub">
+        尝试 24 / 失败尝试 13
+      </div>
+</div>
+<!-- KPI 2: 成功率 -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">成功率</span>
+<span class="material-symbols-outlined text-[18px] text-error">warning</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-lg text-headline-lg text-error tabular-nums" id="kpiSuccessRate">35.48%</span>
+<span class="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label-sm text-label-sm">需关注</span>
+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant truncate" id="kpiSuccessSub">
+        欠费换 Key 成功 1 / 拒绝 0 / 取消 0 / 超时 0
+      </div>
+</div>
+<!-- KPI 3: P95 总耗时 -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">P95 总耗时（分桶近似）</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">speed</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-lg text-headline-lg text-on-surface tabular-nums" id="kpiP95">≤ 30000 ms</span>
+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant truncate" id="kpiP95Sub">
+        已知输入/输出 Token：7947 / 4458
+      </div>
+</div>
+<!-- KPI 4: 可用 Key -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">可用 Key</span>
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-lg text-headline-lg text-primary tabular-nums" id="kpiKeys">4 / 4</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">全部正常</span>
+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant truncate">
+        3 个启用渠道 · 实时健康探测中
+      </div>
+</div>
+</section>
+<!-- 中部双栏布局：请求趋势 (65%) + 最近动态 (35%) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- 左侧：请求趋势柱状图 -->
+<div class="lg:col-span-8 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-md">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">请求趋势</h2>
+<span class="px-2 py-0.5 rounded bg-surface-container-low font-label-sm text-label-sm text-on-surface-variant">每柱 1 小时</span>
+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant" id="chartMeta">
+          2026-11-26 22:00 ~ 2026-11-27 21:00 · 总计 31 次
+        </div>
+</div>
+<!-- 柱状图容器 -->
+<div class="relative w-full pt-space-lg pb-space-xs">
+<!-- 悬浮 Tooltip -->
+<div class="pointer-events-none opacity-0 transition-opacity duration-150 absolute top-0 left-0 z-20 px-space-sm py-space-xs rounded-lg bg-inverse-surface text-inverse-on-surface shadow-md font-mono-sm text-mono-sm whitespace-nowrap" id="chartTooltip">
+</div>
+<div class="w-full h-44 flex items-end gap-1 sm:gap-1.5 px-1" id="trendChart">
+<!-- JS 动态渲染 24 小时柱子 -->
+</div>
+<div class="w-full flex items-center justify-between gap-1 sm:gap-1.5 px-1 pt-space-xs font-mono-sm text-mono-sm text-outline" id="trendLabels">
+<!-- JS 动态渲染时间刻度 -->
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+<div class="flex items-center gap-space-md font-label-md text-label-md text-on-surface-variant">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>成功请求
+          </span>
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-error/80"></span>失败请求
+          </span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">仅统计已落库记录 (11 条有用量)</span>
+</div>
+</div>
+<!-- 右侧：最近动态 -->
+<div class="lg:col-span-4 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">最近动态</h2>
+<button class="inline-flex items-center gap-0.5 font-label-md text-label-md text-primary hover:text-primary-container transition-colors" id="toggleEventsBtn" type="button">
+<span id="toggleEventsText">全部</span>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+<div class="flex flex-col gap-space-sm flex-1" id="eventsList">
+<!-- JS 动态渲染动态列表 -->
+</div>
+</div>
+</section>
+<!-- 下部双栏/紧凑表格区：渠道健康 + 最近请求 -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- 渠道健康 -->
+<div class="lg:col-span-5 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">渠道健康</h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant">点击行可筛选右侧请求</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">3 个渠道</span>
+</div>
+<div class="overflow-x-auto -mx-space-sm px-space-sm">
+<table class="w-full text-left border-collapse min-w-[420px]">
+<thead>
+<tr class="font-label-md text-label-md text-on-surface-variant bg-surface-container-low/70">
+<th class="py-2 px-space-sm rounded-l-lg font-medium">渠道</th>
+<th class="py-2 px-space-sm font-medium">Key 可用</th>
+<th class="py-2 px-space-sm font-medium">请求成功率</th>
+<th class="py-2 px-space-sm font-medium">首响应</th>
+<th class="py-2 px-space-sm rounded-r-lg font-medium text-right">状态</th>
+</tr>
+</thead>
+<tbody class="font-body-md text-body-md" id="channelTableBody">
+<tr class="channel-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-channel="kiro2cc">
+<td class="py-2.5 px-space-sm font-medium text-on-surface">kiro2cc</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">1 / 1</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-primary font-medium">100.00%</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">4741 ms</td>
+<td class="py-2.5 px-space-sm text-right">
+<span class="inline-block px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">启用</span>
+</td>
+</tr>
+<tr class="channel-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-channel="kiro-test-cc">
+<td class="py-2.5 px-space-sm font-medium text-on-surface">kiro-test-cc</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">1 / 1</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-primary font-medium">100.00%</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">2364 ms</td>
+<td class="py-2.5 px-space-sm text-right">
+<span class="inline-block px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">启用</span>
+</td>
+</tr>
+<tr class="channel-row cursor-pointer hover:bg-surface-container-low/60 transition-colors" data-channel="newapi">
+<td class="py-2.5 px-space-sm font-medium text-on-surface">newapi</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">2 / 2</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-error font-medium">25.93%</td>
+<td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">3334 ms</td>
+<td class="py-2.5 px-space-sm text-right">
+<span class="inline-block px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">启用</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- 最近请求 -->
+<div class="lg:col-span-7 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">最近请求</h2>
+<span class="hidden items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm" id="activeFilterBadge">
+<span>渠道: <strong id="activeFilterName"></strong></span>
+<button class="hover:text-error ml-0.5" id="clearFilterBtn" title="清除筛选" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+</div>
+<a class="inline-flex items-center gap-0.5 font-label-md text-label-md text-primary hover:text-primary-container transition-colors" href="#">
+<span>查看请求日志</span>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</a>
+</div>
+<div class="overflow-x-auto -mx-space-sm px-space-sm">
+<table class="w-full text-left border-collapse min-w-[640px]">
+<thead>
+<tr class="font-label-md text-label-md text-on-surface-variant bg-surface-container-low/70">
+<th class="py-2 px-space-sm rounded-l-lg font-medium">时间 / 请求 ID</th>
+<th class="py-2 px-space-sm font-medium">模型</th>
+<th class="py-2 px-space-sm font-medium">协议</th>
+<th class="py-2 px-space-sm font-medium">渠道</th>
+<th class="py-2 px-space-sm font-medium">结果</th>
+<th class="py-2 px-space-sm font-medium">尝试</th>
+<th class="py-2 px-space-sm font-medium">总耗时</th>
+<th class="py-2 px-space-sm rounded-r-lg font-medium text-right">操作</th>
+</tr>
+</thead>
+<tbody class="font-body-md text-body-md" id="requestsTableBody">
+<!-- JS 动态渲染最近请求 -->
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- 右侧滑出抽屉：请求详情 -->
+<div class="fixed inset-0 bg-on-surface/25 backdrop-blur-xs z-50 hidden opacity-0 transition-opacity duration-200" id="drawerBackdrop"></div>
+<aside class="fixed top-0 right-0 h-full w-full max-w-md bg-surface-container-lowest shadow-xl z-50 translate-x-full transition-transform duration-200 flex flex-col justify-between" id="requestDrawer">
+<div class="flex items-center justify-between px-space-xl py-space-lg bg-surface-container-low/60">
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface">请求详情</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate" id="drawerReqId">-</span>
+</div>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" id="closeDrawerBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto p-space-xl flex flex-col gap-space-lg" id="drawerContent">
+<!-- 动态填充详情内容 -->
+</div>
+<div class="px-space-xl py-space-md bg-surface-container-low/60 flex items-center justify-end gap-space-sm">
+<button class="px-space-lg py-2 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm hover:bg-surface-container-high font-label-md text-label-md transition-colors" id="closeDrawerBtnFooter" type="button">
+        关闭
+      </button>
+<button class="inline-flex items-center gap-1.5 px-space-lg py-2 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md transition-colors" id="testRuleBtn" type="button">
+<span class="material-symbols-outlined text-[16px]">science</span>
+<span>带入规则测试</span>
+</button>
+</div>
+</aside>
+</div>
+<script>
+  (function () {
+    const hourlyData24h = [
+      { hour: '22', ok: 0, fail: 0 }, { hour: '23', ok: 0, fail: 0 },
+      { hour: '0', ok: 0, fail: 0 }, { hour: '1', ok: 0, fail: 0 },
+      { hour: '2', ok: 0, fail: 0 }, { hour: '3', ok: 0, fail: 0 },
+      { hour: '4', ok: 0, fail: 0 }, { hour: '5', ok: 0, fail: 0 },
+      { hour: '6', ok: 0, fail: 0 }, { hour: '7', ok: 0, fail: 0 },
+      { hour: '8', ok: 0, fail: 0 }, { hour: '9', ok: 0, fail: 0 },
+      { hour: '10', ok: 0, fail: 0 }, { hour: '11', ok: 0, fail: 0 },
+      { hour: '12', ok: 0, fail: 0 }, { hour: '13', ok: 0, fail: 0 },
+      { hour: '14', ok: 0, fail: 0 }, { hour: '15', ok: 0, fail: 0 },
+      { hour: '16', ok: 4, fail: 6 }, { hour: '17', ok: 4, fail: 6 },
+      { hour: '18', ok: 0, fail: 0 }, { hour: '19', ok: 0, fail: 0 },
+      { hour: '20', ok: 1, fail: 1 }, { hour: '21', ok: 2, fail: 7 }
+    ];
+
+    const hourlyData7d = [
+      { hour: '11/21', ok: 12, fail: 3 }, { hour: '11/22', ok: 18, fail: 2 },
+      { hour: '11/23', ok: 25, fail: 5 }, { hour: '11/24', ok: 19, fail: 4 },
+      { hour: '11/25', ok: 32, fail: 6 }, { hour: '11/26', ok: 28, fail: 8 },
+      { hour: '11/27', ok: 11, fail: 20 }
+    ];
+
+    const eventsData = [
+      { title: 'resources.collect · resources', time: '2026-11-27T14:01:55.081556943Z', type: 'info' },
+      { title: '发布配置 · config', time: '2026-11-27T13:16:00.678321844Z', type: 'success' },
+      { title: '修改报价 · model_dd8a179abcde91d9ca0bbf7ef6a65c98', time: '2026-11-27T13:15:57.185086105Z', type: 'warn' },
+      { title: 'Key 自动切换 · newapi_key_02', time: '2026-11-27T12:42:10.112049201Z', type: 'warn' },
+      { title: '健康检查通过 · kiro2cc', time: '2026-11-27T12:00:00.004129012Z', type: 'success' }
+    ];
+
+    const requestsData = [
+      {
+        time: '2026/11/27 21:31:31',
+        id: 'bc93efbc307db31cc39ddc576758bba1',
+        model: 'gpt-new',
+        protocol: 'Chat',
+        channel: 'newapi',
+        result: '失败',
+        attempts: '1 次',
+        duration: '517 ms',
+        slot: 'newapi-slot-01',
+        configVer: 'v2.4.1-r18',
+        route: 'gpt-new -> newapi/gpt-4o-mini',
+        downstreamModel: 'gpt-4o-mini',
+        sseCommitted: '否',
+        ttfb: '512 ms',
+        tokens: '0 / 0',
+        errorMsg: 'HTTP 429: Upstream rate limit exceeded (insufficient_quota on slot-01).'
+      },
+      {
+        time: '2026/11/27 21:31:27',
+        id: '8a7bb82cdd2d290edffc94b1b53c6902',
+        model: 'gpt-new',
+        protocol: 'Chat',
+        channel: 'newapi',
+        result: '失败',
+        attempts: '1 次',
+        duration: '784 ms',
+        slot: 'newapi-slot-02',
+        configVer: 'v2.4.1-r18',
+        route: 'gpt-new -> newapi/gpt-4o-mini',
+        downstreamModel: 'gpt-4o-mini',
+        sseCommitted: '否',
+        ttfb: '780 ms',
+        tokens: '0 / 0',
+        errorMsg: 'HTTP 502: Bad Gateway from upstream provider.'
+      },
+      {
+        time: '2026/11/27 21:16:12',
+        id: 'aac5f7a0bbdbed3e959886cc3bb99037',
+        model: 'gpt-new',
+        protocol: 'Chat',
+        channel: 'newapi',
+        result: '失败',
+        attempts: '1 次',
+        duration: '556 ms',
+        slot: 'newapi-slot-01',
+        configVer: 'v2.4.1-r18',
+        route: 'gpt-new -> newapi/gpt-4o-mini',
+        downstreamModel: 'gpt-4o-mini',
+        sseCommitted: '否',
+        ttfb: '551 ms',
+        tokens: '0 / 0',
+        errorMsg: 'HTTP 401: Invalid API key provided.'
+      },
+      {
+        time: '2026/11/27 21:16:09',
+        id: 'c8dbdcee9bdea1e2377c017b63fcc7b',
+        model: 'gpt-new',
+        protocol: 'Chat',
+        channel: 'newapi',
+        result: '失败',
+        attempts: '1 次',
+        duration: '551 ms',
+        slot: 'newapi-slot-01',
+        configVer: 'v2.4.1-r18',
+        route: 'gpt-new -> newapi/gpt-4o-mini',
+        downstreamModel: 'gpt-4o-mini',
+        sseCommitted: '否',
+        ttfb: '548 ms',
+        tokens: '0 / 0',
+        errorMsg: 'HTTP 401: Invalid API key provided.'
+      },
+      {
+        time: '2026/11/27 20:44:12',
+        id: 'f91a2c88e104b2990182a77c4e1209ab',
+        model: 'claude-3-5-sonnet',
+        protocol: 'Messages',
+        channel: 'kiro2cc',
+        result: '成功',
+        attempts: '1 次',
+        duration: '4741 ms',
+        slot: 'kiro2cc-primary',
+        configVer: 'v2.4.1-r18',
+        route: 'claude-3-5-sonnet -> kiro2cc/claude-3-5-sonnet',
+        downstreamModel: 'claude-3-5-sonnet-20241022',
+        sseCommitted: '是',
+        ttfb: '1120 ms',
+        tokens: '1240 / 680',
+        errorMsg: '无'
+      },
+      {
+        time: '2026/11/27 17:18:05',
+        id: 'd44c9b1200ef8812a33199bc771204ef',
+        model: 'claude-3-5-sonnet',
+        protocol: 'Messages',
+        channel: 'kiro-test-cc',
+        result: '成功',
+        attempts: '1 次',
+        duration: '2364 ms',
+        slot: 'kiro-test-slot-01',
+        configVer: 'v2.4.1-r17',
+        route: 'claude-3-5-sonnet -> kiro-test-cc/claude-3-5-sonnet',
+        downstreamModel: 'claude-3-5-sonnet-20241022',
+        sseCommitted: '是',
+        ttfb: '890 ms',
+        tokens: '980 / 412',
+        errorMsg: '无'
+      }
+    ];
+
+    let currentRange = '24h';
+    let showAllEvents = false;
+    let activeChannelFilter = null;
+
+    const trendChart = document.getElementById('trendChart');
+    const trendLabels = document.getElementById('trendLabels');
+    const chartTooltip = document.getElementById('chartTooltip');
+    const chartMeta = document.getElementById('chartMeta');
+
+    function renderChart(data) {
+      trendChart.innerHTML = '';
+      trendLabels.innerHTML = '';
+      const maxVal = Math.max(...data.map(d => d.ok + d.fail), 1);
+
+      data.forEach((d, idx) => {
+        const total = d.ok + d.fail;
+        const okPct = (d.ok / maxVal) * 100;
+        const failPct = (d.fail / maxVal) * 100;
+
+        const barCol = document.createElement('div');
+        barCol.className = 'flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative';
+
+        const stack = document.createElement('div');
+        stack.className = 'w-full max-w-[28px] flex flex-col justify-end rounded-t-sm overflow-hidden transition-all duration-200 group-hover:opacity-90';
+        stack.style.height = total === 0 ? '4px' : Math.max((total / maxVal) * 100, 6) + '%';
+
+        if (total === 0) {
+          stack.classList.add('bg-surface-container-high');
+        } else {
+          if (d.fail > 0) {
+            const failBar = document.createElement('div');
+            failBar.className = 'w-full bg-error/80';
+            failBar.style.height = (d.fail / total) * 100 + '%';
+            stack.appendChild(failBar);
+          }
+          if (d.ok > 0) {
+            const okBar = document.createElement('div');
+            okBar.className = 'w-full bg-primary';
+            okBar.style.height = (d.ok / total) * 100 + '%';
+            stack.appendChild(okBar);
+          }
+        }
+
+        barCol.appendChild(stack);
+
+        barCol.addEventListener('mouseenter', (e) => {
+          chartTooltip.innerHTML = `${d.hour}${currentRange === '24h' ? ':00' : ''} · 总计 ${total} (成功 ${d.ok} / 失败 ${d.fail})`;
+          chartTooltip.classList.remove('opacity-0');
+          const rect = barCol.getBoundingClientRect();
+          const parentRect = trendChart.parentElement.getBoundingClientRect();
+          const left = Math.min(Math.max(rect.left - parentRect.left - 40, 0), parentRect.width - 210);
+          chartTooltip.style.left = left + 'px';
+        });
+
+        barCol.addEventListener('mouseleave', () => {
+          chartTooltip.classList.add('opacity-0');
+        });
+
+        trendChart.appendChild(barCol);
+
+        const lbl = document.createElement('span');
+        lbl.className = 'flex-1 text-center truncate';
+        lbl.textContent = currentRange === '24h' ? (idx % 2 === 0 ? d.hour : '') : d.hour;
+        trendLabels.appendChild(lbl);
+      });
+    }
+
+    function renderEvents() {
+      const list = document.getElementById('eventsList');
+      const items = showAllEvents ? eventsData : eventsData.slice(0, 3);
+      list.innerHTML = items.map(ev => {
+        const dotColor = ev.type === 'success' ? 'bg-primary' : ev.type === 'warn' ? 'bg-secondary-container' : 'bg-outline';
+        return `
+          <div class="p-space-sm rounded-lg bg-surface-container-low/60 hover:bg-surface-container-low transition-colors flex items-start gap-space-sm">
+            <span class="w-2 h-2 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-body-md text-body-md text-on-surface font-medium truncate" title="${ev.title}">${ev.title}</span>
+              <span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">${ev.time}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('toggleEventsText').textContent = showAllEvents ? '收起' : '全部';
+    }
+
+    function renderRequests() {
+      const tbody = document.getElementById('requestsTableBody');
+      const filtered = activeChannelFilter
+        ? requestsData.filter(r => r.channel === activeChannelFilter)
+        : requestsData;
+
+      const filterBadge = document.getElementById('activeFilterBadge');
+      const filterName = document.getElementById('activeFilterName');
+      if (activeChannelFilter) {
+        filterBadge.classList.remove('hidden');
+        filterBadge.classList.add('inline-flex');
+        filterName.textContent = activeChannelFilter;
+      } else {
+        filterBadge.classList.add('hidden');
+        filterBadge.classList.remove('inline-flex');
+      }
+
+      tbody.innerHTML = filtered.map((req) => {
+        const isFail = req.result === '失败';
+        const badgeCls = isFail
+          ? 'bg-error-container text-on-error-container'
+          : 'bg-primary-fixed text-on-primary-fixed';
+        return `
+          <tr data-req-id="${req.id}" class="req-row cursor-pointer hover:bg-surface-container-low/60 transition-colors">
+            <td class="py-2.5 px-space-sm">
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono-sm text-mono-sm text-on-surface">${req.time}</span>
+                <span class="font-mono-sm text-mono-sm text-outline truncate max-w-[160px]">${req.id}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface">${req.model}</td>
+            <td class="py-2.5 px-space-sm font-label-md text-label-md text-on-surface-variant">${req.protocol}</td>
+            <td class="py-2.5 px-space-sm font-label-md text-label-md text-on-surface">${req.channel}</td>
+            <td class="py-2.5 px-space-sm">
+              <span class="inline-block px-2 py-0.5 rounded ${badgeCls} font-label-sm text-label-sm">${req.result}</span>
+            </td>
+            <td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface-variant">${req.attempts}</td>
+            <td class="py-2.5 px-space-sm font-mono-sm text-mono-sm text-on-surface">${req.duration}</td>
+            <td class="py-2.5 px-space-sm text-right">
+              <button type="button" class="inline-flex items-center gap-0.5 font-label-md text-label-md text-primary hover:text-primary-container">
+                <span>详情</span>
+                <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.req-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const id = row.getAttribute('data-req-id');
+          const req = requestsData.find(r => r.id === id);
+          if (req) openDrawer(req);
+        });
+      });
+    }
+
+    // Drawer logic
+    const drawer = document.getElementById('requestDrawer');
+    const backdrop = document.getElementById('drawerBackdrop');
+    const drawerReqId = document.getElementById('drawerReqId');
+    const drawerContent = document.getElementById('drawerContent');
+
+    function openDrawer(req) {
+      drawerReqId.textContent = req.id;
+      const isFail = req.result === '失败';
+      drawerContent.innerHTML = `
+        <div class="grid grid-cols-2 gap-space-md p-space-md rounded-xl bg-surface-container-low">
+          <div>
+            <div class="font-label-sm text-label-sm text-on-surface-variant">模型</div>
+            <div class="font-mono-sm text-mono-sm text-on-surface font-medium mt-0.5">${req.model}</div>
+          </div>
+          <div>
+            <div class="font-label-sm text-label-sm text-on-surface-variant">协议</div>
+            <div class="font-mono-sm text-mono-sm text-on-surface font-medium mt-0.5">${req.protocol}</div>
+          </div>
+          <div>
+            <div class="font-label-sm text-label-sm text-on-surface-variant">渠道</div>
+            <div class="font-mono-sm text-mono-sm text-on-surface font-medium mt-0.5">${req.channel}</div>
+          </div>
+          <div>
+            <div class="font-label-sm text-label-sm text-on-surface-variant">上游槽位</div>
+            <div class="font-mono-sm text-mono-sm text-on-surface font-medium mt-0.5">${req.slot}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-space-sm">
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">配置版本</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.configVer}</span>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">选中模型路由</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.route}</span>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">实际下游模型</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.downstreamModel}</span>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">SSE 已提交</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.sseCommitted}</span>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">首字节 (TTFB)</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.ttfb}</span>
+          </div>
+          <div class="flex justify-between py-1.5">
+            <span class="font-label-md text-label-md text-on-surface-variant">输入 / 输出 Token</span>
+            <span class="font-mono-sm text-mono-sm text-on-surface">${req.tokens}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-space-xs">
+          <span class="font-label-md text-label-md text-on-surface-variant">最终错误响应</span>
+          <div class="p-space-md rounded-xl ${isFail ? 'bg-error-container text-on-error-container' : 'bg-surface-container-low text-on-surface-variant'} font-mono-sm text-mono-sm break-all">
+            ${req.errorMsg}
+          </div>
+        </div>
+      `;
+
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 200);
+    }
+
+    document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+    document.getElementById('closeDrawerBtnFooter').addEventListener('click', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
+
+    document.getElementById('testRuleBtn').addEventListener('click', () => {
+      const btn = document.getElementById('testRuleBtn');
+      btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">check</span><span>已带入规则测试</span>';
+      setTimeout(() => {
+        btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">science</span><span>带入规则测试</span>';
+      }, 1500);
+    });
+
+    // Range switch
+    document.querySelectorAll('.range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentRange = btn.getAttribute('data-range');
+        document.querySelectorAll('.range-btn').forEach(b => {
+          b.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-sm');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant');
+
+        if (currentRange === '24h') {
+          document.getElementById('kpiTotal').textContent = '31';
+          document.getElementById('kpiTotalDelta').textContent = '近 24h';
+          document.getElementById('kpiSuccessRate').textContent = '35.48%';
+          chartMeta.textContent = '2026-11-26 22:00 ~ 2026-11-27 21:00 · 总计 31 次';
+          renderChart(hourlyData24h);
+        } else {
+          document.getElementById('kpiTotal').textContent = '193';
+          document.getElementById('kpiTotalDelta').textContent = '近 7 天';
+          document.getElementById('kpiSuccessRate').textContent = '75.13%';
+          chartMeta.textContent = '2026-11-21 ~ 2026-11-27 · 总计 193 次';
+          renderChart(hourlyData7d);
+        }
+      });
+    });
+
+    // Refresh button
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('rotate-180');
+      setTimeout(() => icon.classList.remove('rotate-180'), 500);
+    });
+
+    // Events toggle
+    document.getElementById('toggleEventsBtn').addEventListener('click', () => {
+      showAllEvents = !showAllEvents;
+      renderEvents();
+    });
+
+    // Channel filter
+    document.querySelectorAll('.channel-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const ch = row.getAttribute('data-channel');
+        activeChannelFilter = activeChannelFilter === ch ? null : ch;
+        document.querySelectorAll('.channel-row').forEach(r => {
+          r.classList.remove('bg-surface-container-low');
+        });
+        if (activeChannelFilter) {
+          row.classList.add('bg-surface-container-low');
+        }
+        renderRequests();
+      });
+    });
+
+    document.getElementById('clearFilterBtn').addEventListener('click', () => {
+      activeChannelFilter = null;
+      document.querySelectorAll('.channel-row').forEach(r => r.classList.remove('bg-surface-container-low'));
+      renderRequests();
+    });
+
+    // Init
+    renderChart(hourlyData24h);
+    renderEvents();
+    renderRequests();
+  })();
+</script></main></div>
+</body></html>

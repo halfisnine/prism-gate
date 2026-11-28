@@ -1,0 +1,63 @@
+{
+  "source_archive": "prismgate_design.zip",
+  "archive_sha256": "00e9e636fe59e8bda050656bb67bfe84e905374ba5d715b976caf4d007747323",
+  "approved_date": "2026-11-28",
+  "purpose": "User-approved visual reference for N:M model/channel UI; not an implementation or backend contract",
+  "files": [
+    {
+      "path": "prismgate/DESIGN.md",
+      "bytes": 9975,
+      "sha256": "a2b51fc84f0f874b8fb8942dd2b85aeafa4521bd0212c7a510b37ed3589d3ffe"
+    },
+    {
+      "path": "模型与定价/code.html",
+      "bytes": 91407,
+      "sha256": "2b78e1356cc2a8b98bb53a9c62a2851f029820ee01236a9298706e572495b7e3"
+    },
+    {
+      "path": "模型与定价/screen.png",
+      "bytes": 364144,
+      "sha256": "c6e1477c705cd2bb6b83e3abddf4c9d85f108dfd0d8448a7fd6df9fe6f5d2990"
+    },
+    {
+      "path": "渠道管理/code.html",
+      "bytes": 122886,
+      "sha256": "11db4535eb781e90472fbea3a8895e0edea7f3562a66f9b496a82fa5f342bbb6"
+    },
+    {
+      "path": "渠道管理/screen.png",
+      "bytes": 770149,
+      "sha256": "efb02bc50b2649d5b8991a9f50608e27853cfe59d4d2961c09408f083faa7e7c"
+    },
+    {
+      "path": "草稿与发布/code.html",
+      "bytes": 58216,
+      "sha256": "cfaf8a5e7c7fd714ca14cd0c4186e77231c834a6fafe8f0d89cdfd27aa1362d9"
+    },
+    {
+      "path": "草稿与发布/screen.png",
+      "bytes": 523884,
+      "sha256": "693203e32f6062178467972aa1af622ed702e3467a72683f9a9dd9fff9ed3e7e"
+    },
+    {
+      "path": "请求日志/code.html",
+      "bytes": 56259,
+      "sha256": "37ddf0808983fb7a56bec3a10f9c3bad5364d08f072a8f0afa8088bce1d2e764"
+    },
+    {
+      "path": "请求日志/screen.png",
+      "bytes": 435488,
+      "sha256": "1971dd5da8a69820d60685151507b87cb274fb70787b178096c30fec93253c3f"
+    },
+    {
+      "path": "运行概览/code.html",
+      "bytes": 43697,
+      "sha256": "77eef5dfcd916cce1d3c7f957d5fe82b746033aaae54075b80c22de075988628"
+    },
+    {
+      "path": "运行概览/screen.png",
+      "bytes": 385781,
+      "sha256": "6bd4ef170ceaa5299cd5b71e27a05c4db47be2d9062152ca00d0e2d591980a5e"
+    }
+  ]
+}

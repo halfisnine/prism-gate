@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-container-highest": "#d3e4fe", "tertiary": "#95000c", "tertiary-fixed-dim": "#ffb4ab", "on-error": "#ffffff", "on-background": "#0b1c30", "surface-container-low": "#eff4ff", "primary-container": "#146c53", "on-secondary-fixed-variant": "#6e3900", "surface-dim": "#cbdbf5", "secondary-fixed": "#ffdcc3", "secondary-container": "#fe932c", "inverse-surface": "#213145", "on-surface": "#0b1c30", "on-tertiary-container": "#ffcfc9", "on-primary-container": "#9aeaca", "surface-container": "#e5eeff", "on-secondary-fixed": "#2f1500", "on-primary": "#ffffff", "surface-container-high": "#dce9ff", "on-secondary-container": "#663500", "on-surface-variant": "#3f4944", "outline": "#6f7974", "inverse-on-surface": "#eaf1ff", "inverse-primary": "#87d6b7", "primary-fixed": "#a3f3d3", "surface-container-lowest": "#ffffff", "on-error-container": "#93000a", "on-secondary": "#ffffff", "primary": "#00523d", "surface-bright": "#f8f9ff", "outline-variant": "#bec9c2", "on-tertiary": "#ffffff", "secondary": "#904d00", "surface-variant": "#d3e4fe", "surface-tint": "#126b52", "error": "#ba1a1a", "on-tertiary-fixed": "#410002", "primary-fixed-dim": "#87d6b7", "tertiary-fixed": "#ffdad6", "on-tertiary-fixed-variant": "#93000b", "tertiary-container": "#c00815", "background": "#f8f9ff", "on-primary-fixed-variant": "#00513d", "on-primary-fixed": "#002117", "surface": "#f8f9ff", "secondary-fixed-dim": "#ffb77d", "error-container": "#ffdad6" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "gutter": "1rem", "space-xl": "1.5rem", "space-xs": "0.25rem", "space-sm": "0.5rem", "space-md": "0.75rem", "margin": "1.5rem", "space-lg": "1rem" }, "fontFamily": { "headline-sm": [ "Inter" ], "mono-sm": [ "JetBrains Mono" ], "label-lg": [ "Inter" ], "headline-lg": [ "Inter" ], "body-md": [ "Inter" ], "label-md": [ "Inter" ], "headline-md": [ "Inter" ], "body-sm": [ "Inter" ], "label-sm": [ "Inter" ], "headline-lg-mobile": [ "Inter" ] }, "fontSize": { "headline-sm": [ "15px", { "lineHeight": "22px", "fontWeight": "600" } ], "mono-sm": [ "12px", { "lineHeight": "18px", "fontWeight": "400" } ], "label-lg": [ "13px", { "lineHeight": "18px", "fontWeight": "500" } ], "headline-lg": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" } ], "body-md": [ "13px", { "lineHeight": "20px", "fontWeight": "400" } ], "label-md": [ "12px", { "lineHeight": "16px", "fontWeight": "500" } ], "headline-md": [ "18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "body-sm": [ "12px", { "lineHeight": "18px", "fontWeight": "400" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "headline-lg-mobile": [ "20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" } ] } } } }</script></head><body class="bg-background font-body-md text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed"><aside class="fixed left-0 top-0 h-full w-[220px] bg-surface-container-lowest z-50 flex flex-col justify-between border-r border-outline-variant/30 select-none"><div class="flex flex-col"><div class="h-14 px-space-lg flex items-center justify-between border-b border-outline-variant/20"><div class="flex items-center gap-space-sm"><div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shadow-sm"><span class="material-symbols-outlined text-[18px]">token</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm tracking-tight text-on-surface leading-tight">PrismGate</span><span class="font-label-sm text-label-sm text-on-surface-variant font-mono-sm tracking-wider uppercase">网关控制台</span></div></div><span class="font-mono-sm text-[10px] px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">v2.4.1</span></div><div class="pt-space-md pb-space-sm px-space-md"><span class="px-space-sm font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">工作空间</span></div><nav class="flex flex-col gap-0.5 px-space-sm" data-active-classes="bg-primary-container text-on-primary font-medium rounded-lg"><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="overview" href="#"><span>运行概览</span></a><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="channel-management" href="#"><span>渠道管理</span></a><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="models-pricing" href="#"><span>模型与报价</span></a></nav><div class="pt-space-lg pb-space-sm px-space-md mt-space-xs"><span class="px-space-sm font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold">管理与运维</span></div><nav class="flex flex-col gap-0.5 px-space-sm" data-active-classes="bg-primary-container text-on-primary font-medium rounded-lg"><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="request-logs" href="#"><span>请求日志</span></a><a aria-current="page" class="flex items-center justify-between px-space-md py-space-sm transition-colors bg-primary-container text-on-primary font-medium rounded-lg" data-path="drafts-deployments" href="#"><span>草稿与发布</span><span class="bg-secondary-container text-on-secondary font-label-sm text-[10px] px-1.5 py-0.2 rounded-full font-semibold">3</span></a><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="system-settings" href="#"><span>系统设置</span></a><a class="flex items-center justify-between px-space-md py-space-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-label-lg text-label-lg rounded-lg" data-path="system-status" href="#"><span>系统状态</span></a></nav></div><div class="p-space-md border-t border-outline-variant/20 flex flex-col gap-space-xs"><div class="flex items-center justify-between px-space-sm py-1 bg-surface-container-low rounded-lg"><div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-primary animate-pulse"></div><span class="font-label-sm text-label-sm text-on-surface">集群健康</span></div><span class="font-mono-sm text-[11px] text-primary font-medium">99.98%</span></div><div class="flex items-center gap-space-sm px-space-sm py-space-xs text-on-surface-variant text-label-sm font-label-sm"><span class="material-symbols-outlined text-[16px]">dns</span><span>Region: ap-east-1</span></div></div></aside><div class="pl-[220px] flex flex-col min-h-screen"><header class="fixed top-0 left-[220px] right-0 h-14 bg-surface-container-lowest/90 backdrop-blur-md z-40 border-b border-outline-variant/30 flex items-center justify-between px-margin"><div class="flex items-center gap-space-md"><div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm"><span class="hover:text-on-surface cursor-pointer">运维中心</span><span class="material-symbols-outlined text-[14px]">chevron_right</span><span class="text-on-surface font-semibold">发布管控</span></div><div class="h-3.5 w-px bg-outline-variant/40 mx-space-xs hidden sm:block"></div><div class="hidden sm:flex items-center gap-1.5 bg-surface-container-low border border-outline-variant/30 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant">集群正常运行中</span><span class="font-mono-sm text-[11px] text-primary font-medium ml-1">99.98%</span></div></div><div class="flex items-center gap-space-md"><div class="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container text-on-surface-variant font-mono-sm text-[11px]"><span class="material-symbols-outlined text-[14px]">commit</span><span>v2.4.1-prod</span></div><button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" title="待办发布提醒" type="button"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="w-1.5 h-1.5 rounded-full bg-secondary-container absolute top-1.5 right-1.5"></span></button><div class="h-4 w-px bg-outline-variant/30"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-label-md"><span class="material-symbols-outlined text-[18px]">person</span></div><div class="hidden lg:flex flex-col text-left"><span class="font-label-sm text-label-sm text-on-surface leading-tight font-medium">DevOps Admin</span><span class="font-mono-sm text-[10px] text-on-surface-variant leading-tight">root@prismgate.internal</span></div><button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-error transition-colors ml-1" title="退出登录" type="button"><span class="material-symbols-outlined text-[18px]">logout</span></button></div></div></header><main class="w-full pt-14 px-margin pb-margin bg-background flex-1 flex flex-col min-h-screen box-border"><div class="flex flex-col w-full">
+<!-- Page Header & Global Action Bar -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md mb-space-lg">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-sm">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">草稿与发布</h1>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-mono-sm text-mono-sm">Revision 23</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">连接本实例的真实管理数据，实时监测变更并进行生产发布管控与安全审计</p>
+</div>
+<div class="flex items-center gap-space-sm self-start sm:self-auto">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container font-label-md text-label-md flex items-center gap-1.5 shadow-sm transition-all" id="refreshBtn" onclick="handleRefresh()" title="重新加载草稿及同步最新活动数据">
+<span class="material-symbols-outlined text-[16px]" id="refreshIcon">refresh</span>
+<span>同步最新</span>
+</button>
+<div class="h-5 w-px bg-outline-variant/30 hidden sm:block"></div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-low font-mono-sm text-[11px] text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+<span>热更新监听就绪</span>
+</div>
+</div>
+</div>
+<!-- Operational Policy Warning Banner -->
+<div class="rounded-xl p-space-md mb-space-lg flex items-start gap-space-md shadow-sm bg-secondary-fixed/30 text-on-secondary-fixed-variant">
+<span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">info</span>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-secondary font-semibold">业务规则与生产分发策略</span>
+<span class="px-1.5 py-0.2 rounded bg-secondary-fixed text-on-secondary-fixed font-mono-sm text-[10px]">即时生效 vs 批量发布</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface leading-relaxed">
+        业务拓扑、路由权重与超时参数请在草稿箱中预调并统一发布生效；<span class="font-semibold text-secondary">Key 凭据的启停、轮换为底层物理连接，将立即生效</span>。已开放 Chat、Responses、Messages、Gemini 及流式转发协议；若网关判定渠道欠费将自动切换至备选组并按提交边界做防穿透保护。
+      </p>
+</div>
+</div>
+<!-- Draft State Controller Banner -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg mb-space-xl shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg">
+<div class="flex flex-wrap items-center gap-space-md">
+<!-- Active Env Capsule -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low">
+<div class="w-2.5 h-2.5 rounded-full bg-primary"></div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">当前生产活动版本</span>
+<span class="font-mono-sm text-mono-sm text-on-surface font-semibold flex items-center gap-1">
+            v6 (active)
+            <span class="text-outline text-[11px] font-normal">· 2026/11/27 21:16:00</span>
+</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-[18px] hidden md:block">arrow_forward</span>
+<!-- Staged Draft Summary -->
+<div class="flex items-center gap-3 px-3.5 py-1.5 rounded-lg bg-surface-container-highest/60">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[18px]">edit_document</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">草稿 revision 23</span>
+<span class="bg-secondary-container text-on-secondary font-label-sm text-[11px] px-2 py-0.5 rounded-full font-medium" id="draftBadge">3 项变更待发布</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">基于活动版本 v6 衍生 · 涉及权重分流、模型映射与网络超时</span>
+</div>
+</div>
+</div>
+<!-- Actions -->
+<div class="flex items-center gap-space-md self-end lg:self-center">
+<button class="h-9 px-space-md rounded-lg bg-surface-container text-error hover:bg-error-container hover:text-on-error-container font-label-lg text-label-lg flex items-center gap-1.5 transition-colors" id="discardDraftBtn" onclick="openDiscardModal()">
+<span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+<span>放弃草稿</span>
+</button>
+<button class="h-9 px-space-lg rounded-lg bg-primary-container text-on-primary hover:opacity-95 font-label-lg text-label-lg flex items-center gap-2 shadow-sm transition-all" id="inspectPublishBtn" onclick="openPreflightModal()">
+<span class="material-symbols-outlined text-[18px]">rocket_launch</span>
+<span>检查并发布 (3)</span>
+</button>
+</div>
+</div>
+<!-- SECTION A: Structural Draft Diff Audit -->
+<div class="flex flex-col gap-space-md mb-space-xl">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">草稿差异审计 (Diff View)</h2>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-mono-sm text-[11px]">3 处改动</span>
+</div>
+<div class="flex items-center gap-4 text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded bg-tertiary-container/30 flex items-center justify-center"><span class="w-1.5 h-0.5 bg-tertiary"></span></span>
+<span>移除/被替换</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded bg-primary-fixed flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span></span>
+<span>新增/生效新值</span>
+</div>
+<span class="text-outline text-label-sm text-label-sm hidden sm:inline">仅发布后影响网关新请求，已握手流式会话保持稳定</span>
+</div>
+</div>
+<!-- Structured Diff Table Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low font-label-md text-label-md text-outline tracking-wide uppercase">
+<th class="py-space-md px-space-lg font-medium">配置分类 / 模块</th>
+<th class="py-space-md px-space-lg font-medium">配置对象</th>
+<th class="py-space-md px-space-md font-medium text-center">动作类型</th>
+<th class="py-space-md px-space-lg font-medium">涉及字段与差异对比 (旧值 ➔ 新值)</th>
+<th class="py-space-md px-space-lg font-medium text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-body-md text-body-md text-on-surface">
+<!-- Row 1: Model & Pricing -->
+<tr class="hover:bg-surface-container-low/50 transition-colors" id="diffRow1">
+<td class="py-space-md px-space-lg align-top">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[15px]">toll</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface">模型与报价</span>
+</div>
+<span class="font-mono-sm text-[11px] text-on-surface-variant block pl-8">models_pricing.routes</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<span class="font-headline-sm text-headline-sm text-on-surface">gpt-4o</span>
+<span class="block font-mono-sm text-[11px] text-on-surface-variant">公共虚拟别名</span>
+</td>
+<td class="py-space-md px-space-md align-top text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm bg-secondary-fixed text-on-secondary-fixed font-semibold">修改</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<div class="flex flex-col gap-1.5">
+<div class="font-mono-sm text-mono-sm flex flex-wrap items-center gap-2 bg-surface-container-low p-2 rounded-lg">
+<span class="text-on-surface-variant font-medium">分流权重:</span>
+<span class="line-through text-tertiary bg-tertiary-container/20 px-1.5 py-0.5 rounded">newapi: 70%</span>
+<span class="material-symbols-outlined text-[14px] text-outline">arrow_right_alt</span>
+<span class="text-primary font-semibold bg-primary-fixed/40 px-1.5 py-0.5 rounded">newapi: 80%</span>
+<span class="text-outline">|</span>
+<span class="line-through text-tertiary bg-tertiary-container/20 px-1.5 py-0.5 rounded">kiro2cc: 30%</span>
+<span class="material-symbols-outlined text-[14px] text-outline">arrow_right_alt</span>
+<span class="text-primary font-semibold bg-primary-fixed/40 px-1.5 py-0.5 rounded">kiro2cc: 20%</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">调优主用主力通道权重，增强高并发时段吞吐韧性</span>
+</div>
+</td>
+<td class="py-space-md px-space-lg align-top text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-0.5" onclick="toggleRowPayload(1)">
+<span class="material-symbols-outlined text-[15px]">code</span>
+<span>查看 JSON</span>
+</button>
+<button class="font-label-md text-label-md text-outline hover:text-error transition-colors px-1" onclick="revertSingleItem(1)" title="剔除出本次草稿">
+<span>回退</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 1 Expandable JSON payload -->
+<tr class="hidden bg-surface-container-low/80" id="diffPayload1">
+<td class="p-space-lg" colspan="5">
+<div class="bg-inverse-surface rounded-lg p-space-md text-inverse-on-surface font-mono-sm text-[12px] overflow-x-auto shadow-inner">
+<div class="flex items-center justify-between text-outline-variant pb-2 mb-2">
+<span>Payload Diff: models/gpt-4o.json</span>
+<span>Unified 2-Way Snapshot</span>
+</div>
+<pre class="leading-relaxed"><code><span class="text-outline">@@ -12,4 +12,4 @@</span>
+   "model_id": "gpt-4o",
+   "channels": [
+<span class="text-tertiary-fixed-dim bg-tertiary-container/30 block">-    { "id": "newapi", "weight": 70, "healthy": true },</span>
+<span class="text-tertiary-fixed-dim bg-tertiary-container/30 block">-    { "id": "kiro2cc", "weight": 30, "healthy": true }</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+    { "id": "newapi", "weight": 80, "healthy": true },</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+    { "id": "kiro2cc", "weight": 20, "healthy": true }</span>
+   ]</code></pre>
+</div>
+</td>
+</tr>
+<!-- Row 2: Channel Management -->
+<tr class="hover:bg-surface-container-low/50 transition-colors" id="diffRow2">
+<td class="py-space-md px-space-lg align-top">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[15px]">hub</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface">渠道管理</span>
+</div>
+<span class="font-mono-sm text-[11px] text-on-surface-variant block pl-8">channels.newapi.mapping</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<span class="font-headline-sm text-headline-sm text-on-surface">newapi (ID: ch_9801)</span>
+<span class="block font-mono-sm text-[11px] text-on-surface-variant">协议: OpenAI Chat Compatible</span>
+</td>
+<td class="py-space-md px-space-md align-top text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm bg-primary-fixed text-on-primary-fixed font-semibold">新增</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<div class="flex flex-col gap-1">
+<div class="font-mono-sm text-mono-sm flex items-center gap-2 bg-surface-container-low p-2 rounded-lg">
+<span class="text-on-surface-variant font-medium">新增物理映射:</span>
+<span class="text-primary font-semibold bg-primary-fixed/40 px-1.5 py-0.5 rounded">+ gpt-5.6-sol-x</span>
+<span class="text-on-surface-variant font-mono-sm text-[11px]">➔ 目标地址: https://api.newapi.ai/v1</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">挂载新一代大模型推理单元至主干集群，已配置 30s 握手保活</span>
+</div>
+</td>
+<td class="py-space-md px-space-lg align-top text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-0.5" onclick="toggleRowPayload(2)">
+<span class="material-symbols-outlined text-[15px]">code</span>
+<span>查看 JSON</span>
+</button>
+<button class="font-label-md text-label-md text-outline hover:text-error transition-colors px-1" onclick="revertSingleItem(2)" title="剔除出本次草稿">
+<span>回退</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 Expandable JSON payload -->
+<tr class="hidden bg-surface-container-low/80" id="diffPayload2">
+<td class="p-space-lg" colspan="5">
+<div class="bg-inverse-surface rounded-lg p-space-md text-inverse-on-surface font-mono-sm text-[12px] overflow-x-auto shadow-inner">
+<div class="flex items-center justify-between text-outline-variant pb-2 mb-2">
+<span>Payload Diff: channels/newapi/models.json</span>
+<span>Addition Preview</span>
+</div>
+<pre class="leading-relaxed"><code><span class="text-outline">@@ -44,2 +44,8 @@</span>
+   "upstream_models": [
+     "gpt-4o",
+<span class="text-on-primary-container bg-primary-container/40 block">+    {</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+      "name": "gpt-5.6-sol-x",</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+      "protocol": "openai_chat",</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+      "stream_support": true</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+    }</span>
+   ]</code></pre>
+</div>
+</td>
+</tr>
+<!-- Row 3: System Settings -->
+<tr class="hover:bg-surface-container-low/50 transition-colors" id="diffRow3">
+<td class="py-space-md px-space-lg align-top">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[15px]">settings</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface">系统设置</span>
+</div>
+<span class="font-mono-sm text-[11px] text-on-surface-variant block pl-8">system.network.timeout</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<span class="font-headline-sm text-headline-sm text-on-surface">全局调度与网络</span>
+<span class="block font-mono-sm text-[11px] text-on-surface-variant">网关连接池层级</span>
+</td>
+<td class="py-space-md px-space-md align-top text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm bg-secondary-fixed text-on-secondary-fixed font-semibold">修改</span>
+</td>
+<td class="py-space-md px-space-lg align-top">
+<div class="flex flex-col gap-1">
+<div class="font-mono-sm text-mono-sm flex items-center gap-2 bg-surface-container-low p-2 rounded-lg">
+<span class="text-on-surface-variant font-medium">首个有效响应 (TTFT) 超时:</span>
+<span class="line-through text-tertiary bg-tertiary-container/20 px-1.5 py-0.5 rounded">180s</span>
+<span class="material-symbols-outlined text-[14px] text-outline">arrow_right_alt</span>
+<span class="text-primary font-semibold bg-primary-fixed/40 px-1.5 py-0.5 rounded">120s</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">收紧长文本挂起判定窗口，预防上游卡死占用网关协程池</span>
+</div>
+</td>
+<td class="py-space-md px-space-lg align-top text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-0.5" onclick="toggleRowPayload(3)">
+<span class="material-symbols-outlined text-[15px]">code</span>
+<span>查看 JSON</span>
+</button>
+<button class="font-label-md text-label-md text-outline hover:text-error transition-colors px-1" onclick="revertSingleItem(3)" title="剔除出本次草稿">
+<span>回退</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 Expandable JSON payload -->
+<tr class="hidden bg-surface-container-low/80" id="diffPayload3">
+<td class="p-space-lg" colspan="5">
+<div class="bg-inverse-surface rounded-lg p-space-md text-inverse-on-surface font-mono-sm text-[12px] overflow-x-auto shadow-inner">
+<div class="flex items-center justify-between text-outline-variant pb-2 mb-2">
+<span>Payload Diff: system/gateway_timeout.json</span>
+<span>Scalar Value Edit</span>
+</div>
+<pre class="leading-relaxed"><code><span class="text-outline">@@ -8,3 +8,3 @@</span>
+   "keepalive_interval_sec": 45,
+<span class="text-tertiary-fixed-dim bg-tertiary-container/30 block">-  "first_byte_timeout_sec": 180,</span>
+<span class="text-on-primary-container bg-primary-container/40 block">+  "first_byte_timeout_sec": 120,</span>
+   "max_retry_backoff_ms": 3000</code></pre>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Diff Table Footer with Empty State Placeholder when all items reverted -->
+<div class="hidden p-space-xl text-center flex-col items-center justify-center" id="diffEmptyState">
+<div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-outline mb-2">
+<span class="material-symbols-outlined text-[24px]">task_alt</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface">草稿与当前活动配置完全一致</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-1">当前无待发布的变动。您可在渠道管理、模型报价等模块进行修改并暂存。</span>
+</div>
+</div>
+</div>
+<!-- SECTION B: Release History & Safe Rollback -->
+<div class="flex flex-col gap-space-md">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">历史版本</h2>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-mono-sm text-[11px]">共 6 个已归档版本</span>
+</div>
+<div class="flex items-center gap-space-sm text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">security</span>
+<span>回滚采用保护机制：会重新校验内容并生成新版本草稿，绝不直接冲刷线上活跃连接</span>
+</div>
+</div>
+<!-- History Table Container -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low font-label-md text-label-md text-outline tracking-wide uppercase">
+<th class="py-space-md px-space-lg font-medium">版本</th>
+<th class="py-space-md px-space-lg font-medium">发布时间</th>
+<th class="py-space-md px-space-lg font-medium">说明 / 变更摘要</th>
+<th class="py-space-md px-space-md font-medium text-center">状态</th>
+<th class="py-space-md px-space-lg font-medium text-right">操作</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-body-md text-body-md text-on-surface">
+<!-- v6 (Current Active) -->
+<tr class="bg-primary-fixed/10 hover:bg-primary-fixed/20 transition-colors">
+<td class="py-space-md px-space-lg">
+<div class="flex items-center gap-2">
+<span class="font-mono-sm font-semibold text-primary text-[14px]">v6</span>
+<span class="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-medium flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary animate-pulse"></span>
+                    当前活动
+                  </span>
+</div>
+</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 21:16:00</td>
+<td class="py-space-md px-space-lg font-body-md">
+<span class="text-on-surface font-medium">统一调整 OpenAI 与 Claude 系列主备重试时序</span>
+</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-primary-container/20 text-primary-container font-medium">Active</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v6')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<span class="text-outline font-label-sm text-[12px] cursor-not-allowed text-outline/50">当前已生效</span>
+</div>
+</td>
+</tr>
+<!-- v5 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg font-mono-sm font-semibold text-[14px] text-on-surface">v5</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 21:03:02</td>
+<td class="py-space-md px-space-lg font-body-md text-on-surface">微调 kiro2cc 渠道权重至 30%，启用自动断路保护</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container text-outline">已封存</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v5')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openRollbackModal('v5')">
+<span class="material-symbols-outlined text-[15px]">settings_backup_restore</span>
+<span>回滚为新版本</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- v4 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg font-mono-sm font-semibold text-[14px] text-on-surface">v4</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 20:59:29</td>
+<td class="py-space-md px-space-lg font-body-md text-on-surface">新增 claude-3-5-sonnet 模型映射及计费单价梯度</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container text-outline">已封存</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v4')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openRollbackModal('v4')">
+<span class="material-symbols-outlined text-[15px]">settings_backup_restore</span>
+<span>回滚为新版本</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- v3 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg font-mono-sm font-semibold text-[14px] text-on-surface">v3</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 16:31:41</td>
+<td class="py-space-md px-space-lg font-body-md text-on-surface-variant">网络连接池优化并提升并发最大长连接数至 2000</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container text-outline">已封存</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v3')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openRollbackModal('v3')">
+<span class="material-symbols-outlined text-[15px]">settings_backup_restore</span>
+<span>回滚为新版本</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- v2 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg font-mono-sm font-semibold text-[14px] text-on-surface">v2</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 15:01:22</td>
+<td class="py-space-md px-space-lg font-body-md text-on-surface-variant">挂载 Gemini 1.5 Pro 直连转接通道</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container text-outline">已封存</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v2')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openRollbackModal('v2')">
+<span class="material-symbols-outlined text-[15px]">settings_backup_restore</span>
+<span>回滚为新版本</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- v1 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg font-mono-sm font-semibold text-[14px] text-on-surface">v1</td>
+<td class="py-space-md px-space-lg font-mono-sm text-mono-sm text-on-surface-variant">2026/11/27 14:33:23</td>
+<td class="py-space-md px-space-lg font-body-md text-on-surface-variant">初始空配置</td>
+<td class="py-space-md px-space-md text-center">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container text-outline">已封存</span>
+</td>
+<td class="py-space-md px-space-lg text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-3">
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-1" onclick="openSnapshotModal('v1')">
+<span class="material-symbols-outlined text-[15px]">description</span>
+<span>查看配置</span>
+</button>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openRollbackModal('v1')">
+<span class="material-symbols-outlined text-[15px]">settings_backup_restore</span>
+<span>回滚为新版本</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination Footer -->
+<div class="p-space-md bg-surface-container-lowest flex flex-col sm:flex-row items-center justify-between gap-space-sm text-on-surface-variant font-label-md text-label-md border-t border-surface-container">
+<span>每页最多显示 50 个归档版本（当前 1 - 6）</span>
+<div class="flex items-center gap-2">
+<button class="h-8 px-3 rounded-lg bg-surface-container-low text-outline opacity-60 cursor-not-allowed font-label-md text-label-md" disabled="">上一页</button>
+<button class="h-8 px-3 rounded-lg bg-surface-container-low text-outline opacity-60 cursor-not-allowed font-label-md text-label-md" disabled="">下一页</button>
+</div>
+</div>
+</div>
+</div>
+<!-- MODAL 1: Pre-flight Safety Inspection Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-inverse-surface/40 backdrop-blur-sm p-4" id="preflightModal">
+<div class="bg-surface-container-lowest rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+<!-- Modal Header -->
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-b border-surface-container">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">发布前合规与健康检查 (Pre-flight Inspection)</h3>
+<span class="font-mono-sm text-[11px] text-on-surface-variant">Target Target: Cluster ap-east-1 · Release v7</span>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg text-outline hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" onclick="closePreflightModal()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Modal Body (Checklist) -->
+<div class="p-space-lg flex flex-col gap-space-md">
+<span class="font-label-md text-label-md uppercase tracking-wider text-outline">自动巡检结果 (4 项指标)</span>
+<div class="flex flex-col gap-2">
+<!-- Check Item 1 -->
+<div class="flex items-center justify-between p-space-sm px-space-md rounded-lg bg-surface-container-low">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[13px] text-on-surface">下游渠道连通性 (Upstream Connectivity)</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">3/3 核心渠道连通正常，首包平均响应延迟 138ms</span>
+</div>
+</div>
+<span class="font-mono-sm text-[11px] text-primary font-medium px-2 py-0.5 rounded bg-primary-fixed/40">PASSED</span>
+</div>
+<!-- Check Item 2 -->
+<div class="flex items-center justify-between p-space-sm px-space-md rounded-lg bg-surface-container-low">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[13px] text-on-surface">Key 凭据可用性与额度 (Credentials &amp; Quotas)</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">8/8 API Key 状态正常，均具备有效调用额度且无风控阻断</span>
+</div>
+</div>
+<span class="font-mono-sm text-[11px] text-primary font-medium px-2 py-0.5 rounded bg-primary-fixed/40">PASSED</span>
+</div>
+<!-- Check Item 3 -->
+<div class="flex items-center justify-between p-space-sm px-space-md rounded-lg bg-surface-container-low">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[13px] text-on-surface">路由闭环与死循环拓扑 (Route Topology Validation)</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">无悬空模型别名，无跨渠道环状重定向风险</span>
+</div>
+</div>
+<span class="font-mono-sm text-[11px] text-primary font-medium px-2 py-0.5 rounded bg-primary-fixed/40">PASSED</span>
+</div>
+<!-- Check Item 4: Warning/Note -->
+<div class="flex items-center justify-between p-space-sm px-space-md rounded-lg bg-secondary-fixed/20">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px]">info</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[13px] text-on-surface">超时规则收紧提醒 (Timeout Tightened)</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">首包超时由 180s 缩短至 120s，超长推演型任务请确认适配性</span>
+</div>
+</div>
+<span class="font-mono-sm text-[11px] text-secondary font-medium px-2 py-0.5 rounded bg-secondary-fixed/50">NOTICE</span>
+</div>
+</div>
+<!-- Release Notes Input -->
+<div class="flex flex-col gap-1.5 mt-2">
+<label class="font-label-sm text-label-sm text-on-surface font-semibold flex items-center justify-between">
+<span>发布审计说明 (必填) *</span>
+<span class="font-mono-sm text-[11px] text-outline">用于生成 v7 变更历史记录</span>
+</label>
+<input class="h-9 px-space-md rounded-lg bg-surface-container-low border border-outline-variant/50 focus:border-primary focus:outline-none font-body-sm text-body-sm text-on-surface" id="releaseNotesInput" placeholder="请简要说明本次发布的背景或 JIRA 工单号..." type="text" value="微调 gpt-4o 分流权重，挂载 gpt-5.6-sol-x 新模型并收紧网关响应超时"/>
+</div>
+</div>
+<!-- Modal Footer -->
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-t border-surface-container">
+<span class="font-body-sm text-body-sm text-on-surface-variant">确认发布后，网关集群将在 3 秒内平滑完成热加载</span>
+<div class="flex items-center gap-space-sm">
+<button class="h-8 px-space-md rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-highest transition-colors" onclick="closePreflightModal()">
+            取消
+          </button>
+<button class="h-8 px-space-lg rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:opacity-95 shadow-sm flex items-center gap-1.5 transition-all" id="confirmPublishBtn" onclick="executePublish()">
+<span class="material-symbols-outlined text-[16px]">done_all</span>
+<span>立即发布并全量生效</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- MODAL 2: Discard Draft Confirmation Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-inverse-surface/40 backdrop-blur-sm p-4" id="discardModal">
+<div class="bg-surface-container-lowest rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+<div class="p-space-lg flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px]">warning</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">确定要清空并放弃当前草稿吗？</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 leading-relaxed">
+            此操作将放弃草稿 Revision 23 中的全部 3 项变更（包括权重调整、物理模型映射及超时设置）。系统将恢复为与当前活动版本 v6 严格一致的初始状态，此过程不可逆。
+          </p>
+</div>
+</div>
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-end gap-space-sm border-t border-surface-container">
+<button class="h-8 px-space-md rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-highest transition-colors" onclick="closeDiscardModal()">
+          取消
+        </button>
+<button class="h-8 px-space-md rounded-lg bg-error text-on-error font-label-md text-label-md hover:opacity-95 transition-all" onclick="executeDiscardAll()">
+          确认放弃全部变更
+        </button>
+</div>
+</div>
+</div>
+<!-- MODAL 3: Rollback Staging Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-inverse-surface/40 backdrop-blur-sm p-4" id="rollbackModal">
+<div class="bg-surface-container-lowest rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-b border-surface-container">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">history_toggle_off</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">回滚配置至草稿区</h3>
+</div>
+<button class="w-8 h-8 rounded-lg text-outline hover:bg-surface-container hover:text-on-surface flex items-center justify-center" onclick="closeRollbackModal()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-lg flex flex-col gap-space-md">
+<div class="p-space-md rounded-lg bg-surface-container-low flex items-center gap-3">
+<span class="font-mono-sm text-[16px] font-bold text-secondary" id="targetRollbackVer">v5</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium" id="targetRollbackTitle">微调 kiro2cc 渠道权重至 30%</span>
+<span class="font-mono-sm text-[11px] text-on-surface-variant" id="targetRollbackTime">2026/11/27 21:03:02</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+          安全防线：系统会将该版本的配置完整复制并作为<span class="font-semibold text-on-surface">“新草稿”</span>载入当前编辑区，供您二次审查与预检，<span class="text-secondary font-semibold">不会直接覆盖正在运行的生产流量</span>。
+        </p>
+</div>
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-end gap-space-sm border-t border-surface-container">
+<button class="h-8 px-space-md rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-highest" onclick="closeRollbackModal()">
+          取消
+        </button>
+<button class="h-8 px-space-md rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:opacity-95" onclick="executeRollback()">
+          载入草稿并准备发布
+        </button>
+</div>
+</div>
+</div>
+<!-- MODAL 4: Configuration Snapshot Viewer Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-inverse-surface/40 backdrop-blur-sm p-4" id="snapshotModal">
+<div class="bg-surface-container-lowest rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+<div class="px-space-lg py-space-md bg-surface-container-low flex items-center justify-between border-b border-surface-container">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">data_object</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface" id="snapshotTitle">版本配置快照: v6</h3>
+</div>
+<button class="w-8 h-8 rounded-lg text-outline hover:bg-surface-container hover:text-on-surface flex items-center justify-center" onclick="closeSnapshotModal()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-lg overflow-y-auto">
+<pre class="bg-inverse-surface text-inverse-on-surface p-space-md rounded-lg font-mono-sm text-[12px] leading-relaxed overflow-x-auto"><code id="snapshotContent">{
+  "version": "v6",
+  "generated_at": "2026-11-27T21:16:00Z",
+  "author": "root@prismgate.internal",
+  "cluster": "ap-east-1",
+  "channels": [
+    { "id": "newapi", "protocol": "openai", "weight": 70, "healthy": true, "max_retry": 2 },
+    { "id": "kiro2cc", "protocol": "openai", "weight": 30, "healthy": true, "max_retry": 2 }
+  ],
+  "routing": {
+    "gpt-4o": { "strategy": "weighted_round_robin", "targets": ["newapi", "kiro2cc"] },
+    "claude-3-5-sonnet": { "strategy": "failover", "targets": ["anthropic-direct", "aws-bedrock"] }
+  },
+  "runtime_policy": {
+    "first_byte_timeout_sec": 180,
+    "idle_timeout_sec": 30,
+    "max_concurrent_streams": 2000
+  }
+}</code></pre>
+</div>
+<div class="px-space-lg py-space-sm bg-surface-container-low flex items-center justify-between border-t border-surface-container text-on-surface-variant font-label-md text-label-md">
+<span>只读静态归档，MD5 签名与数据库一致</span>
+<button class="h-8 px-space-md rounded-lg bg-surface-container text-on-surface font-label-md text-label-md" onclick="closeSnapshotModal()">
+          关闭
+        </button>
+</div>
+</div>
+</div>
+<!-- Notification Toast Container -->
+<div class="fixed bottom-6 right-6 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-lg bg-on-surface text-surface shadow-xl font-label-md text-label-md transition-all" id="toastMessage">
+<span class="material-symbols-outlined text-[18px] text-primary-fixed" id="toastIcon">check_circle</span>
+<span id="toastText">操作已成功执行</span>
+</div>
+</div>
+<script>
+  let activeDiffCount = 3;
+
+  function showToast(text, isError = false) {
+    const toast = document.getElementById('toastMessage');
+    const toastText = document.getElementById('toastText');
+    const toastIcon = document.getElementById('toastIcon');
+    toastText.innerText = text;
+    if (isError) {
+      toastIcon.innerText = 'error';
+      toastIcon.className = 'material-symbols-outlined text-[18px] text-tertiary-fixed-dim';
+    } else {
+      toastIcon.innerText = 'check_circle';
+      toastIcon.className = 'material-symbols-outlined text-[18px] text-primary-fixed';
+    }
+    toast.classList.remove('hidden');
+    toast.classList.add('flex');
+    setTimeout(() => {
+      toast.classList.add('hidden');
+      toast.classList.remove('flex');
+    }, 3200);
+  }
+
+  function handleRefresh() {
+    const icon = document.getElementById('refreshIcon');
+    icon.classList.add('animate-spin');
+    setTimeout(() => {
+      icon.classList.remove('animate-spin');
+      showToast('草稿与线上版本已同步，当前状态均为最新');
+    }, 600);
+  }
+
+  function toggleRowPayload(id) {
+    const payloadRow = document.getElementById(`diffPayload${id}`);
+    if (payloadRow.classList.contains('hidden')) {
+      payloadRow.classList.remove('hidden');
+    } else {
+      payloadRow.classList.add('hidden');
+    }
+  }
+
+  function revertSingleItem(id) {
+    const row = document.getElementById(`diffRow${id}`);
+    const payload = document.getElementById(`diffPayload${id}`);
+    if (row) row.remove();
+    if (payload) payload.remove();
+    activeDiffCount--;
+    
+    updateDiffBadge();
+    showToast(`已从草稿中剔除第 ${id} 项改动，对应模块已重置为线上状态`);
+
+    if (activeDiffCount <= 0) {
+      document.getElementById('diffEmptyState').classList.remove('hidden');
+      document.getElementById('diffEmptyState').classList.add('flex');
+    }
+  }
+
+  function updateDiffBadge() {
+    const badge = document.getElementById('draftBadge');
+    const inspectBtn = document.getElementById('inspectPublishBtn');
+    if (activeDiffCount > 0) {
+      badge.innerText = `${activeDiffCount} 项变更待发布`;
+      inspectBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">rocket_launch</span><span>检查并发布 (${activeDiffCount})</span>`;
+    } else {
+      badge.innerText = `0 项变更 (一致)`;
+      badge.className = "bg-surface-container text-on-surface-variant font-label-sm text-[11px] px-2 py-0.5 rounded-full font-medium";
+      inspectBtn.setAttribute('disabled', 'true');
+      inspectBtn.className = "h-9 px-space-lg rounded-lg bg-surface-container text-outline opacity-60 cursor-not-allowed font-label-lg text-label-lg flex items-center gap-2";
+      inspectBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">task_alt</span><span>暂无待发布变更</span>`;
+    }
+  }
+
+  // Pre-flight Modal
+  function openPreflightModal() {
+    if (activeDiffCount <= 0) return;
+    document.getElementById('preflightModal').classList.remove('hidden');
+    document.getElementById('preflightModal').classList.add('flex');
+  }
+
+  function closePreflightModal() {
+    document.getElementById('preflightModal').classList.add('hidden');
+    document.getElementById('preflightModal').classList.remove('flex');
+  }
+
+  function executePublish() {
+    const notes = document.getElementById('releaseNotesInput').value.trim();
+    if (!notes) {
+      alert('请填写本次发布审计说明');
+      return;
+    }
+    const btn = document.getElementById('confirmPublishBtn');
+    btn.innerHTML = `<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span><span>正在热加载集群...</span>`;
+    btn.setAttribute('disabled', 'true');
+
+    setTimeout(() => {
+      closePreflightModal();
+      activeDiffCount = 0;
+      updateDiffBadge();
+      document.getElementById('diffRow1')?.remove();
+      document.getElementById('diffRow2')?.remove();
+      document.getElementById('diffRow3')?.remove();
+      document.getElementById('diffPayload1')?.remove();
+      document.getElementById('diffPayload2')?.remove();
+      document.getElementById('diffPayload3')?.remove();
+      document.getElementById('diffEmptyState').classList.remove('hidden');
+      document.getElementById('diffEmptyState').classList.add('flex');
+      showToast('发布成功！版本 v7 已全量生效，所有节点平滑切换完成');
+      btn.innerHTML = `<span class="material-symbols-outlined text-[16px]">done_all</span><span>立即发布并全量生效</span>`;
+      btn.removeAttribute('disabled');
+    }, 1200);
+  }
+
+  // Discard Modal
+  function openDiscardModal() {
+    document.getElementById('discardModal').classList.remove('hidden');
+    document.getElementById('discardModal').classList.add('flex');
+  }
+
+  function closeDiscardModal() {
+    document.getElementById('discardModal').classList.add('hidden');
+    document.getElementById('discardModal').classList.remove('flex');
+  }
+
+  function executeDiscardAll() {
+    closeDiscardModal();
+    activeDiffCount = 0;
+    updateDiffBadge();
+    document.getElementById('diffRow1')?.remove();
+    document.getElementById('diffRow2')?.remove();
+    document.getElementById('diffRow3')?.remove();
+    document.getElementById('diffPayload1')?.remove();
+    document.getElementById('diffPayload2')?.remove();
+    document.getElementById('diffPayload3')?.remove();
+    document.getElementById('diffEmptyState').classList.remove('hidden');
+    document.getElementById('diffEmptyState').classList.add('flex');
+    showToast('已放弃全部未发布草稿');
+  }
+
+  // Rollback Modal
+  let pendingRollbackVer = 'v5';
+  function openRollbackModal(version) {
+    pendingRollbackVer = version;
+    document.getElementById('targetRollbackVer').innerText = version;
+    document.getElementById('targetRollbackTitle').innerText = version === 'v5' ? '微调 kiro2cc 渠道权重至 30%' : (version === 'v4' ? '新增 claude-3-5-sonnet 模型映射' : '历史安全快照镜像');
+    document.getElementById('rollbackModal').classList.remove('hidden');
+    document.getElementById('rollbackModal').classList.add('flex');
+  }
+
+  function closeRollbackModal() {
+    document.getElementById('rollbackModal').classList.add('hidden');
+    document.getElementById('rollbackModal').classList.remove('flex');
+  }
+
+  function executeRollback() {
+    closeRollbackModal();
+    showToast(`版本 ${pendingRollbackVer} 已载入当前草稿箱！请在差异视图复核后发布。`);
+  }
+
+  // Snapshot Modal
+  function openSnapshotModal(version) {
+    document.getElementById('snapshotTitle').innerText = `版本配置快照: ${version}`;
+    document.getElementById('snapshotModal').classList.remove('hidden');
+    document.getElementById('snapshotModal').classList.add('flex');
+  }
+
+  function closeSnapshotModal() {
+    document.getElementById('snapshotModal').classList.add('hidden');
+    document.getElementById('snapshotModal').classList.remove('flex');
+  }
+</script></main></div></body></html>
