@@ -255,9 +255,11 @@ function App() {
               {busy ? "读取中…" : "刷新"}
             </button>
           </div>
-          <div className="notice">
-            业务配置保存为草稿，发布后生效；Key 启停立即生效。
-          </div>
+          {["channels", "models", "releases", "settings"].includes(page) && (
+            <div className="notice">
+              业务配置保存为草稿，发布后生效；Key 启停立即生效。
+            </div>
+          )}
           {error && (
             <div className="error" role="alert">
               {error}

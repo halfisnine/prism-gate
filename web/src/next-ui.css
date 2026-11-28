@@ -350,3 +350,171 @@ td {
 .model-identity {
   gap: 12px;
 }
+.log-workspace {
+  padding: 0;
+  overflow: visible;
+}
+.log-tabbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0 16px;
+}
+.log-tabbar .tabs {
+  border: 0;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.log-tabbar .tabs button {
+  padding: 12px 8px;
+  font-size: 12px;
+}
+.log-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  margin: 0;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+}
+.log-filters > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.log-filters > label input {
+  width: 130px;
+}
+.log-filters > label select {
+  width: 130px;
+}
+.log-advanced {
+  position: relative;
+  font-size: 12px;
+}
+.log-advanced summary {
+  cursor: pointer;
+  padding: 8px;
+  white-space: nowrap;
+}
+.log-advanced-fields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: 100%;
+  background: #fff;
+  box-shadow: 0 4px 14px #11182714;
+  max-width: min(700px, 85vw);
+  flex-wrap: wrap;
+}
+.log-advanced-fields label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.log-workspace .error,
+.log-workspace > .hint {
+  margin: 12px 16px;
+}
+.request-table th,
+.request-table td {
+  padding: 10px 12px;
+}
+.request-table .request-id {
+  min-width: 165px;
+}
+.request-table .request-id small {
+  max-width: 170px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: monospace;
+}
+.log-key {
+  display: block;
+  max-width: 105px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.actual-target {
+  font-family: monospace;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log-summary {
+  font-size: 11px;
+  gap: 12px;
+}
+.log-workspace .table-footer {
+  padding: 12px 16px;
+}
+.log-meta dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .log-tabbar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .log-filters {
+    padding: 12px;
+    gap: 10px;
+  }
+  .log-filters > label {
+    flex: 1 1 140px;
+    justify-content: space-between;
+  }
+  .log-filters > label input,
+  .log-filters > label select {
+    max-width: 155px;
+    width: 100%;
+  }
+  .log-advanced-fields {
+    position: static;
+    max-width: 100%;
+    box-shadow: none;
+  }
+  .log-advanced[open] {
+    width: 100%;
+  }
+  .log-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .log-workspace .table-scroll {
+    max-width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .log-filters > label {
+    flex-direction: column;
+    align-items: stretch;
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .log-filters > label input,
+  .log-filters > label select {
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+}

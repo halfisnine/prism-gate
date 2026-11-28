@@ -171,6 +171,50 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     const rows = page.locator(".request-table tbody tr");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("换 Key 成功");
+    await expect(rows.first()).toContainText("zlogs-target");
+    await expect(rows.first()).toContainText("HTTP 200");
+    const captured = (await read(request, "logs?model=zlogs-model")).items[0];
+    expect(captured.association_id).toBeTruthy();
+    const downloadEvent = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "导出本页 CSV", exact: true })
+      .click();
+    const download = await downloadEvent,
+      stream = await download.createReadStream();
+    if (!stream) throw Error("CSV download missing");
+    let csv = "";
+    for await (const part of stream) csv += part.toString();
+    expect(csv).toContain(captured.id);
+    expect(csv).toContain(captured.association_id);
+    expect(csv).toContain("zlogs-target");
+    expect(csv).toContain(captured.key_id);
+    await page.getByRole("button", { name: "成功请求", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "成功请求", exact: true }),
+    ).toHaveClass(/selected/);
+    await page.getByRole("button", { name: "失败请求", exact: true }).click();
+    await page.locator(".log-advanced summary").click();
+    await expect(page.getByLabel("日志结果", { exact: true })).toHaveValue(
+      "failed",
+    );
+    await page.getByLabel("日志结果", { exact: true }).selectOption("error");
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "失败请求", exact: true }),
+    ).toHaveClass(/selected/);
+    await expect(page.getByLabel("日志结果", { exact: true })).toHaveValue(
+      "error",
+    );
+    await page.locator(".log-advanced summary").click();
+    await page.getByRole("button", { name: "全部请求", exact: true }).click();
+    await page.screenshot({
+      path: info.outputPath("logs-list-desktop.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+
     await rows
       .first()
       .getByRole("button", { name: "详情", exact: true })
@@ -255,6 +299,19 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
     await dialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    await page.screenshot({
+      path: info.outputPath("logs-list-mobile.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.locator(".log-advanced summary").click();
+    await page
+      .getByLabel("日志开始时间", { exact: true })
+      .fill("2026-11-28T10:00");
+    await page.getByRole("button", { name: "重置筛选", exact: true }).click();
+    await expect(page.getByLabel("日志开始时间", { exact: true })).toHaveValue(
+      "",
+    );
     await page.getByLabel("日志模型名称", { exact: true }).fill("absent-model");
     await page.getByRole("button", { name: "筛选", exact: true }).click();
     await expect(

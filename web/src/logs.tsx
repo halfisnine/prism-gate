@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Clock3, ChevronRight, RefreshCw } from "lucide-react";
+import {
+  ArrowRight,
+  Clock3,
+  ChevronRight,
+  RefreshCw,
+  Download,
+  RotateCcw,
+} from "lucide-react";
 import { get, ApiError } from "./api";
 import type {
   Draft,
@@ -121,8 +128,9 @@ function RequestTable({
             <th>时间 / 请求 ID</th>
             <th>模型</th>
             <th>协议</th>
-            <th>渠道</th>
-            <th>结果</th>
+            <th>渠道 / 实际目标</th>
+            <th>Key 标识</th>
+            <th>结果 / HTTP</th>
             <th>尝试</th>
             <th>总耗时</th>
             <th>操作</th>
@@ -141,13 +149,26 @@ function RequestTable({
                   <small>{r.id}</small>
                 </div>
               </td>
-              <td>{r.model || "未解析"}</td>
+              <td>
+                <strong>{r.model || "未解析"}</strong>
+              </td>
               <td>{protocolNames[r.protocol] || r.protocol}</td>
               <td>
                 {draft.config.channels.find((c) => c.id === r.channel_id)
                   ?.name ||
                   r.channel_id ||
                   "—"}
+                <small
+                  className="cell-small actual-target"
+                  title={r.target_name}
+                >
+                  {r.target_name || "未选定目标"}
+                </small>
+              </td>
+              <td>
+                <code className="log-key" title={r.key_id}>
+                  {r.key_id || "—"}
+                </code>
               </td>
               <td>
                 <span
@@ -155,12 +176,18 @@ function RequestTable({
                 >
                   {resultNames[r.result] || r.result}
                 </span>
+                <small className="cell-small">HTTP {r.status || "—"}</small>
                 {r.result === "success" && r.attempts > 1 && (
                   <small className="switch-label">换 Key 成功</small>
                 )}
               </td>
               <td>{r.attempts} 次</td>
-              <td>{millis(r.duration_ms)}</td>
+              <td>
+                {millis(r.duration_ms)}
+                <small className="cell-small">
+                  首包 {millis(r.first_response_ms)}
+                </small>
+              </td>
               <td>
                 <button className="text-link" onClick={() => onDetail(r.id)}>
                   详情
@@ -218,9 +245,54 @@ export function LogsWorkspace(p: Props) {
     };
   }, [p.credential, query, before, refresh, p.refreshToken]);
   function apply(result?: string) {
-    setQuery({ ...filters, ...(result !== undefined ? { result } : {}) });
+    const next = { ...filters, ...(result !== undefined ? { result } : {}) };
+    setFilters(next);
+    setQuery(next);
     setCursors([""]);
   }
+  function exportPage() {
+    if (!data?.items.length) return;
+    const quote = (value: unknown) => {
+      let text = String(value ?? "");
+      if (/^\s*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
+      return '"' + text.replaceAll('"', '""') + '"';
+    };
+    const fields: (keyof LogRequest)[] = [
+      "id",
+      "started_at",
+      "model",
+      "protocol",
+      "association_id",
+      "channel_id",
+      "target_name",
+      "key_id",
+      "result",
+      "status",
+      "attempts",
+      "duration_ms",
+      "first_response_ms",
+    ];
+    const csv =
+      "\uFEFF" +
+      [fields, ...data.items.map((r) => fields.map((f) => r[f]))]
+        .map((row) => row.map(quote).join(","))
+        .join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "prismgate-requests-page.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+  const localTime = (iso?: string) => {
+    if (!iso) return "";
+    const date = new Date(iso);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  };
   return (
     <>
       <div className="log-summary">
@@ -230,21 +302,40 @@ export function LogsWorkspace(p: Props) {
         <span>成功正文不保存，失败快照保留认证头原值。</span>
       </div>
       {data && <Gap health={data.health} />}
-      <section className="card">
-        <div className="tabs">
-          {[
-            ["", "全部请求"],
-            ["failed", "失败请求"],
-            ["switched", "换 Key 成功"],
-          ].map(([v, n]) => (
-            <button
-              className={(query.result || "") === v ? "selected" : ""}
-              key={v}
-              onClick={() => apply(v)}
-            >
-              {n}
-            </button>
-          ))}
+      <section className="card log-workspace">
+        <div className="log-tabbar">
+          <div className="tabs">
+            {[
+              ["", "全部请求"],
+              ["success", "成功请求"],
+              ["failed", "失败请求"],
+              ["switched", "换 Key 成功"],
+            ].map(([v, n]) => (
+              <button
+                className={
+                  (["error", "rejected", "canceled", "timeout"].includes(
+                    query.result,
+                  )
+                    ? "failed"
+                    : query.result || "") === v
+                    ? "selected"
+                    : ""
+                }
+                key={v}
+                onClick={() => apply(v)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <button
+            className="button"
+            disabled={busy || !data?.items.length}
+            onClick={exportPage}
+          >
+            <Download size={13} />
+            导出本页 CSV
+          </button>
         </div>
         <form
           className="log-filters"
@@ -259,8 +350,9 @@ export function LogsWorkspace(p: Props) {
             ["key_id", "Key 标识"],
           ].map(([v, n]) => (
             <label key={v}>
-              {n}
+              <span>{n}</span>
               <input
+                placeholder={n}
                 aria-label={`日志${n}`}
                 value={filters[v] || ""}
                 onChange={(e) =>
@@ -303,43 +395,51 @@ export function LogsWorkspace(p: Props) {
               ))}
             </select>
           </label>
-          <label>
-            结果
-            <select
-              aria-label="日志结果"
-              value={filters.result || ""}
-              onChange={(e) =>
-                setFilters({ ...filters, result: e.target.value })
-              }
-            >
-              <option value="">全部结果</option>
-              {Object.entries(resultNames).map(([v, n]) => (
-                <option key={v} value={v}>
+          <details className="log-advanced">
+            <summary>高级筛选</summary>
+            <div className="log-advanced-fields">
+              <label>
+                结果
+                <select
+                  aria-label="日志结果"
+                  value={filters.result || ""}
+                  onChange={(e) =>
+                    setFilters({ ...filters, result: e.target.value })
+                  }
+                >
+                  <option value="">全部结果</option>
+                  <option value="failed">全部失败</option>
+                  <option value="switched">换 Key 成功</option>
+                  {Object.entries(resultNames).map(([v, n]) => (
+                    <option key={v} value={v}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {[
+                ["from", "开始时间"],
+                ["to", "结束时间"],
+              ].map(([v, n]) => (
+                <label key={v}>
                   {n}
-                </option>
+                  <input
+                    aria-label={`日志${n}`}
+                    type="datetime-local"
+                    value={localTime(filters[v])}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        [v]: e.target.value
+                          ? new Date(e.target.value).toISOString()
+                          : "",
+                      })
+                    }
+                  />
+                </label>
               ))}
-            </select>
-          </label>
-          {[
-            ["from", "开始时间"],
-            ["to", "结束时间"],
-          ].map(([v, n]) => (
-            <label key={v}>
-              {n}
-              <input
-                aria-label={`日志${n}`}
-                type="datetime-local"
-                onChange={(e) =>
-                  setFilters({
-                    ...filters,
-                    [v]: e.target.value
-                      ? new Date(e.target.value).toISOString()
-                      : "",
-                  })
-                }
-              />
-            </label>
-          ))}
+            </div>
+          </details>
           <button className="primary" disabled={busy}>
             筛选
           </button>
@@ -351,6 +451,19 @@ export function LogsWorkspace(p: Props) {
           >
             <RefreshCw size={13} />
             刷新日志
+          </button>
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setFilters({});
+              setQuery({});
+              setCursors([""]);
+            }}
+          >
+            <RotateCcw size={13} />
+            重置筛选
           </button>
         </form>
         {error && (
@@ -540,6 +653,8 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 模型: r.model,
                 协议: protocolNames[r.protocol],
                 渠道: r.channel_id,
+                渠道关联: r.association_id || "历史记录未提供",
+                Key标识: r.key_id,
                 上游槽位: r.upstream_slot,
                 配置版本:
                   r.config_version === null ? "未知" : `v${r.config_version}`,
