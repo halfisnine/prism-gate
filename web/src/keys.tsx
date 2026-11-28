@@ -1,7 +1,7 @@
 import { KeyReservations } from "./lifecycle";
 import { ProbeModal } from "./tools";
 import { useEffect, useState } from "react";
-import { Upload, Play, KeyRound } from "lucide-react";
+import { Upload, Play, KeyRound, Pencil, CircleHelp } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
   Draft,
@@ -14,7 +14,10 @@ import type {
 import { managementError, type ManagementProps } from "./channels";
 import { Modal } from "./ui";
 export function KeysWorkspace(
-  props: ManagementProps & { initialChannel?: string },
+  props: ManagementProps & {
+    initialChannel?: string;
+    onChannelChange?: (id: string) => void;
+  },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
   const [page, setPage] = useState<KeyPage | null>(null),
@@ -171,7 +174,12 @@ export function KeysWorkspace(
             <select
               aria-label="Key所属渠道"
               value={channel}
-              onChange={(e) => filter(() => setChannel(e.target.value))}
+              onChange={(e) =>
+                filter(() => {
+                  setChannel(e.target.value);
+                  props.onChannelChange?.(e.target.value);
+                })
+              }
             >
               <option value="">全部渠道</option>
               {draft.config.channels.map((ch) => (
@@ -247,117 +255,116 @@ export function KeysWorkspace(
             )}
           </div>
         )}
-        <div className="table-scroll">
-          <table className="key-table">
-            <thead>
-              <tr>
-                <th className="check-cell">
-                  <input
-                    type="checkbox"
-                    aria-label="选择当前所有Key"
-                    checked={
-                      shown.length > 0 && shown.every((k) => !!selected[k.id])
-                    }
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.checked
-                          ? Object.fromEntries(shown.map((k) => [k.id, k]))
-                          : {},
-                      )
-                    }
-                  />
-                </th>
-                <th>Key 名称 / 标识</th>
-                {!channel && <th>所属渠道</th>}
-                <th>固定 IP</th>
-                <th>运行状态 / 成员</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((k) => (
-                <tr key={k.id}>
-                  <td className="check-cell">
-                    <input
-                      type="checkbox"
-                      aria-label={`选择Key ${k.name}`}
-                      checked={!!selected[k.id]}
-                      onChange={(e) =>
-                        setSelected((prev) => {
-                          const next = { ...prev };
-                          if (e.target.checked) next[k.id] = k;
-                          else delete next[k.id];
-                          return next;
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <strong className="cell-title">
-                      <KeyRound size={14} />
-                      {k.name}
-                    </strong>
-                    <small className="cell-small">{k.id}</small>
-                  </td>
-                  {!channel && (
-                    <td>
-                      {draft.config.channels.find(
-                        (ch) => ch.id === k.channel_id,
-                      )?.name || k.channel_id}
-                    </td>
-                  )}
-                  <td>
-                    {k.bound_ip ||
-                      (k.ip_rewrite_enabled ? "未绑定" : "未开启替换")}
-                  </td>
-                  <td>
-                    <span className={`badge ${k.enabled ? "" : "amber"}`}>
-                      {k.enabled ? "已启用" : "已停用"}
-                    </span>
-                    <small className="cell-small">
-                      {!k.draft_member
-                        ? "草稿已退役"
-                        : !k.published_member
-                          ? "草稿 · 尚未发布"
-                          : "已发布成员"}{" "}
-                      · rev {k.state_revision}
-                    </small>
-                    {!k.enabled && (
-                      <small className="cell-small reason-cell">
-                        {k.disabled_reason || "未提供停用原因"}
-                      </small>
-                    )}
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        className="text-link"
-                        disabled={busy}
-                        onClick={() => void state([k], !k.enabled)}
-                      >
-                        {k.enabled ? "停用" : "启用"}
-                      </button>
-                      <button
-                        className="text-link"
-                        onClick={() => setDetail(k)}
-                      >
-                        详情
-                      </button>
-                      <button
-                        className="text-link"
-                        aria-label={`拨测 ${k.name}`}
-                        disabled={busy || !k.draft_member}
-                        onClick={() => setProbe(k)}
-                      >
-                        <Play size={12} />
-                        拨测
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="key-selection-line">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              aria-label="选择当前所有Key"
+              checked={shown.length > 0 && shown.every((k) => !!selected[k.id])}
+              onChange={(e) =>
+                setSelected(
+                  e.target.checked
+                    ? Object.fromEntries(shown.map((k) => [k.id, k]))
+                    : {},
+                )
+              }
+            />
+            选择本页
+          </label>
+          <span>本页 {shown.length} 个 Key · 状态以最近读取为准</span>
+        </div>
+        <div className="key-card-list">
+          {shown.map((k) => (
+            <article
+              className={`key-card ${k.enabled ? "is-enabled" : "is-disabled"}`}
+              key={k.id}
+            >
+              <div className="key-card-top">
+                <input
+                  type="checkbox"
+                  aria-label={`选择Key ${k.name}`}
+                  checked={!!selected[k.id]}
+                  onChange={(e) =>
+                    setSelected((prev) => {
+                      const next = { ...prev };
+                      if (e.target.checked) next[k.id] = k;
+                      else delete next[k.id];
+                      return next;
+                    })
+                  }
+                />
+                <span className="key-card-icon">
+                  <KeyRound size={20} />
+                </span>
+                <div className="key-card-identity">
+                  <strong>{k.name}</strong>
+                  <small>{k.id}</small>
+                </div>
+                <span className={`badge ${k.enabled ? "green" : "amber"}`}>
+                  {k.enabled ? "已启用" : "已停用"}
+                </span>
+                <button
+                  className={`key-state-toggle ${k.enabled ? "on" : ""}`}
+                  aria-label={k.enabled ? "停用" : "启用"}
+                  aria-pressed={k.enabled}
+                  title={
+                    k.enabled ? "停用 Key（立即生效）" : "启用 Key（立即生效）"
+                  }
+                  disabled={busy}
+                  onClick={() => void state([k], !k.enabled)}
+                >
+                  <span />
+                </button>
+              </div>
+              <div className="key-card-meta">
+                {!channel && (
+                  <span>
+                    渠道：
+                    {draft.config.channels.find((ch) => ch.id === k.channel_id)
+                      ?.name || k.channel_id}
+                  </span>
+                )}
+                <span>
+                  {!k.draft_member
+                    ? "草稿已退役"
+                    : !k.published_member
+                      ? "草稿 · 尚未发布"
+                      : "已发布成员"}{" "}
+                  · rev {k.state_revision}
+                </span>
+                <span>
+                  固定 IP：
+                  {k.bound_ip ||
+                    (k.ip_rewrite_enabled ? "未绑定" : "未开启替换")}
+                </span>
+              </div>
+              {k.note && <p className="key-card-note">{k.note}</p>}
+              {!k.enabled && (
+                <p className="key-card-reason">
+                  {k.disabled_reason || "未提供停用原因"}
+                </p>
+              )}
+              <div className="key-card-actions">
+                <button
+                  className="text-link"
+                  aria-label={`拨测 ${k.name}`}
+                  disabled={busy || !k.draft_member}
+                  onClick={() => setProbe(k)}
+                >
+                  <Play size={12} />
+                  验证测试
+                </button>
+                <button className="text-link" onClick={() => setDetail(k)}>
+                  <CircleHelp size={13} />
+                  详情
+                </button>
+                <button className="text-link" onClick={() => setDetail(k)}>
+                  <Pencil size={12} />
+                  编辑 / 退役
+                </button>
+              </div>
+            </article>
+          ))}
           {!shown.length && (
             <div className="empty compact-empty">
               {busy ? "读取中…" : "暂无符合条件的Key。"}

@@ -29,6 +29,7 @@ import "./styles.css";
 import "./next-ui.css";
 import "./fidelity.css";
 import "./models-design.css";
+import "./channels-design.css";
 import { Modal } from "./ui";
 
 const pages = [
@@ -287,12 +288,20 @@ function App() {
           )}
           <div className="page-head">
             <div>
-              <h1>{current.name}</h1>
+              <h1 aria-label={current.name}>
+                {current.name}
+                {page === "channels" && state.draft && (
+                  <span className="channel-title-badges">
+                    <span>{state.draft.config.channels.length} 个下游渠道</span>
+                    <span>{state.draft.config.models.length} 条对外模型</span>
+                  </span>
+                )}
+              </h1>
               <p>
                 {page === "models"
                   ? "统一管理模型映射和对上游报价。"
                   : page === "channels"
-                    ? "管理下游渠道、Key 池、请求头和 IP 声明。"
+                    ? "连接并编排下游渠道、认证凭据与转发规则，巡检渠道挂载的模型关联与分流拓扑。"
                     : page === "overview"
                       ? "查看请求趋势、渠道统计与近期活动。"
                       : "管理网关的配置与运行数据。"}

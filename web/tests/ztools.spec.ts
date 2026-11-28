@@ -74,12 +74,21 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       format: "single",
       content: "tools-browser-key",
     });
-    await login(page, "channels");
+    await login(page, "models");
     const before = await read(request, "draft");
-    const row = page
-      .locator(".channel-group")
-      .filter({ hasText: "模型发现测试" });
-    await row.getByRole("button", { name: "模型发现", exact: true }).click();
+    await page
+      .getByRole("button", { name: "下游模型发现", exact: true })
+      .click();
+    const chooser = page.getByRole("dialog", {
+      name: "选择下游模型发现渠道",
+      exact: true,
+    });
+    await chooser
+      .getByLabel("发现模型的渠道", { exact: true })
+      .selectOption(ch);
+    await chooser
+      .getByRole("button", { name: "进入模型发现", exact: true })
+      .click();
     const discovery = page.getByRole("dialog", { name: "下游模型发现" });
     expect(calls).toBe(0);
     await discovery.getByRole("button", { name: "拉取下游模型" }).click();
@@ -136,13 +145,19 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       note: "tools browser",
     });
     // New editor loads fresh draft; failed discovery leaves manual entry and prices intact.
-    await page.locator(".model-more-actions summary").click();
-    await Promise.all([
-      page.waitForResponse(
-        (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
-      ),
-      page.getByRole("button", { name: "刷新", exact: true }).click(),
-    ]);
+    async function refreshModels() {
+      const menu = page.locator(".model-more-actions");
+      if (!(await menu.evaluate((e) => (e as HTMLDetailsElement).open)))
+        await menu.locator("summary").click();
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
+        ),
+        page.getByRole("button", { name: "刷新", exact: true }).click(),
+      ]);
+      await menu.locator("summary").click();
+    }
+    await refreshModels();
     const modelRow = page
       .locator(".pricing-workbench-table tbody tr")
       .filter({ hasText: "tools-public" });
@@ -173,12 +188,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       edit.getByLabel("渠道1目标模型1", { exact: true }),
     ).toHaveValue("manual-after-failure");
     await edit.getByRole("button", { name: "取消", exact: true }).click();
-    await Promise.all([
-      page.waitForResponse(
-        (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
-      ),
-      page.getByRole("button", { name: "刷新", exact: true }).click(),
-    ]);
+    await refreshModels();
     await modelRow.getByRole("button", { name: "编辑", exact: true }).click();
     await edit
       .getByLabel("渠道1目标模型1", { exact: true })
@@ -270,7 +280,9 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       items: [{ key_id: id, expected_revision: keys[0].state_revision }],
     });
     await login(page, "keys");
-    const row = page.locator("tbody tr").filter({ hasText: "拨测测试渠道" });
+    const row = page
+      .locator(".key-card-list > .key-card")
+      .filter({ hasText: "拨测测试渠道" });
     await row.getByRole("button", { name: /^拨测 / }).click();
     const probe = page.getByRole("dialog", { name: "Key 拨测" });
     expect(calls).toBe(0);

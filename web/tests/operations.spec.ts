@@ -38,10 +38,6 @@ async function login(page: Page, where: string) {
       exact: true,
     }),
   ).toBeVisible();
-  if (where === "channels")
-    await page
-      .getByRole("button", { name: "紧凑列表模式", exact: true })
-      .click();
 }
 async function keyRows(request: APIRequestContext, ch: string) {
   return (
@@ -95,7 +91,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
   expect(ch.timeouts.first_response_seconds).toBe(210);
   expect(ch.ip_rewrite.addresses).toEqual(["192.0.2.20", "2001:db8::20"]);
   const row = page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-groups > .channel-group")
     .filter({ hasText: "browser-channel" });
   await row.getByRole("button", { name: "配置", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "配置下游渠道" });
@@ -198,9 +194,9 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   ).toEqual({ local: [], session: [] });
   const rows = await keyRows(request, ch);
   expect(rows).toHaveLength(3);
-  await expect(page.locator(".key-table tbody tr")).toHaveCount(3);
+  await expect(page.locator(".key-card-list > .key-card")).toHaveCount(3);
   const first = page
-    .locator(".key-table tbody tr")
+    .locator(".key-card-list > .key-card")
     .filter({ hasText: "single-test" });
   page.once("dialog", (dialog) => dialog.accept());
   await first.getByRole("button", { name: "停用", exact: true }).click();
@@ -269,7 +265,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "channels");
   const row = page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-groups > .channel-group")
     .filter({ hasText: "mobile-ops-channel" });
   await row.getByRole("button", { name: "配置", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "配置下游渠道" });
@@ -327,7 +323,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "取消", exact: true }).click();
   await row.getByRole("button", { name: "Key 池", exact: true }).click();
   await page.getByLabel("Key所属渠道", { exact: true }).selectOption(ch);
-  await expect(page.locator(".key-table tbody tr")).toHaveCount(2);
+  await expect(page.locator(".key-card-list > .key-card")).toHaveCount(2);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
@@ -354,7 +350,9 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     current = await draft(request);
   }
   await login(page, "channels");
-  await expect(page.locator(".channel-table tbody tr")).toHaveCount(50);
+  await expect(page.locator(".channel-groups > .channel-group")).toHaveCount(
+    50,
+  );
   await expect(
     page.getByText("共 200 个渠道 · 每页最多50个", { exact: true }),
   ).toBeVisible();
@@ -362,9 +360,11 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
   await expect(
     page.getByRole("button", { name: "上一页", exact: true }),
   ).toBeEnabled();
-  await expect(page.locator(".channel-table tbody tr")).toHaveCount(50);
+  await expect(page.locator(".channel-groups > .channel-group")).toHaveCount(
+    50,
+  );
   const row = page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-groups > .channel-group")
     .filter({ hasText: "page-channel-60" });
   await expect(row).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
@@ -382,8 +382,8 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     ),
   ).toBe(false);
   await page.getByLabel("搜索渠道", { exact: true }).fill("page-channel-150");
-  await expect(page.locator(".channel-table tbody tr")).toHaveCount(1);
-  await expect(page.locator(".channel-table tbody tr")).toContainText(
+  await expect(page.locator(".channel-groups > .channel-group")).toHaveCount(1);
+  await expect(page.locator(".channel-groups > .channel-group")).toContainText(
     "page-channel-150",
   );
   await expect(
@@ -422,6 +422,9 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     .locator(".channel-group")
     .filter({ hasText: "embedded-key-channel" });
   await expect(group).toHaveCount(1);
+  await group
+    .getByRole("button", { name: "展开渠道 embedded-key-channel" })
+    .click();
   await expect(group).toContainText("尚未关联对外模型");
   await group
     .getByRole("button", { name: "收起渠道 embedded-key-channel" })

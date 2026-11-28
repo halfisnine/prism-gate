@@ -173,6 +173,9 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛�
     const group = page
       .locator(".channel-group")
       .filter({ hasText: "design-newapi" });
+    await group
+      .getByRole("button", { name: "展开渠道 design-newapi", exact: true })
+      .click();
     await expect(group.locator(".channel-mapping-table")).toBeVisible();
     await capture("01-channels-desktop");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -183,7 +186,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛�
       name: "渠道凭据与 Key 池",
       exact: true,
     });
-    await expect(keys.locator(".key-table tbody tr")).toHaveCount(1);
+    await expect(keys.locator(".key-card-list > .key-card")).toHaveCount(1);
     await expect
       .poll(async () => {
         const box = await keys.boundingBox();

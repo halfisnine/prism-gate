@@ -2,7 +2,6 @@ import { draftConversationImpact } from "./routing-policy";
 import { useEffect, useState } from "react";
 import {
   Plus,
-  Pencil,
   Upload,
   Trash2,
   Network,
@@ -12,6 +11,10 @@ import {
   Settings2,
   Search,
   Layers3,
+  Server,
+  ShieldCheck,
+  SlidersHorizontal,
+  RefreshCw,
 } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
@@ -27,7 +30,6 @@ import type {
 } from "./contracts";
 import { ErrorRulesEditor } from "./error-rules";
 import { QuotaRulesEditor } from "./quota-rules";
-import { DiscoveryModal } from "./tools";
 import { Modal, PageActions } from "./ui";
 import { ModelEditor, RoutePreview, type EditableModel } from "./models";
 import { modelBindings, bindingShare } from "./model-bindings";
@@ -94,15 +96,14 @@ export function ChannelsWorkspace(
     }
   }
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [view, setView] = useState("groups");
+  const [editorTab, setEditorTab] = useState("basic");
   const [page, setPage] = useState<ChannelPage | null>(null),
     [cursor, setCursor] = useState(""),
     [previous, setPrevious] = useState<string[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [editor, setEditor] = useState<Channel | "new" | null>(null),
-    [query, setQuery] = useState(""),
-    [discovery, setDiscovery] = useState<Channel | null>(null);
+    [query, setQuery] = useState("");
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
@@ -159,28 +160,70 @@ export function ChannelsWorkspace(
   const shown = (page?.items || []).filter(
     (c) => !adapter || c.adapter === adapter,
   );
+  function openEditor(channel: Channel | "new", tab = "basic") {
+    setEditorTab(tab);
+    setEditor(channel);
+  }
+  const poolChannel = draft.config.channels.find((c) => c.id === keyChannel);
   const keyPool =
     keyChannel !== null ? (
       <Modal
         drawer
+        className="channel-key-drawer"
         title="渠道凭据与 Key 池"
-        subtitle={
-          draft.config.channels.find((c) => c.id === keyChannel)?.name ??
-          "全部渠道"
+        heading={
+          <>
+            <Layers3 size={20} />
+            渠道配置与凭证池{" "}
+            <span className="badge">{poolChannel?.name ?? "全部渠道"}</span>
+          </>
         }
+        subtitle={`${poolChannel?.base_url ?? "全部渠道凭据"} · Key 启停即时生效，成员变更需发布`}
         onClose={() => {
           if (!keyDirty) setKeyChannel(null);
         }}
       >
-        <div className="section-heading">
-          <div>
-            <h2>Key 池</h2>
-            <span className="hint">
-              {draft.config.channels.find((ch) => ch.id === keyChannel)?.name ??
-                "全部渠道"}{" "}
-              · 启停即时生效，成员变更需发布
-            </span>
+        <div className="tabs channel-tabs key-workspace-tabs">
+          <button className="active">
+            <KeyRound size={15} />
+            凭据与 Key 池
+          </button>
+          {poolChannel &&
+            [
+              ["basic", "基本与连接配置"],
+              ["routing", "调度与超时"],
+              ["headers", "请求头与错误响应"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                disabled={keyDirty}
+                onClick={() => {
+                  setKeyChannel(null);
+                  openEditor(poolChannel, id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
+        <div className="dialog-body key-workspace-body">
+          <div className="key-policy-note">
+            <ShieldCheck size={19} />
+            <div>
+              <strong>凭据生效规则：</strong>Key
+              启停即时生效；录入、退役和备注等配置需保存草稿并统一发布。仅明确欠费自动停用；已有
+              Responses 会话固定原渠道、原目标、原 Key。
+            </div>
           </div>
+          <KeysWorkspace
+            {...props}
+            initialChannel={keyChannel}
+            onChannelChange={setKeyChannel}
+            onDirtyChange={setKeyDirty}
+          />
+        </div>
+        <div className="dialog-footer">
+          <span className="hint">Key 启停即时生效 · 配置及成员变更需发布</span>
           <button
             className="button"
             disabled={keyDirty}
@@ -190,11 +233,6 @@ export function ChannelsWorkspace(
             返回渠道列表
           </button>
         </div>
-        <KeysWorkspace
-          {...props}
-          initialChannel={keyChannel}
-          onDirtyChange={setKeyDirty}
-        />
       </Modal>
     ) : null;
 
@@ -214,6 +252,7 @@ export function ChannelsWorkspace(
             }
           }}
         >
+          <RefreshCw size={14} />
           刷新渠道
         </button>
         <button className="button" onClick={() => setKeyChannel("")}>
@@ -223,7 +262,7 @@ export function ChannelsWorkspace(
         <button
           className="primary"
           disabled={busy}
-          onClick={() => setEditor("new")}
+          onClick={() => openEditor("new")}
         >
           <Plus size={14} />
           新增渠道
@@ -250,7 +289,17 @@ export function ChannelsWorkspace(
                 <strong>{count}</strong> {hint}
               </p>
             </div>
-            {i === 2 ? <KeyRound size={20} /> : <Network size={20} />}
+            <span className={`channel-metric-icon metric-${i}`}>
+              {i === 2 ? (
+                <KeyRound size={20} />
+              ) : i === 1 ? (
+                <Layers3 size={20} />
+              ) : i === 3 ? (
+                <SlidersHorizontal size={20} />
+              ) : (
+                <Network size={20} />
+              )}
+            </span>
           </section>
         ))}
       </div>
@@ -279,27 +328,13 @@ export function ChannelsWorkspace(
             ),
           )}
         </div>
-        <div className="segmented" aria-label="渠道显示方式">
-          <button
-            className={view === "groups" ? "active" : ""}
-            onClick={() => setView("groups")}
-          >
-            渠道聚合巡检视角
-          </button>
-          <button
-            className={view === "table" ? "active" : ""}
-            onClick={() => setView("table")}
-          >
-            紧凑列表模式
-          </button>
-        </div>
       </div>
       {error && (
         <div className="error" role="alert">
           {error}
         </div>
       )}
-      {view === "groups" && (
+      {
         <div className="channel-groups">
           {shown.map((ch) => {
             const models = draft.config.models.filter((m) =>
@@ -310,41 +345,60 @@ export function ChannelsWorkspace(
                 <div className="channel-group-head">
                   <button
                     className="group-toggle"
-                    aria-label={`${expanded[ch.id] !== false ? "收起" : "展开"}渠道 ${ch.name}`}
-                    aria-expanded={expanded[ch.id] !== false}
+                    aria-label={`${!!expanded[ch.id] ? "收起" : "展开"}渠道 ${ch.name}`}
+                    aria-expanded={!!expanded[ch.id]}
                     onClick={() =>
                       setExpanded((v) => ({
                         ...v,
-                        [ch.id]: v[ch.id] === false,
+                        [ch.id]: !v[ch.id],
                       }))
                     }
                   >
                     <ChevronDown
                       size={16}
-                      className={expanded[ch.id] !== false ? "rotated" : ""}
+                      className={!!expanded[ch.id] ? "rotated" : ""}
                     />
                   </button>
+                  <span
+                    className={`channel-provider-icon provider-${ch.adapter}`}
+                  >
+                    <Server size={21} />
+                  </span>
                   <div className="channel-identity">
-                    <strong>
-                      <Network size={15} />
-                      {ch.name}
-                    </strong>
-                    <small>{ch.base_url}</small>
+                    <div className="channel-name-line">
+                      <strong>{ch.name}</strong>
+                      <span className="badge">{ch.adapter}</span>
+                      <span
+                        className={`badge ${ch.enabled ? "green" : "amber"}`}
+                      >
+                        {ch.enabled ? "渠道开启" : "渠道关闭"}
+                      </span>
+                      <span className="channel-protocols">
+                        {ch.protocols.map((p) => protocolNames[p]).join(" / ")}
+                      </span>
+                      {ch.ip_rewrite.enabled && (
+                        <span className="badge green">
+                          IP 声明已开启 ·{" "}
+                          {Object.keys(ch.ip_rewrite.bindings).length} 个绑定
+                        </span>
+                      )}
+                    </div>
+                    <small>
+                      <span>{ch.base_url}</span>
+                      <span>
+                        承载对外模型：<b>{models.length}</b> 个
+                      </span>
+                      <span>
+                        {ch.timeouts?.connect_seconds
+                          ? `连接超时 ${ch.timeouts.connect_seconds}s`
+                          : "超时继承全局"}{" "}
+                        · 草稿配置
+                      </span>
+                    </small>
                   </div>
-                  <span className="badge">{ch.adapter}</span>
-                  <span className={`badge ${ch.enabled ? "" : "amber"}`}>
-                    {ch.enabled ? "渠道开启" : "渠道关闭"}
-                  </span>
-                  <span className="hint channel-count">
-                    {
-                      draft.config.keys.filter((k) => k.channel_id === ch.id)
-                        .length
-                    }{" "}
-                    Key · {models.length} 模型 · 草稿
-                  </span>
                   <div className="row-actions">
                     <button
-                      className="button"
+                      className="button channel-key-pill"
                       aria-label="Key 池"
                       onClick={() => setKeyChannel(ch.id)}
                     >
@@ -364,8 +418,13 @@ export function ChannelsWorkspace(
                       <Link2 size={13} />
                       挂载对外模型
                     </button>
-                    <button className="text-link" onClick={() => setEditor(ch)}>
-                      配置
+                    <button
+                      className="button"
+                      aria-label="配置"
+                      onClick={() => openEditor(ch)}
+                    >
+                      <Settings2 size={13} />
+                      基本设置
                     </button>
                     <button
                       className="text-link"
@@ -374,16 +433,9 @@ export function ChannelsWorkspace(
                     >
                       {ch.enabled ? "关闭" : "开启"}
                     </button>
-                    <button
-                      className="text-link"
-                      disabled={busy}
-                      onClick={() => setDiscovery(ch)}
-                    >
-                      模型发现
-                    </button>
                   </div>
                 </div>
-                {expanded[ch.id] !== false && (
+                {!!expanded[ch.id] && (
                   <div className="table-scroll">
                     <div className="channel-table-caption">
                       挂载的对外模型拓扑与物理映射关系（{models.length} 条关联）
@@ -517,104 +569,8 @@ export function ChannelsWorkspace(
             </section>
           )}
         </div>
-      )}
+      }
       <section className="card management-table-card">
-        {view === "table" && (
-          <div className="table-scroll">
-            <table className="channel-table">
-              <thead>
-                <tr>
-                  <th>下游渠道</th>
-                  <th>适配器 / 协议</th>
-                  <th>Key / 模型</th>
-                  <th>IP 请求头</th>
-                  <th>配置状态</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((ch) => (
-                  <tr key={ch.id}>
-                    <td>
-                      <strong className="cell-title">
-                        <Network size={15} />
-                        {ch.name}
-                      </strong>
-                      <small className="cell-small">{ch.base_url}</small>
-                    </td>
-                    <td>
-                      {ch.adapter}
-                      <small className="cell-small">
-                        {ch.protocols.map((p) => protocolNames[p]).join(" / ")}
-                      </small>
-                    </td>
-                    <td>
-                      {
-                        draft.config.keys.filter((k) => k.channel_id === ch.id)
-                          .length
-                      }{" "}
-                      Key /{" "}
-                      {
-                        draft.config.models.filter((m) =>
-                          modelBindings(m).some((b) => b.channel_id === ch.id),
-                        ).length
-                      }{" "}
-                      模型
-                    </td>
-                    <td>
-                      {ch.ip_rewrite.enabled
-                        ? `已开启 · ${Object.keys(ch.ip_rewrite.bindings).length} 个绑定`
-                        : "未开启"}
-                    </td>
-                    <td>
-                      <span className={`badge ${ch.enabled ? "" : "amber"}`}>
-                        {ch.enabled ? "渠道开启" : "渠道关闭"}
-                      </span>
-                      <small className="cell-small">草稿，发布后生效</small>
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button
-                          className="text-link"
-                          aria-label="Key 池"
-                          onClick={() => setKeyChannel(ch.id)}
-                        >
-                          Key 池
-                        </button>
-                        <button
-                          className="text-link"
-                          onClick={() => setEditor(ch)}
-                        >
-                          配置
-                          <Pencil size={12} />
-                        </button>
-                        <button
-                          className="text-link"
-                          disabled={busy}
-                          onClick={() => void toggle(ch)}
-                        >
-                          {ch.enabled ? "关闭" : "开启"}
-                        </button>
-                        <button
-                          className="text-link"
-                          disabled={busy}
-                          onClick={() => setDiscovery(ch)}
-                        >
-                          模型发现
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!shown.length && (
-              <div className="empty compact-empty">
-                {busy ? "读取中…" : "暂无渠道，点击新增渠道开始配置。"}
-              </div>
-            )}
-          </div>
-        )}
         <div className="table-pagination">
           <span>共 {draft.config.channels.length} 个渠道 · 每页最多50个</span>
           <button
@@ -662,20 +618,12 @@ export function ChannelsWorkspace(
           onClose={() => setModelPreview(null)}
         />
       )}
-      {discovery && (
-        <DiscoveryModal
-          credential={credential}
-          draft={draft}
-          channel={discovery}
-          onClose={() => setDiscovery(null)}
-          onError={fail}
-        />
-      )}
       {editor && (
         <ChannelEditor
           {...props}
           row={editor === "new" ? undefined : editor}
           revision={page?.draft_revision ?? draft.revision}
+          initialTab={editorTab}
           onSave={saved}
           onClose={() => setEditor(null)}
           onError={fail}
@@ -698,8 +646,10 @@ function ChannelEditor({
   onSave,
   onClose,
   onError,
+  initialTab = "basic",
 }: ManagementProps & {
   row?: Channel;
+  initialTab?: string;
   revision: number;
   onSave: (d: Draft) => Promise<void>;
   onClose: () => void;
@@ -712,7 +662,7 @@ function ChannelEditor({
     [protocols, setProtocols] = useState<Protocol[]>(
       row?.protocols || ["openai_chat"],
     );
-  const [tab, setTab] = useState("basic"),
+  const [tab, setTab] = useState(initialTab),
     [mode, setMode] = useState(row?.attempt_policy?.mode || "inherit"),
     [attempts, setAttempts] = useState(row?.attempt_policy?.max_attempts || 3),
     [timeouts, setTimeouts] = useState<TimeoutOverrides>(row?.timeouts || {}),
@@ -893,7 +843,14 @@ function ChannelEditor({
   return (
     <Modal
       drawer
+      className="channel-config-drawer"
       title={row ? "配置下游渠道" : "新增下游渠道"}
+      heading={
+        <>
+          <Settings2 size={21} />
+          {row ? `编辑下游渠道配置 · ${row.name}` : "新增下游渠道"}
+        </>
+      }
       subtitle="配置、请求头与IP操作暂存，保存草稿并统一发布后生效。"
       onClose={() => {
         if (!busy) onClose();
@@ -924,78 +881,83 @@ function ChannelEditor({
         )}
         {tab === "basic" && (
           <>
-            <h3>下游连接</h3>
-            <label>
-              渠道名称
-              <input
-                aria-label="渠道名称"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <div className="form-grid">
+            <div className="channel-basic-fields">
               <label>
-                下游适配器
-                <select
-                  aria-label="下游适配器"
-                  value={adapter}
-                  onChange={(e) =>
-                    setAdapter(e.target.value as Channel["adapter"])
-                  }
-                >
-                  <option value="newapi">NewAPI</option>
-                  <option value="sub2api">Sub2API</option>
-                  <option value="openai_compatible">OpenAI 兼容</option>
-                </select>
-              </label>
-              <label>
-                Base URL
+                渠道名称
                 <input
-                  aria-label="Base URL"
-                  placeholder="https://api.example.com"
-                  value={url}
-                  onChange={(e) => setURL(e.target.value)}
+                  aria-label="渠道名称"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <div className="channel-connection-fields">
+                <label>
+                  下游适配器
+                  <select
+                    aria-label="下游适配器"
+                    value={adapter}
+                    onChange={(e) =>
+                      setAdapter(e.target.value as Channel["adapter"])
+                    }
+                  >
+                    <option value="newapi">NewAPI</option>
+                    <option value="sub2api">Sub2API</option>
+                    <option value="openai_compatible">OpenAI 兼容</option>
+                  </select>
+                </label>
+                <label>
+                  Base URL
+                  <input
+                    aria-label="Base URL"
+                    placeholder="https://api.example.com"
+                    value={url}
+                    onChange={(e) => setURL(e.target.value)}
+                  />
+                </label>
+              </div>
+              <p className="hint">
+                使用下游提供的HTTP或HTTPS地址，认证凭证通过Key池维护。
+              </p>
+              <div className="channel-field-label">协议能力</div>
+              <div className="protocol-checks">
+                {Object.entries(protocolNames).map(([p, label]) => (
+                  <label key={p}>
+                    <input
+                      type="checkbox"
+                      checked={protocols.includes(p as Protocol)}
+                      onChange={(e) =>
+                        setProtocols(
+                          e.target.checked
+                            ? [...protocols, p as Protocol]
+                            : protocols.filter((v) => v !== p),
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <label className="checkbox-label channel-enabled-row">
+                <span>
+                  渠道开启状态 <small>保存草稿，发布后生效</small>
+                </span>
+                <input
+                  aria-label="渠道开启（配置草稿）"
+                  className="channel-toggle-input"
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => {
+                    if (
+                      !e.target.checked &&
+                      row &&
+                      !window.confirm(draftConversationImpact)
+                    )
+                      return;
+                    setEnabled(e.target.checked);
+                  }}
                 />
               </label>
             </div>
-            <p className="hint">
-              使用下游提供的HTTP或HTTPS地址，认证凭证通过Key池维护。
-            </p>
-            <h3>渠道协议能力</h3>
-            <div className="protocol-checks">
-              {Object.entries(protocolNames).map(([p, label]) => (
-                <label key={p}>
-                  <input
-                    type="checkbox"
-                    checked={protocols.includes(p as Protocol)}
-                    onChange={(e) =>
-                      setProtocols(
-                        e.target.checked
-                          ? [...protocols, p as Protocol]
-                          : protocols.filter((v) => v !== p),
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => {
-                  if (
-                    !e.target.checked &&
-                    row &&
-                    !window.confirm(draftConversationImpact)
-                  )
-                    return;
-                  setEnabled(e.target.checked);
-                }}
-              />
-              渠道开启（配置草稿）
-            </label>
           </>
         )}
         {tab === "routing" && (

@@ -1,0 +1,936 @@
+/* UI-CHANNEL-003: scoped channel workspace and credential drawers. */
+.page-channels {
+  background: #f8f9ff;
+  color: #152c40;
+  font-family: PrismInter, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+.page-channels .notice {
+  background: #fcebdd;
+  border: 0;
+  color: #76501e;
+  border-radius: 8px;
+  min-height: 50px;
+  font-size: 13px;
+}
+.page-channels .page-head {
+  margin: 20px 0;
+  gap: 16px;
+}
+.page-channels .page-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  line-height: 1.4;
+  letter-spacing: -0.4px;
+}
+.page-channels .page-head p {
+  font-size: 13px;
+  color: #627487;
+  margin-top: 6px;
+}
+.channel-title-badges {
+  display: flex;
+  gap: 8px;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.channel-title-badges > span {
+  border-radius: 20px;
+  padding: 4px 10px;
+  background: #dfeaff;
+  color: #4d6784;
+}
+.channel-title-badges > span + span {
+  background: #cbf5e9;
+  color: #006451;
+}
+.page-channels button {
+  font-family: inherit;
+}
+.page-channels .primary {
+  background: #00523d;
+  border-color: #00523d;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.page-channels .channel-metrics {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.page-channels .channel-metrics > .card {
+  min-height: 74px;
+  padding: 14px;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 1px 2px #182e4010;
+}
+.page-channels .channel-metrics span {
+  font-size: 12px;
+}
+.page-channels .channel-metrics p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #567080;
+}
+.page-channels .channel-metrics strong {
+  font-size: 21px;
+  color: #163749;
+}
+.page-channels .channel-metric-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #d1f8ed;
+  flex-shrink: 0;
+}
+.page-channels .channel-metric-icon svg {
+  color: #00614d;
+}
+.page-channels .channel-metric-icon.metric-1 {
+  background: #dfeaff;
+}
+.page-channels .channel-metric-icon.metric-2 {
+  background: #a8efd9;
+}
+.page-channels .channel-metric-icon.metric-3 {
+  background: #ffddc3;
+}
+.page-channels .channel-toolbar {
+  min-height: 64px;
+  border: 0;
+  border-radius: 9px;
+  background: white;
+  padding: 12px 14px;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.page-channels .channel-toolbar > input {
+  width: 500px;
+  max-width: 45%;
+  height: 38px;
+  background: #f1f5ff;
+  border: 1px solid #a3afbc;
+  font-size: 13px;
+}
+.page-channels .adapter-tabs {
+  margin: 0;
+  gap: 2px;
+  font-size: 12px;
+}
+.page-channels .adapter-tabs button {
+  background: #eff4ff;
+  border-radius: 3px;
+  padding: 6px 12px;
+  color: #456174;
+}
+.page-channels .adapter-tabs button.active {
+  background: white;
+  box-shadow: 0 1px 3px #1e36591a;
+  color: #00523d;
+}
+.page-channels .channel-groups {
+  gap: 16px;
+}
+.page-channels .channel-group {
+  border: 1px solid #dce5e9;
+  border-radius: 8px;
+  background: #f4f8ff;
+  box-shadow: 0 1px 2px #1538470c;
+  overflow: hidden;
+}
+.page-channels .channel-group-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  padding: 18px 20px;
+  flex-wrap: nowrap;
+}
+.page-channels .group-toggle {
+  width: 24px;
+  height: 28px;
+  padding: 2px;
+  flex: none;
+  color: #26475c;
+}
+.page-channels .group-toggle svg {
+  transform: rotate(-90deg);
+}
+.page-channels .group-toggle svg.rotated {
+  transform: rotate(0);
+}
+.channel-provider-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #a9efd8;
+  color: #005440;
+  flex: none;
+}
+.channel-provider-icon.provider-sub2api {
+  background: #dae7ff;
+  color: #325b89;
+}
+.channel-provider-icon.provider-openai_compatible {
+  background: #ffdfc5;
+  color: #715131;
+}
+.page-channels .channel-group-head .channel-identity {
+  min-width: 0;
+  max-width: none;
+  flex: 1;
+}
+.channel-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.page-channels .channel-identity strong {
+  font-size: 16px;
+  color: #183348;
+  line-height: 1.4;
+}
+.page-channels .channel-name-line .badge {
+  font-size: 11px;
+  border-radius: 3px;
+  padding: 3px 6px;
+}
+.channel-protocols {
+  background: #e0ebff;
+  border-radius: 3px;
+  padding: 3px 6px;
+  font-size: 11px;
+  color: #32567d;
+}
+.page-channels .channel-identity small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  color: #708797;
+  font:
+    12px PrismMono,
+    "Noto Sans CJK SC",
+    monospace;
+  margin-top: 6px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.channel-identity small > span + span:before {
+  content: "·";
+  margin: 0 12px;
+  color: #91a1ac;
+}
+.page-channels .channel-group-head .row-actions {
+  margin: 0;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.page-channels .channel-group-head .row-actions > .button {
+  border: 0;
+  background: #dfebff;
+  color: #1b435e;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.page-channels .channel-group-head .row-actions > .channel-key-pill {
+  border-radius: 30px;
+  background: #ccf4e9;
+  color: #00634d;
+}
+.page-channels .channel-group-head .row-actions > .text-link {
+  border: 0;
+  background: transparent;
+  color: #607687;
+  font-size: 11px;
+  padding: 5px 0;
+}
+.page-channels .key-pool-summary {
+  font-size: 11px;
+}
+.page-channels .channel-table-caption {
+  background: #edf3ff;
+  font-size: 12px;
+}
+.page-channels .channel-mapping-table {
+  font-size: 12px;
+}
+.page-channels > .management-table-card {
+  border: 0;
+  background: white;
+  box-shadow: none;
+  margin-top: 12px;
+  border-radius: 8px;
+}
+.page-channels > .management-table-card .table-pagination {
+  padding: 13px;
+  font-size: 12px;
+}
+.management-dialog.channel-key-drawer,
+.management-dialog.channel-config-drawer {
+  width: 750px;
+  max-width: 100vw;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: white;
+  font-family: PrismInter, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  color: #183247;
+}
+.management-dialog.channel-key-drawer::backdrop,
+.management-dialog.channel-config-drawer::backdrop {
+  background: #1e334866;
+}
+.management-dialog.channel-key-drawer .dialog-heading,
+.management-dialog.channel-config-drawer .dialog-heading {
+  padding: 21px 20px 12px;
+  background: #eff4ff;
+  border: 0;
+  flex: none;
+  align-items: flex-start;
+}
+.channel-key-drawer .dialog-heading h2,
+.channel-config-drawer .dialog-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.channel-key-drawer .dialog-heading h2 svg,
+.channel-config-drawer .dialog-heading h2 svg {
+  color: #00604a;
+  flex: none;
+}
+.channel-key-drawer .dialog-heading h2 .badge {
+  background: #aaf0d9;
+  color: #00523d;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.management-dialog.channel-key-drawer .dialog-heading .hint,
+.management-dialog.channel-config-drawer .dialog-heading .hint {
+  font-size: 11px;
+  color: #617687;
+  margin-top: 5px;
+  line-height: 1.6;
+}
+.management-dialog.channel-key-drawer > .channel-tabs,
+.management-dialog.channel-config-drawer > .channel-tabs {
+  margin: 0;
+  padding: 0 18px;
+  background: #eff4ff;
+  border: 0;
+  display: flex;
+  gap: 14px;
+  flex: none;
+}
+.management-dialog .channel-tabs > button {
+  font-size: 13px;
+  padding: 15px 4px 12px;
+  border-radius: 0;
+  color: #4f6373;
+  white-space: nowrap;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+}
+.management-dialog .channel-tabs > button.active {
+  color: #005b46;
+  border-bottom-color: #005b46;
+  background: transparent;
+}
+.management-dialog.channel-key-drawer > .dialog-body,
+.management-dialog.channel-config-drawer > .dialog-body {
+  padding: 18px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.management-dialog.channel-key-drawer > .dialog-footer,
+.management-dialog.channel-config-drawer > .dialog-footer {
+  margin: 0;
+  padding: 17px 18px;
+  background: #eff4ff;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+.channel-key-drawer > .dialog-footer .hint {
+  margin-right: auto;
+  font-size: 11px;
+}
+.channel-key-drawer .button,
+.channel-config-drawer .button {
+  background: #dce9ff;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.channel-key-drawer .primary,
+.channel-config-drawer .primary {
+  background: #00523d;
+  border-color: #00523d;
+  box-shadow: none;
+  border-radius: 4px;
+}
+.key-policy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  background: #e4faf2;
+  border-radius: 8px;
+  line-height: 1.8;
+  color: #265e58;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.key-policy-note > svg {
+  flex: none;
+  color: #006350;
+  margin-top: 3px;
+}
+.channel-key-drawer .mini-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.channel-key-drawer .mini-stats .stat {
+  padding: 8px 10px;
+  border: 0;
+  background: #f5f8ff;
+  border-radius: 5px;
+  min-height: 0;
+}
+.channel-key-drawer .mini-stats .stat span {
+  font-size: 10px;
+}
+.channel-key-drawer .mini-stats .stat strong {
+  font-size: 17px;
+}
+.channel-key-drawer .management-table-card {
+  border: 0;
+  box-shadow: none;
+  background: white;
+  overflow: visible;
+}
+.channel-key-drawer .management-table-card > .tabs {
+  padding: 0;
+  margin: 0 0 10px;
+  gap: 15px;
+}
+.channel-key-drawer .management-table-card > .tabs button {
+  padding: 8px 0;
+  font-size: 12px;
+}
+.channel-key-drawer .management-table-card > .table-toolbar {
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.channel-key-drawer .table-toolbar > input {
+  flex: 1;
+  min-width: 120px;
+  width: 150px;
+  max-width: none;
+}
+.channel-key-drawer .compact-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  min-width: 0;
+}
+.channel-key-drawer .compact-field select {
+  width: 140px;
+  min-width: 0;
+}
+.channel-key-drawer .table-toolbar button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.key-selection-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #6c8190;
+  font-size: 11px;
+  margin: 12px 0;
+}
+.key-selection-line .checkbox-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.key-card {
+  background: #eff4ff;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 16px 14px;
+}
+.key-card.is-disabled {
+  background: #fff7ee;
+  border-color: #f1dfcc;
+}
+.key-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.key-card-top > input {
+  flex: none;
+}
+.key-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: white;
+  color: #006451;
+  border-radius: 5px;
+}
+.key-card-identity {
+  flex: 1;
+  min-width: 0;
+}
+.key-card-identity strong {
+  font:
+    600 13px PrismMono,
+    "Noto Sans CJK SC",
+    monospace;
+  display: block;
+  overflow-wrap: anywhere;
+  color: #19364c;
+}
+.key-card-identity small {
+  display: block;
+  font:
+    10px PrismMono,
+    monospace;
+  color: #7b8e9b;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.key-card-top .badge {
+  border-radius: 20px;
+  font-size: 10px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+.key-state-toggle {
+  width: 40px;
+  height: 22px;
+  border: 0;
+  border-radius: 20px;
+  background: #a2afba;
+  padding: 3px;
+  flex: none;
+  cursor: pointer;
+}
+.key-state-toggle span {
+  width: 16px;
+  height: 16px;
+  background: white;
+  border-radius: 50%;
+  display: block;
+  transition: transform 0.15s;
+}
+.key-state-toggle.on {
+  background: #005b45;
+}
+.key-state-toggle.on span {
+  transform: translateX(18px);
+}
+.key-card-meta {
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #698192;
+  margin: 10px 0 0 61px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.key-card-note,
+.key-card-reason {
+  font-size: 11px;
+  color: #725838;
+  margin: 8px 0 0 61px;
+  overflow-wrap: anywhere;
+}
+.key-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 12px;
+}
+.key-card-actions button {
+  font-size: 11px;
+  color: #43606f;
+}
+.key-card-actions button:first-child {
+  color: #006653;
+}
+.channel-key-drawer .table-pagination {
+  padding: 14px 0;
+  font-size: 11px;
+}
+.channel-key-drawer .hint {
+  font-size: 11px;
+  line-height: 1.7;
+}
+.channel-basic-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.channel-basic-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0;
+}
+.channel-basic-fields .channel-connection-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.channel-basic-fields input:not([type="checkbox"]),
+.channel-basic-fields select {
+  width: 100%;
+  height: 46px;
+  background: #eff4ff;
+  border: 1px solid #a0acb5;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px #17344412;
+  padding: 10px 13px;
+  font-size: 16px;
+  color: #293e50;
+}
+.channel-basic-fields input[aria-label="Base URL"] {
+  font-family: PrismMono, monospace;
+  font-size: 15px;
+}
+.channel-basic-fields > .hint {
+  font-size: 11px;
+  margin: 0;
+  line-height: 1.6;
+}
+.channel-basic-fields .channel-field-label {
+  font-size: 13px;
+}
+.channel-basic-fields .protocol-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.channel-basic-fields .protocol-checks label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background: #eff4ff;
+  border: 0;
+  padding: 12px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  gap: 8px;
+  min-width: 0;
+}
+.channel-basic-fields .protocol-checks input {
+  width: 17px;
+  height: 17px;
+  accent-color: #2563eb;
+}
+.channel-basic-fields label.channel-enabled-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  background: #eff4ff;
+  border-radius: 8px;
+  margin-top: 2px;
+}
+.channel-enabled-row small {
+  display: block;
+  font-size: 10px;
+  color: #768995;
+  margin-top: 4px;
+}
+.channel-toggle-input {
+  appearance: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 20px;
+  background: #a2afba;
+  position: relative;
+  border: 0;
+  cursor: pointer;
+  flex: none;
+}
+.channel-toggle-input:checked {
+  background: #005b45;
+}
+.channel-toggle-input:before {
+  content: "";
+  display: block;
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: white;
+}
+.channel-toggle-input:checked:before {
+  left: 21px;
+}
+.channel-toggle-input:focus-visible,
+.key-state-toggle:focus-visible {
+  outline: 2px solid #238e78;
+  outline-offset: 3px;
+}
+@media (max-width: 1500px) {
+  .page-channels .channel-group-head {
+    gap: 10px;
+    padding: 16px 14px;
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-group-head .row-actions {
+    margin-left: 84px;
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-identity {
+    flex-basis: calc(100% - 94px) !important;
+  }
+  .page-channels .channel-toolbar > input {
+    width: 360px;
+  }
+}
+@media (max-width: 760px) {
+  .page-channels .page-head h1 {
+    flex-wrap: wrap;
+    font-size: 21px;
+    gap: 8px;
+  }
+  .channel-title-badges {
+    font-size: 10px;
+    gap: 5px;
+  }
+  .page-channels .page-actions {
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .page-channels .channel-metrics > .card {
+    padding: 10px;
+    min-height: 76px;
+  }
+  .page-channels .channel-metric-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .page-channels .channel-metrics p {
+    font-size: 10px;
+  }
+  .page-channels .channel-metrics strong {
+    font-size: 18px;
+  }
+  .page-channels .channel-toolbar {
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-toolbar > input {
+    width: 100%;
+    max-width: 100%;
+  }
+  .page-channels .adapter-tabs {
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-group-head {
+    padding: 12px 10px;
+    gap: 8px;
+  }
+  .page-channels .channel-group-head .channel-identity {
+    flex-basis: calc(100% - 80px) !important;
+  }
+  .page-channels .channel-group-head .row-actions {
+    margin-left: 0;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .page-channels .channel-identity strong {
+    font-size: 14px;
+  }
+  .page-channels .channel-identity small {
+    font-size: 10px;
+  }
+  .channel-identity small > span + span:before {
+    margin: 0 5px;
+  }
+  .management-dialog.channel-key-drawer,
+  .management-dialog.channel-config-drawer {
+    width: 100vw;
+  }
+  .channel-key-drawer .dialog-heading h2,
+  .channel-config-drawer .dialog-heading h2 {
+    font-size: 16px;
+    flex-wrap: wrap;
+  }
+  .management-dialog.channel-key-drawer > .channel-tabs,
+  .management-dialog.channel-config-drawer > .channel-tabs {
+    gap: 12px;
+    overflow-x: auto;
+  }
+  .management-dialog.channel-key-drawer > .dialog-body,
+  .management-dialog.channel-config-drawer > .dialog-body {
+    padding: 12px;
+  }
+  .management-dialog .channel-tabs > button {
+    font-size: 11px;
+  }
+  .channel-key-drawer .compact-field {
+    flex: 1;
+  }
+  .channel-key-drawer .compact-field select {
+    flex: 1;
+    width: 120px;
+  }
+  .key-card {
+    padding: 12px 10px;
+  }
+  .key-card-top {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .key-card-identity {
+    min-width: 140px;
+  }
+  .key-card-top .badge {
+    margin-left: 61px;
+  }
+  .key-card-meta,
+  .key-card-note,
+  .key-card-reason {
+    margin-left: 0;
+  }
+  .key-card-actions {
+    gap: 12px;
+  }
+  .channel-key-drawer > .dialog-footer {
+    flex-wrap: wrap;
+  }
+  .channel-basic-fields input:not([type="checkbox"]),
+  .channel-basic-fields select {
+    font-size: 14px;
+  }
+  .channel-basic-fields input[aria-label="Base URL"] {
+    font-size: 12px;
+  }
+}
+/* Reset inherited generic control sizing for compact switches and filters. */
+.page-channels .channel-toolbar > input {
+  flex: 0 1 500px;
+}
+.channel-key-drawer .mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.channel-key-drawer .mini-stats .stat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  padding: 0;
+}
+.channel-key-drawer .mini-stats .stat span {
+  font-size: 11px;
+}
+.channel-key-drawer .mini-stats .stat strong {
+  font-size: 13px;
+}
+.key-state-toggle {
+  min-height: 22px;
+  line-height: 0;
+}
+input.channel-toggle-input {
+  width: 40px;
+  height: 22px;
+  min-height: 22px;
+  flex: none;
+  padding: 0;
+}
+@media (max-width: 760px) {
+  .page-channels .channel-toolbar > input {
+    flex-basis: 100%;
+  }
+  .channel-key-drawer .management-table-card > .table-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .channel-key-drawer .table-toolbar > input {
+    min-width: 0;
+    width: 100%;
+  }
+  .channel-key-drawer .table-toolbar > .compact-field {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+  }
+  .channel-key-drawer .compact-field select {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .channel-key-drawer .table-toolbar > .primary {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}

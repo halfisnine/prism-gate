@@ -263,7 +263,7 @@ test("真实差异发布及历史回滚为新版本，停用状态保留", async
   await page.getByRole("link", { name: "渠道管理", exact: true }).click();
   await page.getByRole("button", { name: "全部 Key", exact: true }).click();
   await expect(
-    page.locator(".key-table tbody tr").filter({ hasText: ids.key }),
+    page.locator(".key-card-list > .key-card").filter({ hasText: ids.key }),
   ).toContainText("已停用");
 });
 

@@ -1,0 +1,47 @@
+{
+  "baseline": "5582350",
+  "scope": "formal admin channel UI only; no backend changes",
+  "build": "TypeScript + Vite + fixed Docker Go embedded service: pass",
+  "browser": {
+    "passed": 34,
+    "failed": 0,
+    "skipped": 0,
+    "log_sha256": "8b51b8ae50212686a11e32bac372baff096bd20dc7e28f84a0d75852110f34e8"
+  },
+  "screenshots": [
+    {
+      "path": ".dev/evidence/ui-channel003/01-channels-desktop.png",
+      "sha256": "ac153a3ecd395250f8177a1656068ed424cdd1c1f279228a592ba6ea834f4ba0"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003/02-key-drawer-desktop.png",
+      "sha256": "b174fe51c827c80cd59b09f8f997ca519e5dd9f92bc00d3b73a4a3ebebe32226"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003/03-basic-drawer-desktop.png",
+      "sha256": "a3efecd46e5f6455ffbfb5b92e270f0161f95069dfc58d286b3c7e9f7f024a11"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003/04-channels-mobile.png",
+      "sha256": "48c2338bb1b4afa48181b8da49578f521fd08522bce130cec7aa6cdd56de8015"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003/05-keys-mobile.png",
+      "sha256": "fb907c3adbff6fc291d0ae36d62056c4583aa07bdabf1c70205109d27ace2d46"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003/06-basic-mobile.png",
+      "sha256": "5fe9dfc4cce70cd3a7547446ee2d7e36e4320afd1e89adabd96fa9fcabbfdfd2"
+    }
+  ],
+  "independent_acceptance": {
+    "result": "accepted",
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "fork_turns": "none",
+    "agents": 1,
+    "rounds": 1,
+    "test_rerun": false
+  },
+  "preview": "pending"
+}
