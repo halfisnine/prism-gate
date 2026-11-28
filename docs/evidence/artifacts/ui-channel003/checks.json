@@ -43,5 +43,15 @@
     "rounds": 1,
     "test_rerun": false
   },
-  "preview": "pending"
+  "preview": {
+    "image": "prismgate:ui-channel003-8a587ca",
+    "version": "ui-channel003-20261129",
+    "port": 4181,
+    "readyz": "pass",
+    "container_healthcheck": "pass",
+    "readonly_five_pages": "pass",
+    "data_and_credentials_comparison": "identical",
+    "backup": "private 0600; configuration and data only",
+    "right_browser": "open requested; queued"
+  }
 }

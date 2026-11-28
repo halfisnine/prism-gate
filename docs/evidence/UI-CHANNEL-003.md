@@ -24,4 +24,11 @@
 
 独立验收已接受：`channels_reference_acceptance`，1名 `gpt-6-luna/medium`、`fork_turns=none`、1轮调用，无修复/复验。已只读核对指定diff、三份原图、六份交付截图、工件与证据，6项AC通过；未重复执行程序测试，未重审转发/CAS/会话算法，未检查4181。无可靠usage或账单，不编造Token量与金额。
 
-代码已完成开发、自测及独立验收，准备本地提交。4181将在本次验收后更新并单独记录；未向远端推送，未执行GitHub构建或生产部署。
+代码已完成本地提交 `8a587ca`（`feat(admin): align channel and key drawers with reference design`）。未向远端推送，未执行GitHub构建或生产部署。
+
+
+## 4181开发预览更新
+
+2026-11-29已更新既有 `prismgate-preview-prismgate-1`，镜像 `prismgate:ui-channel003-8a587ca`，服务版本 `ui-channel003-20261129`，地址 `http://localhost:4181/admin/?ui=channel003#channels`，已请求Codex右侧打开。该调用返回queued，不等同于确认用户已看到标签页。
+
+构建复用固定Docker Go工具链与模块缓存，内嵌已通过最终34项测试的正式前端，以既有本地运行层构建预览镜像并保留CA/健康检查；不是GitHub构建或完整Dockerfile网络重建的结论。先通过只读管理接口记录基线、停止既有预览、对原配置及data做0600私有备份，再仅替换本项目4181服务；挂载、网络及数据目录沿用。更新后草稿revision、活动版本、模型/渠道身份、Key启停/revision/IP、配置与主密钥摘要只读比较一致。`/readyz`、容器健康检查及五页鉴权/七菜单只读浏览器验证通过；容器显示healthy。未修改相邻项目、真实下游或预览业务数据。
