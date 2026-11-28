@@ -150,6 +150,7 @@ type MinuteStat struct {
 	Buckets         []int64 `json:"buckets"`
 }
 type LogOverview struct {
+	WindowSeconds        int          `json:"window_seconds"`
 	KeyPoolKnown         bool         `json:"key_pool_known"`
 	Channels             []LogChannel `json:"channels"`
 	From                 string       `json:"from"`

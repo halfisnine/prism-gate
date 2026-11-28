@@ -112,3 +112,50 @@ func TestActualSQLiteFullRollsBackLogBatch(t *testing.T) {
 		t.Fatal("fixture exceeds snapshot cap")
 	}
 }
+
+func TestLogOverviewSevenDayBoundedWindows(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenSQLite(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	start := time.Now().UTC().Truncate(time.Minute).Add(-7 * 24 * time.Hour)
+	tx, err := s.logs.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare("INSERT INTO minute_stats(minute,channel_id,stats_json) VALUES(?,'',?)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stmt.Close()
+	for i := 0; i < 7*24*60; i++ {
+		at := start.Add(time.Duration(i) * time.Minute).Format(time.RFC3339)
+		value, _ := json.Marshal(domain.MinuteStat{Minute: at, Requests: 1, Success: 1, Buckets: []int64{1, 0, 0, 0, 0, 0, 0, 0, 0}})
+		if _, err = stmt.Exec(at, string(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	to := start.Add(7 * 24 * time.Hour).Format(time.RFC3339)
+	all, err := s.LogOverview(ctx, start.Format(time.RFC3339), to)
+	if err != nil || all.Totals.Requests != 10080 || len(all.Minutes) != 28 || all.WindowSeconds != 21600 {
+		t.Fatal(all, err)
+	}
+	for _, window := range all.Minutes {
+		if window.Requests != 360 || window.Success != 360 || window.Buckets[0] != 360 {
+			t.Fatal(window)
+		}
+	}
+	recent, err := s.LogOverview(ctx, start.Add(6*24*time.Hour).Format(time.RFC3339), to)
+	if err != nil || recent.Totals.Requests != 1440 || len(recent.Minutes) != 24 || recent.WindowSeconds != 3600 {
+		t.Fatal(recent, err)
+	}
+	if _, err = s.LogOverview(ctx, start.Format(time.RFC3339), start.Add(8*24*time.Hour).Format(time.RFC3339)); err == nil {
+		t.Fatal("unbounded range accepted")
+	}
+}

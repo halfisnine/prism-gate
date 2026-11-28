@@ -353,6 +353,7 @@ export type LogHealth = {
   last_error_at: string;
 };
 export type LogOverview = {
+  window_seconds: number;
   key_pool_known: boolean;
   channels: Array<LogChannel>;
   from: string;

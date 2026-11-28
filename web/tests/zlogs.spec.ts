@@ -323,20 +323,32 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     );
   }
 });
-test("概览真实统计、隐藏暂停轮询、显示恢复与读取失败", async ({
+test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败", async ({
   page,
 }, info) => {
   await page.clock.install();
   let overviewCalls = 0;
   page.on("request", (r) => {
-    if (r.url().endsWith("/api/admin/overview")) overviewCalls++;
+    if (r.url().includes("/api/admin/overview")) overviewCalls++;
   });
   await login(page, "overview");
   await expect(page.getByText("请求总量", { exact: true })).toBeVisible();
+  const refresh = page.getByRole("button", { name: "刷新概览", exact: true });
+  await expect(refresh).toBeEnabled();
   const before = overviewCalls;
-  await page.clock.runFor(10001);
-  await expect.poll(() => overviewCalls).toBeGreaterThan(before);
-  await page.waitForLoadState("networkidle");
+  await page.clock.runFor(60001);
+  expect(overviewCalls).toBe(before);
+  await page.getByRole("button", { name: "最近 7 天", exact: true }).click();
+  await expect(page.getByText("每柱 6 小时", { exact: true })).toBeVisible();
+  await expect(page.locator(".traffic-chart > div")).toHaveCount(28);
+  await page.getByRole("button", { name: "最近 24 小时", exact: true }).click();
+  await expect(page.getByText("每柱 1 小时", { exact: true })).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await page.getByLabel("每 60 秒刷新").check();
+  const automaticCount = overviewCalls;
+  await page.clock.runFor(60001);
+  await expect.poll(() => overviewCalls).toBeGreaterThan(automaticCount);
+  await expect(refresh).toBeEnabled();
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       configurable: true,
@@ -345,7 +357,7 @@ test("概览真实统计、隐藏暂停轮询、显示恢复与读取失败", as
     document.dispatchEvent(new Event("visibilitychange"));
   });
   const hiddenCount = overviewCalls;
-  await page.clock.runFor(30000);
+  await page.clock.runFor(120001);
   expect(overviewCalls).toBe(hiddenCount);
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
@@ -355,13 +367,16 @@ test("概览真实统计、隐藏暂停轮询、显示恢复与读取失败", as
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(() => overviewCalls).toBeGreaterThan(hiddenCount);
+  await expect(refresh).toBeEnabled();
   await expect(page.locator(".traffic-chart")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: info.outputPath("overview-desktop.png"),
     fullPage: true,
     animations: "disabled",
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: info.outputPath("overview-mobile.png"),
     fullPage: true,
@@ -370,13 +385,37 @@ test("概览真实统计、隐藏暂停轮询、显示恢复与读取失败", as
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await page.route("**/api/admin/overview", (route) =>
+  await page.route("**/api/admin/overview?*", (route) =>
     route.fulfill({
       status: 503,
       contentType: "application/json",
       body: JSON.stringify({ error: { message: "统计读取失败" } }),
     }),
   );
-  await page.clock.runFor(10001);
+  await page.route("**/api/admin/audits?limit=3", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { message: "审计读取失败" } }),
+    }),
+  );
+  await page.clock.runFor(60001);
   await expect(page.getByRole("alert")).toContainText("统计读取失败");
+  await expect(page.getByRole("alert")).toContainText("旧数据");
+  await expect(
+    page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
+  ).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await page.unroute("**/api/admin/overview?*");
+  await page.unroute("**/api/admin/audits?limit=3");
+  await refresh.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
+  ).toHaveCount(0);
+  await expect(refresh).toBeEnabled();
+  await page.getByLabel("每 60 秒刷新").uncheck();
+  const stopped = overviewCalls;
+  await page.clock.runFor(120001);
+  expect(overviewCalls).toBe(stopped);
 });

@@ -12,6 +12,7 @@ export async function send<T>(
   method = "GET",
   payload?: unknown,
   timeoutMS = 10000,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(`/api/admin/${path}`, {
     method,
@@ -22,20 +23,26 @@ export async function send<T>(
     },
     credentials: "omit",
     cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMS),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
+      : AbortSignal.timeout(timeoutMS),
   });
   const body = await response.json();
   if (!response.ok)
     throw new ApiError(response.status, managementMessage(body.error));
   return body.data as T;
 }
-export function get<T>(path: string, key: string): Promise<T> {
-  return send<T>(path, key);
+export function get<T>(
+  path: string,
+  key: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  return send<T>(path, key, "GET", undefined, 10000, signal);
 }
 import type { OperationsStatus } from "./contracts";
 export type { Draft, Release } from "./contracts";
 export type Runtime = {
- operations: OperationsStatus;
+  operations: OperationsStatus;
   version: string;
   go_version: string;
   mode: string;

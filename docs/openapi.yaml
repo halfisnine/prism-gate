@@ -280,7 +280,11 @@ paths:
     get:
       operationId: getLogOverview
       summary: Get log overview
-      description: 最近24小时已落库分钟统计汇总为24个一小时时间点；请求与尝试分别统计，取消/拒绝/超时及缺口单列。延迟固定分桶近似、缺用量为未知；渠道Key状态未知时不猜可用。前端仅页面可见时约10秒刷新。没有后台全表COUNT或外部监控。
+      parameters:
+        - in: query
+          name: range
+          schema: { type: string, enum: [24h, 7d], default: 24h }
+      description: 按range选择24h（默认）或7d，已落库分钟统计汇总为24个一小时或28个六小时时间点（window_seconds）；请求与尝试分别统计，取消/拒绝/超时及缺口单列。延迟固定分桶近似、缺用量为未知；渠道Key状态未知时不猜可用。前端默认手动刷新，可选页面可见时每60秒刷新。没有后台全表COUNT或外部监控。
       responses:
         '200':
           description: 轻量运行概览
@@ -290,6 +294,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: './business.schema.json#/$defs/LogOverview' }
+        '400':
+          description: range仅支持24h或7d
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /v1/chat/completions:

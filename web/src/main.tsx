@@ -206,7 +206,12 @@ function App() {
           <span className="dot" />
           管理服务已连接
           <small>
-            {runtime.mode} · {runtime.database}
+            {runtime.mode === "standalone"
+              ? "单实例"
+              : runtime.mode === "cluster"
+                ? "多实例"
+                : runtime.mode}{" "}
+            · {runtime.database}
           </small>
         </div>
       </aside>
@@ -243,17 +248,21 @@ function App() {
                   ? "统一管理模型映射和对上游报价。"
                   : page === "channels"
                     ? "管理下游渠道、Key 池、请求头和 IP 声明。"
-                    : "管理网关的配置与运行数据。"}
+                    : page === "overview"
+                      ? "查看请求趋势、渠道统计与近期活动。"
+                      : "管理网关的配置与运行数据。"}
               </p>
             </div>
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() => void refresh(page === "runtime")}
-            >
-              <RefreshCw size={14} />
-              {busy ? "读取中…" : "刷新"}
-            </button>
+            {page !== "overview" && (
+              <button
+                className="button"
+                disabled={busy}
+                onClick={() => void refresh(page === "runtime")}
+              >
+                <RefreshCw size={14} />
+                {busy ? "读取中…" : "刷新"}
+              </button>
+            )}
           </div>
           {["channels", "models", "releases", "settings"].includes(page) && (
             <div className="notice">
@@ -346,7 +355,12 @@ function App() {
                   <div>
                     <dt>运行方式</dt>
                     <dd>
-                      {runtime.mode} · {runtime.database}
+                      {runtime.mode === "standalone"
+                        ? "单实例"
+                        : runtime.mode === "cluster"
+                          ? "多实例"
+                          : runtime.mode}{" "}
+                      · {runtime.database}
                     </dd>
                   </div>
                   {runtime.cluster_status?.mode === "cluster" && (
@@ -440,7 +454,7 @@ function App() {
               />
             </>
           )}
-          <footer>PrismGate · 正式开发版 · 管理基础服务</footer>
+          <footer>PrismGate · 棱镜网关 · 管理控制台</footer>
         </main>
       </div>
     </div>

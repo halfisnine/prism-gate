@@ -1681,9 +1681,13 @@
         },
         "totals": {
           "$ref": "#/$defs/MinuteStat"
+        },
+        "window_seconds": {
+          "type": "integer"
         }
       },
       "required": [
+        "window_seconds",
         "key_pool_known",
         "channels",
         "from",

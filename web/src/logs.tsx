@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Clock3,
@@ -891,67 +891,91 @@ export function OverviewWorkspace(p: Props) {
       }>
     >([]),
     [error, setError] = useState(""),
+    [recentError, setRecentError] = useState(""),
     [auditError, setAuditError] = useState(""),
-    [selected, setSelected] = useState("");
+    [selected, setSelected] = useState(""),
+    [range, setRange] = useState("24h"),
+    [automatic, setAutomatic] = useState(false),
+    [reload, setReload] = useState(0),
+    [loading, setLoading] = useState(false),
+    [updated, setUpdated] = useState("");
+  const autoRef = useRef(automatic);
+  autoRef.current = automatic;
   useEffect(() => {
     let active = true,
       inflight = false;
+    const controller = new AbortController();
     async function load() {
       if (document.hidden || inflight) return;
       inflight = true;
-      try {
-        const [d, r] = await Promise.all([
-          get<LogOverview>("overview", p.credential),
-          get<LogPage>("logs?limit=6", p.credential),
-        ]);
-        if (active) {
-          setData(d);
-          setRecent(r.items);
+      setLoading(true);
+      const results = await Promise.allSettled([
+        get<LogOverview>(
+          `overview?range=${range}`,
+          p.credential,
+          controller.signal,
+        ),
+        get<LogPage>("logs?limit=6", p.credential, controller.signal),
+        get<{ items: typeof audits }>(
+          "audits?limit=3",
+          p.credential,
+          controller.signal,
+        ),
+      ]);
+      if (active) {
+        for (const result of results) {
+          if (
+            result.status === "rejected" &&
+            result.reason instanceof ApiError &&
+            result.reason.status === 401
+          )
+            p.onUnauthorized();
+        }
+        const [overview, requests, activity] = results;
+        if (overview.status === "fulfilled") {
+          setData(overview.value);
+          setUpdated(new Date().toLocaleString());
           setError("");
-        }
-      } catch (e) {
-        if (active) {
-          if (e instanceof ApiError && e.status === 401) p.onUnauthorized();
-          setError(e instanceof Error ? e.message : "读取失败");
-        }
-      } finally {
-        inflight = false;
+        } else
+          setError(
+            overview.reason instanceof Error
+              ? overview.reason.message
+              : "统计读取失败",
+          );
+        if (requests.status === "fulfilled") {
+          setRecent(requests.value.items);
+          setRecentError("");
+        } else setRecentError("最近请求读取失败；已有记录可能过期。");
+        if (activity.status === "fulfilled") {
+          setAudits(activity.value.items);
+          setAuditError("");
+        } else setAuditError("最近动态读取失败；已有记录可能过期。");
+        setLoading(false);
       }
+      inflight = false;
     }
     void load();
-    const timer = setInterval(() => void load(), 10000);
+    const timer = setInterval(() => {
+      if (autoRef.current) void load();
+    }, 60000);
     const onVisible = () => {
-      if (!document.hidden) void load();
+      if (!document.hidden && autoRef.current) void load();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
+      controller.abort();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [p.credential, p.refreshToken]);
-  useEffect(() => {
-    let active = true;
-    get<{ items: typeof audits }>("audits?limit=3", p.credential)
-      .then((a) => {
-        if (active) setAudits(a.items);
-      })
-      .catch((e) => {
-        if (active) {
-          setAuditError("最近动态读取失败。");
-          if (e instanceof ApiError && e.status === 401) p.onUnauthorized();
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [p.credential, p.refreshToken]);
+  }, [p.credential, p.refreshToken, range, reload]);
   const totals = data?.totals,
     rate = totals?.requests
       ? `${((totals.success / totals.requests) * 100).toFixed(2)}%`
       : "未知",
     keys = data?.channels.reduce((s, c) => s + c.keys, 0) || 0,
-    available = data?.channels.reduce((s, c) => s + c.available, 0) || 0;
+    available = data?.channels.reduce((s, c) => s + c.available, 0) || 0,
+    unknown = data?.channels.reduce((s, c) => s + c.unknown, 0) || 0;
   let p95 = "未知";
   if (data && totals?.requests) {
     let count = 0;
@@ -968,116 +992,174 @@ export function OverviewWorkspace(p: Props) {
   }
   const max = Math.max(1, ...(data?.minutes.map((m) => m.requests) || []));
   return (
-    <>
+    <div className="overview-workspace">
+      <div className="overview-toolbar">
+        <div className="hint">
+          {updated ? `最近读取 ${updated}` : "尚未读取统计"} ·
+          基于实例内已落库记录
+          {error && data ? " · 旧数据，刷新失败" : ""}
+        </div>
+        <div className="row-actions">
+          <div className="segmented" role="group" aria-label="概览时间范围">
+            {[
+              ["24h", "最近 24 小时"],
+              ["7d", "最近 7 天"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                className={range === value ? "active" : ""}
+                aria-pressed={range === value}
+                onClick={() => {
+                  if (range !== value) {
+                    setData(null);
+                    setUpdated("");
+                    setError("");
+                    setRange(value);
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="auto-refresh">
+            <input
+              type="checkbox"
+              checked={automatic}
+              onChange={(e) => setAutomatic(e.target.checked)}
+            />
+            每 60 秒刷新
+          </label>
+          <button
+            className="button"
+            disabled={loading}
+            onClick={() => setReload((n) => n + 1)}
+          >
+            <RefreshCw size={14} />
+            {loading ? "读取中…" : "刷新概览"}
+          </button>
+        </div>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
+          {data ? "。以下统计为旧数据，请重新刷新。" : "。暂无此范围统计。"}
         </p>
       )}
-      {!data && !error && <p>读取统计中…</p>}
+      {!data && !error && <p className="hint">读取统计中…</p>}
       {data && (
         <>
           <Gap health={data.health} />
-          <p className="hint">
-            最近24小时 · 页面可见时约10秒刷新，隐藏暂停 · 统计基于已落库记录。
-          </p>
-          <div className="stats">
+          <div className="stats overview-stats">
             {[
-              ["请求总量", totals!.requests],
-              ["成功率", rate],
-              ["P95 总耗时（分桶近似）", p95],
+              [
+                "请求总量",
+                totals!.requests,
+                `尝试 ${totals!.attempts} / 失败尝试 ${totals!.attempt_failed}`,
+              ],
+              [
+                "成功率",
+                rate,
+                `欠费换 Key 成功 ${totals!.switched} · 超时 ${totals!.timed_out}`,
+              ],
+              [
+                "P95 总耗时（分桶近似）",
+                p95,
+                `拒绝 ${totals!.rejected} · 取消 ${totals!.canceled}`,
+              ],
               [
                 "可用 Key",
                 data.key_pool_known ? `${available} / ${keys}` : "未知",
+                data.key_pool_known
+                  ? unknown
+                    ? `${unknown} 个状态未确认`
+                    : "活动配置 · 即时状态缓存"
+                  : "活动配置读取失败",
               ],
-            ].map(([n, v]) => (
-              <section className="card stat" key={n}>
-                <span>{n}</span>
-                <strong>{v}</strong>
+            ].map(([name, value, hint]) => (
+              <section className="card stat" key={name}>
+                <span>{name}</span>
+                <strong>{value}</strong>
+                <small>{hint}</small>
               </section>
             ))}
           </div>
-          <section className="card">
-            <div className="section-heading">
-              <h2>请求趋势</h2>
-              <span className="hint">
-                每个柱为1小时 · {data.from} 至 {data.to}
-              </span>
-            </div>
-            {totals!.requests === 0 ? (
-              <p className="empty">暂无请求数据。</p>
-            ) : (
-              <div
-                className="traffic-chart"
-                role="img"
-                aria-label="最近24小时真实请求趋势"
-              >
-                {data.minutes.map((m) => (
-                  <div
-                    key={m.minute}
-                    title={`${m.minute} · 请求 ${m.requests} / 成功 ${m.success}`}
-                  >
-                    <i style={{ height: `${(m.requests / max) * 100}%` }} />
-                    <small>{new Date(m.minute).getHours()}</small>
-                  </div>
-                ))}
+          <div className="overview-top">
+            <section className="card overview-trend">
+              <div className="section-heading">
+                <h2>请求趋势</h2>
+                <span className="hint">
+                  每柱 {data.window_seconds / 3600} 小时
+                </span>
               </div>
-            )}
-            <p className="hint">
-              尝试 {totals!.attempts} / 失败尝试 {totals!.attempt_failed} ·
-              欠费换 Key 成功 {totals!.switched} · 拒绝 {totals!.rejected} /
-              取消 {totals!.canceled} / 超时 {totals!.timed_out} · 已知输入/输出
-              Token{" "}
-              {`${totals!.known_input ? totals!.input_tokens : "未知"} / ${totals!.known_output ? totals!.output_tokens : "未知"}`}
-              （仅 {totals!.known_usage} 条有用量）
-            </p>
-          </section>
-          <div className="overview-lower">
-            <section className="card">
-              <h2>渠道健康</h2>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>渠道</th>
-                      <th>Key 可用</th>
-                      <th>请求成功率</th>
-                      <th>首响应</th>
-                      <th>状态</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.channels.map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.name || c.id}</td>
-                        <td>
-                          {c.available} / {c.keys}
-                          {c.unknown > 0 && `（${c.unknown} 未确认）`}
-                        </td>
-                        <td>
-                          {c.requests
-                            ? `${((c.success / c.requests) * 100).toFixed(2)}%`
-                            : "未知"}
-                        </td>
-                        <td>
-                          {c.known_first
-                            ? `${Math.round(c.first_response_ms / c.known_first)} ms`
-                            : "未知"}
-                        </td>
-                        <td>
-                          {!data.key_pool_known
-                            ? "未知"
-                            : c.enabled
-                              ? "启用"
-                              : "关闭/归档"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="chart-legend">
+                <span>
+                  <i />
+                  成功
+                </span>
+                <span>
+                  <i className="failed" />
+                  未成功（含拒绝/取消/超时）
+                </span>
+                <small>
+                  峰值 {max === 1 && totals!.requests === 0 ? 0 : max}
+                </small>
               </div>
+              {totals!.requests === 0 ? (
+                <p className="empty">暂无请求数据。</p>
+              ) : (
+                <div
+                  className="traffic-chart"
+                  role="img"
+                  aria-label="所选范围真实请求趋势"
+                >
+                  {data.minutes.map((m, i) => (
+                    <div
+                      key={m.minute}
+                      title={`${new Date(m.minute).toLocaleString()} · 请求 ${m.requests} / 成功 ${m.success} / 未成功 ${m.requests - m.success}`}
+                    >
+                      <div
+                        className="traffic-stack"
+                        style={{ height: `${(m.requests / max) * 100}%` }}
+                      >
+                        <i
+                          className="traffic-failed"
+                          style={{ flex: m.requests - m.success }}
+                        />
+                        <i
+                          className="traffic-success"
+                          style={{ flex: m.success }}
+                        />
+                      </div>
+                      <small>
+                        {i % (data.window_seconds === 3600 ? 3 : 4) === 0
+                          ? new Date(m.minute).toLocaleString(
+                              [],
+                              data.window_seconds === 3600
+                                ? {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    hour12: false,
+                                  }
+                                : { month: "numeric", day: "numeric" },
+                            )
+                          : ""}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="hint chart-range">
+                {new Date(data.from).toLocaleString()} —{" "}
+                {new Date(data.to).toLocaleString()}
+              </p>
+              <p className="hint usage-summary">
+                已知输入 / 输出 Token{" "}
+                {`${totals!.known_input ? totals!.input_tokens : "未知"} / ${totals!.known_output ? totals!.output_tokens : "未知"}`}
+                （{totals!.known_usage} 条有用量）。隐藏页面时暂停自动刷新。
+              </p>
             </section>
-            <section className="card">
+            <section className="card overview-activity">
               <div className="section-heading">
                 <h2>最近动态</h2>
                 <a href="#runtime" className="text-link">
@@ -1085,22 +1167,86 @@ export function OverviewWorkspace(p: Props) {
                   <ArrowRight size={12} />
                 </a>
               </div>
+              {auditError && (
+                <p className="error" role="status">
+                  {auditError}
+                </p>
+              )}
               {audits.map((a) => (
                 <div className="log-event" key={a.id}>
                   <strong>
                     {actionNames[a.action] || a.action} · {a.entity_id}
                   </strong>
-                  <small>{a.created_at}</small>
+                  <small>{new Date(a.created_at).toLocaleString()}</small>
                 </div>
               ))}
-              {auditError ? (
-                <p className="error">{auditError}</p>
-              ) : (
-                !audits.length && <p className="hint">暂无动态。</p>
+              {!auditError && !audits.length && (
+                <p className="empty">暂无动态。</p>
               )}
             </section>
           </div>
-          <section className="card">
+          <section className="card overview-channels">
+            <div className="section-heading">
+              <h2>渠道统计</h2>
+              <span className="hint">
+                所选范围请求 · 当前活动 Key 池 · 非在线探测
+              </span>
+            </div>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>渠道</th>
+                    <th>Key 可用</th>
+                    <th>请求数</th>
+                    <th>请求成功率</th>
+                    <th>平均首响应</th>
+                    <th>配置状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.channels.map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.name || c.id}</td>
+                      <td>
+                        {data.key_pool_known
+                          ? `${c.available} / ${c.keys}${c.unknown > 0 ? `（${c.unknown} 未确认）` : ""}`
+                          : "未知"}
+                      </td>
+                      <td>{c.requests}</td>
+                      <td>
+                        {c.requests
+                          ? `${((c.success / c.requests) * 100).toFixed(2)}%`
+                          : "未知"}
+                      </td>
+                      <td>
+                        {c.known_first
+                          ? `${Math.round(c.first_response_ms / c.known_first)} ms`
+                          : "未知"}
+                      </td>
+                      <td>
+                        <span className="badge">
+                          {!data.key_pool_known
+                            ? "未知"
+                            : c.enabled
+                              ? "启用"
+                              : "关闭/归档"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {!data.channels.length && (
+                    <tr>
+                      <td colSpan={6} className="empty">
+                        暂无渠道统计。
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section className="card overview-requests">
             <div className="section-heading">
               <h2>最近请求</h2>
               <a href="#logs" className="text-link">
@@ -1108,6 +1254,11 @@ export function OverviewWorkspace(p: Props) {
                 <ChevronRight size={12} />
               </a>
             </div>
+            {recentError && (
+              <p className="error" role="status">
+                {recentError}
+              </p>
+            )}
             <RequestTable
               items={recent}
               draft={p.draft}
@@ -1119,6 +1270,6 @@ export function OverviewWorkspace(p: Props) {
       {selected && (
         <LogDrawer {...p} id={selected} onClose={() => setSelected("")} />
       )}
-    </>
+    </div>
   );
 }

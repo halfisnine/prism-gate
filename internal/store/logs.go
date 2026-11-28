@@ -500,7 +500,22 @@ func (s *SQLStore) LogSnapshot(ctx context.Context, id, request string) (domain.
 }
 func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.LogOverview, error) {
 	out := domain.LogOverview{Totals: domain.MinuteStat{Buckets: make([]int64, len(LatencyBuckets)+1)}, From: from, To: to, Minutes: []domain.MinuteStat{}, LatencyUpperBoundsMS: append([]int64(nil), LatencyBuckets...)}
-	rows, err := s.logs.QueryContext(ctx, "SELECT stats_json FROM minute_stats WHERE channel_id='' AND minute>=? AND minute<? ORDER BY minute LIMIT 1441", from, to)
+	start, startErr := time.Parse(time.RFC3339, from)
+	end, endErr := time.Parse(time.RFC3339, to)
+	if startErr != nil || endErr != nil || !end.After(start) || end.Sub(start) > 7*24*time.Hour {
+		return out, fmt.Errorf("invalid overview range")
+	}
+	window := time.Hour
+	if end.Sub(start) > 24*time.Hour {
+		window = 6 * time.Hour
+	}
+	out.WindowSeconds = int(window / time.Second)
+	out.Minutes = make([]domain.MinuteStat, int((end.Sub(start)+window-1)/window))
+	for i := range out.Minutes {
+		out.Minutes[i].Minute = start.Add(time.Duration(i) * window).Format(time.RFC3339)
+		out.Minutes[i].Buckets = make([]int64, len(LatencyBuckets)+1)
+	}
+	rows, err := s.logs.QueryContext(ctx, "SELECT stats_json FROM minute_stats WHERE channel_id='' AND minute>=? AND minute<? ORDER BY minute LIMIT 10081", from, to)
 	if err != nil {
 		return out, err
 	}
@@ -514,8 +529,15 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 		if err = json.Unmarshal([]byte(raw), &m); err != nil {
 			return out, err
 		}
-		out.Minutes = append(out.Minutes, m)
 		addStat(&out.Totals, m)
+		at, parseErr := time.Parse(time.RFC3339, m.Minute)
+		if parseErr != nil {
+			return out, parseErr
+		}
+		i := int(at.Sub(start) / window)
+		if i >= 0 && i < len(out.Minutes) {
+			addStat(&out.Minutes[i], m)
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return out, err
@@ -534,20 +556,5 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 		}
 		out.Channels = append(out.Channels, ch)
 	}
-	// Keep the dashboard response small: 24 one-hour windows, not 1440 minute rows.
-	start, _ := time.Parse(time.RFC3339, from)
-	windows := make([]domain.MinuteStat, 24)
-	for i := range windows {
-		windows[i].Minute = start.Add(time.Duration(i) * time.Hour).Format(time.RFC3339)
-		windows[i].Buckets = make([]int64, len(LatencyBuckets)+1)
-	}
-	for _, m := range out.Minutes {
-		at, _ := time.Parse(time.RFC3339, m.Minute)
-		i := int(at.Sub(start) / time.Hour)
-		if i >= 0 && i < len(windows) {
-			addStat(&windows[i], m)
-		}
-	}
-	out.Minutes = windows
 	return out, channelRows.Err()
 }

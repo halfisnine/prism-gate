@@ -104,6 +104,13 @@ func TestLoggedChatQuotaRetrySuccessPreservesOnlyFailedAttempt(t *testing.T) {
 	if len(overview.Channels) != 1 || overview.Channels[0].Keys != 2 || overview.Channels[0].Available != 1 {
 		t.Fatal(overview.Channels)
 	}
+	var weekly domain.LogOverview
+	f.call("GET", "overview?range=7d", nil, 200, &weekly)
+	if weekly.Totals.Requests != overview.Totals.Requests || len(weekly.Minutes) != 28 || weekly.WindowSeconds != 21600 {
+		t.Fatal(weekly)
+	}
+	f.call("GET", "overview?range=30d", nil, 400, nil)
+
 	var audits domain.AuditPage
 	f.call("GET", "audits", nil, 200, &audits)
 	found := false

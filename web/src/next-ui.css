@@ -704,3 +704,213 @@ td {
 .field-difference summary {
   white-space: nowrap;
 }
+
+.sidebar {
+  padding: 20px 12px 16px;
+}
+.sidebar > .brand {
+  padding: 0 8px;
+  font-size: 19px;
+}
+.sidebar .brand-mark {
+  width: 32px;
+  height: 34px;
+  border-radius: 7px;
+}
+.sidebar .brand-mark svg {
+  width: 29px;
+  height: 29px;
+}
+.sidebar nav {
+  margin-top: 24px;
+}
+.sidebar nav > div:nth-child(5) {
+  margin-top: 0;
+}
+.sidebar nav > div:nth-child(4) {
+  margin-top: 22px;
+}
+.overview-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.overview-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.overview-toolbar .hint {
+  font-size: 11px;
+}
+.auto-refresh {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #6b7280;
+}
+.auto-refresh input {
+  width: 14px;
+  height: 14px;
+}
+.overview-stats {
+  margin: 0;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.overview-stats .stat {
+  gap: 12px;
+  min-width: 0;
+}
+.overview-stats small {
+  color: #6b7280;
+  font-size: 11px;
+}
+.overview-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(230px, 1fr);
+  gap: 16px;
+}
+.overview-top > .card {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+}
+.overview-workspace > .card {
+  margin: 0;
+}
+.overview-workspace .section-heading {
+  margin-bottom: 14px;
+}
+.overview-workspace h2 {
+  font-size: 14px;
+}
+.overview-channels,
+.overview-requests {
+  padding: 0;
+  overflow: hidden;
+}
+.overview-channels > .section-heading,
+.overview-requests > .section-heading {
+  padding: 14px 16px;
+  margin: 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+.overview-requests > .error {
+  margin: 12px 16px;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  color: #6b7280;
+  font-size: 11px;
+}
+.chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chart-legend i {
+  width: 8px;
+  height: 8px;
+  background: #146c53;
+  border-radius: 2px;
+}
+.chart-legend .failed {
+  background: #efb290;
+}
+.chart-legend small {
+  margin-left: auto;
+}
+.overview-trend .traffic-chart {
+  height: 190px;
+  padding: 18px 0 28px;
+  border-bottom: 1px solid #f3f4f6;
+}
+.traffic-chart .traffic-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+.traffic-chart .traffic-stack > i {
+  flex-basis: 0;
+  min-height: 0;
+  border-radius: 0;
+  width: 100%;
+}
+.traffic-chart .traffic-success {
+  background: #146c53;
+}
+.traffic-chart .traffic-failed {
+  background: #efb290;
+}
+.traffic-chart small {
+  font-size: 9px;
+  white-space: nowrap;
+}
+.chart-range {
+  font-size: 10px;
+  margin-top: 10px;
+}
+.usage-summary {
+  font-size: 11px;
+  margin-top: 8px;
+  line-height: 1.7;
+}
+.overview-activity .log-event {
+  padding: 16px 0;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .overview-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-toolbar .row-actions {
+    width: 100%;
+    gap: 10px;
+  }
+  .overview-toolbar .segmented {
+    width: 100%;
+  }
+  .overview-toolbar .segmented button {
+    flex: 1;
+  }
+  .overview-stats {
+    gap: 10px;
+  }
+  .overview-stats .stat {
+    padding: 12px;
+  }
+  .overview-stats .stat strong {
+    font-size: 21px;
+  }
+  .overview-workspace .section-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chart-range {
+    overflow-wrap: anywhere;
+  }
+}
+.overview-stats > .card {
+  margin-bottom: 0;
+}
+.overview-top .section-heading {
+  padding: 0;
+}
+.overview-activity .section-heading {
+  margin-bottom: 0;
+}

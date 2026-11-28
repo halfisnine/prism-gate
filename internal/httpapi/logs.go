@@ -30,8 +30,17 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	if r.URL.Path == "/api/admin/overview" {
+		window := 24 * time.Hour
+		switch query.Get("range") {
+		case "", "24h":
+		case "7d":
+			window = 7 * 24 * time.Hour
+		default:
+			writeError(w, 400, "invalid_filter", "概览范围仅支持24h或7d。")
+			return true
+		}
 		to := time.Now().UTC().Truncate(time.Minute).Add(time.Minute)
-		from := to.Add(-24 * time.Hour)
+		from := to.Add(-window)
 		out, err := s.repo.LogOverview(ctx, from.Format(time.RFC3339), to.Format(time.RFC3339))
 		if err != nil {
 			s.storageError(w)
