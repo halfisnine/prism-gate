@@ -1,0 +1,12 @@
+{
+  "result": "passed",
+  "kind": "same-host-two-OS-processes-isolated-real-PG-counted-mock-HTTP",
+  "checks": [
+    "inflight-model-total-and-budget-pinned-across-shorter-publication-late-CAS-and-IP-retention",
+    "new-request-shared-budget-model-level-exhaustion",
+    "business-rollback-keeps-disabled-Key",
+    "cross-process-latest-disabled-Key-excluded-from-new-authorization",
+    "cross-process-Responses-original-channel-target-Key-and-IP",
+    "real-PG-outage-both-processes-no-new-provider-call"
+  ]
+}

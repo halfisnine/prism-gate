@@ -82,3 +82,5 @@ PG-012新增已独立验收：正式渠道/模型发现选择、Key显式拨测�
 运行镜像、单/双实例Compose、Nginx不重放模板及操作说明已实现，见[DEPLOYMENT.md](DEPLOYMENT.md)。本地干净镜像构建、6组实际Compose/Nginx/排空、9组同机双容器真实PostgreSQL故障和完整25项正式UI通过；证据及独立审查状态见[PG-015](evidence/PG-015.md)。下方早期“尚无生产镜像”等陈述仅为第一阶段历史。真实silvermoon/指定客户端全链路、跨VPS及GitHub实际运行仍缺外部证据，不声明首期全部完成或生产可用。
 
 2026-11-28更新：UI-001～005五页前后端已逐项独立验收；当前导航七项，Key池并入渠道管理。数据schema4兼容旧版本，N:M分层调度、Responses稳定关联、实际路由日志、可展开有界草稿原值差异、24小时/7天轻量概览已实现。实际策略和证据见[MULTI-CHANNEL-PLAN.md](MULTI-CHANNEL-PLAN.md)与[本轮计划](workstreams/multi-channel-ui.md)；旧阶段状态不代表当前能力上限。联合回归和预览交付结果单独记录，不改变PG-015外部验证缺口。
+
+2026-11-28模型故障切换更新：FO-001～003已逐项独立验收。业务schema5（区别于配置库schema8/日志库schema3）支持每模型四预算、legacy显式迁移、跨渠道执行、四协议SSE/Responses固定身份，以及真实日志/最终请求和实际尝试分开统计。正式模型基本配置与Responses提示、错误规则及手机交互已交付，见[FO-003证据](evidence/FO-003.md)。运行4181预览仍为旧镜像，候选仅隔离验证；外部交付边界不变。

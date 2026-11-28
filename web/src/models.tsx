@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ModelRoutingPolicy,
+  defaultRoutingPolicy,
+  draftConversationImpact,
+} from "./routing-policy";
+import {
   Plus,
   Pencil,
   Play,
@@ -771,6 +776,23 @@ export function ModelEditor({
   onSave: (d: Draft) => Promise<void>;
   onError: (e: unknown) => void;
 }) {
+  const [routingPolicy, setRoutingPolicy] = useState(() =>
+    row?.routing_policy
+      ? structuredClone(row.routing_policy)
+      : defaultRoutingPolicy(),
+  );
+  const [maxSeconds, setMaxSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    get<{ max_request_duration_seconds: number }>("capabilities", credential)
+      .then((c) => {
+        if (active) setMaxSeconds(c.max_request_duration_seconds);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [credential]);
   const [name, setName] = useState(row?.public_name || "");
   const [bindings, setBindings] = useState<ModelChannel[]>(
     row
@@ -873,6 +895,7 @@ export function ModelEditor({
       routes: [],
       protocols,
       channel_strategy: channelStrategy,
+      routing_policy: routingPolicy,
       channel_bindings: bindings.map((b) => ({
         ...b,
         routes: b.routes.map((r) => ({
@@ -899,7 +922,12 @@ export function ModelEditor({
     }
   }
   async function remove() {
-    if (!row || !window.confirm(`从草稿删除模型“${row.public_name}”及其报价？`))
+    if (
+      !row ||
+      !window.confirm(
+        `从草稿删除模型“${row.public_name}”及其报价？${draftConversationImpact}`,
+      )
+    )
       return;
     setBusy(true);
     try {
@@ -923,21 +951,7 @@ export function ModelEditor({
       prev.map((b, i) => (i === index ? { ...b, ...patch } : b)),
     );
   const previewModel: EditableModel = {
-    routing_policy: row?.routing_policy ?? {
-      mode: "failover",
-      max_channels: { mode: "limited", max: 3 },
-      max_keys_per_channel: { mode: "limited", max: 2 },
-      max_calls: { mode: "limited", max: 6 },
-      total_seconds: 900,
-      triggers: {
-        quota: true,
-        rate_limit: true,
-        temporary_unavailable: true,
-        model_unavailable: true,
-        connect_before_send: true,
-        ambiguous_transport: false,
-      },
-    },
+    routing_policy: routingPolicy,
     id: row?.id ?? "draft-preview",
     public_name: name,
     channel_id: "",
@@ -950,7 +964,7 @@ export function ModelEditor({
   return (
     <Modal
       title={row ? "编辑模型与报价" : "新增模型映射"}
-      subtitle="先选择渠道，再选择渠道内目标；欠费只换所选渠道的 Key。对外报价统一维护。"
+      subtitle="选择渠道与内部目标，设置本模型的尝试预算和统一对外报价。保存草稿，发布后生效。"
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -989,6 +1003,12 @@ export function ModelEditor({
             ))}
           </div>
         </div>
+        <ModelRoutingPolicy
+          value={routingPolicy}
+          onChange={setRoutingPolicy}
+          responses={protocols.includes("openai_responses")}
+          maxSeconds={maxSeconds}
+        />
         <div className="tabs">
           <button
             className={tab === "routes" ? "active" : ""}
@@ -1107,7 +1127,15 @@ export function ModelEditor({
                           aria-label={`关联渠道启用${index + 1}`}
                           type="checkbox"
                           checked={binding.enabled}
-                          onChange={(e) => patch({ enabled: e.target.checked })}
+                          onChange={(e) => {
+                            if (
+                              !e.target.checked &&
+                              row &&
+                              !window.confirm(draftConversationImpact)
+                            )
+                              return;
+                            patch({ enabled: e.target.checked });
+                          }}
                         />
                         启用
                       </label>
@@ -1115,6 +1143,12 @@ export function ModelEditor({
                         className="text-link danger"
                         disabled={bindings.length < 2}
                         onClick={() => {
+                          if (
+                            row &&
+                            binding.association_id &&
+                            !window.confirm(draftConversationImpact)
+                          )
+                            return;
                           setBindings((prev) =>
                             prev.filter((_, i) => i !== index),
                           );
@@ -1170,15 +1204,22 @@ export function ModelEditor({
                                   type="checkbox"
                                   aria-label={`渠道${index + 1}路由${j + 1}启用`}
                                   checked={route.enabled}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
+                                    if (
+                                      !e.target.checked &&
+                                      row &&
+                                      route.target_route_id &&
+                                      !window.confirm(draftConversationImpact)
+                                    )
+                                      return;
                                     patch({
                                       routes: binding.routes.map((r, k) =>
                                         k === j
                                           ? { ...r, enabled: e.target.checked }
                                           : r,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                 />
                               </td>
                               <td>
@@ -1241,13 +1282,19 @@ export function ModelEditor({
                               <td>
                                 <button
                                   className="text-link danger"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    if (
+                                      row &&
+                                      route.target_route_id &&
+                                      !window.confirm(draftConversationImpact)
+                                    )
+                                      return;
                                     patch({
                                       routes: binding.routes.filter(
                                         (_, k) => k !== j,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   移除
                                 </button>

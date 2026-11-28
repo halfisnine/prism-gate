@@ -1,3 +1,4 @@
+import { policySummary } from "./routing-policy";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -132,7 +133,7 @@ function RequestTable({
             <th>时间 / 请求 ID</th>
             <th>模型</th>
             <th>协议</th>
-            <th>渠道</th>
+            <th>最终渠道</th>
             {!compact && <th>实际下游物理目标 / Key</th>}
             <th>结果 / HTTP</th>
             <th>尝试</th>
@@ -420,7 +421,7 @@ export function LogsWorkspace(p: Props) {
             </select>
           </label>
           <label>
-            渠道
+            最终渠道
             <select
               aria-label="日志渠道"
               value={filters.channel_id || ""}
@@ -684,7 +685,7 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
               {Object.entries({
                 模型: r.model,
                 协议: protocolNames[r.protocol],
-                渠道: r.channel_id,
+                最终渠道: r.channel_id,
                 渠道关联: r.association_id || "历史记录未提供",
                 Key标识: r.key_id,
                 上游槽位: r.upstream_slot,
@@ -707,6 +708,15 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </div>
               ))}
             </dl>
+            <section className="routing-log-policy" aria-label="请求尝试预算">
+              <strong>请求当时的预算</strong>
+              <p>{policySummary(r.routing_policy)}</p>
+              <p>
+                实际 {r.channels_tried ?? "未记录"} 渠道 / {r.attempts} 次调用 ·
+                停止原因：{r.stop_reason || "未记录"} · 最后尝试：
+                {r.last_attempt ?? (r.attempts === 0 ? "无" : "未记录")}
+              </p>
+            </section>
             {r.final && (
               <section className="log-rule-summary">
                 <strong>请求当时的最终错误响应</strong>
@@ -747,7 +757,26 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                     尝试 {a.sequence} · HTTP {a.status || "无响应"}
                   </strong>
                   <small>
-                    {categoryNames[a.category] || a.category} · {a.key_id}
+                    {categoryNames[a.category] || a.category} ·{" "}
+                    {p.draft.config.channels.find((c) => c.id === a.channel_id)
+                      ?.name || a.channel_id}{" "}
+                    · {a.key_id}
+                  </small>
+                  <small>
+                    关联 {a.association_id || "未记录"} · revision{" "}
+                    {a.state_revision}
+                  </small>
+                  <small>
+                    动作：
+                    {(
+                      {
+                        next_key: "换 Key",
+                        next_channel: "换渠道",
+                        success: "成功",
+                        stop: "结束",
+                      } as Record<string, string>
+                    )[a.routing_action || ""] || "未记录"}{" "}
+                    · 原因：{a.routing_reason || "未记录"}
                   </small>
                   <small>
                     {a.target_name} · {millis(a.duration_ms)} ·{" "}
@@ -1130,7 +1159,7 @@ export function OverviewWorkspace(p: Props) {
               [
                 "成功率",
                 rate,
-                `欠费换 Key 成功 ${totals!.switched} · 超时 ${totals!.timed_out}`,
+                `换 Key / 换渠道后成功 ${totals!.switched} · 超时 ${totals!.timed_out}`,
               ],
               [
                 "P95 总耗时（分桶近似）",
@@ -1262,10 +1291,10 @@ export function OverviewWorkspace(p: Props) {
             <section className="card overview-channels">
               <div className="section-heading">
                 <h2>
-                  渠道健康 <small>点击行可筛选右侧请求</small>
+                  渠道统计 <small>点击行筛选最终渠道</small>
                 </h2>
                 <span className="hint">
-                  所选范围请求 · 当前活动 Key 池 · 非在线探测
+                  请求归属最终渠道 · 尝试归属实际渠道 · 当前 Key 池 · 非在线探测
                 </span>
               </div>
               <div className="table-scroll">
@@ -1274,7 +1303,8 @@ export function OverviewWorkspace(p: Props) {
                     <tr>
                       <th>渠道</th>
                       <th>Key 可用</th>
-                      <th>请求成功率</th>
+                      <th>最终请求成功率</th>
+                      <th>尝试 / 失败</th>
                       <th>平均首响应</th>
                       <th>配置状态</th>
                     </tr>
@@ -1312,6 +1342,9 @@ export function OverviewWorkspace(p: Props) {
                             : "未知"}
                         </td>
                         <td>
+                          {c.attempts} / {c.attempt_failed}
+                        </td>
+                        <td>
                           {c.known_first
                             ? `${Math.round(c.first_response_ms / c.known_first)} ms`
                             : "未知"}
@@ -1329,7 +1362,7 @@ export function OverviewWorkspace(p: Props) {
                     ))}
                     {!data.channels.length && (
                       <tr>
-                        <td colSpan={5} className="empty">
+                        <td colSpan={6} className="empty">
                           暂无渠道统计。
                         </td>
                       </tr>

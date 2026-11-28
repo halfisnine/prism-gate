@@ -188,6 +188,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   ).toBe("0.1");
   await row.getByRole("button", { name: "编辑", exact: true }).click();
   const updatedEditor = page.getByRole("dialog", { name: "编辑模型与报价" });
+  page.once("dialog", (dialog) => dialog.accept());
   await updatedEditor.getByLabel("渠道1路由2启用", { exact: true }).uncheck();
   await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
   await updatedEditor.getByRole("button", { name: "保存模型草稿" }).click();

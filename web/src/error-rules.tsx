@@ -29,6 +29,7 @@ const categoryNames: Record<string, string> = {
   other: "其他错误",
 };
 const localNames: Record<string, string> = {
+  routing_exhausted: "模型路由不可用（候选或预算耗尽）",
   total_timeout: "请求总超时",
   no_available_key: "没有可用Key",
   connect_failed: "连接失败",
@@ -45,7 +46,19 @@ const initial: FinalError = {
   incomplete: false,
 };
 const scenarios: Record<string, { name: string; error: FinalError }> = {
-  quota: { name: "三个Key均欠费 → 最后欠费", error: initial },
+  routing: {
+    name: "跨渠道候选或预算耗尽 → 模型路由不可用",
+    error: {
+      ...initial,
+      source: "local",
+      category: "other",
+      status: 503,
+      code: "",
+      body: "",
+      local_reason: "routing_exhausted",
+    },
+  },
+  quota: { name: "兼容模式三个Key均欠费 → 最后欠费", error: initial },
   model: {
     name: "A欠费 → B模型不存在",
     error: {
@@ -71,7 +84,7 @@ const scenarios: Record<string, { name: string; error: FinalError }> = {
     },
   },
   noKeys: {
-    name: "开始时无可用Key",
+    name: "兼容模式开始时无可用Key",
     error: {
       ...initial,
       source: "local",

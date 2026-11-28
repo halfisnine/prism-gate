@@ -1,0 +1,21 @@
+{
+  "command": "FONTCONFIG_FILE=$PWD/prototype/.browser-assets/fonts.conf PRISMGATE_BROWSER_PATH=$PWD/prototype/.browser-assets/chrome-headless-shell-linux64/chrome-headless-shell npm --prefix web run test:ui",
+  "suite": "formal web real API, isolated SQLite and counted local HTTP; original 28 + new 3",
+  "passed": 31,
+  "failed": 0,
+  "skipped": 0,
+  "viewports": [
+    "1440x1000",
+    "390x844"
+  ],
+  "screenshots": [
+    "actual-attempt-chain.png",
+    "attempt-chain-mobile.png",
+    "budget-desktop.png",
+    "budget-mobile.png",
+    "policy-diff.png",
+    "responses-mobile.png",
+    "routing-rule-desktop.png",
+    "routing-rule-mobile.png"
+  ]
+}

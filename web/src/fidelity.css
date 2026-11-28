@@ -1530,4 +1530,98 @@ body:has(dialog[open]) {
     min-width: 430px;
   }
 }
-.overview-channels td { white-space: normal; }
+.overview-channels td {
+  white-space: normal;
+}
+
+/* Model policy stays in basic configuration, above route/pricing tabs. */
+.model-basic-policy {
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface, #fff);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.policy-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.model-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.model-budget-grid label {
+  min-width: 0;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.budget-inputs {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.budget-inputs select {
+  min-width: 0;
+  width: 60%;
+  padding-left: 6px;
+}
+.budget-inputs input {
+  width: 40%;
+  min-width: 45px;
+}
+.model-budget-grid input {
+  min-width: 0;
+}
+.routing-triggers {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.routing-triggers summary {
+  cursor: pointer;
+}
+.trigger-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 10px;
+}
+.trigger-grid label {
+  font-size: 12px;
+  min-width: 0;
+}
+.responses-restriction {
+  font-size: 12px;
+  line-height: 1.6;
+  background: #eff6ff;
+  color: #385785;
+  border-radius: 7px;
+  padding: 9px 11px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.routing-log-policy {
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .model-budget-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trigger-grid {
+    grid-template-columns: 1fr;
+  }
+  .policy-title .compact-field {
+    flex-wrap: wrap;
+  }
+}

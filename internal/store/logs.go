@@ -543,7 +543,7 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 		return out, err
 	}
 	rows.Close()
-	channelRows, err := s.logs.QueryContext(ctx, `SELECT channel_id,SUM(json_extract(stats_json,'$.requests')),SUM(json_extract(stats_json,'$.success')),SUM(json_extract(stats_json,'$.first_response_ms')),SUM(json_extract(stats_json,'$.known_first')) FROM minute_stats WHERE channel_id<>'' AND minute>=? AND minute<? GROUP BY channel_id ORDER BY channel_id LIMIT 200`, from, to)
+	channelRows, err := s.logs.QueryContext(ctx, `SELECT channel_id,SUM(json_extract(stats_json,'$.requests')),SUM(json_extract(stats_json,'$.success')),SUM(json_extract(stats_json,'$.first_response_ms')),SUM(json_extract(stats_json,'$.known_first')),SUM(json_extract(stats_json,'$.attempts')),SUM(json_extract(stats_json,'$.attempt_failed')) FROM minute_stats WHERE channel_id<>'' AND minute>=? AND minute<? GROUP BY channel_id ORDER BY channel_id LIMIT 200`, from, to)
 	if err != nil {
 		return out, err
 	}
@@ -551,7 +551,7 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 	out.Channels = []domain.LogChannel{}
 	for channelRows.Next() {
 		var ch domain.LogChannel
-		if err = channelRows.Scan(&ch.ID, &ch.Requests, &ch.Success, &ch.FirstResponseMS, &ch.KnownFirst); err != nil {
+		if err = channelRows.Scan(&ch.ID, &ch.Requests, &ch.Success, &ch.FirstResponseMS, &ch.KnownFirst, &ch.Attempts, &ch.AttemptFailed); err != nil {
 			return out, err
 		}
 		out.Channels = append(out.Channels, ch)

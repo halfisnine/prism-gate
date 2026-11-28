@@ -1,0 +1,18 @@
+{
+  "command": "CGO_ENABLED=1 PRISMGATE_TEST_POSTGRES_DSN_FILE=/workspace/.dev/private/pg013/dsn-container .dev/run go test -race -json -count=1 ./internal/httpapi ./internal/store ./internal/domain ./internal/finalerror ./internal/gateway ./internal/keystate ./internal/snapshot ./internal/requestlog ./internal/adapter",
+  "test_and_subtest_counts": {
+    "pass": 449
+  },
+  "packages": {
+    "github.com/halfisnine/prism-gate/internal/store": "pass",
+    "github.com/halfisnine/prism-gate/internal/domain": "pass",
+    "github.com/halfisnine/prism-gate/internal/finalerror": "pass",
+    "github.com/halfisnine/prism-gate/internal/httpapi": "pass",
+    "github.com/halfisnine/prism-gate/internal/keystate": "pass",
+    "github.com/halfisnine/prism-gate/internal/snapshot": "pass",
+    "github.com/halfisnine/prism-gate/internal/requestlog": "pass",
+    "github.com/halfisnine/prism-gate/internal/adapter": "pass",
+    "github.com/halfisnine/prism-gate/internal/gateway": "pass"
+  },
+  "failures": []
+}

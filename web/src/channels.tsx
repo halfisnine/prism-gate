@@ -1,3 +1,4 @@
+import { draftConversationImpact } from "./routing-policy";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -138,6 +139,7 @@ export function ChannelsWorkspace(
     onDraft(next);
   }
   async function toggle(ch: Channel) {
+    if (ch.enabled && !window.confirm(draftConversationImpact)) return;
     setBusy(true);
     try {
       const { id: _, route_identity_id: __, ip_rewrite: ___, ...base } = ch;
@@ -870,7 +872,7 @@ function ChannelEditor({
     if (
       !row ||
       !window.confirm(
-        `从草稿删除渠道“${row.name}”？已有模型或Key引用时不能删除。`,
+        `从草稿删除渠道“${row.name}”？已有模型或Key引用时不能删除。${draftConversationImpact}`,
       )
     )
       return;
@@ -982,7 +984,15 @@ function ChannelEditor({
               <input
                 type="checkbox"
                 checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
+                onChange={(e) => {
+                  if (
+                    !e.target.checked &&
+                    row &&
+                    !window.confirm(draftConversationImpact)
+                  )
+                    return;
+                  setEnabled(e.target.checked);
+                }}
               />
               渠道开启（配置草稿）
             </label>
@@ -990,7 +1000,7 @@ function ChannelEditor({
         )}
         {tab === "routing" && (
           <>
-            <h3>欠费尝试策略</h3>
+            <h3>兼容模式 · 欠费尝试策略</h3>
             <label>
               尝试数量
               <select
@@ -1017,7 +1027,7 @@ function ChannelEditor({
               </label>
             )}
             <p className="hint">
-              仅明确欠费才换Key；所有尝试共用本次HTTP请求总时限。
+              此处次数和总时长仅适用于“兼容原策略”的模型。新模式使用模型基本配置的预算；连接、首响应和流式无数据超时仍可在此覆盖。
             </p>
             <QuotaRulesEditor
               adapter={adapter}

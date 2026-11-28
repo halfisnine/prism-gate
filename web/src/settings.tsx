@@ -1,3 +1,4 @@
+import { responsesRestriction } from "./routing-policy";
 import { useEffect, useState } from "react";
 import { CheckCheck } from "lucide-react";
 import { ErrorRulesEditor } from "./error-rules";
@@ -104,8 +105,10 @@ export function SettingsWorkspace({
             <>
               <h2>全局默认调度</h2>
               <p className="hint">
-                渠道可以独立覆盖。最多尝试Key数量包含首次，只约束一次进入PrismGate的HTTP请求。
+                新模式的次数和总时长在“模型与报价 →
+                基本配置”设置；下面的次数和总时长仅用于兼容原策略的模型，可由渠道覆盖。连接、首响应、流式无数据超时对两种模式都适用。
               </p>
+              <p className="responses-restriction">{responsesRestriction}</p>
               <label>
                 尝试策略
                 <select
@@ -145,7 +148,7 @@ export function SettingsWorkspace({
                   />
                 </label>
               )}
-              <h2>四项阶段超时</h2>
+              <h2>阶段超时与兼容模式总时长</h2>
               <div className="form-grid">
                 {(Object.keys(timeoutNames) as (keyof Timeouts)[]).map(
                   (field) => (
@@ -172,7 +175,7 @@ export function SettingsWorkspace({
                 )}
               </div>
               <p className="hint">
-                总时长覆盖排队、连接、首响应、流式和所有欠费换Key尝试；不会为每次尝试重置。服务端保护上限：
+                兼容模式的总时长覆盖整次请求；跨渠道模式使用各模型的总时长，均不会为每次尝试重置。服务端保护上限：
                 {max === null ? "读取中…" : `${max}秒`}。
               </p>
               <p className="hint">

@@ -305,6 +305,8 @@ export type LogAttempt = {
   capture_state: string;
 };
 export type LogChannel = {
+  attempts: number;
+  attempt_failed: number;
   id: string;
   name: string;
   enabled: boolean;

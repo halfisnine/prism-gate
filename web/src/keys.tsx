@@ -76,6 +76,13 @@ export function KeysWorkspace(
     setSelected({});
   }
   async function state(keys: KeyView[], enabled: boolean) {
+    if (
+      !enabled &&
+      !window.confirm(
+        "停用 Key 立即生效，可能影响已有 Responses 续接；原会话固定该 Key，不会自动换 Key 或渠道。继续吗？",
+      )
+    )
+      return;
     setBusy(true);
     setError("");
     try {
@@ -655,7 +662,7 @@ function KeyDetail({
   async function retire() {
     if (
       !window.confirm(
-        "从草稿退役该Key？凭证、状态及历史引用仍保留；发布前不改变活动成员。",
+        "从草稿退役该Key？凭证、状态及历史引用仍保留；发布前不改变活动成员。发布退役后可能影响已有 Responses 续接，无法自动切换身份。",
       )
     )
       return;

@@ -202,6 +202,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   const first = page
     .locator(".key-table tbody tr")
     .filter({ hasText: "single-test" });
+  page.once("dialog", (dialog) => dialog.accept());
   await first.getByRole("button", { name: "停用", exact: true }).click();
   await expect(first).toContainText("管理员手动停用");
   expect((await keyRows(request, ch))[0].enabled).toBe(false);
@@ -366,6 +367,7 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     .locator(".channel-table tbody tr")
     .filter({ hasText: "page-channel-60" });
   await expect(row).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
   await row.getByRole("button", { name: "关闭", exact: true }).click();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(row).toContainText("渠道关闭");

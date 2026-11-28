@@ -168,6 +168,8 @@ type LogOverview struct {
 	LatencyUpperBoundsMS []int64      `json:"latency_upper_bounds_ms"`
 }
 type LogChannel struct {
+	Attempts        int64  `json:"attempts"`
+	AttemptFailed   int64  `json:"attempt_failed"`
 	ID              string `json:"id"`
 	Name            string `json:"name"`
 	Enabled         bool   `json:"enabled"`

@@ -187,6 +187,14 @@ func TestFailoverRealLogsSQLiteAndPostgres(t *testing.T) {
 			if overview.Totals.Requests != 1 || overview.Totals.Success != 1 || overview.Totals.Attempts != 3 || overview.Totals.AttemptFailed != 2 || overview.Totals.Switched != 1 || overview.Totals.InputTokens != 7 {
 				t.Fatal(overview.Totals)
 			}
+			if len(overview.Channels) != 2 {
+				t.Fatal(overview.Channels)
+			}
+			for _, ch := range overview.Channels {
+				if ch.ID == a && (ch.Requests != 0 || ch.Attempts != 2 || ch.AttemptFailed != 2) || ch.ID == b && (ch.Requests != 1 || ch.Success != 1 || ch.Attempts != 1 || ch.AttemptFailed != 0) {
+					t.Fatal("request ownership or actual attempt attribution", ch)
+				}
+			}
 			for _, id := range []string{a, b} {
 				filtered, err := reader.repo.Logs(context.Background(), domain.LogQuery{ChannelID: id, Limit: 10})
 				want := 0

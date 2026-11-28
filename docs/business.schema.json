@@ -1447,6 +1447,12 @@
     "LogChannel": {
       "additionalProperties": false,
       "properties": {
+        "attempt_failed": {
+          "type": "integer"
+        },
+        "attempts": {
+          "type": "integer"
+        },
         "available": {
           "type": "integer"
         },
@@ -1479,6 +1485,8 @@
         }
       },
       "required": [
+        "attempts",
+        "attempt_failed",
         "id",
         "name",
         "enabled",
