@@ -76,7 +76,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     });
     await login(page, "channels");
     const before = await read(request, "draft");
-    const row = page.locator("tbody tr").filter({ hasText: "模型发现测试" });
+    const row = page.locator(".channel-group").filter({ hasText: "模型发现测试" });
     await row.getByRole("button", { name: "模型发现", exact: true }).click();
     const discovery = page.getByRole("dialog", { name: "下游模型发现" });
     expect(calls).toBe(0);
@@ -123,7 +123,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     expect(
       d.config.models
         .find((m: any) => m.public_name === "tools-public")
-        .routes.map((r: any) => r.downstream_name),
+        .channel_bindings[0].routes.map((r: any) => r.downstream_name),
     ).toEqual(["discover-a", "discover-b"]);
     const price = d.config.prices.find(
       (p: any) => p.model_id === d.config.models.at(-1).id,

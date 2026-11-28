@@ -195,7 +195,9 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   const mapped = persisted.config.models.find(
     (m: any) => m.public_name === "ui-main",
   );
-  expect(mapped.routes.map((r: any) => [r.enabled, r.weight])).toEqual([
+  expect(
+    mapped.channel_bindings[0].routes.map((r: any) => [r.enabled, r.weight]),
+  ).toEqual([
     [true, 5],
     [false, 1],
   ]);
@@ -309,4 +311,121 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
     price.cache_read_usd_per_million,
     price.cache_write_usd_per_million,
   ]).toEqual(["0", "0", "0", "0"]);
+});
+
+test("多渠道关联、两层权重、双视角与统一报价真实持久化", async ({
+  page,
+  request,
+}, info) => {
+  const a = await channel(request, "mc-channel-A"),
+    b = await channel(request, "mc-channel-B");
+  await login(page);
+  await page.getByRole("button", { name: "新增模型", exact: true }).click();
+  const editor = page.getByRole("dialog", {
+    name: "新增模型映射",
+    exact: true,
+  });
+  await editor.getByLabel("对外模型名称", { exact: true }).fill("mc-public");
+  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(a);
+  await editor
+    .getByLabel("渠道调度策略", { exact: true })
+    .selectOption("weighted");
+  await editor.getByLabel("渠道关联权重", { exact: true }).fill("3");
+  await editor.getByLabel("目标模型1", { exact: true }).fill("mc-native");
+  await editor
+    .getByRole("button", { name: "添加目标模型", exact: true })
+    .click();
+  await editor.getByLabel("目标模型2", { exact: true }).fill("mc-native-two");
+  await editor
+    .getByRole("button", { name: "关联另一个渠道", exact: true })
+    .click();
+  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(b);
+  await editor.getByLabel("目标模型1", { exact: true }).fill("mc-native");
+  await editor
+    .getByRole("button", { name: "统一对外报价", exact: true })
+    .click();
+  for (const [label, value] of [
+    ["输入", "2"],
+    ["输出", "8"],
+    ["缓存读", "0.2"],
+    ["缓存写", "2.5"],
+  ])
+    await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(value);
+  await editor
+    .getByRole("button", { name: "保存模型草稿", exact: true })
+    .click();
+  await expect(editor).not.toBeVisible();
+  const d = await draft(request),
+    m = d.config.models.find((m: any) => m.public_name === "mc-public");
+  expect(m.channel_bindings.map((b: any) => b.channel_id)).toEqual([a, b]);
+  expect(
+    new Set(m.channel_bindings.map((b: any) => b.association_id)).size,
+  ).toBe(2);
+  expect(m.channel_bindings[0].routes).toHaveLength(2);
+  expect(m.channel_bindings[1].routes[0].target_route_id).not.toBe(
+    m.channel_bindings[0].routes[0].target_route_id,
+  );
+  expect(d.config.prices.filter((p: any) => p.model_id === m.id)).toHaveLength(
+    1,
+  );
+  await page.getByLabel("搜索模型", { exact: true }).fill("mc-public");
+  const row = page
+    .locator(".pricing-workbench-table tbody tr")
+    .filter({ hasText: "mc-public" });
+  await expect(row).toContainText("mc-channel-A");
+  await expect(row).toContainText("mc-channel-B");
+  await row.getByRole("button", { name: "路由预览", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "路由分配预览" }),
+  ).toContainText("37.5%");
+  await expect(
+    page.getByRole("dialog", { name: "路由分配预览" }),
+  ).toContainText("25.0%");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "关闭", exact: true })
+    .click();
+  await page.screenshot({
+    path: info.outputPath("multi-channel-models-desktop.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page
+    .getByRole("button", { name: "按渠道聚合巡检", exact: true })
+    .click();
+  await expect(page.locator(".model-channel-groups")).toContainText(
+    "mc-channel-A",
+  );
+  await expect(page.locator(".model-channel-groups")).toContainText(
+    "mc-channel-B",
+  );
+  await page
+    .locator(".model-channel-groups .channel-group")
+    .filter({ hasText: "mc-channel-B" })
+    .getByRole("button", { name: "编辑模型与路由", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", {
+    name: "编辑模型与报价",
+    exact: true,
+  });
+  await edit.getByRole("button", { name: "mc-channel-B", exact: true }).click();
+  await expect(edit.getByLabel("目标模型1", { exact: true })).toHaveValue(
+    "mc-native",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: info.outputPath("multi-channel-editor-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await edit.getByRole("button", { name: "取消", exact: true }).click();
+  expect((await draft(request)).revision).toBe(d.revision);
+  const filtered = (
+    await (
+      await request.get(`/api/admin/models?channel_id=${b}`, { headers })
+    ).json()
+  ).data;
+  expect(filtered.items.some((m: any) => m.public_name === "mc-public")).toBe(
+    true,
+  );
 });

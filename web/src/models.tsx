@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Play, Sparkles, CheckCheck, Trash2 } from "lucide-react";
+import { modelBindings } from "./model-bindings";
 import { CatalogPreview, DiscoveryModal } from "./tools";
 import { ApiError, get, send } from "./api";
 import type {
@@ -8,6 +9,8 @@ import type {
   Channel,
   Draft,
   ModelRow,
+  ModelChannel,
+  RoutingStrategy,
   ModelPage,
   ModelWrite,
   Price,
@@ -60,6 +63,7 @@ export function ModelsWorkspace({
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [view, setView] = useState("models");
   const [channel, setChannel] = useState(""),
     [query, setQuery] = useState(""),
     [billing, setBilling] = useState("all");
@@ -114,9 +118,9 @@ export function ModelsWorkspace({
     [],
   );
   useEffect(() => {
-    onDirtyChange(dirty);
+    onDirtyChange(dirty || !!editing || batch);
     return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
+  }, [dirty, !!editing, batch, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
@@ -197,6 +201,20 @@ export function ModelsWorkspace({
   return (
     <div className="pricing-page">
       <div className="pricing-channel-bar">
+        <div className="segmented">
+          <button
+            className={view === "models" ? "active" : ""}
+            onClick={() => guard(() => setView("models"))}
+          >
+            按对外模型透视
+          </button>
+          <button
+            className={view === "channels" ? "active" : ""}
+            onClick={() => guard(() => setView("channels"))}
+          >
+            按渠道聚合巡检
+          </button>
+        </div>
         <label className="field">
           <span className="field-label">选择渠道</span>
           <select
@@ -234,7 +252,7 @@ export function ModelsWorkspace({
             <input
               className="search-input"
               aria-label="搜索模型"
-              placeholder="搜索对外或目标模型"
+              placeholder="搜索模型、渠道或下游目标"
               value={query}
               disabled={busy}
               onChange={(e) => guard(() => setQuery(e.target.value))}
@@ -284,7 +302,99 @@ export function ModelsWorkspace({
           </span>
           <span>空白表示未配置，保存草稿后需发布。</span>
         </div>
-        <div className="table-scroll">
+        {view === "channels" && (
+          <div className="model-channel-groups">
+            {draft.config.channels
+              .filter(
+                (ch) =>
+                  (!channel || channel === ch.id) &&
+                  shown.some((m) =>
+                    modelBindings(m).some((b) => b.channel_id === ch.id),
+                  ),
+              )
+              .map((ch) => (
+                <section className="channel-group" key={ch.id}>
+                  <div className="channel-group-head">
+                    <strong>{ch.name}</strong>
+                    <code className="hint">{ch.base_url}</code>
+                    <span className={`badge ${ch.enabled ? "" : "amber"}`}>
+                      {ch.enabled ? "渠道开启" : "渠道关闭"}
+                    </span>
+                  </div>
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>对外模型</th>
+                          <th>渠道权重 / 目标策略</th>
+                          <th>目标模型</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown
+                          .filter((m) =>
+                            modelBindings(m).some(
+                              (b) => b.channel_id === ch.id,
+                            ),
+                          )
+                          .map((m) => {
+                            const b = modelBindings(m).find(
+                              (b) => b.channel_id === ch.id,
+                            )!;
+                            return (
+                              <tr key={m.id}>
+                                <td>
+                                  <strong>{m.public_name}</strong>
+                                  <span
+                                    className={`badge ${m.published ? "" : "amber"}`}
+                                  >
+                                    {m.published ? "已发布" : "待发布"}
+                                  </span>
+                                </td>
+                                <td>
+                                  {b.weight} /{" "}
+                                  {b.routing_strategy === "weighted"
+                                    ? "按权重"
+                                    : "轮询"}
+                                  {!b.enabled ? " · 关联关闭" : ""}
+                                </td>
+                                <td>
+                                  {b.routes.map((r) => (
+                                    <span
+                                      className="target-chip"
+                                      key={r.target_route_id}
+                                    >
+                                      {r.downstream_name}
+                                      {!r.enabled ? "（关闭）" : ""}
+                                    </span>
+                                  ))}
+                                </td>
+                                <td>
+                                  <button
+                                    className="text-link"
+                                    onClick={() => guard(() => setEditing(m))}
+                                  >
+                                    编辑模型与路由
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+            {!shown.length && (
+              <div className="empty">本页没有符合条件的模型。</div>
+            )}
+            <p className="hint">
+              显示当前模型分页的渠道关联；报价统一归对外模型。
+            </p>
+          </div>
+        )}
+        <div className="table-scroll" hidden={view !== "models"}>
           <table className="pricing-workbench-table">
             <thead>
               <tr>
@@ -392,23 +502,32 @@ export function ModelsWorkspace({
                     </td>
                     <td>
                       <div className="workbench-route-summary">
-                        <strong>
-                          {
-                            draft.config.channels.find(
-                              (c) => c.id === row.channel_id,
-                            )?.name
-                          }
-                          <span className="badge">
-                            {row.routing_strategy === "weighted"
-                              ? "按权重"
-                              : "轮询"}
-                          </span>
-                        </strong>
+                        {modelBindings(row).map((b) => (
+                          <strong key={b.channel_id}>
+                            <span>
+                              {draft.config.channels.find(
+                                (c) => c.id === b.channel_id,
+                              )?.name ?? b.channel_id}
+                            </span>
+                            <span
+                              className={`badge ${b.enabled ? "" : "amber"}`}
+                            >
+                              {b.enabled
+                                ? `${row.channel_strategy === "weighted" ? `权重 ${b.weight}` : "轮询"} → ${b.routes.length} 目标`
+                                : "关联关闭"}
+                            </span>
+                          </strong>
+                        ))}
                       </div>
                     </td>
                     <td className="workbench-route-count">
-                      {row.routes.filter((r) => r.enabled).length} /{" "}
-                      {row.routes.length}
+                      {
+                        modelBindings(row)
+                          .filter((b) => b.enabled)
+                          .flatMap((b) => b.routes)
+                          .filter((r) => r.enabled).length
+                      }{" "}
+                      / {modelBindings(row).flatMap((b) => b.routes).length}
                     </td>
                     <td>
                       <span
@@ -547,9 +666,7 @@ export function ModelsWorkspace({
       {preview && (
         <RoutePreview
           row={preview}
-          channel={draft.config.channels.find(
-            (c) => c.id === preview.channel_id,
-          )}
+          channels={draft.config.channels}
           onClose={() => setPreview(null)}
         />
       )}
@@ -594,20 +711,51 @@ function ModelEditor({
   onSave: (d: Draft) => Promise<void>;
   onError: (e: unknown) => void;
 }) {
-  const [name, setName] = useState(row?.public_name || ""),
-    [channel, setChannel] = useState(row?.channel_id || channels[0]?.id || ""),
-    [protocols, setProtocols] = useState<Protocol[]>(
-      row?.protocols || channels[0]?.protocols.slice(0, 1) || [],
-    );
-  const [routes, setRoutes] = useState<TargetRoute[]>(
-    row?.routes.map((r) => ({ ...r })) || [
-      { target_route_id: "", downstream_name: "", enabled: true, weight: 1 },
-    ],
+  const [name, setName] = useState(row?.public_name || "");
+  const [bindings, setBindings] = useState<ModelChannel[]>(
+    row
+      ? modelBindings(row).map((b) => ({
+          ...b,
+          routes: b.routes.map((r) => ({ ...r })),
+        }))
+      : [
+          {
+            association_id: "",
+            channel_id: channels[0]?.id ?? "",
+            enabled: true,
+            weight: 1,
+            routing_strategy: "round_robin",
+            routes: [
+              {
+                target_route_id: "",
+                downstream_name: "",
+                enabled: true,
+                weight: 1,
+              },
+            ],
+          },
+        ],
   );
-  const [strategy, setStrategy] = useState(
-      row?.routing_strategy || "round_robin",
-    ),
-    [price, setPrice] = useState<PriceInput>(
+  const [active, setActive] = useState(0);
+  const current = bindings[active];
+  const channel = current?.channel_id ?? "";
+  const routes = current?.routes ?? [];
+  const strategy = current?.routing_strategy ?? "round_robin";
+  function patchBinding(patch: Partial<ModelChannel>) {
+    setBindings((prev) =>
+      prev.map((b, i) => (i === active ? { ...b, ...patch } : b)),
+    );
+  }
+  const setRoutes = (routes: TargetRoute[]) => patchBinding({ routes });
+  const setStrategy = (routing_strategy: RoutingStrategy) =>
+    patchBinding({ routing_strategy });
+  const [protocols, setProtocols] = useState<Protocol[]>(
+    row?.protocols ?? channels[0]?.protocols.slice(0, 1) ?? [],
+  );
+  const [channelStrategy, setChannelStrategy] = useState<RoutingStrategy>(
+    row?.channel_strategy ?? "round_robin",
+  );
+  const [price, setPrice] = useState<PriceInput>(
       row ? { ...row.price } : emptyPrice(),
     ),
     [discovering, setDiscovering] = useState(false),
@@ -644,13 +792,21 @@ function ModelEditor({
     if (
       !name.trim() ||
       !protocols.length ||
-      !routes.length ||
-      !routes.some((r) => r.enabled) ||
-      routes.some(
-        (r) =>
-          !r.downstream_name.trim() ||
-          !Number.isSafeInteger(r.weight) ||
-          r.weight < 1,
+      !bindings.length ||
+      !bindings.some((b) => b.enabled) ||
+      bindings.some(
+        (b) =>
+          !b.channel_id ||
+          !b.routes.length ||
+          !b.routes.some((r) => r.enabled) ||
+          !Number.isSafeInteger(b.weight) ||
+          b.weight < 1 ||
+          b.routes.some(
+            (r) =>
+              !r.downstream_name.trim() ||
+              !Number.isSafeInteger(r.weight) ||
+              r.weight < 1,
+          ),
       )
     ) {
       setError(
@@ -661,12 +817,16 @@ function ModelEditor({
     const body: ModelWrite = {
       draft_revision: revision,
       public_name: name.trim(),
-      channel_id: channel,
+      channel_id: "",
+      routes: [],
       protocols,
-      routing_strategy: strategy,
-      routes: routes.map((r) => ({
-        ...r,
-        downstream_name: r.downstream_name.trim(),
+      channel_strategy: channelStrategy,
+      channel_bindings: bindings.map((b) => ({
+        ...b,
+        routes: b.routes.map((r) => ({
+          ...r,
+          downstream_name: r.downstream_name.trim(),
+        })),
       })),
       price: priceInput(),
     };
@@ -707,7 +867,7 @@ function ModelEditor({
   return (
     <Modal
       title={row ? "编辑模型与报价" : "新增模型映射"}
-      subtitle="一个对外模型绑定一个渠道，在渠道内的多个目标模型之间分配请求。"
+      subtitle="先选择渠道，再选择渠道内目标；欠费只换所选渠道的 Key。对外报价统一维护。"
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -718,6 +878,68 @@ function ModelEditor({
             {error}
           </div>
         )}
+        <div className="association-bar">
+          <label className="compact-field">
+            渠道调度
+            <select
+              aria-label="渠道调度策略"
+              value={channelStrategy}
+              onChange={(e) =>
+                setChannelStrategy(e.target.value as RoutingStrategy)
+              }
+            >
+              <option value="round_robin">轮询</option>
+              <option value="weighted">按权重</option>
+            </select>
+          </label>
+          <button
+            className="button"
+            disabled={bindings.length >= channels.length}
+            onClick={() => {
+              const next = channels.find(
+                (c) => !bindings.some((b) => b.channel_id === c.id),
+              );
+              if (next) {
+                setBindings([
+                  ...bindings,
+                  {
+                    association_id: "",
+                    channel_id: next.id,
+                    enabled: true,
+                    weight: 1,
+                    routing_strategy: "round_robin",
+                    routes: [
+                      {
+                        target_route_id: "",
+                        downstream_name: "",
+                        enabled: true,
+                        weight: 1,
+                      },
+                    ],
+                  },
+                ]);
+                setActive(bindings.length);
+              }
+            }}
+          >
+            关联另一个渠道
+          </button>
+        </div>
+        <div className="association-tabs" aria-label="关联渠道">
+          {bindings.map((b, i) => (
+            <button
+              key={i}
+              className={active === i ? "active" : ""}
+              onClick={() => {
+                setActive(i);
+                setDiscovering(false);
+              }}
+            >
+              {channels.find((c) => c.id === b.channel_id)?.name ?? "选择渠道"}
+              {!b.enabled ? " · 已关闭" : ""}
+            </button>
+          ))}
+        </div>
         <div className="form-grid model-identity">
           <label>
             对外模型名称
@@ -734,21 +956,63 @@ function ModelEditor({
               value={channel}
               onChange={(e) => {
                 const next = channels.find((c) => c.id === e.target.value)!;
-                setChannel(next.id);
-                setProtocols(next.protocols.slice(0, 1));
-                setRoutes(routes.map((r) => ({ ...r, target_route_id: "" })));
+                patchBinding({
+                  channel_id: next.id,
+                  association_id: "",
+                  routes: routes.map((r) => ({ ...r, target_route_id: "" })),
+                });
               }}
             >
-              {channels.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {channels
+                .filter(
+                  (c) =>
+                    c.id === channel ||
+                    !bindings.some((b) => b.channel_id === c.id),
+                )
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
             </select>
           </label>
         </div>
+        <div className="association-bar">
+          <label className="checkbox-label">
+            <input
+              aria-label="关联渠道启用"
+              type="checkbox"
+              checked={current.enabled}
+              onChange={(e) => patchBinding({ enabled: e.target.checked })}
+            />
+            关联启用
+          </label>
+          <label className="compact-field">
+            渠道权重
+            <input
+              className="weight-input"
+              aria-label="渠道关联权重"
+              type="number"
+              min="1"
+              max="1000000"
+              value={current.weight}
+              onChange={(e) => patchBinding({ weight: Number(e.target.value) })}
+            />
+          </label>
+          <button
+            className="text-link danger"
+            disabled={bindings.length < 2}
+            onClick={() => {
+              setBindings(bindings.filter((_, i) => i !== active));
+              setActive(0);
+              setDiscovering(false);
+            }}
+          >
+            移除当前关联
+          </button>
+        </div>
         <div className="protocol-checks">
-          {selectedChannel?.protocols.map((p) => (
+          {(Object.keys(protocolNames) as Protocol[]).map((p) => (
             <label key={p}>
               <input
                 type="checkbox"
@@ -1020,33 +1284,56 @@ function ModelEditor({
 }
 function RoutePreview({
   row,
-  channel,
+  channels,
   onClose,
 }: {
   row: ModelRow;
-  channel?: Channel;
+  channels: Channel[];
   onClose: () => void;
 }) {
-  const enabled = row.routes.filter((r) => r.enabled),
-    total = enabled.reduce(
-      (n, r) => n + (row.routing_strategy === "weighted" ? r.weight : 1),
-      0,
+  const [protocol, setProtocol] = useState<Protocol>(row.protocols[0]);
+  const bindings = modelBindings(row);
+  const eligible = (b: ModelChannel) =>
+    b.enabled &&
+    !!channels.find(
+      (c) =>
+        c.id === b.channel_id && c.enabled && c.protocols.includes(protocol),
     );
+  const channelWeight = (b: ModelChannel) =>
+    row.channel_strategy === "weighted" ? b.weight : 1;
+  const total = bindings
+    .filter(eligible)
+    .reduce((n, b) => n + channelWeight(b), 0);
   return (
     <Modal
       title="路由分配预览"
-      subtitle="根据当前配置计算的模拟比例；不调用下游，也不是实时调度结果。"
+      subtitle="当前草稿的理论分配比例；不调用下游，也不是实时调度结果。"
       onClose={onClose}
     >
       <div className="dialog-body">
+        <label className="compact-field">
+          请求协议
+          <select
+            aria-label="预览协议"
+            value={protocol}
+            onChange={(e) => setProtocol(e.target.value as Protocol)}
+          >
+            {row.protocols.map((p) => (
+              <option value={p} key={p}>
+                {protocolNames[p]}
+              </option>
+            ))}
+          </select>
+        </label>
         <p>
-          {row.public_name} · {channel?.name} ·{" "}
-          {row.routing_strategy === "weighted" ? "按权重" : "轮询"}
+          {row.public_name} · 渠道
+          {row.channel_strategy === "weighted" ? "按权重" : "轮询"}
         </p>
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
+                <th>渠道 / 渠道份额</th>
                 <th>目标模型</th>
                 <th>状态</th>
                 <th>权重</th>
@@ -1054,29 +1341,49 @@ function RoutePreview({
               </tr>
             </thead>
             <tbody>
-              {row.routes.map((r) => (
-                <tr key={r.target_route_id}>
-                  <td>{r.downstream_name}</td>
-                  <td>{r.enabled ? "启用" : "关闭"}</td>
-                  <td>{r.weight}</td>
-                  <td>
-                    {r.enabled && total
-                      ? (
-                          ((row.routing_strategy === "weighted"
-                            ? r.weight
-                            : 1) /
-                            total) *
-                          100
-                        ).toFixed(1)
-                      : "0"}
-                    %
-                  </td>
-                </tr>
-              ))}
+              {bindings.flatMap((b) => {
+                const share =
+                  eligible(b) && total ? channelWeight(b) / total : 0;
+                const targetTotal = b.routes
+                  .filter((r) => r.enabled)
+                  .reduce(
+                    (n, r) =>
+                      n + (b.routing_strategy === "weighted" ? r.weight : 1),
+                    0,
+                  );
+                return b.routes.map((r) => (
+                  <tr key={r.target_route_id}>
+                    <td>
+                      {channels.find((c) => c.id === b.channel_id)?.name ??
+                        b.channel_id}{" "}
+                      · {(share * 100).toFixed(1)}%
+                    </td>
+                    <td>{r.downstream_name}</td>
+                    <td>
+                      {eligible(b) && r.enabled ? "启用" : "关闭或协议不匹配"}
+                    </td>
+                    <td>{r.weight}</td>
+                    <td>
+                      {(
+                        share *
+                        (r.enabled && targetTotal
+                          ? (b.routing_strategy === "weighted" ? r.weight : 1) /
+                            targetTotal
+                          : 0) *
+                        100
+                      ).toFixed(1)}
+                      %
+                    </td>
+                  </tr>
+                ));
+              })}
             </tbody>
           </table>
         </div>
-        <p className="hint">所有目标共用渠道Key池与同一份对外报价。</p>
+        <p className="hint">
+          渠道内目标共用该渠道 Key
+          池；全部渠道共用对外报价。没有跨渠道失败重放。
+        </p>
       </div>
       <div className="dialog-footer">
         <button className="button" onClick={onClose}>
@@ -1086,6 +1393,7 @@ function RoutePreview({
     </Modal>
   );
 }
+
 function BatchPrices({
   rows,
   revision,

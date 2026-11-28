@@ -25,7 +25,8 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
-	Stream bool
+	AssociationID string
+	Stream        bool
 	// Committed tracks SSE headers/data committed before terminal handling.
 
 	Committed bool
@@ -281,6 +282,16 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		fail(400, "protocol_mismatch", "模型不支持此协议。")
 		return
 	}
+	binding, ok := e.chooseChannel(meta.Version, m, protocol, affinity, h.Snapshot)
+	if !ok {
+		fail(503, "channel_unavailable", "没有可承接本协议的启用渠道关联。")
+		return
+	}
+	// One channel and one target per inbound request. Quota retries never reselect either.
+	m.ID, m.ChannelID, m.RoutingStrategy, m.Routes = binding.ID, binding.ChannelID, binding.RoutingStrategy, binding.Routes
+	m.ChannelBindings = nil
+	m.ChannelStrategy = ""
+	meta.AssociationID = binding.ID
 	ch, ok := h.Snapshot.ForwardChannel(m.ChannelID)
 	if !ok || !ch.Enabled || !hasProtocol(ch.Protocols, protocol) {
 		fail(503, "channel_unavailable", "模型所属渠道不可用。")

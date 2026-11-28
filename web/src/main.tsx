@@ -35,10 +35,12 @@ const pages = [
   { id: "settings", name: "系统设置", icon: Settings2 },
   { id: "runtime", name: "系统状态", icon: Activity },
 ];
-const activePage = () => location.hash === "#keys" ? "channels" :
-  pages.some((p) => p.id === location.hash.slice(1))
-    ? location.hash.slice(1)
-    : "overview";
+const activePage = () =>
+  location.hash === "#keys"
+    ? "channels"
+    : pages.some((p) => p.id === location.hash.slice(1))
+      ? location.hash.slice(1)
+      : "overview";
 type State = { draft: Draft; runtime: Runtime; releases: Release[] };
 function Brand() {
   return (
@@ -84,7 +86,10 @@ function App() {
   }, [modelsDirty]);
   useEffect(() => {
     if (!modelsDirty) return;
-    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [modelsDirty]);
@@ -125,7 +130,7 @@ function App() {
     try {
       if (onlyRuntime) {
         const runtime = await get<Runtime>("runtime", credential);
-        setState(current => current ? {...current, runtime} : current);
+        setState((current) => (current ? { ...current, runtime } : current));
       } else await load(credential);
       setRefreshToken((v) => v + 1);
     } catch (e) {
@@ -199,7 +204,10 @@ function App() {
         </nav>
         <div className="sidebar-status">
           <span className="dot" />
-          管理服务已连接<small>{runtime.mode} · {runtime.database}</small>
+          管理服务已连接
+          <small>
+            {runtime.mode} · {runtime.database}
+          </small>
         </div>
       </aside>
       <div className="main-shell">
@@ -233,10 +241,16 @@ function App() {
               <p>
                 {page === "models"
                   ? "统一管理模型映射和对上游报价。"
-                  : page === "channels" ? "管理下游渠道、Key 池、请求头和 IP 声明。" : "管理网关的配置与运行数据。"}
+                  : page === "channels"
+                    ? "管理下游渠道、Key 池、请求头和 IP 声明。"
+                    : "管理网关的配置与运行数据。"}
               </p>
             </div>
-            <button className="button" disabled={busy} onClick={() => void refresh(page === "runtime")}>
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => void refresh(page === "runtime")}
+            >
               <RefreshCw size={14} />
               {busy ? "读取中…" : "刷新"}
             </button>
@@ -344,22 +358,30 @@ function App() {
                       </div>
                       <div>
                         <dt>接入凭证代次</dt>
-                        <dd>{runtime.operations.cluster_known?runtime.cluster_status.auth_epoch:"未知"}</dd>
+                        <dd>
+                          {runtime.operations.cluster_known
+                            ? runtime.cluster_status.auth_epoch
+                            : "未知"}
+                        </dd>
                       </div>
                       <div>
                         <dt>维护状态</dt>
                         <dd>
-                          {!runtime.operations.cluster_known?"未知":runtime.cluster_status.maintenance
-                            ? "维护中 · 不接纳新推理或新尝试"
-                            : "正常"}
+                          {!runtime.operations.cluster_known
+                            ? "未知"
+                            : runtime.cluster_status.maintenance
+                              ? "维护中 · 不接纳新推理或新尝试"
+                              : "正常"}
                         </dd>
                       </div>
                       <div>
                         <dt>身份检查</dt>
                         <dd>
-                          {!runtime.operations.cluster_known?"未知":runtime.cluster_status.identity_matches
-                            ? "一致"
-                            : "不一致 · 不就绪"}
+                          {!runtime.operations.cluster_known
+                            ? "未知"
+                            : runtime.cluster_status.identity_matches
+                              ? "一致"
+                              : "不一致 · 不就绪"}
                         </dd>
                       </div>
                     </>
@@ -371,12 +393,18 @@ function App() {
                   <div>
                     <dt>Go 堆分配</dt>
                     <dd>
-                      {runtime.operations.sample_stale?"未知":`${(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB`}
+                      {runtime.operations.sample_stale
+                        ? "未知"
+                        : `${(runtime.heap_alloc_bytes / 1048576).toFixed(2)} MiB`}
                     </dd>
                   </div>
                   <div>
                     <dt>协程数</dt>
-                    <dd>{runtime.operations.sample_stale?"未知":runtime.goroutines}</dd>
+                    <dd>
+                      {runtime.operations.sample_stale
+                        ? "未知"
+                        : runtime.goroutines}
+                    </dd>
                   </div>
                   <div>
                     <dt>资源采样时间</dt>
@@ -398,7 +426,11 @@ function App() {
                   秒采样，刷新读取缓存，不触发重新采集。堆分配不等于进程总内存。
                 </p>
               </section>
-              <OperationsPanel value={runtime.operations} credential={credential} clustered={runtime.mode === "cluster"} />
+              <OperationsPanel
+                value={runtime.operations}
+                credential={credential}
+                clustered={runtime.mode === "cluster"}
+              />
               <ResourceLifecycle
                 credential={credential}
                 revision={state!.draft.revision}

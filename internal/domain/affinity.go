@@ -13,6 +13,7 @@ import (
 )
 
 type ResponseAffinity struct {
+	AssociationID   string    `json:"association_id,omitempty"`
 	Protocol        Protocol  `json:"protocol"`
 	UpstreamSlot    string    `json:"upstream_slot"`
 	ResponseHash    string    `json:"response_id_hash"`

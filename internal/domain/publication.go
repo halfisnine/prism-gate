@@ -37,7 +37,7 @@ type DraftDifference struct {
 }
 
 func ValidateConfig(c BusinessConfig, maxSeconds int) error {
-	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 {
+	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 {
 		return Invalid("schema_version", "unsupported")
 	}
 	raw, err := json.Marshal(c)
@@ -102,19 +102,25 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 			}
 		}
 	}
+	associations := map[string]bool{}
 	for _, m := range c.Models {
-		ch, ok := channels[m.ChannelID]
-		if !ok || !ValidID(m.ID) || models[m.ID] || names[m.PublicName] {
+		if !ValidID(m.ID) || models[m.ID] || names[m.PublicName] {
 			return Invalid("models", "invalid_reference_or_duplicate")
 		}
-		if err = (ModelInput{PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}).Validate(ch); err != nil {
+		if err = m.Input().ValidateChannels(c.Channels); err != nil {
 			return err
 		}
-		for _, r := range m.Routes {
-			if !ValidID(r.ID) || routes[r.ID] {
-				return Invalid("target_route_id", "duplicate_or_invalid_id")
+		for _, b := range m.Bindings() {
+			if !ValidID(b.ID) || associations[b.ID] {
+				return Invalid("association_id", "duplicate_or_invalid_id")
 			}
-			routes[r.ID] = true
+			associations[b.ID] = true
+			for _, r := range b.Routes {
+				if !ValidID(r.ID) || routes[r.ID] {
+					return Invalid("target_route_id", "duplicate_or_invalid_id")
+				}
+				routes[r.ID] = true
+			}
 		}
 		models[m.ID] = true
 		names[m.PublicName] = true

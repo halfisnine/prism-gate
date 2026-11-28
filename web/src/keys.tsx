@@ -13,7 +13,9 @@ import type {
 } from "./contracts";
 import { managementError, type ManagementProps } from "./channels";
 import { Modal } from "./ui";
-export function KeysWorkspace(props: ManagementProps & { initialChannel?: string }) {
+export function KeysWorkspace(
+  props: ManagementProps & { initialChannel?: string },
+) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
   const [page, setPage] = useState<KeyPage | null>(null),
     [channel, setChannel] = useState(props.initialChannel ?? ""),
@@ -100,7 +102,13 @@ export function KeysWorkspace(props: ManagementProps & { initialChannel?: string
       <div className="mini-stats">
         <section className="card stat">
           <span>当前渠道草稿 Key</span>
-          <strong>{draft.config.keys.filter(k => !channel || k.channel_id === channel).length}</strong>
+          <strong>
+            {
+              draft.config.keys.filter(
+                (k) => !channel || k.channel_id === channel,
+              ).length
+            }
+          </strong>
         </section>
         <section className="card stat">
           <span>本页启用</span>
@@ -369,9 +377,9 @@ export function KeysWorkspace(props: ManagementProps & { initialChannel?: string
         draft.config.channels.find((c) => c.id === probe.channel_id) && (
           <ProbeModal
             row={probe}
-            channel={draft.config.channels.find(
-              (c) => c.id === probe.channel_id,
-            )!}
+            channel={
+              draft.config.channels.find((c) => c.id === probe.channel_id)!
+            }
             credential={credential}
             draft={draft}
             onClose={() => setProbe(null)}

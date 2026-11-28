@@ -15,9 +15,11 @@ const RequestPriceField = "usd_per_request"
 
 type ModelInput struct {
 	PublicName      string          `json:"public_name"`
+	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
+	ChannelStrategy RoutingStrategy `json:"channel_strategy,omitempty"`
 	ChannelID       string          `json:"channel_id"`
 	Protocols       []Protocol      `json:"protocols"`
-	RoutingStrategy RoutingStrategy `json:"routing_strategy"`
+	RoutingStrategy RoutingStrategy `json:"routing_strategy,omitempty"`
 	Routes          []TargetRoute   `json:"routes"`
 }
 type PriceInput struct {

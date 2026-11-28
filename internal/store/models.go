@@ -29,11 +29,7 @@ func findPrice(c *domain.BusinessConfig, id string) int {
 }
 func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		ci := findChannel(c, req.ChannelID)
-		if ci < 0 {
-			return nil, domain.Invalid("channel_id", "not_found")
-		}
-		if err := req.ModelInput.Validate(c.Channels[ci]); err != nil {
+		if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
 			return nil, err
 		}
 		index := findModel(c, id)
@@ -45,18 +41,45 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 				return nil, domain.Invalid("public_name", "duplicate")
 			}
 		}
-		allowed := map[string]bool{}
-		if index >= 0 && c.Models[index].ChannelID == req.ChannelID {
-			for _, r := range c.Models[index].Routes {
-				allowed[r.ID] = true
+		wasCanonical := index >= 0 && len(c.Models[index].ChannelBindings) > 0
+		old := map[string]domain.ModelChannel{}
+		if index >= 0 {
+			for _, b := range c.Models[index].Bindings() {
+				old[b.ChannelID] = b
 			}
 		}
-		routes := append([]domain.TargetRoute{}, req.Routes...)
-		for i := range routes {
-			if routes[i].ID == "" {
-				routes[i].ID = newID("target_")
-			} else if !allowed[routes[i].ID] {
-				return nil, domain.Invalid("target_route_id", "foreign_or_unknown")
+		bindings := append([]domain.ModelChannel{}, req.ChannelBindings...)
+		if len(bindings) == 0 {
+			if index >= 0 && len(c.Models[index].Bindings()) > 1 {
+				return nil, domain.Invalid("channel_bindings", "required_for_multi_channel_model")
+			}
+			bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+		}
+		for bi := range bindings {
+			b := &bindings[bi]
+			previous := old[b.ChannelID]
+			if b.ID == "" {
+				if len(req.ChannelBindings) == 0 && previous.ID != "" {
+					b.ID = previous.ID
+				} else {
+					b.ID = newID("assoc_")
+				}
+			} else if b.ID != previous.ID {
+				return nil, domain.Invalid("association_id", "foreign_or_unknown")
+			}
+			allowed := map[string]bool{}
+			if previous.ID == b.ID {
+				for _, r := range previous.Routes {
+					allowed[r.ID] = true
+				}
+			}
+			b.Routes = append([]domain.TargetRoute{}, b.Routes...)
+			for i := range b.Routes {
+				if b.Routes[i].ID == "" {
+					b.Routes[i].ID = newID("target_")
+				} else if !allowed[b.Routes[i].ID] {
+					return nil, domain.Invalid("target_route_id", "foreign_or_unknown")
+				}
 			}
 		}
 		if id == "" {
@@ -67,7 +90,19 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			index = len(c.Models)
 			c.Models = append(c.Models, domain.Model{})
 		}
-		c.Models[index] = domain.Model{ID: id, PublicName: req.PublicName, ChannelID: req.ChannelID, Protocols: req.Protocols, RoutingStrategy: req.RoutingStrategy, Routes: routes}
+		c.Models[index] = domain.Model{ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+		if c.Models[index].ChannelStrategy == "" {
+			c.Models[index].ChannelStrategy = domain.RoundRobin
+		}
+		if len(req.ChannelBindings) == 0 && !wasCanonical {
+			// Keep the legacy shape for old single-channel API clients and fixtures.
+			c.Models[index].ChannelBindings = nil
+			c.Models[index].ChannelStrategy = ""
+			c.Models[index].ChannelID = bindings[0].ChannelID
+			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
+			c.Models[index].Routes = bindings[0].Routes
+		}
+		c.SchemaVersion = 4
 		pi := findPrice(c, id)
 		if pi < 0 {
 			pi = len(c.Prices)
@@ -133,13 +168,20 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 	for _, m := range live.Models {
 		liveModels[m.ID] = m
 	}
+	channelNames := map[string]string{}
+	for _, ch := range c.Channels {
+		channelNames[ch.ID] = strings.ToLower(ch.Name)
+	}
 	query = strings.ToLower(query)
 	for _, m := range c.Models {
 		match := strings.Contains(strings.ToLower(m.PublicName), query)
-		for _, r := range m.Routes {
-			match = match || strings.Contains(strings.ToLower(r.DownstreamName), query)
+		for _, b := range m.Bindings() {
+			match = match || strings.Contains(channelNames[b.ChannelID], query)
+			for _, r := range b.Routes {
+				match = match || strings.Contains(strings.ToLower(r.DownstreamName), query)
+			}
 		}
-		if channel != "" && m.ChannelID != channel || !match {
+		if channel != "" && !m.UsesChannel(channel) || !match {
 			continue
 		}
 		page.Total++
@@ -152,6 +194,10 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 			if e, ok := err.(*domain.ValidationError); ok {
 				row.PublishErrors = e.Fields
 			}
+		}
+		row.ChannelBindings = m.Bindings()
+		if row.ChannelStrategy == "" {
+			row.ChannelStrategy = domain.RoundRobin
 		}
 		page.Items = append(page.Items, row)
 	}

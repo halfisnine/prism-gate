@@ -69,7 +69,7 @@ func (e *Engine) previousResponse(ctx context.Context, s *snapshot.Snapshot, slo
 		return nil, associationError("conversation_store_unavailable", 409)
 	}
 	m, ok := s.Model(model)
-	if !ok || a.PublicModel != model || m.ChannelID != a.ChannelID || !hasProtocol(m.Protocols, domain.Responses) {
+	if !ok || a.PublicModel != model || !hasProtocol(m.Protocols, domain.Responses) {
 		return nil, associationError("conversation_route_changed", 409)
 	}
 	ch, ok := s.ForwardChannel(a.ChannelID)
@@ -77,9 +77,14 @@ func (e *Engine) previousResponse(ctx context.Context, s *snapshot.Snapshot, slo
 		return nil, associationError("conversation_route_changed", 409)
 	}
 	found := false
-	for _, target := range m.Routes {
-		if target.ID == a.TargetID && target.Enabled && target.DownstreamName == a.DownstreamModel {
-			found = true
+	for _, b := range m.Bindings() {
+		if !b.Enabled || b.ChannelID != a.ChannelID || (a.AssociationID != "" && a.AssociationID != b.ID) {
+			continue
+		}
+		for _, target := range b.Routes {
+			if target.ID == a.TargetID && target.Enabled && target.DownstreamName == a.DownstreamModel {
+				found = true
+			}
 		}
 	}
 	if !found {
@@ -165,7 +170,7 @@ func (e *Engine) saveResponseIDs(ctx context.Context, raw []byte, stream bool, a
 	return nil
 }
 func responseAssociation(m Metadata, ch domain.Channel) domain.ResponseAffinity {
-	return domain.ResponseAffinity{Protocol: domain.Responses, UpstreamSlot: m.UpstreamSlot, PublicModel: m.Model, DownstreamModel: m.TargetName, TargetID: m.TargetID, ChannelID: ch.ID, RouteIdentityID: ch.RouteIdentityID, KeyID: m.KeyID}
+	return domain.ResponseAffinity{AssociationID: m.AssociationID, Protocol: domain.Responses, UpstreamSlot: m.UpstreamSlot, PublicModel: m.Model, DownstreamModel: m.TargetName, TargetID: m.TargetID, ChannelID: ch.ID, RouteIdentityID: ch.RouteIdentityID, KeyID: m.KeyID}
 }
 func affinityFailure(err error) (*affinityError, bool) {
 	var a *affinityError

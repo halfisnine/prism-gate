@@ -3,6 +3,7 @@ package gateway
 import (
 	"encoding/json"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"sync"
 )
 
@@ -126,6 +127,7 @@ func (r *selectors) get(version domain.VersionID, m domain.Model, ids func() ([]
 		e.version = version
 		r.routes[m.ID] = e
 	}
+	if m.ChannelID == "" { return e.selector, nil }
 	k := r.keys[m.ChannelID]
 	if k == nil {
 		k = &keyCursor{}
@@ -134,4 +136,39 @@ func (r *selectors) get(version domain.VersionID, m domain.Model, ids func() ([]
 		}
 	}
 	return e.selector, k
+}
+
+// chooseChannel performs per-protocol RR/SWRR before any downstream attempt.
+// Candidate health/Key availability is deliberately not a cross-channel replay policy.
+func (e *Engine) chooseChannel(version domain.VersionID, m domain.Model, protocol domain.Protocol, affinity *domain.ResponseAffinity, s *snapshot.Snapshot) (domain.ModelChannel, bool) {
+	bindings := m.Bindings()
+	if affinity != nil {
+		for _, b := range bindings {
+			if b.ChannelID == affinity.ChannelID && b.Enabled && (affinity.AssociationID == "" || b.ID == affinity.AssociationID) {
+				return b, true
+			}
+		}
+		return domain.ModelChannel{}, false
+	}
+	choice := domain.Model{ID: m.ID + "/channels/" + string(protocol), RoutingStrategy: m.ChannelStrategy}
+	if choice.RoutingStrategy == "" {
+		choice.RoutingStrategy = domain.RoundRobin
+	}
+	for _, b := range bindings {
+		ch, ok := s.ForwardChannel(b.ChannelID)
+		if b.Enabled && ok && ch.Enabled && hasProtocol(ch.Protocols, protocol) {
+			choice.Routes = append(choice.Routes, domain.TargetRoute{ID: b.ID, DownstreamName: b.ChannelID, Enabled: true, Weight: b.Weight})
+		}
+	}
+	selector, _ := e.selectors.get(version, choice, s.EntityIDs)
+	selected, ok := selector.next()
+	if !ok {
+		return domain.ModelChannel{}, false
+	}
+	for _, b := range bindings {
+		if b.ID == selected.ID {
+			return b, true
+		}
+	}
+	return domain.ModelChannel{}, false
 }

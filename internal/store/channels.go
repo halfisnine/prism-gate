@@ -50,17 +50,9 @@ func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.Chann
 		req.ChannelInput.Apply(channel)
 		// Changing channel capabilities must not leave an existing model's protocol dangling.
 		for _, m := range c.Models {
-			if m.ChannelID == id {
-				for _, p := range m.Protocols {
-					found := false
-					for _, cp := range channel.Protocols {
-						if cp == p {
-							found = true
-						}
-					}
-					if !found {
-						return nil, domain.Invalid("protocols", "referenced_by_model")
-					}
+			if m.UsesChannel(id) {
+				if err := m.Input().ValidateChannels(c.Channels); err != nil {
+					return nil, domain.Invalid("protocols", "referenced_by_model")
 				}
 			}
 		}
@@ -78,7 +70,7 @@ func (s *SQLStore) DeleteChannel(ctx context.Context, id string, rev domain.Draf
 			return nil, domain.ErrNotFound
 		}
 		for _, m := range c.Models {
-			if m.ChannelID == id {
+			if m.UsesChannel(id) {
 				return nil, domain.Invalid("channel", "referenced_by_model")
 			}
 		}

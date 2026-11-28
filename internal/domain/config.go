@@ -77,9 +77,11 @@ type TargetRoute struct {
 type Model struct {
 	ID              string          `json:"id"`
 	PublicName      string          `json:"public_name"`
+	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
+	ChannelStrategy RoutingStrategy `json:"channel_strategy,omitempty"`
 	ChannelID       string          `json:"channel_id"`
 	Protocols       []Protocol      `json:"protocols"`
-	RoutingStrategy RoutingStrategy `json:"routing_strategy"`
+	RoutingStrategy RoutingStrategy `json:"routing_strategy,omitempty"`
 	Routes          []TargetRoute   `json:"routes"`
 }
 type Price struct {
@@ -140,7 +142,7 @@ type QuotaResponse struct {
 }
 
 func EmptyConfig() BusinessConfig {
-	return BusinessConfig{SchemaVersion: 3, Channels: []Channel{}, Keys: []KeyConfig{}, Models: []Model{}, Prices: []Price{}, Settings: Settings{AttemptPolicy: AttemptPolicy{Limited, 3}, Timeouts: Timeouts{5, 180, 120, 900}, ErrorRules: DefaultErrorRules()}}
+	return BusinessConfig{SchemaVersion: 4, Channels: []Channel{}, Keys: []KeyConfig{}, Models: []Model{}, Prices: []Price{}, Settings: Settings{AttemptPolicy: AttemptPolicy{Limited, 3}, Timeouts: Timeouts{5, 180, 120, 900}, ErrorRules: DefaultErrorRules()}}
 }
 
 type Draft struct {

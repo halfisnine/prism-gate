@@ -80,3 +80,5 @@ PG-012新增已独立验收：正式渠道/模型发现选择、Key显式拨测�
 ## PG-015：部署包与最终联调边界
 
 运行镜像、单/双实例Compose、Nginx不重放模板及操作说明已实现，见[DEPLOYMENT.md](DEPLOYMENT.md)。本地干净镜像构建、6组实际Compose/Nginx/排空、9组同机双容器真实PostgreSQL故障和完整25项正式UI通过；证据及独立审查状态见[PG-015](evidence/PG-015.md)。下方早期“尚无生产镜像”等陈述仅为第一阶段历史。真实silvermoon/指定客户端全链路、跨VPS及GitHub实际运行仍缺外部证据，不声明首期全部完成或生产可用。
+
+2026-11-28更新：UI-001渠道/内嵌Key池、UI-002 N:M前后端已独立验收；当前导航七项，取消独立Key菜单。数据schema4兼容旧版本，实际策略和证据见`docs/MULTI-CHANNEL-PLAN.md`与`docs/workstreams/multi-channel-ui.md`；旧阶段状态不代表当前能力上限。

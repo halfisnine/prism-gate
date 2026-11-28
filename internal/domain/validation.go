@@ -183,7 +183,7 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	if doc.SchemaVersion == 0 {
 		doc.SchemaVersion = 1
 	}
-	if doc.SchemaVersion < 1 || doc.SchemaVersion > 3 {
+	if doc.SchemaVersion < 1 || doc.SchemaVersion > 4 {
 		return c, errors.New("unsupported config schema")
 	}
 	if doc.SchemaVersion < 3 {

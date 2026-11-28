@@ -51,6 +51,10 @@ func (s *Snapshot) Model(name string) (domain.Model, bool) {
 	}
 	m := s.config.Models[index]
 	m.Routes = append([]domain.TargetRoute{}, m.Routes...)
+	m.ChannelBindings = append([]domain.ModelChannel{}, m.ChannelBindings...)
+	for i := range m.ChannelBindings {
+		m.ChannelBindings[i].Routes = append([]domain.TargetRoute{}, m.ChannelBindings[i].Routes...)
+	}
 	m.Protocols = append([]domain.Protocol{}, m.Protocols...)
 	return m, true
 }
@@ -115,6 +119,12 @@ func (s *Snapshot) EntityIDs() ([]string, []string) {
 	channels := make([]string, 0, len(s.channels))
 	for _, m := range s.config.Models {
 		models = append(models, m.ID)
+		for _, b := range m.Bindings() {
+			models = append(models, b.ID)
+		}
+		for _, p := range []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini} {
+			models = append(models, m.ID+"/channels/"+string(p))
+		}
 	}
 	for _, c := range s.config.Channels {
 		channels = append(channels, c.ID)

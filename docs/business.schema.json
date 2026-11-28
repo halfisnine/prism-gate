@@ -1282,6 +1282,9 @@
     "LogAttempt": {
       "additionalProperties": false,
       "properties": {
+        "association_id": {
+          "type": "string"
+        },
         "capture_state": {
           "type": "string"
         },
@@ -1680,6 +1683,9 @@
         "accepted": {
           "type": "boolean"
         },
+        "association_id": {
+          "type": "string"
+        },
         "attempts": {
           "type": "integer"
         },
@@ -1944,8 +1950,17 @@
     "Model": {
       "additionalProperties": false,
       "properties": {
+        "channel_bindings": {
+          "items": {
+            "$ref": "#/$defs/ModelChannel"
+          },
+          "type": "array"
+        },
         "channel_id": {
           "type": "string"
+        },
+        "channel_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
         },
         "id": {
           "type": "string"
@@ -1974,6 +1989,40 @@
         "public_name",
         "channel_id",
         "protocols",
+        "routes"
+      ],
+      "type": "object"
+    },
+    "ModelChannel": {
+      "additionalProperties": false,
+      "properties": {
+        "association_id": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/TargetRoute"
+          },
+          "type": "array"
+        },
+        "routing_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
+        },
+        "weight": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "association_id",
+        "channel_id",
+        "enabled",
+        "weight",
         "routing_strategy",
         "routes"
       ],
@@ -2020,8 +2069,17 @@
     "ModelRow": {
       "additionalProperties": false,
       "properties": {
+        "channel_bindings": {
+          "items": {
+            "$ref": "#/$defs/ModelChannel"
+          },
+          "type": "array"
+        },
         "channel_id": {
           "type": "string"
+        },
+        "channel_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
         },
         "id": {
           "type": "string"
@@ -2062,7 +2120,6 @@
         "public_name",
         "channel_id",
         "protocols",
-        "routing_strategy",
         "routes",
         "price",
         "published",
@@ -2073,8 +2130,17 @@
     "ModelWrite": {
       "additionalProperties": false,
       "properties": {
+        "channel_bindings": {
+          "items": {
+            "$ref": "#/$defs/ModelChannel"
+          },
+          "type": "array"
+        },
         "channel_id": {
           "type": "string"
+        },
+        "channel_strategy": {
+          "$ref": "#/$defs/RoutingStrategy"
         },
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
@@ -2113,7 +2179,6 @@
         "public_name",
         "channel_id",
         "protocols",
-        "routing_strategy",
         "routes"
       ],
       "type": "object"

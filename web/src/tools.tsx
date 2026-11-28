@@ -1,3 +1,4 @@
+import { modelBindings } from "./model-bindings";
 import { useEffect, useState } from "react";
 import { get, send } from "./api";
 import type {
@@ -244,7 +245,7 @@ export function ProbeModal({
   const [protocol, setProtocol] = useState<Protocol>(channel.protocols[0]),
     [model, setModel] = useState(
       draft.config.models
-        .find((m) => m.channel_id === channel.id)
+        .flatMap(m=>modelBindings(m)).find(b=>b.channel_id===channel.id)
         ?.routes.find((r) => r.enabled)?.downstream_name || "",
     ),
     [result, setResult] = useState<ProbeResult | null>(null),

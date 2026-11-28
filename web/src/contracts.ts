@@ -269,6 +269,7 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  association_id?: string;
   instance_id?: string;
   stream: boolean;
   response_committed: boolean;
@@ -359,6 +360,7 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  association_id?: string;
   instance_id?: string;
   stream: boolean;
   response_committed: boolean;
@@ -415,8 +417,18 @@ export type MinuteStat = {
 export type Model = {
   id: string;
   public_name: string;
+  channel_bindings?: Array<ModelChannel>;
+  channel_strategy?: RoutingStrategy;
   channel_id: string;
   protocols: Array<Protocol>;
+  routing_strategy?: RoutingStrategy;
+  routes: Array<TargetRoute>;
+};
+export type ModelChannel = {
+  association_id: string;
+  channel_id: string;
+  enabled: boolean;
+  weight: number;
   routing_strategy: RoutingStrategy;
   routes: Array<TargetRoute>;
 };
@@ -430,9 +442,11 @@ export type ModelPage = {
 export type ModelRow = {
   id: string;
   public_name: string;
+  channel_bindings?: Array<ModelChannel>;
+  channel_strategy?: RoutingStrategy;
   channel_id: string;
   protocols: Array<Protocol>;
-  routing_strategy: RoutingStrategy;
+  routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
   price: Price;
   published: boolean;
@@ -441,9 +455,11 @@ export type ModelRow = {
 export type ModelWrite = {
   draft_revision: DraftRevision;
   public_name: string;
+  channel_bindings?: Array<ModelChannel>;
+  channel_strategy?: RoutingStrategy;
   channel_id: string;
   protocols: Array<Protocol>;
-  routing_strategy: RoutingStrategy;
+  routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
   price?: PriceInput | null;
 };

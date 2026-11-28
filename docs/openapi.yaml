@@ -1555,3 +1555,7 @@ components:
         key_id: { type: string }
         expected_state_revision: { $ref: "#/components/schemas/Revision" }
       description: 后续 Key 即时状态更新独立于草稿，不受版本回滚影响
+
+# N:M 模型契约：ModelWrite.channel_bindings[].{association_id,channel_id,enabled,weight,routing_strategy,routes}
+# 与 model.channel_strategy 分层；旧 channel_id/routes/routing_strategy 只用于单渠道兼容。
+# 定义由 docs/business.schema.json 生成；兼容/调度见 docs/MULTI-CHANNEL-PLAN.md。
