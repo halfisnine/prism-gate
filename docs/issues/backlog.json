@@ -2238,7 +2238,7 @@
       "external_blockers": [
         "专用silvermoon/指定真实客户端与下游版本、测试凭证及重试计数",
         "两台授权测试VPS与共享PostgreSQL/Nginx拓扑",
-        "GitHub HTTPS身份凭证及实际工作流run证据"
+        "GitHub实际工作流run证据（SSH认证及分支推送已于2026-11-28完成）"
       ]
     }
   ],

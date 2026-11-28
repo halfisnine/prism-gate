@@ -4,7 +4,7 @@
 
 ## 后续开发分支
 
-`codex/multi-channel-ui`，从既有基线`d859773`切出；原`codex/management-core`分支保留原提交。创建新分支前已尝试HTTPS及SSH推送，分别因缺凭证和`Permission denied (publickey)`失败；不能称现有基线已远程备份。GitHub授权完成后须先推送旧基线，再推送新分支。
+`codex/multi-channel-ui`，从既有基线`d859773`切出；原`codex/management-core`分支保留原提交。创建新分支前HTTPS及SSH推送曾分别因缺凭证和`Permission denied (publickey)`失败。2026-11-28用户添加项目专用SSH公钥后，已依次成功推送`codex/management-core`（d859773）及`codex/multi-channel-ui`，并设置远程跟踪。GitHub工作流结论仍须另取实际运行证据。
 
 ## 页面与采用方式
 
