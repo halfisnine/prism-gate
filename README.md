@@ -6,6 +6,8 @@
 
 ## 当前进度
 
+2026-11-28后续需求已确认：模型级跨渠道故障切换、模型基本配置中的可编辑尝试预算及 Responses 就地限制提示，详见[专项设计](docs/MODEL-FAILOVER-DESIGN.md)。设计已通过一次聚焦独立语义评审，并拆为[3项顺序issue](docs/issues/model-failover/README.md)；尚未实现，不改变下述既有验收或运行预览。
+
 2026-11-28界面纠正：用户指出下述五页的视觉和点击方式仍与原设计差距明显。原验收仅证明相应功能路径，不代表设计还原获认可；已按 [UI-FIX-001](docs/workstreams/ui-fidelity.md)对照原图及HTML交互修正，28项浏览器与独立视觉/交互验收通过，4181预览已更新；最终视觉认可仍由用户实际预览确认。
 
 2026-11-28：新五页正式界面及N:M多渠道后端已逐项独立验收，开发分支为 `codex/multi-channel-ui`。对外模型可关联多个渠道，每个渠道关联内保留多目标；渠道与组内目标分别支持轮询/平滑加权，Key池归入渠道管理。详见 [多渠道实现](docs/MULTI-CHANNEL-PLAN.md) 与 [本轮计划及验证](docs/workstreams/multi-channel-ui.md)。
