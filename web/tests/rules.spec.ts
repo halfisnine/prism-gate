@@ -140,7 +140,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByPlaceholder("搜索渠道名称或地址")
     .fill("browser-rules-channel");
   await page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
     .getByRole("button", { name: "配置", exact: true })
     .click();
@@ -182,7 +182,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   );
   expect(savedChannel.error_rules).toHaveLength(1);
   await page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
     .getByRole("button", { name: "配置", exact: true })
     .click();
@@ -224,7 +224,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByPlaceholder("搜索渠道名称或地址")
     .fill("browser-rules-channel");
   await page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
     .getByRole("button", { name: "配置", exact: true })
     .click();

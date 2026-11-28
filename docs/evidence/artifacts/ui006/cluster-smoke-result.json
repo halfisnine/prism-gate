@@ -1,0 +1,16 @@
+{
+  "kind": "same-host-two-process-real-postgres-mock-http",
+  "image": null,
+  "checks": [
+    "concurrent-start-migration-and-registration",
+    "cross-node-disable-enable-and-current-state",
+    "responses-other-node-and-restart",
+    "database-outage-stops-new-work-committed-stream-drains",
+    "association-commit-failure-hides-new-id",
+    "tools-every-page-maintenance-and-draft-only-retention-across-nodes",
+    "paused-node-old-ip-not-reused-expired-authorization-not-retried",
+    "new-snapshot-load-failure-stops-inference-and-recovers",
+    "maintenance-rotation-failed-deploy-recovery-and-stable-slot"
+  ],
+  "result": "passed"
+}

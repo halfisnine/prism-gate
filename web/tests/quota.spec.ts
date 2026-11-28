@@ -59,7 +59,7 @@ test("欠费识别规则保存重读、受限正则拒绝及紧凑手机布局",
     reason: "balance",
   });
   await page
-    .locator(".channel-table tbody tr")
+    .locator(".channel-group")
     .filter({ hasText: "quota-browser" })
     .getByRole("button", { name: "配置", exact: true })
     .click();

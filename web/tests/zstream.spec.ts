@@ -210,7 +210,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
     await dialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
     await page.getByRole("link", { name: "渠道管理", exact: true }).click();
     const row = page
-      .locator(".channel-table tbody tr")
+      .locator(".channel-group")
       .filter({ hasText: "stream-browser-channel" });
     await row.getByRole("button", { name: "配置", exact: true }).click();
     const editor = page.getByRole("dialog");

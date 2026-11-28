@@ -6,9 +6,9 @@
 
 ## 当前进度
 
-后续变更：2026-11-28用户确认对外模型与渠道改为N:M，保留渠道内多目标；目前仅记录需求，当前程序仍是单渠道基线。见 [多渠道变更计划](docs/MULTI-CHANNEL-PLAN.md)。
+2026-11-28：新五页正式界面及N:M多渠道后端已逐项独立验收，开发分支为 `codex/multi-channel-ui`。对外模型可关联多个渠道，每个渠道关联内保留多目标；渠道与组内目标分别支持轮询/平滑加权，Key池归入渠道管理。详见 [多渠道实现](docs/MULTI-CHANNEL-PLAN.md) 与 [本轮计划及验证](docs/workstreams/multi-channel-ui.md)。
 
-后续开发分支：`codex/multi-channel-ui`。用户认可的新界面截图、HTML与规范见[新设计参考](docs/design/2026-11-28/README.md)，将作为改版依据；当前预览尚未替换。
+正式后台依据[新设计参考](docs/design/2026-11-28/README.md)实现渠道管理、模型与报价、请求日志、草稿与发布、运行概览；保留系统设置和系统状态，共七项导航。界面连接真实API；`prototype/`仍是独立静态演示。概览默认手动刷新，可选60秒，支持24小时/7天有界聚合；日志和差异展示保留真实历史与原值。联合回归及独立集成验收已通过，现有4181正式预览已更新并保留原数据和凭证；验证结果及外部边界见本轮计划。
 
 PG-001至PG-014已通过逐项独立验收：可运行Go/SQLite基础、渠道与Key草稿管理、凭证加密、模型多目标映射、精确报价/批量调价、请求头与固定IP、即时Key启停及对应正式React页面。原子发布、回滚与系统设置页面已通过验收，Chat非流式转发、资源限制与调度已独立验收，明确欠费停用及有限Key重试已独立验收，最终错误规则与正式编辑器已独立验收，PG-009轻量日志、失败快照与概览已独立验收；PG-010 Chat、Messages、Gemini原生JSON/SSE已独立验收；PG-011 Responses及固定身份持久续接已独立验收。
 
@@ -23,7 +23,7 @@ PG-012模型发现、活动公开模型/报价及显式Key拨测已独立验收�
 - [docs/DELIVERY-COVERAGE.md](docs/DELIVERY-COVERAGE.md)：首期覆盖索引和外部验证边界。
 - [docs/FOUNDATION.md](docs/FOUNDATION.md)：第一阶段实际能力、接口与验证边界。
 - [docs/openapi.yaml](docs/openapi.yaml)：已实现管理接口，引用 Go 生成的业务 schema；见 [PG-001 实现证据](docs/evidence/PG-001.md)。
-- [docs/issues/README.md](docs/issues/README.md)：当前唯一的 V3 执行清单（15项），明确当期验收与后续集成责任，保留既有功能要求。
+- [docs/issues/README.md](docs/issues/README.md)：原首期 V3 执行清单（15项），明确当期验收与后续集成责任，保留既有功能要求。
 - [web/](web/)：正式 React 后台，使用真实 API。
 - [prototype/](prototype/)：独立的静态交互原型，只用于对齐页面和操作流程。
 - [REVIEW.md](REVIEW.md)：历史设计评审及处理状态。
