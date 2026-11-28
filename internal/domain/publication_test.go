@@ -68,6 +68,8 @@ func TestPublicationConfigValidation(t *testing.T) {
 }
 func TestDifferencesExcludeRawValuesAndOrder(t *testing.T) {
 	before := publishableConfig()
+	before.SchemaVersion = 5
+	before.Models[0].RoutingPolicy = LegacyRoutingPolicy()
 	raw, _ := json.Marshal(before)
 	after, _ := DecodeConfig(raw)
 	after.Channels[0].HeaderSet = map[string]string{"X-Test": "private-value"}
@@ -97,6 +99,8 @@ func TestAllAttemptPolicySurvivesConfigRoundTrip(t *testing.T) {
 
 func TestDetailedDifferencesExactValuesAndBoundedUnicodePreview(t *testing.T) {
 	before := publishableConfig()
+	before.SchemaVersion = 5
+	before.Models[0].RoutingPolicy = LegacyRoutingPolicy()
 	raw, _ := json.Marshal(before)
 	after, _ := DecodeConfig(raw)
 	price, _ := ParseMoney("1.234567891")

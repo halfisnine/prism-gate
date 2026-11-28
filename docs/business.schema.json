@@ -2032,11 +2032,15 @@
           },
           "type": "array"
         },
+        "routing_policy": {
+          "$ref": "#/$defs/RoutingPolicy"
+        },
         "routing_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
         }
       },
       "required": [
+        "routing_policy",
         "id",
         "public_name",
         "channel_id",
@@ -2163,11 +2167,15 @@
           },
           "type": "array"
         },
+        "routing_policy": {
+          "$ref": "#/$defs/RoutingPolicy"
+        },
         "routing_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
         }
       },
       "required": [
+        "routing_policy",
         "id",
         "public_name",
         "channel_id",
@@ -2221,6 +2229,9 @@
             "$ref": "#/$defs/TargetRoute"
           },
           "type": "array"
+        },
+        "routing_policy": {
+          "$ref": "#/$defs/RoutingPolicy"
         },
         "routing_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
@@ -3091,12 +3102,139 @@
       ],
       "type": "object"
     },
+    "RoutingLimit": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "const": "limited"
+            }
+          },
+          "required": [
+            "mode",
+            "max"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "all"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RoutingPolicy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "legacy"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "max_calls": {
+              "$ref": "#/$defs/RoutingLimit"
+            },
+            "max_channels": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/RoutingLimit"
+                },
+                {
+                  "properties": {
+                    "max": {
+                      "maximum": 200
+                    }
+                  }
+                }
+              ]
+            },
+            "max_keys_per_channel": {
+              "$ref": "#/$defs/RoutingLimit"
+            },
+            "mode": {
+              "const": "failover"
+            },
+            "total_seconds": {
+              "description": "Bounded by max_request_duration_seconds from server capabilities.",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "triggers": {
+              "$ref": "#/$defs/RoutingTriggers"
+            }
+          },
+          "required": [
+            "mode",
+            "max_channels",
+            "max_keys_per_channel",
+            "max_calls",
+            "total_seconds",
+            "triggers"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "RoutingStrategy": {
       "enum": [
         "round_robin",
         "weighted"
       ],
       "type": "string"
+    },
+    "RoutingTriggers": {
+      "additionalProperties": false,
+      "properties": {
+        "ambiguous_transport": {
+          "type": "boolean"
+        },
+        "connect_before_send": {
+          "type": "boolean"
+        },
+        "model_unavailable": {
+          "type": "boolean"
+        },
+        "quota": {
+          "type": "boolean"
+        },
+        "rate_limit": {
+          "type": "boolean"
+        },
+        "temporary_unavailable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "quota",
+        "rate_limit",
+        "temporary_unavailable",
+        "model_unavailable",
+        "connect_before_send",
+        "ambiguous_transport"
+      ],
+      "type": "object"
     },
     "RuleResponse": {
       "additionalProperties": false,

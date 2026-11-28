@@ -19,7 +19,11 @@ var ErrNotFound = errors.New("entity not found")
 func DecodeStrict(raw []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if dec.Decode(dst) != nil {
+	if err := dec.Decode(dst); err != nil {
+		var validation *ValidationError
+		if errors.As(err, &validation) {
+			return err
+		}
 		return ErrInvalidJSON
 	}
 	var extra any
@@ -76,10 +80,22 @@ func (s Settings) Validate(maxSeconds int) error {
 }
 func ValidateErrorRules(rules []ErrorRule) error {
 	limit := 64
+	routingExtra, quotaExtra := false, false
 	for _, r := range rules {
 		if r.LegacyExtraSlot && r.ID == "builtin_quota" && r.Builtin == "quota" {
-			limit = 65 // Bounded, lossless migration of a previously full global list.
+			quotaExtra = true // Bounded, lossless migration of a previously full global list.
 		}
+	}
+	for _, r := range rules {
+		if r.LegacyExtraSlot && IsRoutingCompatibilityRule(r) {
+			routingExtra = true
+		}
+	}
+	if quotaExtra {
+		limit++
+	}
+	if routingExtra {
+		limit++
 	}
 	if len(rules) > limit {
 		return &ValidationError{[]FieldError{{"error_rules", "too_many"}}}
@@ -88,7 +104,7 @@ func ValidateErrorRules(rules []ErrorRule) error {
 	for _, r := range rules {
 		bad := !ValidID(r.ID) || ids[r.ID] || utf8.RuneCountInString(r.Name) > 80 || !utf8.ValidString(r.Name) || strings.TrimSpace(r.Name) == "" || strings.TrimSpace(r.Response.Message) == "" || len(r.Response.Message) > 1024 || !utf8.ValidString(r.Response.Message)
 		ids[r.ID] = true
-		if r.LegacyExtraSlot && (r.Builtin != "quota" || r.ID != "builtin_quota") || r.LegacyID != "" && (r.LegacyID != "builtin_quota" || r.ID == "builtin_quota" || r.Builtin != "") {
+		if r.LegacyExtraSlot && (r.Builtin != "quota" || r.ID != "builtin_quota") && !IsRoutingCompatibilityRule(r) || r.LegacyID != "" && (r.LegacyID != "builtin_quota" || r.ID == "builtin_quota" || r.Builtin != "") {
 			bad = true
 		}
 		if r.Source != "downstream" && r.Source != "local" {
@@ -124,7 +140,7 @@ func ValidateErrorRules(rules []ErrorRule) error {
 			}
 		}
 		for _, v := range m.LocalReasons {
-			if !oneOf(v, "total_timeout", "no_available_key", "connect_failed", "internal_error") {
+			if !oneOf(v, "total_timeout", "no_available_key", "connect_failed", "internal_error", "routing_exhausted") {
 				bad = true
 			}
 		}
@@ -183,7 +199,7 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	if doc.SchemaVersion == 0 {
 		doc.SchemaVersion = 1
 	}
-	if doc.SchemaVersion < 1 || doc.SchemaVersion > 4 {
+	if doc.SchemaVersion < 1 || doc.SchemaVersion > 5 {
 		return c, errors.New("unsupported config schema")
 	}
 	if doc.SchemaVersion < 3 {
@@ -250,6 +266,20 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	}
 	if c.Prices == nil {
 		c.Prices = []Price{}
+	}
+	c.SchemaVersion = 5
+	for i := range c.Models {
+		if doc.SchemaVersion < 5 {
+			if c.Models[i].RoutingPolicy != nil && c.Models[i].RoutingPolicy.Mode != "legacy" {
+				return c, Invalid("routing_policy", "requires_schema_5")
+			}
+			c.Models[i].RoutingPolicy = LegacyRoutingPolicy()
+		} else if err := c.Models[i].RoutingPolicy.Validate(0); err != nil {
+			return c, err
+		}
+	}
+	if doc.SchemaVersion < 5 {
+		c.Settings.ErrorRules = MigrateRoutingErrorRule(c.Settings.ErrorRules)
 	}
 	return c, nil
 }

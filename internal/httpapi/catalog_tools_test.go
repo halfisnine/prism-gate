@@ -49,7 +49,7 @@ func TestPublishedCatalogNativePaginationVersionsAndStoppedKeys(t *testing.T) {
 	ch, keys := f.toolChannel("https://downstream-private.example")
 	for _, name := range []string{"alpha", "beta", "gamma"} {
 		m := f.model(ch, name)
-		f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: f.draft().Revision, ModelInput: domain.ModelInput{PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
+		f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: f.draft().Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat, domain.Responses, domain.Messages, domain.Gemini}, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
 	}
 	f.publish()
 	headers := http.Header{"Authorization": {"Bearer " + f.server.config.Auth.UpstreamKeys[0].Value}}

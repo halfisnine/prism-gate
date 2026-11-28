@@ -34,6 +34,9 @@ var enums = map[reflect.Type][]any{
 
 func (g *generator) schema(t reflect.Type) any {
 	if t.Kind() == reflect.Pointer {
+		if routingType(t.Elem()) {
+			return g.schema(t.Elem())
+		}
 		return map[string]any{"anyOf": []any{g.schema(t.Elem()), map[string]any{"type": "null"}}}
 	}
 	if t == timeType {
@@ -52,6 +55,10 @@ func (g *generator) schema(t reflect.Type) any {
 				schema = map[string]any{"type": "string", "enum": enums[t]}
 			case t.Name() == "DraftRevision" || t.Name() == "StateRevision" || t.Name() == "VersionID":
 				schema = map[string]any{"type": "integer", "minimum": 1, "maximum": domain.MaxRevision}
+			case t.Name() == "RoutingPolicy":
+				schema = g.routingPolicySchema(t)
+			case t.Name() == "RoutingLimit":
+				schema = routingLimitSchema()
 			default:
 				schema = g.underlying(t)
 			}
@@ -105,6 +112,9 @@ func (g *generator) fields(t reflect.Type, emit func(reflect.StructField, string
 }
 func (g *generator) ts(t reflect.Type) string {
 	if t.Kind() == reflect.Pointer {
+		if routingType(t.Elem()) {
+			return g.ts(t.Elem())
+		}
 		return g.ts(t.Elem()) + " | null"
 	}
 	if t == timeType {

@@ -14,6 +14,7 @@ var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million
 const RequestPriceField = "usd_per_request"
 
 type ModelInput struct {
+	RoutingPolicy   *RoutingPolicy  `json:"routing_policy,omitempty"`
 	PublicName      string          `json:"public_name"`
 	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
 	ChannelStrategy RoutingStrategy `json:"channel_strategy,omitempty"`

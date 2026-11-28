@@ -82,6 +82,10 @@ func ResolveCompiled(p domain.Protocol, err Error, global, channel CompiledRules
 	if err.Source == "inbound" || err.Source == "association" {
 		return Result{Status: err.Status, Body: err.Body, Passthrough: true, Reason: "outside_scope"}
 	}
+	// Exhaustion belongs to the public model, never to the last failed channel.
+	if err.Source == "local" && err.LocalReason == "routing_exhausted" {
+		channel = CompiledRules{}
+	}
 	window, truncated := Prefix(err.Body, MatchBytes)
 	window = strings.ToLower(window)
 	result := Result{Status: err.Status, Reason: "no_match", MatchBodyTruncated: truncated || err.Incomplete}
@@ -89,6 +93,9 @@ func ResolveCompiled(p domain.Protocol, err Error, global, channel CompiledRules
 		result.RuleID, result.RuleName, result.Origin = id, name, origin
 		result.Status = 503
 		result.Body = Envelope(p, id, message)
+		if err.Source == "local" && err.LocalReason == "routing_exhausted" {
+			result.Body = envelope(p, "gateway_routing_exhausted", message, 503)
+		}
 		result.Reason = "matched"
 		return result
 	}
@@ -172,10 +179,13 @@ func containsValue(vs []string, v string) bool {
 func Envelope(p domain.Protocol, id, message string) string { return envelope(p, id, message, 503) }
 func envelope(p domain.Protocol, id, message string, status int) string {
 	code := "rule_" + id
+	if id == "gateway_routing_exhausted" {
+		code = "model_unavailable"
+	}
 	if id == "builtin_quota" {
 		code = "quota_exhausted"
 	}
-	if strings.HasPrefix(id, "gateway_") {
+	if strings.HasPrefix(id, "gateway_") && id != "gateway_routing_exhausted" {
 		code = id
 	}
 	var value any
@@ -231,6 +241,11 @@ func NativeError(p domain.Protocol, raw string) bool {
 }
 func fallback(p domain.Protocol, e Error, r Result) Result {
 	if e.Source == "local" {
+		if e.LocalReason == "routing_exhausted" {
+			r.Status = 503
+			r.Body = envelope(p, "gateway_routing_exhausted", "当前模型暂时不可用，请稍后重试。", 503)
+			return r
+		}
 		messages := map[string]string{"total_timeout": "请求处理超时，请稍后重试。", "no_available_key": "当前没有可用Key。", "connect_failed": "无法连接下游服务。", "internal_error": "网关内部错误。"}
 		statuses := map[string]int{"total_timeout": 504, "no_available_key": 503, "connect_failed": 502, "internal_error": 500}
 		r.Status = statuses[e.LocalReason]
@@ -274,7 +289,7 @@ func (r PreviewRequest) Validate() error {
 		return domain.Invalid("error", "too_large_or_invalid")
 	}
 	if r.Error.Source == "local" {
-		if !containsValue([]string{"total_timeout", "no_available_key", "connect_failed", "internal_error"}, r.Error.LocalReason) {
+		if !containsValue([]string{"total_timeout", "no_available_key", "connect_failed", "internal_error", "routing_exhausted"}, r.Error.LocalReason) {
 			return domain.Invalid("local_reason", "invalid")
 		}
 	} else if r.Error.Source != "downstream" || r.Error.Status < 100 || r.Error.Status > 599 || !containsValue([]string{"quota", "auth", "model", "rate_limit", "other"}, r.Error.Category) {

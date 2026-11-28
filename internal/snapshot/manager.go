@@ -50,6 +50,7 @@ func (s *Snapshot) Model(name string) (domain.Model, bool) {
 		return domain.Model{}, false
 	}
 	m := s.config.Models[index]
+	m.RoutingPolicy = m.RoutingPolicy.Clone()
 	m.Routes = append([]domain.TargetRoute{}, m.Routes...)
 	m.ChannelBindings = append([]domain.ModelChannel{}, m.ChannelBindings...)
 	for i := range m.ChannelBindings {
@@ -271,6 +272,13 @@ func (m *Manager) load(ctx context.Context, id domain.VersionID, f *flight) {
 			s, err = m.prepare(raw)
 		}
 	}
+	if s != nil && !domain.FailoverSupported && s.config.HasFailover() {
+		m.mu.Lock()
+		m.used -= s.size
+		m.mu.Unlock()
+		s = nil
+		err = domain.ErrFailoverUnsupported
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if f.entry == nil {
@@ -489,6 +497,9 @@ func (m *Manager) Publish(ctx context.Context, req domain.PublishRequest) (domai
 		if e != nil {
 			return result, e
 		}
+	}
+	if !domain.FailoverSupported && candidate.HasFailover() {
+		return result, domain.ErrFailoverUnsupported
 	}
 	if len(candidate.Channels) > 0 {
 		activeRaw, err := m.repo.VersionConfig(ctx, domain.VersionID(active))

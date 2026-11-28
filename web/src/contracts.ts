@@ -424,6 +424,7 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  routing_policy: RoutingPolicy;
   id: string;
   public_name: string;
   channel_bindings?: Array<ModelChannel>;
@@ -449,6 +450,7 @@ export type ModelPage = {
   next_cursor: string | null;
 };
 export type ModelRow = {
+  routing_policy: RoutingPolicy;
   id: string;
   public_name: string;
   channel_bindings?: Array<ModelChannel>;
@@ -463,6 +465,7 @@ export type ModelRow = {
 };
 export type ModelWrite = {
   draft_revision: DraftRevision;
+  routing_policy?: RoutingPolicy;
   public_name: string;
   channel_bindings?: Array<ModelChannel>;
   channel_strategy?: RoutingStrategy;
@@ -639,7 +642,27 @@ export type RetirementResult = {
 export type RevisionRequest = {
   draft_revision: DraftRevision;
 };
+export type RoutingLimit = {
+  mode: AttemptMode;
+  max?: number;
+};
+export type RoutingPolicy = {
+  mode: string;
+  max_channels?: RoutingLimit;
+  max_keys_per_channel?: RoutingLimit;
+  max_calls?: RoutingLimit;
+  total_seconds?: number;
+  triggers?: RoutingTriggers;
+};
 export type RoutingStrategy = "round_robin" | "weighted";
+export type RoutingTriggers = {
+  quota: boolean;
+  rate_limit: boolean;
+  temporary_unavailable: boolean;
+  model_unavailable: boolean;
+  connect_before_send: boolean;
+  ambiguous_transport: boolean;
+};
 export type RuleResponse = {
   message: string;
 };

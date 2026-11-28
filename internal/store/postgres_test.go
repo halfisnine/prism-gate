@@ -108,7 +108,7 @@ func sharedContract(t *testing.T, a, b *SQLStore) {
 		t.Fatal(err)
 	}
 	z, one := domain.Money(0), domain.Money(domain.MoneyScale)
-	d, err = a.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: "shared-public", ChannelID: ch, Protocols: []domain.Protocol{domain.Chat, domain.Responses}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "native", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: &one, Output: &one, CacheRead: &z, CacheWrite: &z}})
+	d, err = a.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: "shared-public", ChannelID: ch, Protocols: []domain.Protocol{domain.Chat, domain.Responses}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "native", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: &one, Output: &one, CacheRead: &z, CacheWrite: &z}})
 	if err != nil {
 		t.Fatal(err)
 	}

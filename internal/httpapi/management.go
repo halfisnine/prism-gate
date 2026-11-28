@@ -56,6 +56,8 @@ func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
 func (s *Server) managementError(w http.ResponseWriter, err error) {
 	var validation *domain.ValidationError
 	switch {
+	case errors.Is(err, domain.ErrFailoverUnsupported):
+		writeError(w, 503, "failover_not_supported", "当前执行器尚不支持跨渠道策略，草稿已保留。")
 	case errors.Is(err, snapshot.ErrBudget):
 		writeError(w, 503, "snapshot_budget_exhausted", "配置快照内存预算不足，请等待在途版本释放后重试。")
 	case errors.Is(err, domain.ErrConflict):
@@ -75,7 +77,12 @@ func readManagementJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 		writeError(w, 413, "body_too_large", "请求正文过大或无法读取。")
 		return false
 	}
-	if domain.DecodeStrict(raw, dst) != nil {
+	if err := domain.DecodeStrict(raw, dst); err != nil {
+		var validation *domain.ValidationError
+		if errors.As(err, &validation) {
+			writeJSON(w, 422, map[string]any{"error": map[string]any{"code": "validation_failed", "message": "配置校验失败。", "fields": validation.Fields}})
+			return false
+		}
 		writeError(w, 400, "invalid_request", "JSON 字段或格式无效。")
 		return false
 	}

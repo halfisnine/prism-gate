@@ -25,7 +25,7 @@ func (f *entityFixture) publishedNative(base string) string {
 	f.call("PATCH", "channels/"+ch, domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: in}, 200, nil)
 	d := f.draft()
 	m := d.Config.Models[0]
-	f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: m.PublicName, ChannelID: ch, Protocols: in.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
+	f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: m.PublicName, ChannelID: ch, Protocols: in.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
 	f.publish()
 	return ch
 }

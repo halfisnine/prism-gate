@@ -10,7 +10,7 @@ func TestMultiChannelLegacyReadMigrationAndProtocolValidation(t *testing.T) {
 	c.SchemaVersion = 3
 	raw, _ := json.Marshal(c)
 	migrated, err := DecodeConfig(raw)
-	if err != nil || migrated.SchemaVersion != 4 {
+	if err != nil || migrated.SchemaVersion != 5 {
 		t.Fatal(err, migrated.SchemaVersion)
 	}
 	a := migrated.Models[0].Bindings()[0]
@@ -37,7 +37,7 @@ func TestMultiChannelLegacyReadMigrationAndProtocolValidation(t *testing.T) {
 		t.Fatal("duplicate channel accepted")
 	}
 	// A future schema cannot silently lose multi-channel routing in an old reader.
-	if _, err = DecodeConfig([]byte(`{"schema_version":5}`)); err == nil {
+	if _, err = DecodeConfig([]byte(`{"schema_version":6}`)); err == nil {
 		t.Fatal("future schema accepted")
 	}
 }

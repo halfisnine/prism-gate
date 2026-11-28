@@ -1567,3 +1567,11 @@ components:
 # N:M 模型契约：ModelWrite.channel_bindings[].{association_id,channel_id,enabled,weight,routing_strategy,routes}
 # 与 model.channel_strategy 分层；旧 channel_id/routes/routing_strategy 只用于单渠道兼容。
 # 定义由 docs/business.schema.json 生成；兼容/调度见 docs/MULTI-CHANNEL-PLAN.md。
+
+# FO-001: schema5 ModelWrite.routing_policy is model-scoped (legacy/failover).
+# New models default to 3 channels / 2 Keys per channel / 6 calls / 900 seconds.
+# limited/all counts include the first call; total_seconds is bounded by server capabilities.
+# Omitted policy on updates preserves the existing policy; explicit null is rejected.
+# Capabilities exposes default_routing_policy, max_routing_key_attempts, max_routing_calls and failover.
+# FO-001 capability failover=false: publishing/activating failover returns 503 failover_not_supported.
+# Runtime enablement belongs to FO-002; DTO definitions are generated in business.schema.json.

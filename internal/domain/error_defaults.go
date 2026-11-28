@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"strconv"
+	"strings"
+)
+
 func DefaultErrorRules() []ErrorRule {
 	rules := []ErrorRule{
 		{ID: "builtin_quota", Name: "欠费最终失败", Builtin: "quota", Source: "downstream", Match: ErrorMatch{Category: "quota"}, Response: RuleResponse{"当前服务暂不可用，请稍后重试。"}},
@@ -10,6 +15,7 @@ func DefaultErrorRules() []ErrorRule {
 		{ID: "request_timeout", Name: "请求总超时", Source: "local", Match: ErrorMatch{LocalReasons: []string{"total_timeout"}}, Response: RuleResponse{"请求处理超时，请稍后重试。"}},
 		{ID: "no_keys", Name: "没有可用Key", Source: "local", Match: ErrorMatch{LocalReasons: []string{"no_available_key"}}, Response: RuleResponse{"当前没有可用的服务凭证，请联系管理员。"}},
 	}
+	rules = append(rules, RoutingExhaustedRule("routing_exhausted"))
 	for i := range rules {
 		rules[i].Enabled = true
 	}
@@ -48,14 +54,43 @@ func ValidateChannelErrorRules(rules []ErrorRule) error {
 // The compatibility allowance is established by legacy decoding, never by an
 // administrator's submitted settings. Removing it is irreversible for that draft.
 func ValidateLegacyRuleTransition(previous, next []ErrorRule) error {
-	allowed := false
+	allowed := map[string]bool{}
 	for _, r := range previous {
-		allowed = allowed || r.Builtin == "quota" && r.LegacyExtraSlot
+		if r.LegacyExtraSlot {
+			allowed[r.ID] = true
+		}
 	}
 	for _, r := range next {
-		if r.LegacyExtraSlot && !allowed {
+		if r.LegacyExtraSlot && !allowed[r.ID] {
 			return Invalid("error_rules", "legacy_slot_read_only")
 		}
 	}
 	return nil
+}
+
+func RoutingExhaustedRule(id string) ErrorRule {
+	return ErrorRule{ID: id, Name: "模型路由不可用", Enabled: true, Source: "local", Match: ErrorMatch{LocalReasons: []string{"routing_exhausted"}}, Response: RuleResponse{"当前模型暂时不可用，请稍后重试。"}}
+}
+func IsRoutingCompatibilityRule(r ErrorRule) bool {
+	return strings.HasPrefix(r.ID, "routing_exhausted") && r.Builtin == "" && r.Source == "local" && len(r.Match.LocalReasons) == 1 && r.Match.LocalReasons[0] == "routing_exhausted"
+}
+func MigrateRoutingErrorRule(rules []ErrorRule) []ErrorRule {
+	used := map[string]bool{}
+	for _, r := range rules {
+		used[r.ID] = true
+		if r.Source == "local" {
+			for _, v := range r.Match.LocalReasons {
+				if v == "routing_exhausted" {
+					return rules
+				}
+			}
+		}
+	}
+	id := "routing_exhausted"
+	for n := 2; used[id]; n++ {
+		id = "routing_exhausted_" + strconv.Itoa(n)
+	}
+	r := RoutingExhaustedRule(id)
+	r.LegacyExtraSlot = len(rules) >= 64
+	return append(rules, r)
 }

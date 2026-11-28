@@ -38,7 +38,7 @@ func TestActualResponsesAssociationsLogsAndSuccessPrivacy(t *testing.T) {
 			in.BaseURL = down.URL
 			in.Protocols = []domain.Protocol{domain.Chat, domain.Messages, domain.Gemini, domain.Responses}
 			f.call("PATCH", "channels/"+ch, domain.ChannelWrite{DraftRevision: d.Revision, ChannelInput: in}, 200, nil)
-			f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: f.draft().Revision, ModelInput: domain.ModelInput{PublicName: m.PublicName, ChannelID: ch, Protocols: in.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
+			f.call("PATCH", "models/"+m.ID, domain.ModelWrite{DraftRevision: f.draft().Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: m.PublicName, ChannelID: ch, Protocols: in.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes}}, 200, nil)
 			f.publish()
 			invoke := func(previous string) (int, string) {
 				body := fmt.Sprintf(`{"model":"native-public","stream":%t,"previous_response_id":%q}`, stream, previous)

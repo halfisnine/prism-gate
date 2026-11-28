@@ -1,0 +1,68 @@
+{
+  "scope": "FO-001 review fixes targeted race, includes real PostgreSQL and actual rule preview API",
+  "passed": [
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestFullLegacyRulesAndReservedIDsMigrateLosslessly"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestDifferencesExcludeRawValuesAndOrder"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestDetailedDifferencesExactValuesAndBoundedUnicodePreview"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingPolicyDefaultsStrictWireAndCopies"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingPolicyHistoricalDecodeDoesNotEnableFailover"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/domain",
+      "test": "TestRoutingErrorRuleCollisionAndCompatibilitySlot"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/finalerror",
+      "test": "TestRoutingExhaustedStableCodeAndDisabledFallback"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestRoutingPolicySQLiteContract"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/store",
+      "test": "TestRoutingPolicyPostgresContract"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/snapshot",
+      "test": "TestRoutingPolicyCompileCopiesAndRollbackGuard"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestFullLegacyRulesLoadPublishAndRollbackWithoutLoss"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/cmd/contracts",
+      "test": "TestNormalizedModelRequiresPolicyButWritesAllowOmission"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestSettingsCannotForgeOrRestoreLegacyExtraSlot"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRoutingPolicyRealManagementDefaultsConflictsAndActivationGuard"
+    },
+    {
+      "package": "github.com/halfisnine/prism-gate/internal/httpapi",
+      "test": "TestRoutingExhaustionPreviewIgnoresChannelRules"
+    }
+  ],
+  "passed_count": 15,
+  "failed": [],
+  "skipped": []
+}

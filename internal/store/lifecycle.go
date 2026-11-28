@@ -28,6 +28,11 @@ func maxDuration(c domain.BusinessConfig) int64 {
 			maximum = int64(*ch.Timeouts.Total)
 		}
 	}
+	for _, m := range c.Models {
+		if p := m.RoutingPolicy; p != nil && p.Mode == "failover" && int64(p.TotalSeconds) > maximum {
+			maximum = int64(p.TotalSeconds)
+		}
+	}
 	return maximum
 }
 func migrateLifetimes(ctx context.Context, tx *dbTx) error {

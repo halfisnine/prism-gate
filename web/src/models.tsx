@@ -923,6 +923,21 @@ export function ModelEditor({
       prev.map((b, i) => (i === index ? { ...b, ...patch } : b)),
     );
   const previewModel: EditableModel = {
+    routing_policy: row?.routing_policy ?? {
+      mode: "failover",
+      max_channels: { mode: "limited", max: 3 },
+      max_keys_per_channel: { mode: "limited", max: 2 },
+      max_calls: { mode: "limited", max: 6 },
+      total_seconds: 900,
+      triggers: {
+        quota: true,
+        rate_limit: true,
+        temporary_unavailable: true,
+        model_unavailable: true,
+        connect_before_send: true,
+        ambiguous_transport: false,
+      },
+    },
     id: row?.id ?? "draft-preview",
     public_name: name,
     channel_id: "",

@@ -38,7 +38,7 @@ func multiChannelContract(t *testing.T, a, b *SQLStore) {
 	ids := []string{d.Config.Channels[0].ID, d.Config.Channels[1].ID}
 	one := domain.Money(domain.MoneyScale)
 	for _, name := range []string{"multi-one", "multi-two"} {
-		in := domain.ModelInput{PublicName: name, Protocols: []domain.Protocol{domain.Chat, domain.Responses}, ChannelStrategy: domain.Weighted}
+		in := domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: name, Protocols: []domain.Protocol{domain.Chat, domain.Responses}, ChannelStrategy: domain.Weighted}
 		for _, id := range ids {
 			in.ChannelBindings = append(in.ChannelBindings, domain.ModelChannel{ChannelID: id, Enabled: true, Weight: 1, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "same-native-name", Enabled: true, Weight: 1}}})
 		}
@@ -64,7 +64,7 @@ func multiChannelContract(t *testing.T, a, b *SQLStore) {
 	if _, err = a.DeleteChannel(ctx, ids[1], d.Revision); err == nil {
 		t.Fatal("referenced secondary channel deleted")
 	}
-	legacy := domain.ModelInput{PublicName: original.PublicName, ChannelID: ids[0], Protocols: original.Protocols, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "x", Enabled: true, Weight: 1}}}
+	legacy := domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: original.PublicName, ChannelID: ids[0], Protocols: original.Protocols, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "x", Enabled: true, Weight: 1}}}
 	if _, err = a.WriteModel(ctx, original.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: legacy}); err == nil {
 		t.Fatal("legacy update silently lost associations")
 	}
@@ -92,7 +92,7 @@ func multiChannelContract(t *testing.T, a, b *SQLStore) {
 	}
 	// An old client may edit a new-format single association without changing its identity.
 	single := d.Config.Models[0].ChannelBindings[0]
-	legacySingle := domain.ModelInput{PublicName: original.PublicName, ChannelID: single.ChannelID, Protocols: original.Protocols, RoutingStrategy: single.RoutingStrategy, Routes: single.Routes}
+	legacySingle := domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: original.PublicName, ChannelID: single.ChannelID, Protocols: original.Protocols, RoutingStrategy: single.RoutingStrategy, Routes: single.Routes}
 	d, err = a.WriteModel(ctx, original.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: legacySingle})
 	if err != nil || d.Config.Models[0].Bindings()[0].ID != single.ID {
 		t.Fatal("legacy edit changed canonical identity", err)

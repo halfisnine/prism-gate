@@ -6,7 +6,7 @@
 
 ## 当前进度
 
-2026-11-28后续需求已确认：模型级跨渠道故障切换、模型基本配置中的可编辑尝试预算及 Responses 就地限制提示，详见[专项设计](docs/MODEL-FAILOVER-DESIGN.md)。设计已通过一次聚焦独立语义评审，并拆为[3项顺序issue](docs/issues/model-failover/README.md)；尚未实现，不改变下述既有验收或运行预览。
+2026-11-28后续需求已确认：模型级跨渠道故障切换、模型基本配置中的可编辑尝试预算及 Responses 就地限制提示，详见[专项设计](docs/MODEL-FAILOVER-DESIGN.md)。设计已通过一次聚焦独立语义评审，并拆为[3项顺序issue](docs/issues/model-failover/README.md)。FO-001模型策略契约/schema5兼容/发布保护已独立验收，见[证据](docs/evidence/FO-001.md)；跨渠道执行及正式预算/提示界面尚待FO-002/003，不改变运行预览。
 
 2026-11-28界面纠正：用户指出下述五页的视觉和点击方式仍与原设计差距明显。原验收仅证明相应功能路径，不代表设计还原获认可；已按 [UI-FIX-001](docs/workstreams/ui-fidelity.md)对照原图及HTML交互修正，28项浏览器与独立视觉/交互验收通过，4181预览已更新；最终视觉认可仍由用户实际预览确认。
 

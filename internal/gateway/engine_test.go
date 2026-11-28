@@ -60,7 +60,7 @@ func setupEngine(t *testing.T, base string, configure func(*bootstrap.Config)) *
 	for _, name := range []string{"public-a", "public-b"} {
 		draft, _ = repo.Draft(ctx)
 		one := domain.Money(1000000000)
-		_, err = repo.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: draft.Revision, ModelInput: domain.ModelInput{PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "target-a", Enabled: true, Weight: 3}, {DownstreamName: "target-b", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: &one, Output: &one, CacheRead: &one, CacheWrite: &one}})
+		_, err = repo.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: draft.Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "target-a", Enabled: true, Weight: 3}, {DownstreamName: "target-b", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: &one, Output: &one, CacheRead: &one, CacheWrite: &one}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -816,7 +816,7 @@ func TestNoFallbackForProtocolModelAndOrdinaryDownstreamFailures(t *testing.T) {
 	in.Protocols = []domain.Protocol{domain.Chat, domain.Messages}
 	f.changeChannel(in)
 	d, _ = f.repo.Draft(context.Background())
-	_, err := f.repo.WriteModel(context.Background(), model.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: model.PublicName, ChannelID: model.ChannelID, Protocols: model.Protocols, RoutingStrategy: model.RoutingStrategy, Routes: model.Routes}})
+	_, err := f.repo.WriteModel(context.Background(), model.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: model.PublicName, ChannelID: model.ChannelID, Protocols: model.Protocols, RoutingStrategy: model.RoutingStrategy, Routes: model.Routes}})
 	if err != nil {
 		t.Fatal(err)
 	}

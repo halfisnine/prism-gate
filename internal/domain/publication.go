@@ -45,7 +45,7 @@ type DraftDifference struct {
 }
 
 func ValidateConfig(c BusinessConfig, maxSeconds int) error {
-	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 {
+	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 && c.SchemaVersion != 5 {
 		return Invalid("schema_version", "unsupported")
 	}
 	raw, err := json.Marshal(c)
@@ -112,6 +112,11 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 	}
 	associations := map[string]bool{}
 	for _, m := range c.Models {
+		if c.SchemaVersion >= 5 || m.RoutingPolicy != nil {
+			if err := m.RoutingPolicy.Validate(maxSeconds); err != nil {
+				return err
+			}
+		}
 		if !ValidID(m.ID) || models[m.ID] || names[m.PublicName] {
 			return Invalid("models", "invalid_reference_or_duplicate")
 		}

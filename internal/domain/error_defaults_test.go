@@ -29,7 +29,7 @@ func TestLegacyQuotaMigrationAndRuleLimits(t *testing.T) {
 				}
 			}
 		}
-		if found != 1 || c.SchemaVersion != 4 {
+		if found != 1 || c.SchemaVersion != 5 {
 			t.Fatal(c)
 		}
 		raw, _ := json.Marshal(c)
@@ -94,7 +94,7 @@ func TestFullLegacyRulesAndReservedIDsMigrateLosslessly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(migrated.Settings.ErrorRules) != 65 || !migrated.Settings.ErrorRules[64].LegacyExtraSlot {
+	if len(migrated.Settings.ErrorRules) != 66 || !migrated.Settings.ErrorRules[64].LegacyExtraSlot {
 		t.Fatal(migrated.Settings)
 	}
 	if err = ValidateConfig(migrated, 3600); err != nil {

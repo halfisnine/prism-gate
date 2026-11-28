@@ -158,13 +158,13 @@ func TestFullLegacyRulesLoadPublishAndRollbackWithoutLoss(t *testing.T) {
 		t.Fatal("legacy active snapshot cannot load")
 	}
 	d := f.draft()
-	if len(d.Config.Settings.ErrorRules) != 65 {
+	if len(d.Config.Settings.ErrorRules) != 66 {
 		t.Fatal(d.Config.Settings)
 	}
 	published := f.publish()
 	var rolled domain.PublicationResult
 	f.call("POST", "releases/rollback", domain.PublishRequest{ExpectedDraftRevision: f.draft().Revision, ExpectedActiveVersion: published.VersionID, SourceVersion: 1}, 200, &rolled)
-	if len(rolled.Draft.Config.Settings.ErrorRules) != 65 || rolled.Draft.Config.Settings.ErrorRules[0].LegacyID != "builtin_quota" {
+	if len(rolled.Draft.Config.Settings.ErrorRules) != 66 || rolled.Draft.Config.Settings.ErrorRules[0].LegacyID != "builtin_quota" {
 		t.Fatal(rolled)
 	}
 	for i := 0; i < 64; i++ {
@@ -207,7 +207,7 @@ func TestSettingsCannotForgeOrRestoreLegacyExtraSlot(t *testing.T) {
 	kept := migrated.Config.Settings
 	kept.Timeouts.Total = 800
 	f.call("PATCH", "draft", domain.SettingsPatch{DraftRevision: migrated.Revision, Settings: kept}, 200, nil)
-	kept.ErrorRules = append([]domain.ErrorRule(nil), kept.ErrorRules[1:]...)
+	kept.ErrorRules = append([]domain.ErrorRule(nil), kept.ErrorRules[2:]...)
 	for i := range kept.ErrorRules {
 		kept.ErrorRules[i].LegacyExtraSlot = false
 	}

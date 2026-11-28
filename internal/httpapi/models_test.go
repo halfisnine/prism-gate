@@ -16,7 +16,7 @@ func priceMoney(t *testing.T, s string) *domain.Money {
 	return &v
 }
 func modelRequest(t *testing.T, ch, name string) domain.ModelWrite {
-	return domain.ModelWrite{ModelInput: domain.ModelInput{PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.Weighted, Routes: []domain.TargetRoute{{DownstreamName: name + "-one", Enabled: true, Weight: 3}, {DownstreamName: name + "-two", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: priceMoney(t, "2"), Output: priceMoney(t, "10"), CacheRead: priceMoney(t, "0.2"), CacheWrite: priceMoney(t, "2.5")}}
+	return domain.ModelWrite{ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: name, ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.Weighted, Routes: []domain.TargetRoute{{DownstreamName: name + "-one", Enabled: true, Weight: 3}, {DownstreamName: name + "-two", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{BillingType: domain.TokenBilling, Input: priceMoney(t, "2"), Output: priceMoney(t, "10"), CacheRead: priceMoney(t, "0.2"), CacheWrite: priceMoney(t, "2.5")}}
 }
 func (f *entityFixture) model(ch, name string) domain.Model {
 	f.t.Helper()

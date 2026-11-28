@@ -33,7 +33,7 @@ func multiChannelFixture(t *testing.T, f *engineFixture, strategy domain.Routing
 	m := d.Config.Models[0]
 	b := m.Bindings()[0]
 	b.Weight = 3
-	_, err = f.repo.WriteModel(ctx, m.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: m.PublicName, Protocols: m.Protocols, ChannelStrategy: strategy, ChannelBindings: []domain.ModelChannel{b, {ChannelID: second, Enabled: true, Weight: 1, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "target-a", Enabled: true, Weight: 1}}}}}})
+	_, err = f.repo.WriteModel(ctx, m.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: m.PublicName, Protocols: m.Protocols, ChannelStrategy: strategy, ChannelBindings: []domain.ModelChannel{b, {ChannelID: second, Enabled: true, Weight: 1, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "target-a", Enabled: true, Weight: 1}}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,15 +153,37 @@ func TestMultiChannelResponsesPinsAssociationAcrossReorderAndRejectsRemoval(t *t
 }
 
 func TestMultiChannelProtocolFilterDoesNotDistortOtherProtocolCursor(t *testing.T) {
- var count atomic.Int32
- f:=responsesFixture(t,func(w http.ResponseWriter,r *http.Request){fmt.Fprintf(w,`{"id":"resp_protocol_%d","output":[]}`,count.Add(1))})
- second:=multiChannelFixture(t,f,domain.RoundRobin)
- ctx:=context.Background();d,_:=f.repo.Draft(ctx);ch:=d.Config.Channels[1]
- _,err:=f.repo.WriteChannel(ctx,second,domain.ChannelWrite{DraftRevision:d.Revision,ChannelInput:domain.ChannelInput{Name:ch.Name,BaseURL:ch.BaseURL,Adapter:ch.Adapter,Enabled:true,Protocols:[]domain.Protocol{domain.Chat}}},3600);if err!=nil{t.Fatal(err)};f.publish()
- for i:=0;i<4;i++ {status,raw,m:=f.responseCall(`{"model":"public-a","input":"hello"}`,"");if status!=200 || m.Channel!=f.channel {t.Fatal(status,raw,m)}}
- // Return Chat to a plain Chat handler, preserving the shared selectors.
- f.server.Close(); f.server=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){f.e.Chat(w,r,"upstream-a")}))
- counts:=map[string]int{}
- for i:=0;i<4;i++ {status,raw,m:=f.call(`{"model":"public-a","messages":[]}`,nil);if status!=200{t.Fatal(status,string(raw))};counts[m.Channel]++}
- if counts[f.channel]!=2 || counts[second]!=2{t.Fatal(counts)}
+	var count atomic.Int32
+	f := responsesFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"id":"resp_protocol_%d","output":[]}`, count.Add(1))
+	})
+	second := multiChannelFixture(t, f, domain.RoundRobin)
+	ctx := context.Background()
+	d, _ := f.repo.Draft(ctx)
+	ch := d.Config.Channels[1]
+	_, err := f.repo.WriteChannel(ctx, second, domain.ChannelWrite{DraftRevision: d.Revision, ChannelInput: domain.ChannelInput{Name: ch.Name, BaseURL: ch.BaseURL, Adapter: ch.Adapter, Enabled: true, Protocols: []domain.Protocol{domain.Chat}}}, 3600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.publish()
+	for i := 0; i < 4; i++ {
+		status, raw, m := f.responseCall(`{"model":"public-a","input":"hello"}`, "")
+		if status != 200 || m.Channel != f.channel {
+			t.Fatal(status, raw, m)
+		}
+	}
+	// Return Chat to a plain Chat handler, preserving the shared selectors.
+	f.server.Close()
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { f.e.Chat(w, r, "upstream-a") }))
+	counts := map[string]int{}
+	for i := 0; i < 4; i++ {
+		status, raw, m := f.call(`{"model":"public-a","messages":[]}`, nil)
+		if status != 200 {
+			t.Fatal(status, string(raw))
+		}
+		counts[m.Channel]++
+	}
+	if counts[f.channel] != 2 || counts[second] != 2 {
+		t.Fatal(counts)
+	}
 }

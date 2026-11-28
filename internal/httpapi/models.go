@@ -84,6 +84,15 @@ func (s *Server) manageModels(w http.ResponseWriter, r *http.Request) bool {
 		if !readManagementJSON(w, r, &req) {
 			return true
 		}
+		if id == "" && req.RoutingPolicy == nil {
+			req.RoutingPolicy = domain.DefaultRoutingPolicy()
+		}
+		if req.RoutingPolicy != nil {
+			if err := req.RoutingPolicy.Validate(int(s.config.Limits.MaxRequestDuration.Seconds())); err != nil {
+				s.managementError(w, err)
+				return true
+			}
+		}
 		result, err := s.repo.WriteModel(ctx, id, req)
 		if err != nil {
 			s.managementError(w, err)

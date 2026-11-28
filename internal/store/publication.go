@@ -52,6 +52,9 @@ func (s *SQLStore) draftDifference(ctx context.Context, values bool) (domain.Dra
 	return out, nil
 }
 func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {
+	if !domain.FailoverSupported && candidate.HasFailover() {
+		return domain.PublicationResult{}, domain.ErrFailoverUnsupported
+	}
 	var result domain.PublicationResult
 	if req.ExpectedDraftRevision < 1 || int64(req.ExpectedDraftRevision) >= domain.MaxRevision || req.ExpectedActiveVersion < 1 || int64(req.ExpectedActiveVersion) >= domain.MaxRevision {
 		return result, domain.ErrConflict

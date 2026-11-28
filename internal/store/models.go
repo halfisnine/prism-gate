@@ -41,6 +41,19 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 				return nil, domain.Invalid("public_name", "duplicate")
 			}
 		}
+		policy := req.RoutingPolicy.Clone()
+		if policy == nil {
+			policy = domain.DefaultRoutingPolicy()
+			if index >= 0 {
+				policy = c.Models[index].RoutingPolicy.Clone()
+				if policy == nil {
+					policy = domain.LegacyRoutingPolicy()
+				}
+			}
+		}
+		if err := policy.Validate(0); err != nil {
+			return nil, err
+		}
 		wasCanonical := index >= 0 && len(c.Models[index].ChannelBindings) > 0
 		old := map[string]domain.ModelChannel{}
 		if index >= 0 {
@@ -90,7 +103,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			index = len(c.Models)
 			c.Models = append(c.Models, domain.Model{})
 		}
-		c.Models[index] = domain.Model{ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+		c.Models[index] = domain.Model{RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
 		if c.Models[index].ChannelStrategy == "" {
 			c.Models[index].ChannelStrategy = domain.RoundRobin
 		}
@@ -102,7 +115,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
 			c.Models[index].Routes = bindings[0].Routes
 		}
-		c.SchemaVersion = 4
+		c.SchemaVersion = 5
 		pi := findPrice(c, id)
 		if pi < 0 {
 			pi = len(c.Prices)
