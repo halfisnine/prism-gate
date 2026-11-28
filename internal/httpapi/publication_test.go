@@ -40,6 +40,18 @@ func TestRealPublicationRollbackValidationAndAudit(t *testing.T) {
 	if len(diff.Changes) < 4 || diff.ActiveVersion != 1 {
 		t.Fatal(diff)
 	}
+	var valued domain.DraftDifference
+	f.call("GET", "draft/diff?values=1", nil, 200, &valued)
+	if valued.DraftRevision != diff.DraftRevision || valued.ActiveVersion != diff.ActiveVersion {
+		t.Fatal("mixed diff revision")
+	}
+	fields := 0
+	for _, change := range valued.Changes {
+		fields += len(change.Values)
+	}
+	if fields == 0 {
+		t.Fatal("missing actual diff values")
+	}
 	published := f.publish()
 	if published.VersionID != 2 {
 		t.Fatal(published)

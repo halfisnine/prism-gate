@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GitBranch, Rocket, RotateCcw } from "lucide-react";
+import { GitBranch, Rocket, RotateCcw, ArrowRight } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
   BusinessConfig,
@@ -32,6 +32,10 @@ const labels: Record<string, string> = {
   error_rules: "错误规则",
   public_name: "公开名称",
   channel_id: "绑定渠道",
+  channel_bindings: "渠道关联与目标",
+  channel_strategy: "渠道调度策略",
+  association_id: "关联标识",
+  weight: "权重",
   routing_strategy: "路由策略",
   routes: "目标路由",
   input_usd_per_million: "输入价",
@@ -44,6 +48,17 @@ const labels: Record<string, string> = {
   secret_ref: "凭证身份",
   settings: "全局策略",
 };
+function displayValue(value: string | null) {
+  if (value === null) return "（不存在）";
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "string"
+      ? parsed
+      : JSON.stringify(parsed, null, 2);
+  } catch {
+    return value || "（预览预算已用尽）";
+  }
+}
 export function ReleasesWorkspace(
   props: ManagementProps & { onPublished: () => Promise<void> },
 ) {
@@ -79,7 +94,7 @@ export function ReleasesWorkspace(
     let active = true;
     setBusy(true);
     Promise.all([
-      get<DraftDifference>("draft/diff", credential),
+      get<DraftDifference>("draft/diff?values=1", credential),
       get<ReleasePage>(
         `releases?limit=50${cursor ? `&cursor=${cursor}` : ""}`,
         credential,
@@ -163,14 +178,17 @@ export function ReleasesWorkspace(
         </div>
       )}
       <section className="card release-summary">
-        <div>
-          <span className="badge">
-            <GitBranch size={13} />
-            活动 v{diff?.active_version ?? "…"}
-          </span>
+        <div className="release-stage current">
+          <span className="hint">当前活动配置</span>
           <strong>
-            草稿 revision {diff?.draft_revision ?? draft.revision}
+            <GitBranch size={16} /> v{diff?.active_version ?? "…"}
           </strong>
+          <span className="badge">新请求正在使用</span>
+        </div>
+        <ArrowRight className="release-arrow" size={22} />
+        <div className="release-stage next">
+          <span className="hint">待发布草稿</span>
+          <strong>revision {diff?.draft_revision ?? draft.revision}</strong>
           <span className="hint">
             基于 v{draft.base_version_id} · {diff?.changes.length ?? 0} 项变更
           </span>
@@ -193,9 +211,12 @@ export function ReleasesWorkspace(
           </button>
         </div>
       </section>
-      <section className="card management-table-card">
+      <section className="card management-table-card release-workspace">
         <div className="section-heading">
-          <h2>草稿差异</h2>
+          <h2>
+            草稿差异审计{" "}
+            <span className="badge amber">{diff?.changes.length ?? 0} 项</span>
+          </h2>
           <span className="hint">仅发布后影响新请求，已持有的快照不变</span>
         </div>
         <div className="table-scroll">
@@ -205,7 +226,7 @@ export function ReleasesWorkspace(
                 <th>分类</th>
                 <th>配置项</th>
                 <th>变更</th>
-                <th>涉及字段</th>
+                <th>字段与旧值 → 新值</th>
               </tr>
             </thead>
             <tbody>
@@ -219,7 +240,38 @@ export function ReleasesWorkspace(
                   <td>
                     <span className="badge">{d.action}</span>
                   </td>
-                  <td>{d.fields.map((f) => labels[f] || f).join("、")}</td>
+                  <td>
+                    <div className="field-differences">
+                      {d.values?.length
+                        ? d.values.map((v) => (
+                            <details
+                              className="field-difference"
+                              key={v.field}
+                              open={d.values!.length < 4}
+                            >
+                              <summary>{labels[v.field] || v.field}</summary>
+                              <div className="value-comparison">
+                                <div className="before-value">
+                                  <span>活动值</span>
+                                  <pre>{displayValue(v.before)}</pre>
+                                  {v.before_truncated && (
+                                    <small>预览已截断，请查看完整配置</small>
+                                  )}
+                                </div>
+                                <ArrowRight size={13} />
+                                <div className="after-value">
+                                  <span>草稿值</span>
+                                  <pre>{displayValue(v.after)}</pre>
+                                  {v.after_truncated && (
+                                    <small>预览已截断，请查看完整配置</small>
+                                  )}
+                                </div>
+                              </div>
+                            </details>
+                          ))
+                        : d.fields.map((f) => labels[f] || f).join("、")}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -231,7 +283,7 @@ export function ReleasesWorkspace(
           )}
         </div>
       </section>
-      <section className="card management-table-card">
+      <section className="card management-table-card release-workspace">
         <div className="section-heading">
           <h2>历史版本</h2>
           <span className="hint">回滚会重新校验内容并发布为新版本</span>

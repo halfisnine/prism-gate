@@ -20,6 +20,12 @@ func (s *SQLStore) VersionConfig(ctx context.Context, id domain.VersionID) (stri
 	return raw, err
 }
 func (s *SQLStore) DraftDifference(ctx context.Context) (domain.DraftDifference, error) {
+	return s.draftDifference(ctx, false)
+}
+func (s *SQLStore) DraftDifferenceValues(ctx context.Context) (domain.DraftDifference, error) {
+	return s.draftDifference(ctx, true)
+}
+func (s *SQLStore) draftDifference(ctx context.Context, values bool) (domain.DraftDifference, error) {
 	var out domain.DraftDifference
 	tx, err := s.config.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -38,7 +44,11 @@ func (s *SQLStore) DraftDifference(ctx context.Context) (domain.DraftDifference,
 	if err != nil {
 		return out, err
 	}
-	out.Changes = domain.Differences(old, next)
+	if values {
+		out.Changes = domain.DifferencesWithValues(old, next)
+	} else {
+		out.Changes = domain.Differences(old, next)
+	}
 	return out, nil
 }
 func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {

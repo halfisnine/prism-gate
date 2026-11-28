@@ -108,6 +108,7 @@ export type ChannelWrite = {
   quota_error_response?: QuotaResponse | null;
 };
 export type ConfigDifference = {
+  values?: Array<FieldDifference>;
   section: string;
   id: string;
   name: string;
@@ -180,6 +181,13 @@ export type FailureSnapshot = {
   kind: string;
   fields: Record<string, LogFragment>;
   payload_bytes: number;
+};
+export type FieldDifference = {
+  field: string;
+  before: string | null;
+  after: string | null;
+  before_truncated: boolean;
+  after_truncated: boolean;
 };
 export type FieldError = {
   field: string;

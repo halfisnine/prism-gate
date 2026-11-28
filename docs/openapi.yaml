@@ -487,7 +487,9 @@ paths:
     get:
       operationId: draftDifference
       summary: Draft difference
-      description: 读取与活动配置的差异，仅返回实体标识和变化字段名，不返回字段原值。
+      description: 默认仅返回标识与字段名；values=1附同一事务快照的旧新JSON值预览，每值最多2048字节、总值预算128KiB，截断显式标记。缺失值为null，JSON null则是字符串"null"。
+      parameters:
+        - { in: query, name: values, schema: { type: string, enum: ["1"] }, description: 显式包含有界原值预览 }
       responses:
         "200":
           description: 真实持久配置结果

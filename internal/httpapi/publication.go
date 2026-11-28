@@ -17,7 +17,13 @@ func (s *Server) managePublication(w http.ResponseWriter, r *http.Request) bool 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	if r.Method == http.MethodGet && path == "draft/diff" {
-		result, err := s.repo.DraftDifference(ctx)
+		var result domain.DraftDifference
+		var err error
+		if r.URL.Query().Get("values") == "1" {
+			result, err = s.repo.DraftDifferenceValues(ctx)
+		} else {
+			result, err = s.repo.DraftDifference(ctx)
+		}
 		if err != nil {
 			s.managementError(w, err)
 		} else {

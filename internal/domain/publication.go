@@ -23,12 +23,20 @@ type PublicationResult struct {
 	SourceVersion VersionID `json:"source_version,omitempty"`
 	Draft         Draft     `json:"draft"`
 }
+type FieldDifference struct {
+	Field           string  `json:"field"`
+	Before          *string `json:"before"`
+	After           *string `json:"after"`
+	BeforeTruncated bool    `json:"before_truncated"`
+	AfterTruncated  bool    `json:"after_truncated"`
+}
 type ConfigDifference struct {
-	Section string   `json:"section"`
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Action  string   `json:"action"`
-	Fields  []string `json:"fields"`
+	Values  []FieldDifference `json:"values,omitempty"`
+	Section string            `json:"section"`
+	ID      string            `json:"id"`
+	Name    string            `json:"name"`
+	Action  string            `json:"action"`
+	Fields  []string          `json:"fields"`
 }
 type DraftDifference struct {
 	DraftRevision DraftRevision      `json:"draft_revision"`
@@ -145,7 +153,34 @@ func validKeyName(k KeyConfig) bool {
 	return ValidName(k.Name, 128) && len(k.Note) <= 1024 && utf8.ValidString(k.Note) && !strings.ContainsRune(k.Note, 0)
 }
 func Differences(before, after BusinessConfig) []ConfigDifference {
+	return differences(before, after, false)
+}
+func DifferencesWithValues(before, after BusinessConfig) []ConfigDifference {
+	return differences(before, after, true)
+}
+func differences(before, after BusinessConfig, values bool) []ConfigDifference {
 	out := []ConfigDifference{}
+	remaining := 128 << 10
+	preview := func(value any, present bool) (*string, bool) {
+		if !present {
+			return nil, false
+		}
+		raw, _ := json.Marshal(value)
+		limit := 2048
+		if remaining < limit {
+			limit = remaining
+		}
+		truncated := len(raw) > limit
+		if truncated {
+			for limit > 0 && !utf8.RuneStart(raw[limit]) {
+				limit--
+			}
+			raw = raw[:limit]
+		}
+		remaining -= len(raw)
+		text := string(raw)
+		return &text, truncated
+	}
 	compare := func(section string, old, new map[string]map[string]any, names map[string]string) {
 		ids := map[string]bool{}
 		for id := range old {
@@ -186,7 +221,17 @@ func Differences(before, after BusinessConfig) []ConfigDifference {
 				}
 			}
 			sort.Strings(fields)
-			out = append(out, ConfigDifference{Section: section, ID: id, Name: names[id], Action: action, Fields: fields})
+			item := ConfigDifference{Section: section, ID: id, Name: names[id], Action: action, Fields: fields}
+			if values {
+				for _, field := range fields {
+					av, aok := a[field]
+					bv, bok := b[field]
+					before, bt := preview(av, aok)
+					after, at := preview(bv, bok)
+					item.Values = append(item.Values, FieldDifference{Field: field, Before: before, After: after, BeforeTruncated: bt, AfterTruncated: at})
+				}
+			}
+			out = append(out, item)
 		}
 	}
 	index := func(value any, idField, nameField string) (map[string]map[string]any, map[string]string) {

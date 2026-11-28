@@ -518,3 +518,189 @@ td {
     min-width: 0;
   }
 }
+.release-summary {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+}
+.release-summary > .release-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 190px;
+}
+.release-stage strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 19px;
+}
+.release-stage.next {
+  border-left: 2px solid #fde68a;
+  padding-left: 18px;
+}
+.release-summary > .row-actions {
+  margin-left: auto;
+}
+.release-arrow {
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+.release-workspace {
+  margin-bottom: 16px;
+}
+.release-workspace > .section-heading {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  align-items: center;
+}
+.release-workspace h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.diff-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 800px;
+}
+.diff-table th:nth-child(1) {
+  width: 70px;
+}
+.diff-table th:nth-child(2) {
+  width: 200px;
+}
+.diff-table th:nth-child(3) {
+  width: 65px;
+}
+.diff-table td {
+  vertical-align: top;
+}
+.diff-table .cell-small {
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.field-differences {
+  display: grid;
+  gap: 7px;
+}
+.field-difference {
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.field-difference summary {
+  padding: 6px 9px;
+  background: #f9fafb;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+.value-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 8px;
+}
+.value-comparison > svg {
+  margin-top: 24px;
+  color: #9ca3af;
+}
+.before-value,
+.after-value {
+  min-width: 0;
+  border-radius: 4px;
+  padding: 8px;
+  background: #fef2f2;
+}
+.after-value {
+  background: #ecfdf5;
+}
+.value-comparison span {
+  font-size: 10px;
+  color: #6b7280;
+}
+.value-comparison pre {
+  font:
+    11px/1.6 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  margin: 4px 0 0;
+}
+.value-comparison small {
+  color: #b45309;
+  font-size: 10px;
+}
+.release-workspace .table-pagination {
+  padding: 12px 16px;
+}
+.release-workspace .release-table td {
+  padding: 12px;
+}
+.release-workspace .badge {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .release-summary {
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  .release-summary > .release-stage {
+    min-width: 130px;
+    flex: 1;
+  }
+  .release-summary > .row-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .release-stage strong {
+    font-size: 17px;
+  }
+  .release-arrow {
+    width: 16px;
+  }
+  .release-workspace > .section-heading {
+    align-items: flex-start;
+    gap: 6px;
+    flex-direction: column;
+  }
+  .diff-table {
+    min-width: 680px;
+  }
+  .diff-table th:nth-child(2) {
+    width: 150px;
+  }
+  .diff-table th:nth-child(1) {
+    width: 55px;
+  }
+  .diff-table th:nth-child(3) {
+    width: 55px;
+  }
+}
+.field-differences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.field-difference {
+  max-width: 100%;
+}
+.field-difference:not([open]) {
+  width: auto;
+}
+.field-difference[open] {
+  width: 100%;
+  flex-basis: 100%;
+}
+.field-difference summary {
+  white-space: nowrap;
+}

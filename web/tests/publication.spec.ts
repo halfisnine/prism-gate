@@ -131,6 +131,57 @@ test("真实差异发布及历史回滚为新版本，停用状态保留", async
   });
   expect(stop.status()).toBe(200);
   let d = await draft(request);
+  const added = await request.post("/api/admin/channels", {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      name: "publication-secondary",
+      adapter: "newapi",
+      base_url: "https://second.example.test",
+      enabled: true,
+      protocols: ["openai_chat"],
+      timeouts: {},
+      error_rules: [],
+    },
+  });
+  expect(added.status()).toBe(200);
+  d = (await added.json()).data;
+  const secondary = d.config.channels.at(-1).id;
+  const modelPage = (
+    await (
+      await request.get("/api/admin/models?query=publish-ui-model", { headers })
+    ).json()
+  ).data;
+  const source = modelPage.items.find((m: any) => m.id === ids.model);
+  const mapped = await request.patch(`/api/admin/models/${ids.model}`, {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      public_name: source.public_name,
+      protocols: source.protocols,
+      channel_strategy: "weighted",
+      channel_bindings: [
+        ...source.channel_bindings,
+        {
+          association_id: "",
+          channel_id: secondary,
+          enabled: true,
+          weight: 1,
+          routing_strategy: "round_robin",
+          routes: [
+            {
+              target_route_id: "",
+              downstream_name: "secondary-target",
+              enabled: true,
+              weight: 1,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  expect(mapped.status()).toBe(200);
+  d = (await mapped.json()).data;
   let response = await request.patch("/api/admin/prices", {
     headers,
     data: {
@@ -143,6 +194,35 @@ test("真实差异发布及历史回滚为新版本，停用状态保留", async
   await expect(
     page.getByRole("button", { name: "检查并发布", exact: true }),
   ).toBeEnabled();
+  const associationDiff = page
+    .locator(".field-difference")
+    .filter({ has: page.locator("summary", { hasText: "渠道关联与目标" }) });
+  await associationDiff.locator("summary").click();
+  await expect(associationDiff.locator(".after-value")).toContainText(
+    "secondary-target",
+  );
+  const priceDiff = page
+    .locator(".field-difference")
+    .filter({ has: page.locator("summary", { hasText: "输入价" }) });
+  await expect(priceDiff.locator(".before-value")).toContainText("2");
+  await expect(priceDiff.locator(".after-value")).toContainText("3");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: info.outputPath("release-values-desktop.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: info.outputPath("release-values-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "检查并发布", exact: true }).click();
   await publish.getByRole("button", { name: "确认发布", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("已发布新版本 v3");

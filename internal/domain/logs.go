@@ -49,7 +49,7 @@ type LogRequest struct {
 	CaptureState      string     `json:"capture_state"`
 }
 type LogAttempt struct {
- AssociationID string `json:"association_id,omitempty"`
+	AssociationID      string        `json:"association_id,omitempty"`
 	InstanceID         string        `json:"instance_id,omitempty"`
 	Stream             bool          `json:"stream"`
 	ResponseCommitted  bool          `json:"response_committed"`

@@ -2,8 +2,10 @@ package domain
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func publishableConfig() BusinessConfig {
@@ -90,5 +92,52 @@ func TestAllAttemptPolicySurvivesConfigRoundTrip(t *testing.T) {
 	}
 	if err = DecodeStrict([]byte(`{"mode":"all","unknown":3}`), &decoded.Settings.AttemptPolicy); err == nil {
 		t.Fatal("unknown policy field accepted")
+	}
+}
+
+func TestDetailedDifferencesExactValuesAndBoundedUnicodePreview(t *testing.T) {
+	before := publishableConfig()
+	raw, _ := json.Marshal(before)
+	after, _ := DecodeConfig(raw)
+	price, _ := ParseMoney("1.234567891")
+	after.Prices[0].Input = &price
+	detailed := DifferencesWithValues(before, after)
+	found := false
+	for _, d := range detailed {
+		for _, v := range d.Values {
+			if v.Field == "input_usd_per_million" {
+				if v.Before == nil || *v.Before != `"1"` || v.After == nil || *v.After != `"1.234567891"` {
+					t.Fatal(v)
+				}
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing exact price diff")
+	}
+	after.Channels = nil
+	for i := 0; i < 100; i++ {
+		ch := before.Channels[0]
+		ch.ID = fmt.Sprintf("channel_%d", i)
+		ch.HeaderSet = map[string]string{"X-Large": strings.Repeat("中文", 4000)}
+		after.Channels = append(after.Channels, ch)
+	}
+	total, truncated := 0, false
+	for _, d := range DifferencesWithValues(before, after) {
+		for _, v := range d.Values {
+			for _, p := range []*string{v.Before, v.After} {
+				if p != nil {
+					total += len(*p)
+					if !utf8.ValidString(*p) {
+						t.Fatal("invalid UTF8 preview")
+					}
+				}
+			}
+			truncated = truncated || v.BeforeTruncated || v.AfterTruncated
+		}
+	}
+	if total > 128<<10 || !truncated {
+		t.Fatal("preview budget not bounded", total, truncated)
 	}
 }

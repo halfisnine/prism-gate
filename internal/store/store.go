@@ -34,6 +34,7 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 	VersionConfig(context.Context, domain.VersionID) (string, error)
 	DraftDifference(context.Context) (domain.DraftDifference, error)
+	DraftDifferenceValues(context.Context) (domain.DraftDifference, error)
 	PublishConfig(context.Context, domain.PublishRequest, domain.BusinessConfig, int) (domain.PublicationResult, error)
 	DiscardDraft(context.Context, domain.DiscardRequest) (domain.Draft, error)
 	ReadState(context.Context, string) (domain.KeyState, error)

@@ -602,6 +602,12 @@
         },
         "section": {
           "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/FieldDifference"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -894,6 +900,48 @@
         "kind",
         "fields",
         "payload_bytes"
+      ],
+      "type": "object"
+    },
+    "FieldDifference": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after_truncated": {
+          "type": "boolean"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before_truncated": {
+          "type": "boolean"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after",
+        "before_truncated",
+        "after_truncated"
       ],
       "type": "object"
     },
