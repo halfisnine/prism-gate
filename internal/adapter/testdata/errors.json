@@ -176,7 +176,7 @@
       }
     },
     "category": "auth_error",
-    "reason": "",
+    "reason": "invalid_api_key",
     "supplement": false
   },
   {
@@ -194,7 +194,7 @@
       }
     },
     "category": "rate_limited",
-    "reason": "",
+    "reason": "http_status",
     "supplement": false
   },
   {
@@ -212,7 +212,7 @@
       }
     },
     "category": "rate_limited",
-    "reason": "",
+    "reason": "resource_exhausted",
     "supplement": false
   },
   {
@@ -229,8 +229,8 @@
         "type": "new_api_error"
       }
     },
-    "category": "provider_error",
-    "reason": "",
+    "category": "model_unavailable",
+    "reason": "model_not_found",
     "supplement": false
   },
   {

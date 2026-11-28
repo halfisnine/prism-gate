@@ -6,7 +6,7 @@ import (
 )
 
 // FailoverSupported is enabled only when the dispatcher can execute schema 5 policies.
-const FailoverSupported = false
+const FailoverSupported = true
 
 var ErrFailoverUnsupported = errors.New("failover_not_supported")
 

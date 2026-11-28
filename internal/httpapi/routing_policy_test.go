@@ -11,7 +11,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 )
 
-func TestRoutingPolicyRealManagementDefaultsConflictsAndActivationGuard(t *testing.T) {
+func TestRoutingPolicyRealManagementDefaultsConflictsAndActivation(t *testing.T) {
 	f := entitySetup(t)
 	ch := f.channel()
 	req := modelRequest(t, ch, "routing-new")
@@ -40,13 +40,6 @@ func TestRoutingPolicyRealManagementDefaultsConflictsAndActivationGuard(t *testi
 	if active, err := f.repo.ActiveVersion(context.Background()); err != nil || active != 1 {
 		t.Fatal("draft reached traffic")
 	}
-	pub := domain.PublishRequest{ExpectedDraftRevision: d.Revision, ExpectedActiveVersion: 1}
-	if body := f.call("POST", "draft/publish", pub, 503, nil); !strings.Contains(body, "failover_not_supported") {
-		t.Fatal(body)
-	}
-	if f.draft().Revision != d.Revision {
-		t.Fatal("failed publish changed draft")
-	}
 	var diff domain.DraftDifference
 	f.call("GET", "draft/diff?values=1", nil, 200, &diff)
 	found := false
@@ -67,6 +60,11 @@ func TestRoutingPolicyRealManagementDefaultsConflictsAndActivationGuard(t *testi
 		if f.draft().Revision != d.Revision {
 			t.Fatal("invalid request wrote draft")
 		}
+	}
+	f.publish()
+	d = f.draft()
+	if active, err := f.repo.ActiveVersion(context.Background()); err != nil || active != 2 {
+		t.Fatal("failover publish", active, err)
 	}
 	policy.TotalSeconds = 3601
 	in.RoutingPolicy = policy

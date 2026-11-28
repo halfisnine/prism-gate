@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
@@ -228,6 +229,12 @@ func (s *SQLStore) AuthorizeAttempt(ctx context.Context, version domain.VersionI
 	return state, remaining, nil
 }
 func (s *SQLStore) InitialStates(ctx context.Context, version domain.VersionID, channel string) (map[string]domain.KeyState, error) {
+	return s.InitialModelStates(ctx, version, []string{channel})
+}
+func (s *SQLStore) InitialModelStates(ctx context.Context, version domain.VersionID, channels []string) (map[string]domain.KeyState, error) {
+	if len(channels) < 1 || len(channels) > domain.MaxChannels {
+		return nil, domain.Invalid("channels", "invalid")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	tx, err := s.config.BeginTx(ctx, nil)
@@ -238,7 +245,12 @@ func (s *SQLStore) InitialStates(ctx context.Context, version domain.VersionID, 
 	if err = s.checkClusterTx(ctx, tx, false); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM key_states k JOIN version_members f ON f.key_id=k.key_id JOIN version_members a ON a.key_id=k.key_id JOIN app_meta m ON m.active_version_id=a.version_id WHERE f.version_id=? AND f.channel_id=? AND a.channel_id=?`, version, channel, channel)
+	args := []any{version}
+	for _, ch := range channels {
+		args = append(args, ch)
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(channels)), ",")
+	rows, err := tx.QueryContext(ctx, `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM version_members f JOIN version_members a ON a.key_id=f.key_id AND a.channel_id=f.channel_id JOIN app_meta m ON m.active_version_id=a.version_id LEFT JOIN key_states k ON k.key_id=f.key_id WHERE f.version_id=? AND f.channel_id IN (`+placeholders+`)`, args...)
 	if err != nil {
 		return nil, err
 	}

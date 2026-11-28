@@ -183,7 +183,7 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 	}
 	req.GetBody = nil
 	req.Header = headers
-	response, err := e.client.Do(req)
+	response, err := e.dispatch(req)
 	if err != nil {
 		return nil, errors.Join(err, context.Cause(attemptCtx))
 	}

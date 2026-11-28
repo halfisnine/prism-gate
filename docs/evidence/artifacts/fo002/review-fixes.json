@@ -1,0 +1,12 @@
+{
+  "tests": {
+    "pass": 37,
+    "fail": 0,
+    "skip": 0
+  },
+  "packages": {
+    "github.com/halfisnine/prism-gate/internal/adapter": "pass",
+    "github.com/halfisnine/prism-gate/internal/httpapi": "pass",
+    "github.com/halfisnine/prism-gate/internal/gateway": "pass"
+  }
+}

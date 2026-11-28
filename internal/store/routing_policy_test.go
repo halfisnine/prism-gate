@@ -52,14 +52,13 @@ func routingPolicyContract(t *testing.T, a, b *SQLStore) {
 		t.Fatal("not shared")
 	}
 	pubReq := domain.PublishRequest{ExpectedDraftRevision: d.Revision, ExpectedActiveVersion: 1}
-	if _, err = b.PublishConfig(ctx, pubReq, d.Config, 3600); !errors.Is(err, domain.ErrFailoverUnsupported) {
-		t.Fatal("unimplemented policy activated", err)
-	}
-	active, err := a.ActiveVersion(ctx)
+	published, err := b.PublishConfig(ctx, pubReq, d.Config, 3600)
 	must(err)
-	if active != 1 {
-		t.Fatal("active version changed")
+	if published.VersionID != 2 {
+		t.Fatal("failover not activated")
 	}
+	pubReq.ExpectedActiveVersion = published.VersionID
+	d = published.Draft
 	policy := m.RoutingPolicy.Clone()
 	policy.MaxCalls.Max = 11
 	policy.TotalSeconds = 2400

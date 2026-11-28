@@ -3,7 +3,6 @@ package snapshot
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"testing"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
@@ -30,15 +29,15 @@ func TestRoutingPolicyCompileCopiesAndRollbackGuard(t *testing.T) {
 	if second.RoutingPolicy.MaxCalls.Max != 6 || !second.RoutingPolicy.Triggers.Quota {
 		t.Fatal("snapshot policy mutable")
 	}
-	// A rollback candidate from another/newer deployment cannot bypass activation guard.
+	// Supported failover history is loadable and rollback may activate it.
 	r.versions[2] = string(raw)
-	if _, err = m.Publish(context.Background(), domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1, SourceVersion: 2}); !errors.Is(err, domain.ErrFailoverUnsupported) {
-		t.Fatal("rollback activated unsupported execution", err)
+	handle, err := m.AcquireVersion(context.Background(), 2)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if r.active != 1 || r.draft.Revision != 1 {
-		t.Fatal("guard changed state")
-	}
-	if _, err = m.AcquireVersion(context.Background(), 2); !errors.Is(err, domain.ErrFailoverUnsupported) {
-		t.Fatal("unsupported stored version served", err)
+	handle.Release()
+	_, err = m.Publish(context.Background(), domain.PublishRequest{ExpectedDraftRevision: 1, ExpectedActiveVersion: 1, SourceVersion: 2})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

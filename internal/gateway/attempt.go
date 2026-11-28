@@ -99,19 +99,19 @@ func resultReason(err error) string {
 }
 func (e *Engine) call(ctx context.Context, destination string, headers http.Header, body []byte, t domain.Timeouts) (*attemptResponse, error) {
 	started := time.Now()
-	attemptCtx, cancel := context.WithCancel(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
-	defer cancel()
+	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
+	defer cancel(nil)
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, destination, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.GetBody = nil // Non-idempotent POST: no automatic Transport replay.
 	req.Header = headers
-	first := time.AfterFunc(time.Duration(t.First)*time.Second, cancel)
+	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { cancel(errFirstResponse) })
 	defer first.Stop()
-	response, err := e.client.Do(req)
+	response, err := e.dispatch(req)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, context.Cause(attemptCtx))
 	}
 	defer response.Body.Close()
 	result := &attemptResponse{response: response, body: &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}}
@@ -130,7 +130,7 @@ func (e *Engine) call(ctx context.Context, destination string, headers http.Head
 	}
 	if err != nil {
 		if !errors.Is(err, ErrLimit) {
-			err = errors.Join(errResponseRead, err)
+			err = errors.Join(errResponseRead, err, context.Cause(attemptCtx))
 		}
 		return result, err
 	}

@@ -70,3 +70,22 @@ func TestSupplementAndNativeProtocolPositions(t *testing.T) {
 		t.Fatal("status ignored")
 	}
 }
+
+func TestFailoverStructuredSemanticsOverrideStatus(t *testing.T) {
+	for _, tc := range []struct {
+		status         int
+		body, category string
+	}{
+		{503, `{"error":{"code":"opaque","type":"invalid_request_error","message":"bad"}}`, "request_error"},
+		{503, `{"error":{"code":"model_not_found","type":"authentication_error","message":"auth"}}`, "auth_error"},
+		{200, `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"rate"}}`, "rate_limited"},
+		{200, `{"error":{"type":"overloaded_error","message":"busy"}}`, "temporary_unavailable"},
+		{404, `{"error":{"message":"missing"}}`, "provider_error"},
+		{504, `{"error":{"message":"upstream timeout"}}`, "temporary_unavailable"},
+	} {
+		c := Classify(domain.NewAPI, tc.status, []byte(tc.body), nil)
+		if c.Category != tc.category {
+			t.Fatal(tc, c)
+		}
+	}
+}

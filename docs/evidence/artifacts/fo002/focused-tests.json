@@ -1,0 +1,16 @@
+{
+  "command": "PRISMGATE_TEST_POSTGRES_DSN_FILE=<isolated PG> CGO_ENABLED=1 .dev/run go test -json ./internal/{gateway,adapter,httpapi,store,snapshot,requestlog,keystate,finalerror} -run TestFailover|TestRoutingPolicy|TestRoutingExhaust -count=1",
+  "tests": {
+    "pass": 65
+  },
+  "packages": {
+    "github.com/halfisnine/prism-gate/internal/adapter": "pass",
+    "github.com/halfisnine/prism-gate/internal/httpapi": "pass",
+    "github.com/halfisnine/prism-gate/internal/store": "pass",
+    "github.com/halfisnine/prism-gate/internal/snapshot": "pass",
+    "github.com/halfisnine/prism-gate/internal/requestlog": "pass",
+    "github.com/halfisnine/prism-gate/internal/keystate": "pass",
+    "github.com/halfisnine/prism-gate/internal/finalerror": "pass",
+    "github.com/halfisnine/prism-gate/internal/gateway": "pass"
+  }
+}

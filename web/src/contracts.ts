@@ -277,6 +277,9 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  classification_evidence?: Record<string, string>;
+  routing_action?: string;
+  routing_reason?: string;
   association_id?: string;
   instance_id?: string;
   stream: boolean;
@@ -369,6 +372,10 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  routing_policy?: RoutingPolicy;
+  channels_tried?: number | null;
+  stop_reason?: string;
+  last_attempt?: number | null;
   association_id?: string;
   instance_id?: string;
   stream: boolean;

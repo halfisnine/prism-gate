@@ -1342,6 +1342,12 @@
         "channel_id": {
           "type": "string"
         },
+        "classification_evidence": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
         "classification_rule": {
           "type": "string"
         },
@@ -1378,6 +1384,12 @@
         },
         "response_committed": {
           "type": "boolean"
+        },
+        "routing_action": {
+          "type": "string"
+        },
+        "routing_reason": {
+          "type": "string"
         },
         "sequence": {
           "type": "integer"
@@ -1747,6 +1759,16 @@
         "channel_id": {
           "type": "string"
         },
+        "channels_tried": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "config_version": {
           "anyOf": [
             {
@@ -1789,6 +1811,16 @@
         "key_id": {
           "type": "string"
         },
+        "last_attempt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "model": {
           "type": "string"
         },
@@ -1804,6 +1836,9 @@
         "result": {
           "type": "string"
         },
+        "routing_policy": {
+          "$ref": "#/$defs/RoutingPolicy"
+        },
         "snapshot_id": {
           "type": "string"
         },
@@ -1812,6 +1847,9 @@
         },
         "status": {
           "type": "integer"
+        },
+        "stop_reason": {
+          "type": "string"
         },
         "stream": {
           "type": "boolean"

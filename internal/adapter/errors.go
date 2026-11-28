@@ -49,10 +49,13 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 		result.Category = "auth_error"
 	}
 	if status == 429 {
-		result.Category = "rate_limited"
+		result = Classification{Category: "rate_limited", RuleID: "http.rate_limit.v1", Reason: "http_status", Evidence: map[string]string{"http.status": "429"}}
 	}
-	if status == 408 || status == 504 {
+	if status == 408 {
 		result.Category = "timeout"
+	}
+	if status == 502 || status == 503 || status == 504 {
+		result = Classification{Category: "temporary_unavailable", RuleID: "http.temporary.v1", Reason: "http_status", Evidence: map[string]string{"http.status": strconv.Itoa(status)}}
 	}
 	if len(raw) > MaxErrorBytes {
 		return result
@@ -86,7 +89,7 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 	if len(code) > 128 || len(n.Type) > 128 || len(n.Message) > MaxFieldBytes {
 		return result
 	}
-	evidence := map[string]string{path + ".code": code, path + ".type": n.Type, path + ".message": n.Message}
+	evidence := map[string]string{"http.status": strconv.Itoa(status), path + ".code": code, path + ".type": n.Type, path + ".message": n.Message}
 	result.Evidence = evidence
 	msg := strings.ToLower(n.Message)
 	quota := func(id, reason string) Classification {
@@ -121,6 +124,38 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 		}
 		if c.Pattern != nil && c.Pattern.MatchString(n.Message) || c.Pattern == nil && n.Message == r.Message {
 			return quota("channel."+r.ID, r.Reason)
+		}
+	}
+	// Explicit structured semantic evidence overrides broad HTTP status classes.
+	// Stop classes have priority if structured fields disagree with one another.
+	for _, group := range []string{"stop", "switch"} {
+		for _, value := range []string{code, n.Type, n.Status} {
+			semantic := strings.ToLower(value)
+			category := ""
+			switch semantic {
+			case "invalid_api_key", "authentication_error", "permission_denied", "unauthenticated", "permission_error":
+				category = "auth_error"
+			case "invalid_request_error", "invalid_argument", "context_length_exceeded", "content_policy_violation", "content_filter", "safety":
+				category = "request_error"
+			case "rate_limit_error", "rate_limit_exceeded", "resource_exhausted":
+				if group == "switch" {
+					category = "rate_limited"
+				}
+			case "overloaded_error", "service_unavailable", "unavailable":
+				if group == "switch" {
+					category = "temporary_unavailable"
+				}
+			case "model_not_found", "model_not_available", "model_unavailable":
+				if group == "switch" {
+					category = "model_unavailable"
+				}
+			}
+			if category != "" {
+				result.Category = category
+				result.RuleID = string(kind) + ".semantic.v1"
+				result.Reason = semantic
+				return result
+			}
 		}
 	}
 	return result
