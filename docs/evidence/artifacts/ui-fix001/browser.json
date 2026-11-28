@@ -1,0 +1,11 @@
+{
+  "result": "PASS",
+  "tests": 28,
+  "failed": 0,
+  "skipped": 0,
+  "evidence": ".dev/evidence/ui-fix001/",
+  "screenshots": 17,
+  "viewport_desktop": "1440x1000",
+  "viewport_mobile": "390x844",
+  "scope": "real Go service, isolated SQLite, local mock provider; no paid downstream"
+}

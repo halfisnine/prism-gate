@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { GitBranch, Rocket, RotateCcw, ArrowRight } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
@@ -11,7 +11,7 @@ import type {
   ReleasePage,
 } from "./contracts";
 import { type ManagementProps, managementError } from "./channels";
-import { Modal } from "./ui";
+import { Modal, PageActions } from "./ui";
 const labels: Record<string, string> = {
   name: "名称",
   adapter: "适配器",
@@ -47,6 +47,13 @@ const labels: Record<string, string> = {
   free_confirmed: "免费确认",
   secret_ref: "凭证身份",
   settings: "全局策略",
+  total_seconds: "请求总时长",
+  connect_seconds: "连接超时",
+  first_response_seconds: "首个有效响应",
+  stream_idle_seconds: "流式无数据",
+  downstream_name: "目标模型",
+  max_attempts: "最多尝试Key",
+  mode: "模式",
 };
 function displayValue(value: string | null) {
   if (value === null) return "（不存在）";
@@ -58,6 +65,48 @@ function displayValue(value: string | null) {
   } catch {
     return value || "（预览预算已用尽）";
   }
+}
+function compactChanges(
+  before: string | null,
+  after: string | null,
+): Array<{ path: string; before: string; after: string }> {
+  const result: Array<{ path: string; before: string; after: string }> = [];
+  try {
+    const a = before === null ? undefined : JSON.parse(before),
+      b = after === null ? undefined : JSON.parse(after);
+    const walk = (a: unknown, b: unknown, path: string) => {
+      if (JSON.stringify(a) === JSON.stringify(b) || result.length >= 12)
+        return;
+      if (a && b && typeof a === "object" && typeof b === "object") {
+        for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          walk(
+            (a as Record<string, unknown>)[key],
+            (b as Record<string, unknown>)[key],
+            path ? `${path} / ${labels[key] || key}` : labels[key] || key,
+          );
+        }
+      } else
+        result.push({
+          path,
+          before:
+            a === undefined
+              ? "无"
+              : typeof a === "string"
+                ? a
+                : JSON.stringify(a),
+          after:
+            b === undefined
+              ? "无"
+              : typeof b === "string"
+                ? b
+                : JSON.stringify(b),
+        });
+    };
+    walk(a, b, "");
+  } catch {
+    /* Truncated previews remain available in the full field view. */
+  }
+  return result;
 }
 export function ReleasesWorkspace(
   props: ManagementProps & { onPublished: () => Promise<void> },
@@ -82,6 +131,9 @@ export function ReleasesWorkspace(
       config: BusinessConfig;
     } | null>(null),
     [success, setSuccess] = useState("");
+  const [reload, setReload] = useState(0);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [jsonChanges, setJsonChanges] = useState<Record<string, boolean>>({});
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
@@ -115,7 +167,7 @@ export function ReleasesWorkspace(
     return () => {
       active = false;
     };
-  }, [credential, draft.revision, cursor]);
+  }, [credential, draft.revision, cursor, reload]);
   async function completed(result: PublicationResult) {
     setModal(null);
     setError("");
@@ -128,13 +180,7 @@ export function ReleasesWorkspace(
     await onPublished();
   }
   async function discard() {
-    if (
-      !diff ||
-      !window.confirm(
-        "放弃整个未发布草稿，恢复为当前活动配置？Key即时启停状态和历史记录保持不变。",
-      )
-    )
-      return;
+    if (!diff) return;
     setBusy(true);
     setError("");
     try {
@@ -143,6 +189,7 @@ export function ReleasesWorkspace(
         expected_active_version: diff.active_version,
       });
       onDraft(d);
+      setDiscardOpen(false);
       setSuccess("草稿已恢复为当前活动配置。Key即时状态保持不变。");
     } catch (e) {
       fail(e);
@@ -167,6 +214,45 @@ export function ReleasesWorkspace(
   }
   return (
     <>
+      <PageActions>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => setReload((v) => v + 1)}
+        >
+          刷新
+        </button>
+      </PageActions>
+      {discardOpen && (
+        <Modal
+          title="放弃全部草稿变更"
+          onClose={() => {
+            if (!busy) setDiscardOpen(false);
+          }}
+        >
+          <div className="dialog-body">
+            <p>
+              恢复为当前活动配置。未发布的渠道、模型与报价等改动会被放弃，Key即时启停状态及历史记录保持不变。
+            </p>
+          </div>
+          <div className="dialog-footer">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setDiscardOpen(false)}
+            >
+              取消
+            </button>
+            <button
+              className="primary danger"
+              disabled={busy}
+              onClick={() => void discard()}
+            >
+              确认放弃全部变更
+            </button>
+          </div>
+        </Modal>
+      )}
       {error && (
         <div className="error" role="alert">
           {error}
@@ -197,7 +283,7 @@ export function ReleasesWorkspace(
           <button
             className="button"
             disabled={busy || !diff?.changes.length}
-            onClick={() => void discard()}
+            onClick={() => setDiscardOpen(true)}
           >
             放弃草稿
           </button>
@@ -227,52 +313,117 @@ export function ReleasesWorkspace(
                 <th>配置项</th>
                 <th>变更</th>
                 <th>字段与旧值 → 新值</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
               {diff?.changes.map((d, i) => (
-                <tr key={`${d.section}-${d.id}-${i}`}>
-                  <td>{d.section}</td>
-                  <td>
-                    <strong>{d.name}</strong>
-                    <small className="cell-small">{d.id}</small>
-                  </td>
-                  <td>
-                    <span className="badge">{d.action}</span>
-                  </td>
-                  <td>
-                    <div className="field-differences">
-                      {d.values?.length
-                        ? d.values.map((v) => (
-                            <details
-                              className="field-difference"
-                              key={v.field}
-                              open={d.values!.length < 4}
-                            >
-                              <summary>{labels[v.field] || v.field}</summary>
-                              <div className="value-comparison">
-                                <div className="before-value">
-                                  <span>活动值</span>
-                                  <pre>{displayValue(v.before)}</pre>
-                                  {v.before_truncated && (
-                                    <small>预览已截断，请查看完整配置</small>
+                <Fragment key={`${d.section}-${d.id}-${i}`}>
+                  <tr>
+                    <td>
+                      <strong>
+                        {(
+                          {
+                            channels: "渠道管理",
+                            models: "模型与报价",
+                            prices: "模型与报价",
+                            settings: "系统设置",
+                            keys: "Key成员",
+                          } as Record<string, string>
+                        )[d.section] ?? d.section}
+                      </strong>
+                    </td>
+                    <td>
+                      <strong>{d.name}</strong>
+                      <small className="cell-small">{d.id}</small>
+                    </td>
+                    <td>
+                      <span className="badge">{d.action}</span>
+                    </td>
+                    <td>
+                      <div className="field-differences">
+                        {d.values?.length
+                          ? d.values.map((v) => (
+                              <details
+                                className="field-difference"
+                                key={v.field}
+                                open={
+                                  d.values!.length < 4 &&
+                                  !/^[\[{]/.test(v.after ?? v.before ?? "")
+                                }
+                              >
+                                <summary>
+                                  <span>{labels[v.field] || v.field}</span>
+                                  {/^[\[{]/.test(v.after ?? v.before ?? "") && (
+                                    <span className="compact-value-diff">
+                                      {compactChanges(v.before, v.after).map(
+                                        (c, i) => (
+                                          <span
+                                            key={i}
+                                            className="compact-change"
+                                          >
+                                            <span>{c.path}</span>
+                                            <del>{c.before}</del>
+                                            <ArrowRight size={12} />
+                                            <ins>{c.after}</ins>
+                                          </span>
+                                        ),
+                                      )}
+                                      <small>展开查看字段快照</small>
+                                    </span>
                                   )}
+                                </summary>
+                                <div className="value-comparison">
+                                  <div className="before-value">
+                                    <span>活动值</span>
+                                    <pre>{displayValue(v.before)}</pre>
+                                    {v.before_truncated && (
+                                      <small>预览已截断，请查看完整配置</small>
+                                    )}
+                                  </div>
+                                  <ArrowRight size={13} />
+                                  <div className="after-value">
+                                    <span>草稿值</span>
+                                    <pre>{displayValue(v.after)}</pre>
+                                    {v.after_truncated && (
+                                      <small>预览已截断，请查看完整配置</small>
+                                    )}
+                                  </div>
                                 </div>
-                                <ArrowRight size={13} />
-                                <div className="after-value">
-                                  <span>草稿值</span>
-                                  <pre>{displayValue(v.after)}</pre>
-                                  {v.after_truncated && (
-                                    <small>预览已截断，请查看完整配置</small>
-                                  )}
-                                </div>
-                              </div>
-                            </details>
-                          ))
-                        : d.fields.map((f) => labels[f] || f).join("、")}
-                    </div>
-                  </td>
-                </tr>
+                              </details>
+                            ))
+                          : d.fields.map((f) => labels[f] || f).join("、")}
+                      </div>
+                    </td>
+                    <td>
+                      <button
+                        className="text-link"
+                        aria-expanded={!!jsonChanges[`${d.section}-${d.id}`]}
+                        onClick={() =>
+                          setJsonChanges((v) => ({
+                            ...v,
+                            [`${d.section}-${d.id}`]:
+                              !v[`${d.section}-${d.id}`],
+                          }))
+                        }
+                      >
+                        查看 JSON
+                      </button>
+                    </td>
+                  </tr>
+                  {jsonChanges[`${d.section}-${d.id}`] && (
+                    <tr className="diff-json-row">
+                      <td colSpan={5}>
+                        <pre
+                          className="config-preview"
+                          aria-label="配置变更 JSON"
+                        >
+                          {JSON.stringify(d, null, 2)}
+                        </pre>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

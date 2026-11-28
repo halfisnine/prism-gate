@@ -1,0 +1,14 @@
+{
+  "kind": "local real Compose/Nginx + mock provider; not a real client or cross-VPS test",
+  "image": "prismgate:ui-fix001",
+  "checks": [
+    "real-compose-nonroot-readonly-resource-limits-embedded-web-healthsocket",
+    "persistent-config-master-secret-after-compose-restart",
+    "http-entrypoint-https-downstream-rejects-untrusted-certificate",
+    "sigterm-not-ready-no-new-send-committed-sse-drains-and-clean-exit",
+    "forced-drain-deadline-bounds-stream-and-log-flush",
+    "real-nginx-post-executed-disconnect-once-and-sse-first-event-unbuffered"
+  ],
+  "image_id": "sha256:cb1963d5118fef140a683c38e429de856469367468322172dbf8cac995b63a8f",
+  "result": "PASS"
+}

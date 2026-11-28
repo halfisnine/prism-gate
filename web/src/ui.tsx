@@ -1,6 +1,14 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+export function PageActions({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTarget(document.getElementById("page-actions"));
+  }, []);
+  return target ? createPortal(children, target) : null;
+}
 export function Modal({
   title,
   subtitle,
@@ -25,6 +33,18 @@ export function Modal({
       ref={ref}
       className={`management-dialog${drawer ? " management-drawer" : ""}`}
       aria-label={title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          )
+            onClose();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

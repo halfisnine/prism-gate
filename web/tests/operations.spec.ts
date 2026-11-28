@@ -39,7 +39,9 @@ async function login(page: Page, where: string) {
     }),
   ).toBeVisible();
   if (where === "channels")
-    await page.getByRole("button", { name: "紧凑列表", exact: true }).click();
+    await page
+      .getByRole("button", { name: "紧凑列表模式", exact: true })
+      .click();
 }
 async function keyRows(request: APIRequestContext, ch: string) {
   return (
@@ -418,6 +420,13 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     .locator(".channel-group")
     .filter({ hasText: "embedded-key-channel" });
   await expect(group).toHaveCount(1);
+  await expect(group).toContainText("尚未关联对外模型");
+  await group
+    .getByRole("button", { name: "收起渠道 embedded-key-channel" })
+    .click();
+  await expect(
+    group.getByText("尚未关联对外模型", { exact: false }),
+  ).not.toBeVisible();
   await group
     .getByRole("button", { name: "展开渠道 embedded-key-channel" })
     .click();
@@ -433,13 +442,13 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     page.getByRole("button", { name: "返回渠道列表", exact: true }),
   ).toBeDisabled();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog", { name: "导入 Key", exact: true })
     .getByRole("button", { name: "关闭", exact: true })
     .click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    page.getByRole("button", { name: "打开导航", exact: true }),
-  ).toBeVisible();
+    page.getByRole("dialog", { name: /Key 池/ }).first(),
+  ).toBeInViewport();
   await expect(page.locator(".sidebar")).toHaveCSS(
     "transform",
     "matrix(1, 0, 0, 1, -220, 0)",
@@ -454,7 +463,7 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     page.getByRole("dialog", { name: "导入 Key", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog", { name: "导入 Key", exact: true })
     .getByRole("button", { name: "关闭", exact: true })
     .click();
   await page.screenshot({

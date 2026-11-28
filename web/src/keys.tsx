@@ -146,6 +146,13 @@ export function KeysWorkspace(
           ))}
         </div>
         <div className="table-toolbar">
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => setReload((v) => v + 1)}
+          >
+            刷新
+          </button>
           <input
             aria-label="搜索Key"
             placeholder="搜索Key名称或IP"
@@ -254,10 +261,9 @@ export function KeysWorkspace(
                   />
                 </th>
                 <th>Key 名称 / 标识</th>
-                <th>所属渠道</th>
+                {!channel && <th>所属渠道</th>}
                 <th>固定 IP</th>
                 <th>运行状态 / 成员</th>
-                <th>停用原因</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -286,10 +292,13 @@ export function KeysWorkspace(
                     </strong>
                     <small className="cell-small">{k.id}</small>
                   </td>
-                  <td>
-                    {draft.config.channels.find((ch) => ch.id === k.channel_id)
-                      ?.name || k.channel_id}
-                  </td>
+                  {!channel && (
+                    <td>
+                      {draft.config.channels.find(
+                        (ch) => ch.id === k.channel_id,
+                      )?.name || k.channel_id}
+                    </td>
+                  )}
                   <td>
                     {k.bound_ip ||
                       (k.ip_rewrite_enabled ? "未绑定" : "未开启替换")}
@@ -306,9 +315,11 @@ export function KeysWorkspace(
                           : "已发布成员"}{" "}
                       · rev {k.state_revision}
                     </small>
-                  </td>
-                  <td className="reason-cell">
-                    {k.enabled ? "—" : k.disabled_reason || "未提供原因"}
+                    {!k.enabled && (
+                      <small className="cell-small reason-cell">
+                        {k.disabled_reason || "未提供停用原因"}
+                      </small>
+                    )}
                   </td>
                   <td>
                     <div className="row-actions">

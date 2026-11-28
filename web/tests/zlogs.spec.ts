@@ -392,7 +392,7 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
       body: JSON.stringify({ error: { message: "统计读取失败" } }),
     }),
   );
-  await page.route("**/api/admin/audits?limit=3", (route) =>
+  await page.route("**/api/admin/audits?limit=20", (route) =>
     route.fulfill({
       status: 503,
       contentType: "application/json",
@@ -407,7 +407,7 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
   ).toBeVisible();
   await expect(refresh).toBeEnabled();
   await page.unroute("**/api/admin/overview?*");
-  await page.unroute("**/api/admin/audits?limit=3");
+  await page.unroute("**/api/admin/audits?limit=20");
   await refresh.click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(

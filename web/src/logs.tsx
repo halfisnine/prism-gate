@@ -20,7 +20,7 @@ import type {
   ErrorRule,
   Error as FinalError,
 } from "./contracts";
-import { Modal } from "./ui";
+import { Modal, PageActions } from "./ui";
 import { ErrorRulesEditor } from "./error-rules";
 const protocolNames: Record<string, string> = {
   openai_chat: "Chat",
@@ -115,21 +115,25 @@ function RequestTable({
   items,
   draft,
   onDetail,
+  compact = false,
 }: {
   items: LogRequest[];
   draft: Draft;
   onDetail: (id: string) => void;
+  compact?: boolean;
 }) {
   return (
     <div className="table-scroll">
-      <table className="request-table">
+      <table
+        className={`request-table ${compact ? "compact-request-table" : ""}`}
+      >
         <thead>
           <tr>
             <th>时间 / 请求 ID</th>
             <th>模型</th>
             <th>协议</th>
-            <th>渠道 / 实际目标</th>
-            <th>Key 标识</th>
+            <th>渠道</th>
+            {!compact && <th>实际下游物理目标 / Key</th>}
             <th>结果 / HTTP</th>
             <th>尝试</th>
             <th>总耗时</th>
@@ -138,7 +142,22 @@ function RequestTable({
         </thead>
         <tbody>
           {items.map((r) => (
-            <tr key={r.id}>
+            <tr
+              key={r.id}
+              className="request-row"
+              tabIndex={0}
+              aria-label={`打开请求 ${r.id}`}
+              onClick={() => onDetail(r.id)}
+              onKeyDown={(e) => {
+                if (
+                  e.target === e.currentTarget &&
+                  (e.key === "Enter" || e.key === " ")
+                ) {
+                  e.preventDefault();
+                  onDetail(r.id);
+                }
+              }}
+            >
               <td>
                 <div className="request-id">
                   <span>
@@ -152,24 +171,27 @@ function RequestTable({
               <td>
                 <strong>{r.model || "未解析"}</strong>
               </td>
-              <td>{protocolNames[r.protocol] || r.protocol}</td>
+              <td>
+                <span className="protocol-tag">
+                  {protocolNames[r.protocol] || r.protocol}
+                </span>
+              </td>
               <td>
                 {draft.config.channels.find((c) => c.id === r.channel_id)
                   ?.name ||
                   r.channel_id ||
                   "—"}
-                <small
-                  className="cell-small actual-target"
-                  title={r.target_name}
-                >
-                  {r.target_name || "未选定目标"}
-                </small>
               </td>
-              <td>
-                <code className="log-key" title={r.key_id}>
-                  {r.key_id || "—"}
-                </code>
-              </td>
+              {!compact && (
+                <td>
+                  <code className="actual-target" title={r.target_name}>
+                    {r.target_name || "未选定目标"}
+                  </code>
+                  <small className="cell-small log-key" title={r.key_id}>
+                    {r.key_id || "未选定 Key"}
+                  </small>
+                </td>
+              )}
               <td>
                 <span
                   className={`badge ${r.result === "success" ? "green" : "red"}`}
@@ -184,12 +206,20 @@ function RequestTable({
               <td>{r.attempts} 次</td>
               <td>
                 {millis(r.duration_ms)}
-                <small className="cell-small">
-                  首包 {millis(r.first_response_ms)}
-                </small>
+                {!compact && (
+                  <small className="cell-small">
+                    首包 {millis(r.first_response_ms)}
+                  </small>
+                )}
               </td>
               <td>
-                <button className="text-link" onClick={() => onDetail(r.id)}>
+                <button
+                  className="text-link"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDetail(r.id);
+                  }}
+                >
                   详情
                   <ChevronRight size={12} />
                 </button>
@@ -295,6 +325,25 @@ export function LogsWorkspace(p: Props) {
   };
   return (
     <>
+      <PageActions>
+        {" "}
+        <button
+          className="button"
+          disabled={busy || !data?.items.length}
+          onClick={exportPage}
+        >
+          <Download size={13} />
+          导出本页 CSV
+        </button>{" "}
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => setRefresh((v) => v + 1)}
+        >
+          <RefreshCw size={13} />
+          刷新日志
+        </button>
+      </PageActions>
       <div className="log-summary">
         <span>
           <Clock3 size={14} /> 请求与快照保留策略：7 天
@@ -328,14 +377,6 @@ export function LogsWorkspace(p: Props) {
               </button>
             ))}
           </div>
-          <button
-            className="button"
-            disabled={busy || !data?.items.length}
-            onClick={exportPage}
-          >
-            <Download size={13} />
-            导出本页 CSV
-          </button>
         </div>
         <form
           className="log-filters"
@@ -395,28 +436,28 @@ export function LogsWorkspace(p: Props) {
               ))}
             </select>
           </label>
+          <label>
+            结果
+            <select
+              aria-label="日志结果"
+              value={filters.result || ""}
+              onChange={(e) =>
+                setFilters({ ...filters, result: e.target.value })
+              }
+            >
+              <option value="">全部结果</option>
+              <option value="failed">全部失败</option>
+              <option value="switched">换 Key 成功</option>
+              {Object.entries(resultNames).map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <details className="log-advanced">
             <summary>高级筛选</summary>
             <div className="log-advanced-fields">
-              <label>
-                结果
-                <select
-                  aria-label="日志结果"
-                  value={filters.result || ""}
-                  onChange={(e) =>
-                    setFilters({ ...filters, result: e.target.value })
-                  }
-                >
-                  <option value="">全部结果</option>
-                  <option value="failed">全部失败</option>
-                  <option value="switched">换 Key 成功</option>
-                  {Object.entries(resultNames).map(([v, n]) => (
-                    <option key={v} value={v}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
               {[
                 ["from", "开始时间"],
                 ["to", "结束时间"],
@@ -442,15 +483,6 @@ export function LogsWorkspace(p: Props) {
           </details>
           <button className="primary" disabled={busy}>
             筛选
-          </button>
-          <button
-            className="button"
-            type="button"
-            disabled={busy}
-            onClick={() => setRefresh((v) => v + 1)}
-          >
-            <RefreshCw size={13} />
-            刷新日志
           </button>
           <button
             className="button"
@@ -899,6 +931,35 @@ export function OverviewWorkspace(p: Props) {
     [reload, setReload] = useState(0),
     [loading, setLoading] = useState(false),
     [updated, setUpdated] = useState("");
+  const [activeChannel, setActiveChannel] = useState("");
+  const [allEvents, setAllEvents] = useState(false);
+  const channelRef = useRef(activeChannel);
+  channelRef.current = activeChannel;
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    get<LogPage>(
+      `logs?limit=6${activeChannel ? `&channel_id=${encodeURIComponent(activeChannel)}` : ""}`,
+      p.credential,
+      controller.signal,
+    )
+      .then((d) => {
+        if (active) {
+          setRecent(d.items);
+          setRecentError("");
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          setRecentError("最近请求读取失败；已有记录可能过期。");
+          if (e instanceof ApiError && e.status === 401) p.onUnauthorized();
+        }
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [activeChannel, p.credential]);
   const autoRef = useRef(automatic);
   autoRef.current = automatic;
   useEffect(() => {
@@ -909,15 +970,20 @@ export function OverviewWorkspace(p: Props) {
       if (document.hidden || inflight) return;
       inflight = true;
       setLoading(true);
+      const requestedChannel = channelRef.current;
       const results = await Promise.allSettled([
         get<LogOverview>(
           `overview?range=${range}`,
           p.credential,
           controller.signal,
         ),
-        get<LogPage>("logs?limit=6", p.credential, controller.signal),
+        get<LogPage>(
+          `logs?limit=6${requestedChannel ? `&channel_id=${encodeURIComponent(requestedChannel)}` : ""}`,
+          p.credential,
+          controller.signal,
+        ),
         get<{ items: typeof audits }>(
-          "audits?limit=3",
+          "audits?limit=20",
           p.credential,
           controller.signal,
         ),
@@ -942,10 +1008,14 @@ export function OverviewWorkspace(p: Props) {
               ? overview.reason.message
               : "统计读取失败",
           );
-        if (requests.status === "fulfilled") {
+        if (
+          requests.status === "fulfilled" &&
+          requestedChannel === channelRef.current
+        ) {
           setRecent(requests.value.items);
           setRecentError("");
-        } else setRecentError("最近请求读取失败；已有记录可能过期。");
+        } else if (requestedChannel === channelRef.current)
+          setRecentError("最近请求读取失败；已有记录可能过期。");
         if (activity.status === "fulfilled") {
           setAudits(activity.value.items);
           setAuditError("");
@@ -999,7 +1069,7 @@ export function OverviewWorkspace(p: Props) {
           基于实例内已落库记录
           {error && data ? " · 旧数据，刷新失败" : ""}
         </div>
-        <div className="row-actions">
+        <PageActions>
           <div className="segmented" role="group" aria-label="概览时间范围">
             {[
               ["24h", "最近 24 小时"],
@@ -1038,7 +1108,7 @@ export function OverviewWorkspace(p: Props) {
             <RefreshCw size={14} />
             {loading ? "读取中…" : "刷新概览"}
           </button>
-        </div>
+        </PageActions>
       </div>
       {error && (
         <p className="error" role="alert">
@@ -1162,17 +1232,20 @@ export function OverviewWorkspace(p: Props) {
             <section className="card overview-activity">
               <div className="section-heading">
                 <h2>最近动态</h2>
-                <a href="#runtime" className="text-link">
-                  全部
+                <button
+                  className="text-link"
+                  onClick={() => setAllEvents((v) => !v)}
+                >
+                  {allEvents ? "收起" : "全部"}
                   <ArrowRight size={12} />
-                </a>
+                </button>
               </div>
               {auditError && (
                 <p className="error" role="status">
                   {auditError}
                 </p>
               )}
-              {audits.map((a) => (
+              {(allEvents ? audits : audits.slice(0, 3)).map((a) => (
                 <div className="log-event" key={a.id}>
                   <strong>
                     {actionNames[a.action] || a.action} · {a.entity_id}
@@ -1185,86 +1258,119 @@ export function OverviewWorkspace(p: Props) {
               )}
             </section>
           </div>
-          <section className="card overview-channels">
-            <div className="section-heading">
-              <h2>渠道统计</h2>
-              <span className="hint">
-                所选范围请求 · 当前活动 Key 池 · 非在线探测
-              </span>
-            </div>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>渠道</th>
-                    <th>Key 可用</th>
-                    <th>请求数</th>
-                    <th>请求成功率</th>
-                    <th>平均首响应</th>
-                    <th>配置状态</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.channels.map((c) => (
-                    <tr key={c.id}>
-                      <td>{c.name || c.id}</td>
-                      <td>
-                        {data.key_pool_known
-                          ? `${c.available} / ${c.keys}${c.unknown > 0 ? `（${c.unknown} 未确认）` : ""}`
-                          : "未知"}
-                      </td>
-                      <td>{c.requests}</td>
-                      <td>
-                        {c.requests
-                          ? `${((c.success / c.requests) * 100).toFixed(2)}%`
-                          : "未知"}
-                      </td>
-                      <td>
-                        {c.known_first
-                          ? `${Math.round(c.first_response_ms / c.known_first)} ms`
-                          : "未知"}
-                      </td>
-                      <td>
-                        <span className="badge">
-                          {!data.key_pool_known
-                            ? "未知"
-                            : c.enabled
-                              ? "启用"
-                              : "关闭/归档"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {!data.channels.length && (
+          <div className="overview-bottom">
+            <section className="card overview-channels">
+              <div className="section-heading">
+                <h2>
+                  渠道健康 <small>点击行可筛选右侧请求</small>
+                </h2>
+                <span className="hint">
+                  所选范围请求 · 当前活动 Key 池 · 非在线探测
+                </span>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
                     <tr>
-                      <td colSpan={6} className="empty">
-                        暂无渠道统计。
-                      </td>
+                      <th>渠道</th>
+                      <th>Key 可用</th>
+                      <th>请求成功率</th>
+                      <th>平均首响应</th>
+                      <th>配置状态</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {data.channels.map((c) => (
+                      <tr
+                        key={c.id}
+                        className={
+                          activeChannel === c.id ? "selected-channel" : ""
+                        }
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`筛选渠道 ${c.name || c.id}`}
+                        aria-pressed={activeChannel === c.id}
+                        onClick={() =>
+                          setActiveChannel((v) => (v === c.id ? "" : c.id))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setActiveChannel((v) => (v === c.id ? "" : c.id));
+                          }
+                        }}
+                      >
+                        <td>{c.name || c.id}</td>
+                        <td>
+                          {data.key_pool_known
+                            ? `${c.available} / ${c.keys}${c.unknown > 0 ? `（${c.unknown} 未确认）` : ""}`
+                            : "未知"}
+                        </td>
+                        <td>
+                          {c.requests
+                            ? `${((c.success / c.requests) * 100).toFixed(2)}%`
+                            : "未知"}
+                        </td>
+                        <td>
+                          {c.known_first
+                            ? `${Math.round(c.first_response_ms / c.known_first)} ms`
+                            : "未知"}
+                        </td>
+                        <td>
+                          <span className="badge">
+                            {!data.key_pool_known
+                              ? "未知"
+                              : c.enabled
+                                ? "启用"
+                                : "关闭/归档"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                    {!data.channels.length && (
+                      <tr>
+                        <td colSpan={5} className="empty">
+                          暂无渠道统计。
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section className="card overview-requests">
+              <div className="section-heading">
+                <h2>
+                  最近请求{" "}
+                  {activeChannel && (
+                    <button
+                      className="filter-chip"
+                      onClick={() => setActiveChannel("")}
+                    >
+                      {data.channels.find((c) => c.id === activeChannel)
+                        ?.name ?? activeChannel}{" "}
+                      ×
+                    </button>
                   )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <section className="card overview-requests">
-            <div className="section-heading">
-              <h2>最近请求</h2>
-              <a href="#logs" className="text-link">
-                查看请求日志
-                <ChevronRight size={12} />
-              </a>
-            </div>
-            {recentError && (
-              <p className="error" role="status">
-                {recentError}
-              </p>
-            )}
-            <RequestTable
-              items={recent}
-              draft={p.draft}
-              onDetail={setSelected}
-            />
-          </section>
+                </h2>
+                <a href="#logs" className="text-link">
+                  查看请求日志
+                  <ChevronRight size={12} />
+                </a>
+              </div>
+              {recentError && (
+                <p className="error" role="status">
+                  {recentError}
+                </p>
+              )}
+              <RequestTable
+                compact
+                items={recent}
+                draft={p.draft}
+                onDetail={setSelected}
+              />
+            </section>
+          </div>
         </>
       )}
       {selected && (

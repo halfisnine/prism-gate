@@ -85,12 +85,16 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await page.getByRole("button", { name: "新增模型", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "新增模型映射" });
   await editor.getByLabel("对外模型名称", { exact: true }).fill("ui-main");
-  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(ch);
-  await editor.getByLabel("目标模型1", { exact: true }).fill("target-primary");
+  await editor.getByLabel("绑定渠道1", { exact: true }).selectOption(ch);
+  await editor
+    .getByLabel("渠道1目标模型1", { exact: true })
+    .fill("target-primary");
   await editor.getByRole("button", { name: "添加目标模型" }).click();
-  await editor.getByLabel("目标模型2", { exact: true }).fill("target-backup");
-  await editor.getByLabel("按权重", { exact: true }).check();
-  await editor.getByLabel("路由1权重", { exact: true }).fill("3");
+  await editor
+    .getByLabel("渠道1目标模型2", { exact: true })
+    .fill("target-backup");
+  await editor.getByRole("button", { name: "按权重", exact: true }).click();
+  await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
   await editor.getByRole("button", { name: "统一对外报价" }).click();
   for (const [label, v] of [
     ["输入", "2"],
@@ -184,8 +188,8 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   ).toBe("0.1");
   await row.getByRole("button", { name: "编辑", exact: true }).click();
   const updatedEditor = page.getByRole("dialog", { name: "编辑模型与报价" });
-  await updatedEditor.getByLabel("路由2启用", { exact: true }).uncheck();
-  await updatedEditor.getByLabel("路由1权重", { exact: true }).fill("5");
+  await updatedEditor.getByLabel("渠道1路由2启用", { exact: true }).uncheck();
+  await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
   await updatedEditor.getByRole("button", { name: "保存模型草稿" }).click();
   await expect(updatedEditor).not.toBeVisible();
   await expect(
@@ -256,7 +260,9 @@ test("报价409保留输入、非法精度拒绝、模型编辑取消无副作�
   await row.getByRole("button", { name: "编辑", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "编辑模型与报价" });
   const before = await draft(request);
-  await editor.getByLabel("目标模型1", { exact: true }).fill("unsaved-target");
+  await editor
+    .getByLabel("渠道1目标模型1", { exact: true })
+    .fill("unsaved-target");
   await editor.getByRole("button", { name: "取消", exact: true }).click();
   expect((await draft(request)).revision).toBe(before.revision);
 });
@@ -276,15 +282,12 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  const label = await page
-    .locator(".pricing-channel-bar .field-label")
-    .boundingBox();
-  const select = await page
-    .getByLabel("选择渠道", { exact: true })
-    .boundingBox();
-  expect(
-    Math.abs(label!.y + label!.height / 2 - select!.y - select!.height / 2),
-  ).toBeLessThan(2);
+  const selector = page.getByLabel("选择渠道", { exact: true });
+  await expect(selector).toBeVisible();
+  await expect(selector).toBeInViewport();
+  await expect(
+    page.locator(".pricing-workspace-toolbar .field-label"),
+  ).toBeHidden();
   await page.getByLabel("选择报价模型 mobile-model", { exact: true }).check();
   await page.getByRole("button", { name: /批量定价/ }).click();
   const batch = page.getByRole("dialog", { name: "批量定价" });
@@ -326,21 +329,23 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     exact: true,
   });
   await editor.getByLabel("对外模型名称", { exact: true }).fill("mc-public");
-  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(a);
+  await editor.getByLabel("绑定渠道1", { exact: true }).selectOption(a);
   await editor
     .getByLabel("渠道调度策略", { exact: true })
     .selectOption("weighted");
-  await editor.getByLabel("渠道关联权重", { exact: true }).fill("3");
-  await editor.getByLabel("目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByLabel("渠道关联权重1", { exact: true }).fill("3");
+  await editor.getByLabel("渠道1目标模型1", { exact: true }).fill("mc-native");
   await editor
     .getByRole("button", { name: "添加目标模型", exact: true })
     .click();
-  await editor.getByLabel("目标模型2", { exact: true }).fill("mc-native-two");
+  await editor
+    .getByLabel("渠道1目标模型2", { exact: true })
+    .fill("mc-native-two");
   await editor
     .getByRole("button", { name: "关联另一个渠道", exact: true })
     .click();
-  await editor.getByLabel("绑定渠道", { exact: true }).selectOption(b);
-  await editor.getByLabel("目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByLabel("绑定渠道2", { exact: true }).selectOption(b);
+  await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
   await editor
     .getByRole("button", { name: "统一对外报价", exact: true })
     .click();
@@ -408,8 +413,8 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     name: "编辑模型与报价",
     exact: true,
   });
-  await edit.getByRole("button", { name: "mc-channel-B", exact: true }).click();
-  await expect(edit.getByLabel("目标模型1", { exact: true })).toHaveValue(
+  await expect(edit.locator(".binding-card")).toHaveCount(2);
+  await expect(edit.getByLabel("渠道2目标模型1", { exact: true })).toHaveValue(
     "mc-native",
   );
   await page.setViewportSize({ width: 390, height: 844 });

@@ -76,7 +76,9 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     });
     await login(page, "channels");
     const before = await read(request, "draft");
-    const row = page.locator(".channel-group").filter({ hasText: "模型发现测试" });
+    const row = page
+      .locator(".channel-group")
+      .filter({ hasText: "模型发现测试" });
     await row.getByRole("button", { name: "模型发现", exact: true }).click();
     const discovery = page.getByRole("dialog", { name: "下游模型发现" });
     expect(calls).toBe(0);
@@ -95,7 +97,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await editor
       .getByLabel("对外模型名称", { exact: true })
       .fill("tools-public");
-    await editor.getByLabel("绑定渠道", { exact: true }).selectOption(ch);
+    await editor.getByLabel("绑定渠道1", { exact: true }).selectOption(ch);
     await editor.getByRole("button", { name: "从下游发现选择" }).click();
     await discovery.getByRole("button", { name: "拉取下游模型" }).click();
     for (const name of ["discover-a", "discover-b"])
@@ -103,12 +105,12 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         .getByLabel(`选择发现模型 ${name}`, { exact: true })
         .check();
     await discovery.getByRole("button", { name: "将所选加入目标路由" }).click();
-    await expect(editor.getByLabel("目标模型1", { exact: true })).toHaveValue(
-      "discover-a",
-    );
-    await expect(editor.getByLabel("目标模型2", { exact: true })).toHaveValue(
-      "discover-b",
-    );
+    await expect(
+      editor.getByLabel("渠道1目标模型1", { exact: true }),
+    ).toHaveValue("discover-a");
+    await expect(
+      editor.getByLabel("渠道1目标模型2", { exact: true }),
+    ).toHaveValue("discover-b");
     await editor.getByRole("button", { name: "统一对外报价" }).click();
     for (const [field, value] of [
       ["输入", "2"],
@@ -152,7 +154,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(discovery.getByRole("alert")).toContainText("手工填写");
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
     await edit
-      .getByLabel("目标模型1", { exact: true })
+      .getByLabel("渠道1目标模型1", { exact: true })
       .fill("manual-after-failure");
     // Change revision outside the page; discovery and save expose 409 without losing inputs.
     d = await read(request, "draft");
@@ -167,9 +169,9 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
     await edit.getByRole("button", { name: "保存模型草稿" }).click();
     await expect(edit.getByRole("alert")).toContainText("草稿已被其他操作修改");
-    await expect(edit.getByLabel("目标模型1", { exact: true })).toHaveValue(
-      "manual-after-failure",
-    );
+    await expect(
+      edit.getByLabel("渠道1目标模型1", { exact: true }),
+    ).toHaveValue("manual-after-failure");
     await edit.getByRole("button", { name: "取消", exact: true }).click();
     await Promise.all([
       page.waitForResponse(
@@ -179,7 +181,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     ]);
     await modelRow.getByRole("button", { name: "编辑", exact: true }).click();
     await edit
-      .getByLabel("目标模型1", { exact: true })
+      .getByLabel("渠道1目标模型1", { exact: true })
       .fill("manual-after-failure");
     await edit.getByRole("button", { name: "保存模型草稿" }).click();
     await expect(edit).not.toBeVisible();

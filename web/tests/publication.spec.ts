@@ -400,8 +400,17 @@ test("发布校验和409保留弹窗输入，放弃草稿恢复活动配置", as
   });
   await dialog.getByRole("button", { name: "继续编辑", exact: true }).click();
   await page.getByRole("button", { name: "刷新", exact: true }).click();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "放弃草稿", exact: true }).click();
+  const discard = page.getByRole("dialog", {
+    name: "放弃全部草稿变更",
+    exact: true,
+  });
+  await discard.getByRole("button", { name: "取消", exact: true }).click();
+  expect((await draft(request)).revision).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "放弃草稿", exact: true }).click();
+  await discard
+    .getByRole("button", { name: "确认放弃全部变更", exact: true })
+    .click();
   await expect(page.getByRole("status")).toContainText(
     "草稿已恢复为当前活动配置",
   );

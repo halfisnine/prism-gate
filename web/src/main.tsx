@@ -16,6 +16,8 @@ import {
   Settings2,
   ShieldCheck,
   X,
+  CircleHelp,
+  UserRound,
 } from "lucide-react";
 import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
 import { ModelsWorkspace } from "./models";
@@ -25,6 +27,8 @@ import { SettingsWorkspace } from "./settings";
 import { LogsWorkspace, OverviewWorkspace } from "./logs";
 import "./styles.css";
 import "./next-ui.css";
+import "./fidelity.css";
+import { Modal } from "./ui";
 
 const pages = [
   { id: "overview", name: "运行概览", icon: LayoutDashboard },
@@ -46,9 +50,7 @@ function Brand() {
   return (
     <div className="brand">
       <span className="brand-mark">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M20 8 32 30H8ZM20 8v22M8 30l18-11" />
-        </svg>
+        <Network size={23} aria-hidden="true" />
       </span>
       <span>
         PrismGate<small>棱镜网关</small>
@@ -66,6 +68,22 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [modelsDirty, setModelsDirty] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (!credential || !state) return;
+    let active = true;
+    get<{ changes: unknown[] }>("draft/diff", credential)
+      .then((d) => {
+        if (active) setPending(d.changes.length);
+      })
+      .catch(() => {
+        if (active) setPending(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [credential, state?.draft.revision]);
   useEffect(() => {
     const handler = () => {
       const next = activePage();
@@ -198,6 +216,9 @@ function App() {
               <a href={`#${p.id}`} className={page === p.id ? "selected" : ""}>
                 <p.icon size={18} />
                 {p.name}
+                {p.id === "releases" && pending !== null && pending > 0 && (
+                  <span className="nav-count">{pending}</span>
+                )}
               </a>
             </div>
           ))}
@@ -228,18 +249,41 @@ function App() {
             控制台 <span className="breadcrumb">›</span>{" "}
             <strong>{current.name}</strong>
           </span>
-          <button
-            onClick={() => {
-              if (modelsDirty) setError("请先保存或放弃当前编辑，再退出。");
-              else logout();
-            }}
-            className="logout"
-          >
-            <LogOut size={15} />
-            退出
-          </button>
+          <div className="header-actions">
+            <button className="text-link" onClick={() => setHelp(true)}>
+              <CircleHelp size={15} />
+              规则说明
+            </button>
+            <a href="#releases" className="version-chip">
+              <span className="dot" />v{runtime.active_version_id} ·{" "}
+              {pending === null ? "草稿状态未读取" : `${pending} 项草稿待发布`}
+            </a>
+            <span className="admin-avatar" title="管理员">
+              <UserRound size={17} />
+            </span>
+            <button
+              onClick={() => {
+                if (modelsDirty) setError("请先保存或放弃当前编辑，再退出。");
+                else logout();
+              }}
+              className="logout"
+            >
+              <LogOut size={15} />
+              退出
+            </button>
+          </div>
         </header>
-        <main className="page">
+        <main className={`page page-${page}`}>
+          {["channels", "models", "releases", "settings"].includes(page) && (
+            <div className="notice">
+              <strong>变更策略：</strong>
+              渠道、模型映射与报价先保存草稿，再统一发布；
+              <span className="instant-chip">Key 启停立即生效</span>
+              <a href="#releases">
+                查看待发布草稿{pending === null ? "" : ` (${pending})`} →
+              </a>
+            </div>
+          )}
           <div className="page-head">
             <div>
               <h1>{current.name}</h1>
@@ -253,22 +297,19 @@ function App() {
                       : "管理网关的配置与运行数据。"}
               </p>
             </div>
-            {page !== "overview" && (
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => void refresh(page === "runtime")}
-              >
-                <RefreshCw size={14} />
-                {busy ? "读取中…" : "刷新"}
-              </button>
-            )}
-          </div>
-          {["channels", "models", "releases", "settings"].includes(page) && (
-            <div className="notice">
-              业务配置保存为草稿，发布后生效；Key 启停立即生效。
+            <div id="page-actions" className="page-actions">
+              {["settings", "runtime"].includes(page) && (
+                <button
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void refresh(page === "runtime")}
+                >
+                  <RefreshCw size={14} />
+                  {busy ? "读取中…" : "刷新"}
+                </button>
+              )}
             </div>
-          )}
+          </div>
           {error && (
             <div className="error" role="alert">
               {error}
@@ -454,7 +495,21 @@ function App() {
               />
             </>
           )}
-          <footer>PrismGate · 棱镜网关 · 管理控制台</footer>
+          {help && (
+            <Modal title="业务规则说明" onClose={() => setHelp(false)}>
+              <div className="dialog-body rules-help">
+                <p>
+                  渠道、模型映射、报价、请求头与IP配置先保存草稿，统一发布后生效。Key启停立即生效，回滚配置不恢复欠费Key。
+                </p>
+                <p>
+                  模型先按协议选择渠道，再在渠道内选择目标和Key。只有明确欠费才换所选渠道内的Key，不跨渠道重放。
+                </p>
+                <p>
+                  IP配置只改写请求头声明，不改变真实出口。拨测会调用下游，请按需操作。
+                </p>
+              </div>
+            </Modal>
+          )}
         </main>
       </div>
     </div>

@@ -7,6 +7,10 @@ import {
   Network,
   KeyRound,
   ChevronDown,
+  Link2,
+  Settings2,
+  Search,
+  Layers3,
 } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
@@ -18,12 +22,14 @@ import type {
   Protocol,
   Timeouts,
   TimeoutOverrides,
+  LogOverview,
 } from "./contracts";
 import { ErrorRulesEditor } from "./error-rules";
 import { QuotaRulesEditor } from "./quota-rules";
 import { DiscoveryModal } from "./tools";
-import { Modal } from "./ui";
-import { modelBindings } from "./model-bindings";
+import { Modal, PageActions } from "./ui";
+import { ModelEditor, RoutePreview, type EditableModel } from "./models";
+import { modelBindings, bindingShare } from "./model-bindings";
 import { KeysWorkspace } from "./keys";
 export type ManagementProps = {
   credential: string;
@@ -51,6 +57,41 @@ export function ChannelsWorkspace(
     props.initialKeyPool ? "" : null,
   );
   const [keyDirty, setKeyDirty] = useState(false);
+  const [pool, setPool] = useState<LogOverview | null>(null);
+  const [reload, setReload] = useState(0);
+  const [adapter, setAdapter] = useState("");
+  const [modelEdit, setModelEdit] = useState<EditableModel | "new" | null>(
+    null,
+  );
+  const [modelChannel, setModelChannel] = useState("");
+  const [modelPreview, setModelPreview] = useState<EditableModel | null>(null);
+  useEffect(() => {
+    let active = true;
+    get<LogOverview>("overview", credential)
+      .then((v) => {
+        if (active) setPool(v);
+      })
+      .catch(() => {
+        if (active) setPool(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [credential, draft.revision, keyChannel]);
+  function rowFor(modelID: string): EditableModel {
+    const model = draft.config.models.find((m) => m.id === modelID);
+    const price = draft.config.prices.find((p) => p.model_id === modelID);
+    if (!model || !price) throw new Error("模型或报价配置缺失，请刷新后重试。");
+    return { ...model, price };
+  }
+  async function editMapping(modelID: string, channelID: string) {
+    setModelChannel(channelID);
+    try {
+      setModelEdit(modelID ? rowFor(modelID) : "new");
+    } catch (e) {
+      fail(e);
+    }
+  }
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [view, setView] = useState("groups");
   const [page, setPage] = useState<ChannelPage | null>(null),
@@ -66,9 +107,9 @@ export function ChannelsWorkspace(
     setError(managementError(e));
   }
   useEffect(() => {
-    onDirtyChange(!!editor || keyDirty);
+    onDirtyChange(!!editor || keyDirty || !!modelEdit);
     return () => onDirtyChange(false);
-  }, [!!editor, keyDirty, onDirtyChange]);
+  }, [!!editor, keyDirty, !!modelEdit, onDirtyChange]);
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
@@ -88,7 +129,7 @@ export function ChannelsWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [credential, cursor, draft.revision, query]);
+  }, [credential, cursor, draft.revision, query, reload]);
   async function saved(next: Draft) {
     setEditor(null);
     setCursor("");
@@ -113,10 +154,22 @@ export function ChannelsWorkspace(
       setBusy(false);
     }
   }
-  const shown = page?.items || [];
-  if (keyChannel !== null)
-    return (
-      <>
+  const shown = (page?.items || []).filter(
+    (c) => !adapter || c.adapter === adapter,
+  );
+  const keyPool =
+    keyChannel !== null ? (
+      <Modal
+        drawer
+        title="渠道凭据与 Key 池"
+        subtitle={
+          draft.config.channels.find((c) => c.id === keyChannel)?.name ??
+          "全部渠道"
+        }
+        onClose={() => {
+          if (!keyDirty) setKeyChannel(null);
+        }}
+      >
         <div className="section-heading">
           <div>
             <h2>Key 池</h2>
@@ -140,37 +193,29 @@ export function ChannelsWorkspace(
           initialChannel={keyChannel}
           onDirtyChange={setKeyDirty}
         />
-      </>
-    );
+      </Modal>
+    ) : null;
 
   return (
     <>
-      <div className="table-toolbar">
-        <div className="segmented" aria-label="渠道显示方式">
-          <button
-            className={view === "groups" ? "active" : ""}
-            onClick={() => setView("groups")}
-          >
-            渠道分组
-          </button>
-          <button
-            className={view === "table" ? "active" : ""}
-            onClick={() => setView("table")}
-          >
-            紧凑列表
-          </button>
-        </div>
-        <input
-          aria-label="搜索渠道"
-          placeholder="搜索渠道名称或地址"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setCursor("");
-            setPrevious([]);
+      {keyPool}
+      <PageActions>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={async () => {
+            try {
+              onDraft(await get<Draft>("draft", credential));
+              setReload((v) => v + 1);
+            } catch (e) {
+              fail(e);
+            }
           }}
-        />
+        >
+          刷新渠道
+        </button>
         <button className="button" onClick={() => setKeyChannel("")}>
+          <KeyRound size={14} />
           全部 Key
         </button>
         <button
@@ -181,6 +226,71 @@ export function ChannelsWorkspace(
           <Plus size={14} />
           新增渠道
         </button>
+      </PageActions>
+      <div className="channel-metrics">
+        {[
+          ["总下游渠道数", draft.config.channels.length, "个供应商端点"],
+          [
+            "活跃挂载模型映射",
+            draft.config.models.reduce(
+              (n, m) => n + modelBindings(m).length,
+              0,
+            ),
+            "条模型关联",
+          ],
+          ["Key 池凭据储备", draft.config.keys.length, "份已配置凭据"],
+          ["配置草稿版本", draft.revision, "保存后统一发布"],
+        ].map(([label, count, hint], i) => (
+          <section className="card" key={label}>
+            <div>
+              <span>{label}</span>
+              <p>
+                <strong>{count}</strong> {hint}
+              </p>
+            </div>
+            {i === 2 ? <KeyRound size={20} /> : <Network size={20} />}
+          </section>
+        ))}
+      </div>
+      <div className="table-toolbar channel-toolbar">
+        <input
+          aria-label="搜索渠道"
+          placeholder="搜索渠道名称或地址"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setCursor("");
+            setPrevious([]);
+          }}
+        />
+        <div className="adapter-tabs">
+          <span>适配器类型：</span>
+          {["", ...new Set(draft.config.channels.map((c) => c.adapter))].map(
+            (a) => (
+              <button
+                key={a}
+                className={adapter === a ? "active" : ""}
+                onClick={() => setAdapter(a)}
+              >
+                {a || `全部 (${draft.config.channels.length})`}
+              </button>
+            ),
+          )}
+        </div>
+        <div className="segmented" aria-label="渠道显示方式">
+          <button
+            className={view === "groups" ? "active" : ""}
+            onClick={() => setView("groups")}
+          >
+            渠道聚合巡检视角
+          </button>
+          <button
+            className={view === "table" ? "active" : ""}
+            onClick={() => setView("table")}
+          >
+            紧凑列表模式
+          </button>
+        </div>
       </div>
       {error && (
         <div className="error" role="alert">
@@ -198,15 +308,18 @@ export function ChannelsWorkspace(
                 <div className="channel-group-head">
                   <button
                     className="group-toggle"
-                    aria-label={`展开渠道 ${ch.name}`}
-                    aria-expanded={!!expanded[ch.id]}
+                    aria-label={`${expanded[ch.id] !== false ? "收起" : "展开"}渠道 ${ch.name}`}
+                    aria-expanded={expanded[ch.id] !== false}
                     onClick={() =>
-                      setExpanded((v) => ({ ...v, [ch.id]: !v[ch.id] }))
+                      setExpanded((v) => ({
+                        ...v,
+                        [ch.id]: v[ch.id] === false,
+                      }))
                     }
                   >
                     <ChevronDown
                       size={16}
-                      className={expanded[ch.id] ? "rotated" : ""}
+                      className={expanded[ch.id] !== false ? "rotated" : ""}
                     />
                   </button>
                   <div className="channel-identity">
@@ -220,7 +333,7 @@ export function ChannelsWorkspace(
                   <span className={`badge ${ch.enabled ? "" : "amber"}`}>
                     {ch.enabled ? "渠道开启" : "渠道关闭"}
                   </span>
-                  <span className="hint">
+                  <span className="hint channel-count">
                     {
                       draft.config.keys.filter((k) => k.channel_id === ch.id)
                         .length
@@ -230,10 +343,24 @@ export function ChannelsWorkspace(
                   <div className="row-actions">
                     <button
                       className="button"
+                      aria-label="Key 池"
                       onClick={() => setKeyChannel(ch.id)}
                     >
                       <KeyRound size={13} />
-                      Key 池
+                      Key 池{" "}
+                      <span className="key-pool-summary">
+                        {pool?.key_pool_known &&
+                        pool.channels.some((c) => c.id === ch.id)
+                          ? `${pool.channels.find((c) => c.id === ch.id)!.available}/${pool.channels.find((c) => c.id === ch.id)!.keys} 已确认可用${pool.channels.find((c) => c.id === ch.id)!.unknown ? " · 含未知状态" : ""}`
+                          : "状态未知"}
+                      </span>
+                    </button>
+                    <button
+                      className="button"
+                      onClick={() => void editMapping("", ch.id)}
+                    >
+                      <Link2 size={13} />
+                      挂载对外模型
                     </button>
                     <button className="text-link" onClick={() => setEditor(ch)}>
                       配置
@@ -254,44 +381,122 @@ export function ChannelsWorkspace(
                     </button>
                   </div>
                 </div>
-                {expanded[ch.id] && (
+                {expanded[ch.id] !== false && (
                   <div className="table-scroll">
-                    <table>
+                    <div className="channel-table-caption">
+                      挂载的对外模型拓扑与物理映射关系（{models.length} 条关联）
+                      <span>按请求协议筛选后分配 · 草稿视图</span>
+                    </div>
+                    <table className="channel-mapping-table">
                       <thead>
                         <tr>
-                          <th>对外模型</th>
-                          <th>目标模型</th>
-                          <th>路由策略</th>
-                          <th>支持协议</th>
+                          <th>对外公开模型标识</th>
+                          <th>计费与能力</th>
+                          <th>承载分流方式 / 权重占比</th>
+                          <th>下游目标物理模型</th>
+                          <th>映射状态</th>
+                          <th>快捷操作</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {models.map((m) => (
-                          <tr key={m.id}>
-                            <td>{m.public_name}</td>
-                            <td>
-                              {(
-                                modelBindings(m).find(
-                                  (b) => b.channel_id === ch.id,
-                                )?.routes ?? []
-                              )
-                                .map((r) => r.downstream_name)
-                                .join(" / ")}
-                            </td>
-                            <td>
-                              {modelBindings(m).find(
-                                (b) => b.channel_id === ch.id,
-                              )?.routing_strategy === "weighted"
-                                ? "平滑加权轮询"
-                                : "轮询"}
-                            </td>
-                            <td>
-                              {m.protocols
-                                .map((p) => protocolNames[p])
-                                .join(" / ")}
-                            </td>
-                          </tr>
-                        ))}
+                        {models.map((m) => {
+                          const binding = modelBindings(m).find(
+                            (b) => b.channel_id === ch.id,
+                          )!;
+                          const price = draft.config.prices.find(
+                            (p) => p.model_id === m.id,
+                          );
+                          const share = bindingShare(
+                            m,
+                            ch.id,
+                            draft.config.channels,
+                          );
+                          return (
+                            <tr key={m.id}>
+                              <td>
+                                <strong>
+                                  <span
+                                    className={`status-dot ${binding.enabled ? "" : "off"}`}
+                                  />
+                                  {m.public_name}
+                                </strong>
+                                <small className="cell-small">
+                                  {m.protocols
+                                    .map((p) => protocolNames[p])
+                                    .join(" / ")}
+                                </small>
+                              </td>
+                              <td>
+                                <span className="protocol-tag">
+                                  {price?.billing_type === "request"
+                                    ? `$${price.usd_per_request ?? "未配置"} / 次`
+                                    : `入 $${price?.input_usd_per_million ?? "—"} / 出 $${price?.output_usd_per_million ?? "—"}`}
+                                </span>
+                                <small className="cell-small">
+                                  {price?.billing_type === "request"
+                                    ? "按次"
+                                    : "USD / 百万 Token"}
+                                </small>
+                              </td>
+                              <td>
+                                <div className="share-meter">
+                                  <i style={{ width: `${share}%` }} />
+                                </div>
+                                <b>{share.toFixed(1)}%</b>{" "}
+                                {m.channel_strategy === "weighted"
+                                  ? "权重分流"
+                                  : "轮询分流"}
+                                <small className="cell-small">
+                                  {protocolNames[m.protocols[0]]} · 组内
+                                  {binding.routing_strategy === "weighted"
+                                    ? "加权"
+                                    : "轮询"}
+                                </small>
+                              </td>
+                              <td>
+                                {binding.routes.map((r) => (
+                                  <code
+                                    className={`target-chip ${!r.enabled ? "disabled" : ""}`}
+                                    key={r.target_route_id}
+                                  >
+                                    {r.downstream_name}
+                                  </code>
+                                ))}
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${binding.enabled ? "green" : "amber"}`}
+                                >
+                                  {binding.enabled ? "关联启用" : "关联关闭"}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="row-actions">
+                                  <button
+                                    className="text-link"
+                                    onClick={() =>
+                                      void editMapping(m.id, ch.id)
+                                    }
+                                  >
+                                    编辑映射
+                                  </button>
+                                  <button
+                                    className="text-link"
+                                    onClick={async () => {
+                                      try {
+                                        setModelPreview(rowFor(m.id));
+                                      } catch (e) {
+                                        fail(e);
+                                      }
+                                    }}
+                                  >
+                                    路由预览
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                     {!models.length && (
@@ -369,6 +574,7 @@ export function ChannelsWorkspace(
                       <div className="row-actions">
                         <button
                           className="text-link"
+                          aria-label="Key 池"
                           onClick={() => setKeyChannel(ch.id)}
                         >
                           Key 池
@@ -431,6 +637,29 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
+      {modelEdit && (
+        <ModelEditor
+          draft={draft}
+          row={modelEdit === "new" ? undefined : modelEdit}
+          initialChannel={modelChannel}
+          channels={draft.config.channels}
+          revision={draft.revision}
+          credential={credential}
+          onClose={() => setModelEdit(null)}
+          onSave={async (next) => {
+            onDraft(next);
+            setModelEdit(null);
+          }}
+          onError={fail}
+        />
+      )}
+      {modelPreview && (
+        <RoutePreview
+          row={modelPreview}
+          channels={draft.config.channels}
+          onClose={() => setModelPreview(null)}
+        />
+      )}
       {discovery && (
         <DiscoveryModal
           credential={credential}
