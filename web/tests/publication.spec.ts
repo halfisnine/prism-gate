@@ -180,7 +180,8 @@ test("真实差异发布及历史回滚为新版本，停用状态保留", async
     config.channels.find((c: any) => c.name === "publication-channel")
       .ip_rewrite.bindings[ids.key],
   ).toBe("192.0.2.200");
-  await page.getByRole("link", { name: "Key 池", exact: true }).click();
+  await page.getByRole("link", { name: "渠道管理", exact: true }).click();
+  await page.getByRole("button", { name: "全部 Key", exact: true }).click();
   await expect(
     page.locator(".key-table tbody tr").filter({ hasText: ids.key }),
   ).toContainText("已停用");

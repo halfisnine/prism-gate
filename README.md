@@ -89,3 +89,5 @@ npm --prefix prototype run preview
 [Service and delivery checks](.github/workflows/service.yml) 配置 Go/真实PostgreSQL检查、正式前端构建、进程检查、真实API浏览器、同机双实例故障、运行镜像及Compose/Nginx/排空验证；成功后上传二进制、镜像tar及校验和。[Prototype checks](.github/workflows/prototype.yml) 单独验证并上传静态原型。当前两者均不发布服务镜像、不执行部署；实际 GitHub 执行结果须以推送后的工作流为准。
 
 依赖、缓存、浏览器、构建产物、测试结果和私有开发配置不提交。
+
+2026-11-28：当前按[五页正式界面与多渠道计划](docs/workstreams/multi-channel-ui.md)逐项开发；Key 池并入渠道管理，五页新设计优先于旧菜单布局。N:M及新界面须有单独证据，历史验收不代表本轮完成。

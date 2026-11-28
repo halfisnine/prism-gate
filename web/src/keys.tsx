@@ -13,10 +13,10 @@ import type {
 } from "./contracts";
 import { managementError, type ManagementProps } from "./channels";
 import { Modal } from "./ui";
-export function KeysWorkspace(props: ManagementProps) {
+export function KeysWorkspace(props: ManagementProps & { initialChannel?: string }) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
   const [page, setPage] = useState<KeyPage | null>(null),
-    [channel, setChannel] = useState(""),
+    [channel, setChannel] = useState(props.initialChannel ?? ""),
     [status, setStatus] = useState(""),
     [query, setQuery] = useState(""),
     [cursor, setCursor] = useState(""),
@@ -99,8 +99,8 @@ export function KeysWorkspace(props: ManagementProps) {
     <>
       <div className="mini-stats">
         <section className="card stat">
-          <span>草稿Key总数</span>
-          <strong>{draft.config.keys.length}</strong>
+          <span>当前渠道草稿 Key</span>
+          <strong>{draft.config.keys.filter(k => !channel || k.channel_id === channel).length}</strong>
         </section>
         <section className="card stat">
           <span>本页启用</span>

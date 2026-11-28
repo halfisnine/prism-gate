@@ -34,10 +34,11 @@ async function login(page: Page, where: string) {
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(
     page.getByRole("heading", {
-      name: where === "channels" ? "渠道管理" : "Key 池",
+      name: "渠道管理",
       exact: true,
     }),
   ).toBeVisible();
+  if (where === "channels") await page.getByRole("button", { name: "紧凑列表", exact: true }).click();
 }
 async function keyRows(request: APIRequestContext, ch: string) {
   return (
@@ -320,8 +321,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
   await expect(edit.getByRole("alert")).toBeVisible();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
-  await page.getByRole("button", { name: "打开导航", exact: true }).click();
-  await page.getByRole("link", { name: "Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "Key 池", exact: true }).click();
   await page.getByLabel("Key所属渠道", { exact: true }).selectOption(ch);
   await expect(page.locator(".key-table tbody tr")).toHaveCount(2);
   expect(
@@ -395,4 +395,38 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     expect(response.status()).toBe(200);
     cleanup = (await response.json()).data;
   }
+});
+
+
+test("渠道分组内Key范围、未保存保护和七菜单", async ({page, request}, info) => {
+  const a = await channel(request, "embedded-key-channel");
+  await channel(request, "other-key-channel");
+  await page.goto("/admin/#channels");
+  await page.getByLabel("管理员 Key", {exact:true}).fill(admin);
+  await page.getByRole("button", {name:"登录",exact:true}).click();
+  await expect(page.getByRole("link", {name:"Key 池",exact:true})).toHaveCount(0);
+  await expect(page.locator("nav a")).toHaveCount(7);
+  await page.getByLabel("搜索渠道", {exact:true}).fill("embedded-key-channel");
+  const group = page.locator(".channel-group").filter({hasText:"embedded-key-channel"});
+  await expect(group).toHaveCount(1);
+  await group.getByRole("button",{name:"展开渠道 embedded-key-channel"}).click();
+  await expect(group).toContainText("尚未关联对外模型");
+  await page.screenshot({path:info.outputPath("channels-desktop.png"),fullPage:true});
+  await group.getByRole("button",{name:"Key 池",exact:true}).click();
+  await expect(page.getByLabel("Key所属渠道",{exact:true})).toHaveValue(a);
+  await page.getByRole("button",{name:"导入 Key",exact:true}).click();
+  await expect(page.getByRole("button",{name:"返回渠道列表",exact:true})).toBeDisabled();
+  await page.getByRole("dialog").getByRole("button",{name:"关闭",exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole("button",{name:"打开导航",exact:true})).toBeVisible();
+  await expect(page.locator(".sidebar")).toHaveCSS("transform", "matrix(1, 0, 0, 1, -220, 0)");
+  const importButton = page.getByRole("button",{name:"导入 Key",exact:true});
+  await expect(importButton).toBeInViewport();
+  await importButton.click();
+  await expect(page.getByRole("dialog",{name:"导入 Key",exact:true})).toBeVisible();
+  await page.getByRole("dialog").getByRole("button",{name:"关闭",exact:true}).click();
+  await page.screenshot({path:info.outputPath("embedded-keys-mobile.png"),fullPage:true,animations:"disabled"});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button",{name:"返回渠道列表",exact:true}).click();
+  await expect(page.getByRole("button",{name:"新增渠道",exact:true})).toBeVisible();
 });

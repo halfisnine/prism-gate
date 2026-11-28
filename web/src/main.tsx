@@ -7,7 +7,6 @@ import {
   Database,
   FileText,
   GitBranch,
-  KeyRound,
   Layers3,
   LayoutDashboard,
   LogOut,
@@ -21,23 +20,22 @@ import {
 import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
 import { ModelsWorkspace } from "./models";
 import { ChannelsWorkspace } from "./channels";
-import { KeysWorkspace } from "./keys";
 import { ReleasesWorkspace } from "./releases";
 import { SettingsWorkspace } from "./settings";
 import { LogsWorkspace, OverviewWorkspace } from "./logs";
 import "./styles.css";
+import "./next-ui.css";
 
 const pages = [
   { id: "overview", name: "运行概览", icon: LayoutDashboard },
   { id: "channels", name: "渠道管理", icon: Network },
-  { id: "keys", name: "Key 池", icon: KeyRound },
   { id: "models", name: "模型与报价", icon: Layers3 },
   { id: "logs", name: "请求日志", icon: FileText },
   { id: "releases", name: "草稿与发布", icon: GitBranch },
   { id: "settings", name: "系统设置", icon: Settings2 },
   { id: "runtime", name: "系统状态", icon: Activity },
 ];
-const activePage = () =>
+const activePage = () => location.hash === "#keys" ? "channels" :
   pages.some((p) => p.id === location.hash.slice(1))
     ? location.hash.slice(1)
     : "overview";
@@ -83,6 +81,12 @@ function App() {
   }, [modelsDirty, page]);
   useEffect(() => {
     if (!modelsDirty) setError("");
+  }, [modelsDirty]);
+  useEffect(() => {
+    if (!modelsDirty) return;
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
   }, [modelsDirty]);
   async function load(key: string) {
     await get("session", key);
@@ -181,7 +185,7 @@ function App() {
         <nav>
           {pages.map((p, i) => (
             <div key={p.id}>
-              {(i === 0 || i === 4) && (
+              {(i === 0 || i === 3) && (
                 <div className="nav-label">
                   {i === 0 ? "工作空间" : "管理与运维"}
                 </div>
@@ -195,7 +199,7 @@ function App() {
         </nav>
         <div className="sidebar-status">
           <span className="dot" />
-          管理服务已连接<small>单实例 · SQLite</small>
+          管理服务已连接<small>{runtime.mode} · {runtime.database}</small>
         </div>
       </aside>
       <div className="main-shell">
@@ -229,7 +233,7 @@ function App() {
               <p>
                 {page === "models"
                   ? "统一管理模型映射和对上游报价。"
-                  : "连接本实例的真实管理数据。"}
+                  : page === "channels" ? "管理下游渠道、Key 池、请求头和 IP 声明。" : "管理网关的配置与运行数据。"}
               </p>
             </div>
             <button className="button" disabled={busy} onClick={() => void refresh(page === "runtime")}>
@@ -238,7 +242,7 @@ function App() {
             </button>
           </div>
           <div className="notice">
-            业务配置先保存草稿并统一发布；Key启停立即生效。已开放Chat、Responses、Messages、Gemini及流式转发；Responses续接固定原Key与目标，明确欠费按提交边界处理。
+            业务配置保存为草稿，发布后生效；Key 启停立即生效。
           </div>
           {error && (
             <div className="error" role="alert">
@@ -255,17 +259,7 @@ function App() {
           )}
           {page === "channels" && (
             <ChannelsWorkspace
-              credential={credential}
-              draft={draft}
-              onDraft={(next) =>
-                setState((prev) => (prev ? { ...prev, draft: next } : prev))
-              }
-              onUnauthorized={logout}
-              onDirtyChange={setModelsDirty}
-            />
-          )}
-          {page === "keys" && (
-            <KeysWorkspace
+              initialKeyPool={location.hash === "#keys"}
               credential={credential}
               draft={draft}
               onDraft={(next) =>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Upload, Trash2, Network } from "lucide-react";
+import { Plus, Pencil, Upload, Trash2, Network, KeyRound, ChevronDown } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
   Channel,
@@ -15,6 +15,7 @@ import { ErrorRulesEditor } from "./error-rules";
 import { QuotaRulesEditor } from "./quota-rules";
 import { DiscoveryModal } from "./tools";
 import { Modal } from "./ui";
+import { KeysWorkspace } from "./keys";
 export type ManagementProps = {
   credential: string;
   draft: Draft;
@@ -33,8 +34,12 @@ export function managementError(e: unknown) {
     return "草稿已被其他操作修改，输入已保留。请取消并刷新后重新编辑。";
   return e instanceof Error ? e.message : "请求失败，请重试。";
 }
-export function ChannelsWorkspace(props: ManagementProps) {
+export function ChannelsWorkspace(props: ManagementProps & { initialKeyPool?: boolean }) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
+  const [keyChannel, setKeyChannel] = useState<string | null>(props.initialKeyPool ? "" : null);
+  const [keyDirty, setKeyDirty] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [view, setView] = useState("groups");
   const [page, setPage] = useState<ChannelPage | null>(null),
     [cursor, setCursor] = useState(""),
     [previous, setPrevious] = useState<string[]>([]),
@@ -48,9 +53,9 @@ export function ChannelsWorkspace(props: ManagementProps) {
     setError(managementError(e));
   }
   useEffect(() => {
-    onDirtyChange(!!editor);
+    onDirtyChange(!!editor || keyDirty);
     return () => onDirtyChange(false);
-  }, [!!editor, onDirtyChange]);
+  }, [!!editor, keyDirty, onDirtyChange]);
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
@@ -96,9 +101,16 @@ export function ChannelsWorkspace(props: ManagementProps) {
     }
   }
   const shown = page?.items || [];
+  if (keyChannel !== null) return <>
+    <div className="section-heading"><div><h2>Key 池</h2><span className="hint">{draft.config.channels.find(ch => ch.id === keyChannel)?.name ?? "全部渠道"} · 启停即时生效，成员变更需发布</span></div>
+      <button className="button" disabled={keyDirty} title={keyDirty ? "请先保存或取消 Key 编辑" : "返回渠道列表"} onClick={() => setKeyChannel(null)}>返回渠道列表</button></div>
+    <KeysWorkspace {...props} initialChannel={keyChannel} onDirtyChange={setKeyDirty} />
+  </>;
+
   return (
     <>
       <div className="table-toolbar">
+        <div className="segmented" aria-label="渠道显示方式"><button className={view === "groups" ? "active" : ""} onClick={() => setView("groups")}>渠道分组</button><button className={view === "table" ? "active" : ""} onClick={() => setView("table")}>紧凑列表</button></div>
         <input
           aria-label="搜索渠道"
           placeholder="搜索渠道名称或地址"
@@ -109,6 +121,7 @@ export function ChannelsWorkspace(props: ManagementProps) {
             setPrevious([]);
           }}
         />
+        <button className="button" onClick={() => setKeyChannel("")}>全部 Key</button>
         <button
           className="primary"
           disabled={busy}
@@ -123,8 +136,20 @@ export function ChannelsWorkspace(props: ManagementProps) {
           {error}
         </div>
       )}
+      {view === "groups" && <div className="channel-groups">{shown.map(ch => {
+        const models = draft.config.models.filter(m => m.channel_id === ch.id);
+        return <section className="card channel-group" key={ch.id}>
+          <div className="channel-group-head"><button className="group-toggle" aria-label={`展开渠道 ${ch.name}`} aria-expanded={!!expanded[ch.id]} onClick={() => setExpanded(v => ({...v, [ch.id]: !v[ch.id]}))}><ChevronDown size={16} className={expanded[ch.id] ? "rotated" : ""}/></button>
+            <div className="channel-identity"><strong><Network size={15}/>{ch.name}</strong><small>{ch.base_url}</small></div>
+            <span className="badge">{ch.adapter}</span><span className={`badge ${ch.enabled ? "" : "amber"}`}>{ch.enabled ? "渠道开启" : "渠道关闭"}</span>
+            <span className="hint">{draft.config.keys.filter(k => k.channel_id === ch.id).length} Key · {models.length} 模型 · 草稿</span>
+            <div className="row-actions"><button className="button" onClick={() => setKeyChannel(ch.id)}><KeyRound size={13}/>Key 池</button><button className="text-link" onClick={() => setEditor(ch)}>配置</button><button className="text-link" disabled={busy} onClick={() => void toggle(ch)}>{ch.enabled ? "关闭" : "开启"}</button><button className="text-link" disabled={busy} onClick={() => setDiscovery(ch)}>模型发现</button></div>
+          </div>
+          {expanded[ch.id] && <div className="table-scroll"><table><thead><tr><th>对外模型</th><th>目标模型</th><th>路由策略</th><th>支持协议</th></tr></thead><tbody>{models.map(m => <tr key={m.id}><td>{m.public_name}</td><td>{m.routes.map(r => r.downstream_name).join(" / ")}</td><td>{m.routing_strategy === "weighted" ? "平滑加权轮询" : "轮询"}</td><td>{m.protocols.map(p => protocolNames[p]).join(" / ")}</td></tr>)}</tbody></table>{!models.length && <div className="empty compact-empty">尚未关联对外模型，可在模型与报价中配置。</div>}</div>}
+        </section>;
+      })}{!shown.length && <section className="card empty">{busy ? "读取中…" : "暂无渠道，点击新增渠道开始配置。"}</section>}</div>}
       <section className="card management-table-card">
-        <div className="table-scroll">
+        {view === "table" && <div className="table-scroll">
           <table className="channel-table">
             <thead>
               <tr>
@@ -176,7 +201,7 @@ export function ChannelsWorkspace(props: ManagementProps) {
                     <small className="cell-small">草稿，发布后生效</small>
                   </td>
                   <td>
-                    <div className="row-actions">
+                    <div className="row-actions"><button className="text-link" onClick={() => setKeyChannel(ch.id)}>Key 池</button>
                       <button
                         className="text-link"
                         onClick={() => setEditor(ch)}
@@ -210,7 +235,7 @@ export function ChannelsWorkspace(props: ManagementProps) {
             </div>
           )}
         </div>
-        <div className="table-pagination">
+        }<div className="table-pagination">
           <span>共 {draft.config.channels.length} 个渠道 · 每页最多50个</span>
           <button
             className="button"
