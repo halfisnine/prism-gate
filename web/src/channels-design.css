@@ -1316,3 +1316,277 @@ input.channel-toggle-input {
     font-size: 13px;
   }
 }
+
+/* Key utilities: compact controls, aligned counts and contained raw probe errors. */
+.channel-key-drawer .mini-stats .stat {
+  align-items: baseline;
+  white-space: nowrap;
+  line-height: 22px;
+}
+.channel-key-drawer .mini-stats .stat strong {
+  display: inline;
+  margin: 0;
+  line-height: inherit;
+}
+.channel-key-drawer .management-table-card > .table-toolbar {
+  align-items: center;
+}
+.channel-key-drawer .table-toolbar > button,
+.channel-key-drawer .table-toolbar > input,
+.channel-key-drawer .table-toolbar .compact-field select {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.channel-key-drawer .table-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.channel-key-drawer .table-toolbar .compact-field {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.management-dialog.key-detail-drawer,
+.management-dialog.key-probe-modal {
+  font-family: PrismInter, "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-synthesis: weight;
+  font-size: 14px;
+  line-height: 22px;
+  color: #0b1c30;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.management-dialog.key-detail-drawer {
+  width: 640px;
+  max-width: 100vw;
+}
+.management-dialog.key-probe-modal {
+  width: 760px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.key-detail-drawer .dialog-heading,
+.key-probe-modal .dialog-heading {
+  padding: 16px 18px;
+  background: #eff4ff;
+  flex: none;
+  min-width: 0;
+}
+.key-detail-drawer .dialog-heading > div,
+.key-probe-modal .dialog-heading > div {
+  min-width: 0;
+}
+.key-detail-drawer .dialog-heading h2,
+.key-probe-modal .dialog-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+.key-detail-drawer .dialog-heading .hint,
+.key-probe-modal .dialog-heading .hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+.key-detail-drawer > .dialog-body,
+.key-probe-modal > .dialog-body {
+  padding: 16px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.key-detail-drawer .key-detail-section {
+  padding: 14px;
+  border-radius: 7px;
+  background: #f8fbff;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.key-detail-drawer h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.key-detail-drawer .hint,
+.key-probe-modal .hint {
+  font-size: 12px;
+  line-height: 20px;
+  color: #6f7974;
+  margin: 0 0 10px;
+}
+.key-detail-drawer .key-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+.key-detail-drawer .key-detail-meta > div {
+  display: block;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.key-detail-drawer .key-detail-meta dt {
+  font-size: 12px;
+  line-height: 18px;
+  color: #6f7974;
+}
+.key-detail-drawer .key-detail-meta dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 21px;
+  color: #0b1c30;
+  overflow-wrap: anywhere;
+}
+.key-detail-drawer .key-detail-fields > label,
+.key-probe-modal .form-grid > label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.key-detail-drawer .key-detail-fields > label:last-child {
+  margin-bottom: 0;
+}
+.key-detail-drawer input,
+.key-detail-drawer textarea,
+.key-probe-modal input,
+.key-probe-modal select {
+  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  border: 1px solid #d5dfda;
+  border-radius: 4px;
+  background: #fff;
+  padding: 6px 10px;
+}
+.key-detail-drawer input,
+.key-probe-modal input,
+.key-probe-modal select {
+  height: 34px;
+  min-height: 34px;
+}
+.key-detail-drawer textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+.key-detail-drawer .key-replacement-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.key-detail-drawer .key-replacement-controls input {
+  flex: 1;
+}
+.key-detail-drawer .key-detail-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.key-detail-drawer .button,
+.key-detail-drawer .primary,
+.key-probe-modal .button,
+.key-probe-modal .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.key-detail-drawer .button,
+.key-probe-modal .button {
+  background: #dce9ff;
+}
+.key-detail-drawer .primary,
+.key-probe-modal .primary {
+  background: #00523d;
+  color: #fff;
+}
+.key-detail-drawer .button.danger {
+  color: #ba1a1a;
+  background: #ffeded;
+}
+.key-detail-drawer > .dialog-footer,
+.key-probe-modal > .dialog-footer {
+  flex: none;
+  padding: 12px 16px;
+  gap: 10px;
+  border-top: 1px solid #e5eeff;
+  margin: 0;
+  background: #f8fbff;
+}
+.key-probe-modal [aria-label="拨测结果"] {
+  min-width: 0;
+}
+.key-probe-modal pre.log-code {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid #dce9ff;
+  background: #f3f6ff;
+  font:
+    12px/20px PrismMono,
+    "Microsoft YaHei",
+    monospace;
+}
+.key-detail-drawer .error,
+.key-probe-modal .error {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .key-detail-drawer .key-replacement-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .key-detail-drawer .key-replacement-controls input {
+    flex: none;
+  }
+  .key-detail-drawer .key-detail-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .key-detail-drawer .dialog-heading,
+  .key-probe-modal .dialog-heading {
+    padding: 14px;
+  }
+}

@@ -1,5 +1,8 @@
 # PrismGate · 棱镜网关
 
+2026-11-29 Key工具界面修正：拨测长错误限制在报文框内换行，详情紧凑分区，Key池统计同行对齐和工具栏统一高度；功能及生效规则保持，见[专项清单](docs/workstreams/key-utilities-ui.md)。
+
+
 2026-11-29运行概览/请求日志追加确认：按用户三图调整正式界面字体、配色与布局，详情按实际尝试展示渠道/目标/Key变化及四类原始报文；只使用真实时序，保持轻量刷新与历史原值，见[本轮设计](docs/design/2026-11-29/observability-revision/README.md)和[验收清单](docs/workstreams/observability-reference-ui.md)。本轮独立验收及4181预览更新已完成，证据见[UI-OBS-005](docs/evidence/UI-OBS-005.md)。
 
 

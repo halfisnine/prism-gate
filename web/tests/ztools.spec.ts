@@ -246,7 +246,15 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       if (fail) {
         res.writeHead(403);
         res.end(
-          '{"error":{"message":"browser-probe-error","type":"provider_error"}}',
+          JSON.stringify({
+            error: {
+              message:
+                "browser-probe-error " +
+                "x".repeat(6000) +
+                " end-of-original-error",
+              type: "provider_error",
+            },
+          }),
         );
       } else res.end('{"choices":[{"message":{"content":"OK"}}]}');
     });
@@ -295,6 +303,28 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       "browser-probe-error",
     );
     await expect(probe.getByLabel("拨测结果")).toContainText("HTTP 403");
+    await expect(probe.locator("pre.log-code")).toContainText(
+      "end-of-original-error",
+    );
+    expect(await probe.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    expect(
+      await probe
+        .locator(".dialog-body")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    expect(
+      await probe
+        .locator("pre.log-code")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    const controlHeights = await probe
+      .locator(".form-grid input, .form-grid select, .dialog-footer button")
+      .evaluateAll((nodes) =>
+        nodes.map((el) => el.getBoundingClientRect().height),
+      );
+    expect(controlHeights).toEqual([34, 34, 32, 32]);
     expect(calls).toBe(2);
     keys = (await read(request, `keys?channel_id=${ch}`)).items;
     expect(keys[0].enabled).toBe(false);
@@ -306,6 +336,19 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
+    expect(await probe.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    expect(
+      await probe
+        .locator(".dialog-body")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    expect(
+      await probe
+        .locator("pre.log-code")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
     await page.screenshot({
       path: info.outputPath("probe-mobile.png"),
       fullPage: true,

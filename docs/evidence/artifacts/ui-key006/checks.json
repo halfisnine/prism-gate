@@ -1,0 +1,38 @@
+{
+  "baseline": "3fe7d2b",
+  "build": "TypeScript/Vite and fixed Docker Go embedded build passed",
+  "browser": "11 passed, 36.2 seconds, 0 failed/skipped",
+  "files": [
+    "operations.spec.ts",
+    "zoperations.spec.ts (matched by operations.spec.ts filter)",
+    "ztools.spec.ts",
+    "zzzzzchannels-reference.spec.ts"
+  ],
+  "new_checks": [
+    "6000-character unbroken original error plus tail retained",
+    "probe/pre/body no horizontal overflow at desktop and 390px",
+    "probe controls 34px; footer buttons32px",
+    "all key detail actions32px",
+    "replacement desktop gap>=10px",
+    "stat label/value center difference<2px",
+    "pool toolbar four controls34px",
+    "key state stays disabled after successful and failed probes"
+  ],
+  "screenshots": [
+    ".dev/evidence/ui-key006/key-detail-desktop.png",
+    ".dev/evidence/ui-key006/key-pool-aligned-desktop.png",
+    ".dev/evidence/ui-key006/key-detail-mobile.png",
+    ".dev/evidence/ui-key006/probe-desktop.png",
+    ".dev/evidence/ui-key006/probe-mobile.png"
+  ],
+  "backend": "No changes; no unrelated Go tests repeated",
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "calls": 1,
+    "fork_turns": "none",
+    "result": "accepted",
+    "usage": "not available"
+  },
+  "preview": "pending"
+}

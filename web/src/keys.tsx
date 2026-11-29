@@ -693,6 +693,7 @@ function KeyDetail({
     <Modal
       drawer
       title="Key 详情"
+      className="key-detail-drawer"
       subtitle={row.id}
       onClose={() => {
         if (!busy) onClose();
@@ -704,94 +705,114 @@ function KeyDetail({
             {error}
           </div>
         )}
-        <dl>
-          <div>
-            <dt>运行状态</dt>
-            <dd>
-              {row.enabled ? "已启用" : "已停用"} · revision{" "}
-              {row.state_revision}
-            </dd>
-          </div>
-          <div>
-            <dt>停用原因</dt>
-            <dd>{row.disabled_reason || "—"}</dd>
-          </div>
-          <div>
-            <dt>固定IP</dt>
-            <dd>{row.bound_ip || "未绑定"}</dd>
-          </div>
-          <div>
-            <dt>成员状态</dt>
-            <dd>
-              {row.draft_member ? "在草稿中" : "草稿已退役"} /{" "}
-              {row.published_member ? "已发布成员" : "未发布成员"}
-            </dd>
-          </div>
-        </dl>
-        <label>
-          Key名称
-          <input
-            aria-label="Key详情名称"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label>
-          备注
-          <textarea
-            aria-label="Key详情备注"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
-        <h3>替换凭证</h3>
-        <p className="hint">
-          新凭证创建新Key身份，旧身份配置退役并保留历史引用，不沿用旧会话与IP。
-        </p>
-        <input
-          type="password"
-          aria-label="替换Key凭证"
-          autoComplete="off"
-          value={replacement}
-          onChange={(e) => setReplacement(e.target.value)}
-        />
-        <button
-          className="button"
-          disabled={busy || !replacement || !row.draft_member || !!impact}
-          onClick={() => void save(true)}
+        <section className="key-detail-section" aria-label="Key运行信息">
+          <h3>运行信息</h3>
+          <dl className="key-detail-meta">
+            <div>
+              <dt>运行状态</dt>
+              <dd>
+                {row.enabled ? "已启用" : "已停用"} · revision{" "}
+                {row.state_revision}
+              </dd>
+            </div>
+            <div>
+              <dt>停用原因</dt>
+              <dd>{row.disabled_reason || "—"}</dd>
+            </div>
+            <div>
+              <dt>固定IP</dt>
+              <dd>{row.bound_ip || "未绑定"}</dd>
+            </div>
+            <div>
+              <dt>成员状态</dt>
+              <dd>
+                {row.draft_member ? "在草稿中" : "草稿已退役"} /{" "}
+                {row.published_member ? "已发布成员" : "未发布成员"}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section
+          className="key-detail-section key-detail-fields"
+          aria-label="Key资料"
         >
-          替换凭证并保存草稿
-        </button>
-        <KeyReservations credential={credential} keyID={row.id} />
-        <h3>配置退役</h3>
-        <p className="hint">
-          退役只移除草稿成员。手动启用不会重新加入草稿，也不会清除历史状态或秘密。
-        </p>
-        <button
-          className="text-link danger"
-          disabled={busy || !row.draft_member || !!impact}
-          onClick={() => void retire()}
-        >
-          从草稿退役Key
-        </button>
-        {impact && (
-          <div className="notice">
-            已退役；活动引用：{impact.active_reference ? "有" : "无"}；版本引用
-            {impact.version_references}；会话引用
-            {impact.conversation_references === null
-              ? "子系统未开放"
-              : impact.conversation_references}
-            ；凭证与状态保留。
+          <h3>基本资料</h3>
+          <label>
+            Key名称
+            <input
+              aria-label="Key详情名称"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            备注
+            <textarea
+              aria-label="Key详情备注"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+        </section>
+        <section className="key-detail-section" aria-label="替换凭证">
+          <h3>替换凭证</h3>
+          <p className="hint">
+            新凭证创建新Key身份，旧身份配置退役并保留历史引用，不沿用旧会话与IP。
+          </p>
+          <div className="key-replacement-controls">
+            <input
+              type="password"
+              aria-label="替换Key凭证"
+              autoComplete="off"
+              value={replacement}
+              onChange={(e) => setReplacement(e.target.value)}
+            />
+            <button
+              className="button"
+              disabled={busy || !replacement || !row.draft_member || !!impact}
+              onClick={() => void save(true)}
+            >
+              替换凭证并保存草稿
+            </button>
           </div>
-        )}
-        <button
-          className="button"
-          disabled={busy || !row.draft_member}
-          onClick={onProbe}
-        >
-          <Play size={14} />
-          拨测
-        </button>
+        </section>
+        <div className="key-detail-section key-reservations-panel">
+          <KeyReservations credential={credential} keyID={row.id} />
+        </div>
+        <section className="key-detail-section" aria-label="配置退役与拨测">
+          <h3>配置退役</h3>
+          <p className="hint">
+            退役只移除草稿成员。手动启用不会重新加入草稿，也不会清除历史状态或秘密。
+          </p>
+          <div className="key-detail-actions">
+            <button
+              className="button danger"
+              disabled={busy || !row.draft_member || !!impact}
+              onClick={() => void retire()}
+            >
+              从草稿退役Key
+            </button>
+            <button
+              className="button"
+              disabled={busy || !row.draft_member}
+              onClick={onProbe}
+            >
+              <Play size={14} />
+              拨测
+            </button>
+          </div>
+          {impact && (
+            <div className="notice">
+              已退役；活动引用：{impact.active_reference ? "有" : "无"}
+              ；版本引用
+              {impact.version_references}；会话引用
+              {impact.conversation_references === null
+                ? "子系统未开放"
+                : impact.conversation_references}
+              ；凭证与状态保留。
+            </div>
+          )}
+        </section>
       </div>
       <div className="dialog-footer">
         <button className="button" disabled={busy} onClick={onClose}>

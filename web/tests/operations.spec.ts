@@ -234,6 +234,32 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   expect(after[2].enabled).toBe(true);
   await page.getByRole("button", { name: "刷新", exact: true }).click();
   await expect(first).toContainText("已启用");
+  const pool = page.getByRole("dialog", {
+    name: "渠道配置与凭据池",
+    exact: true,
+  });
+  const aligned = await pool.locator(".mini-stats .stat").evaluateAll((nodes) =>
+    nodes.map((el) => {
+      const label = el.querySelector("span").getBoundingClientRect(),
+        number = el.querySelector("strong").getBoundingClientRect();
+      return Math.abs(
+        (label.top + label.bottom) / 2 - (number.top + number.bottom) / 2,
+      );
+    }),
+  );
+  expect(aligned.every((delta) => delta < 2)).toBe(true);
+  const heights = await pool
+    .locator(
+      ".table-toolbar > button, .table-toolbar > input, .table-toolbar select",
+    )
+    .evaluateAll((nodes) =>
+      nodes.map((el) => el.getBoundingClientRect().height),
+    );
+  expect(heights).toEqual([34, 34, 34, 34]);
+  await pool.screenshot({
+    path: info.outputPath("key-pool-aligned-desktop.png"),
+    animations: "disabled",
+  });
   // PG-012 provides real explicit probes; the former disabled placeholder is gone.
   await expect(first.getByRole("button", { name: /拨测/ })).toBeEnabled();
   await page.screenshot({
@@ -243,6 +269,40 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   });
   await first.getByRole("button", { name: "详情", exact: true }).click();
   const detail = page.getByRole("dialog", { name: "Key 详情" });
+  await expect(
+    detail.getByRole("heading", { name: "运行信息", exact: true }),
+  ).toBeVisible();
+  await expect(
+    detail.getByRole("button", { name: "替换凭证并保存草稿", exact: true }),
+  ).toBeDisabled();
+  const sizes = await detail
+    .locator(".button, .primary")
+    .evaluateAll((nodes) =>
+      nodes.map((el) => el.getBoundingClientRect().height),
+    );
+  expect(sizes.every((height) => height === 32)).toBe(true);
+  const replacementGap = await detail
+    .locator(".key-replacement-controls")
+    .evaluate((el) => {
+      const input = el.querySelector("input").getBoundingClientRect(),
+        button = el.querySelector("button").getBoundingClientRect();
+      return button.left - input.right;
+    });
+  expect(replacementGap).toBeGreaterThanOrEqual(10);
+  await detail.screenshot({
+    path: info.outputPath("key-detail-desktop.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await detail.locator(".key-replacement-controls").scrollIntoViewIfNeeded();
+  await detail.screenshot({
+    path: info.outputPath("key-detail-mobile.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   page.once("dialog", (dialog) => dialog.accept());
   await detail
     .getByRole("button", { name: "从草稿退役Key", exact: true })

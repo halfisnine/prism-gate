@@ -1,0 +1,18 @@
+[
+  {
+    "file": "01-probe-overflow.png",
+    "sha256": "1ab43d93b27c06c5d28d55396f912632bbf3988949da32675cd0d8996d8daa21"
+  },
+  {
+    "file": "02-key-detail.png",
+    "sha256": "5900abce1697856e194a27800b6aecb5a637d9cfc66b1bc81907607376a6aa00"
+  },
+  {
+    "file": "03-counts.png",
+    "sha256": "8a43c1a7d996f2e580c68ee0eea4150aca1666cf8f9f5e76245b6f69f7b5c8ae"
+  },
+  {
+    "file": "04-toolbar.png",
+    "sha256": "8a75a2327993a582b97c27042295fa4f662b5acda9980512b03af53028e6f8cf"
+  }
+]

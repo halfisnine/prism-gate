@@ -288,6 +288,7 @@ export function ProbeModal({
   return (
     <Modal
       title="Key 拨测"
+      className="key-probe-modal"
       subtitle={row.name}
       onClose={() => {
         if (!busy) onClose();
