@@ -70,5 +70,17 @@
     "small_incremental_followup": 1,
     "test_rerun": false
   },
-  "preview": "pending"
+  "preview": {
+    "image": "prismgate:ui-channel-tabs-b9d209c",
+    "version": "ui-channel-tabs-20261129",
+    "port": 4181,
+    "readyz": "pass",
+    "explicit_container_healthcheck": "pass",
+    "readonly_five_pages_seven_menus": "pass",
+    "merged_entry_and_five_persistent_tabs": "pass; same outer DOM",
+    "data_and_credentials": "identical",
+    "backup": "private config/data 0600",
+    "right_browser": "open requested; queued"
+  },
+  "code_commit": "b9d209c"
 }

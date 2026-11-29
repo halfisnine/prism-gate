@@ -17,3 +17,11 @@
 ## 独立验收
 
 `channel_tabs_acceptance`，1名 `gpt-6-luna/medium`、`fork_turns=none`，一次聚焦只读验收接受；关闭后刷新Key水位的2处小增量做了一次短跟进，结论仍接受。主线程对该增量再次构建及专项3/3通过（8.8秒），最终8张图与摘要已更新。代理核对限定diff、AC、证据及桌面/手机截图，不重复运行程序测试或重审后端算法。无可靠usage/账单，不估算Token或金额。
+
+## 4181预览更新
+
+代码本地提交 `b9d209c`，以固定Docker Go工具链内嵌最终正式前端，复用既有本地运行层构建 `prismgate:ui-channel-tabs-b9d209c`，版本 `ui-channel-tabs-20261129`。这不是完整Dockerfile网络重建或GitHub构建结论。停止原预览并对配置/data做0600私有备份，沿用网络与挂载，只替换本项目4181服务。
+
+`/readyz`、容器内显式健康检查通过；实际运行的五页鉴权/七菜单只读浏览器、单一配置入口及五页签逐项切换通过，核验外层DOM未替换。更新前后草稿revision、活动版本、模型/渠道身份、Key启停/revision/IP、配置及主密钥摘要一致。没有保存或修改预览业务数据，没有影响相邻项目或真实下游。
+
+预览 `http://localhost:4181/admin/?ui=channel-tabs-b9d209c#channels` 已请求在Codex右侧打开，工具返回queued，不等于确认用户已看到标签页。未推送、未执行远端构建或生产部署。
