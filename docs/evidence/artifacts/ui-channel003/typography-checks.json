@@ -67,5 +67,17 @@
     "test_rerun": false,
     "note": "Negative title tracking confirmed in source design; no code repair required"
   },
-  "preview": "pending update"
+  "preview": {
+    "image": "prismgate:ui-channel-type-e995c1b",
+    "version": "ui-channel-type-20261129",
+    "port": 4181,
+    "readyz": "pass",
+    "container_explicit_healthcheck": "pass",
+    "readonly_five_pages_seven_menus": "pass",
+    "actual_title_font_size": "30px",
+    "data_and_credentials": "identical",
+    "backup": "private config/data 0600",
+    "right_browser": "open requested; queued"
+  },
+  "code_commit": "e995c1b"
 }

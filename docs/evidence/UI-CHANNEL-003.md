@@ -7,7 +7,9 @@
 - 原生尺寸比对后将抽屉由750px修正到840px，标题30px/600、抽屉标题22.5px/600、渠道名18.75px/600、表单标签15px/500、输入20px/400；URL及Key沿用本地等宽字体。中文作用域启用合成字重，主次文字及面板颜色按原规范修正。详细取值和中文回退限制见[字体规范](../design/2026-11-29/channels-revision/typography.md)。
 - TypeScript/Vite与固定Docker Go内嵌构建通过。专项真实API浏览器1/1通过后，最终全量34/34通过，0失败、0跳过（1.3分钟）；包含字号、字重、颜色、字体加载、抽屉尺寸及390px溢出断言。仅展示调整，不重复后端调度/集群审查。
 - 桌面2508×1251（含220px原导航）、移动390×844的6张最终截图保存在 `.dev/evidence/ui-channel003-typography/`。日志与图片摘要见[增量工件](artifacts/ui-channel003/typography-checks.json)。
-- 复用 `channels_reference_acceptance`（gpt-6-luna/medium）做增量只读验收：1次聚焦审查、2次仅核实字距依据的短跟进，最终接受。最初建议将负字距清零，经核对原HTML明确的负字距与用户最新还原要求后撤回；无代码修复，也未重复程序测试/后端审查。无可靠usage或账单，不估算Token或费用。4181预览更新待完成。
+- 复用 `channels_reference_acceptance`（gpt-6-luna/medium）做增量只读验收：1次聚焦审查、2次仅核实字距依据的短跟进，最终接受。最初建议将负字距清零，经核对原HTML明确的负字距与用户最新还原要求后撤回；无代码修复，也未重复程序测试/后端审查。无可靠usage或账单，不估算Token或费用。4181预览已更新，见本节后续记录。
+
+字体修正已本地提交 `e995c1b`，并更新4181为镜像 `prismgate:ui-channel-type-e995c1b`、版本 `ui-channel-type-20261129`。复用固定Go工具链和既有运行镜像层，替换已内嵌正式前端的服务；先停止并0600备份配置/data，再保留原挂载/网络启动。更新前后配置及主密钥摘要、草稿revision、活动版本、模型/渠道ID和Key启停/revision/IP一致。`/readyz`、容器内显式健康检查、五页鉴权及七菜单只读浏览器检查通过，运行页标题实际字号30px亦已断言。未推送、未执行GitHub构建；仅更新本项目开发预览。已请求Codex右侧打开 `http://localhost:4181/admin/?ui=channel-type-e995c1b#channels`，工具返回queued，不等于确认用户已看到。
 
 基线 `5582350`，分支 `codex/multi-channel-ui`。验收范围见[本轮计划](../workstreams/channels-reference-ui.md)，[三份原图与摘要](../design/2026-11-29/channels-revision/manifest.json)原样归档。仅正式 `web/` 展示和交互调整，未修改后端契约、数据库、转发器或调度。
 
