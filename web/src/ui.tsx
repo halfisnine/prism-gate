@@ -19,7 +19,7 @@ export function Modal({
   className = "",
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   heading?: ReactNode;
   children: ReactNode;
   onClose: () => void;

@@ -1,16 +1,35 @@
+/* Reference typography: explicit hierarchy; keep Chinese fallback weight synthesis enabled. */
+.page-channels,
+.management-dialog.channel-key-drawer,
+.management-dialog.channel-config-drawer {
+  --channel-ink: #0b1c30;
+  --channel-secondary: #3f4944;
+  --channel-muted: #6f7974;
+  --channel-primary: #00523d;
+  --channel-panel: #eff4ff;
+  font-family:
+    PrismInter, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  font-synthesis: weight;
+  font-size: 16.25px;
+  font-weight: 400;
+  line-height: 25px;
+  color: var(--channel-ink);
+}
 /* UI-CHANNEL-003: scoped channel workspace and credential drawers. */
 .page-channels {
   background: #f8f9ff;
-  color: #152c40;
-  font-family: PrismInter, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  color: var(--channel-ink);
+  padding: 0 30px 30px;
 }
 .page-channels .notice {
   background: #fcebdd;
   border: 0;
-  color: #76501e;
+  color: var(--channel-ink);
   border-radius: 8px;
-  min-height: 50px;
-  font-size: 13px;
+  min-height: 58px;
+  font-size: 16.25px;
+  line-height: 25px;
+  padding: 15px 20px;
 }
 .page-channels .page-head {
   margin: 20px 0;
@@ -20,31 +39,36 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 24px;
-  line-height: 1.4;
-  letter-spacing: -0.4px;
+  font-size: 30px;
+  line-height: 40px;
+  letter-spacing: -0.6px;
+  font-weight: 600;
+  color: var(--channel-ink);
 }
 .page-channels .page-head p {
-  font-size: 13px;
-  color: #627487;
+  font-size: 16.25px;
+  color: var(--channel-secondary);
   margin-top: 6px;
+  font-weight: 400;
+  line-height: 25px;
 }
 .channel-title-badges {
   display: flex;
   gap: 8px;
   letter-spacing: 0;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
+  line-height: 20px;
 }
 .channel-title-badges > span {
   border-radius: 20px;
   padding: 4px 10px;
-  background: #dfeaff;
-  color: #4d6784;
+  background: #dce9ff;
+  color: var(--channel-muted);
 }
 .channel-title-badges > span + span {
-  background: #cbf5e9;
-  color: #006451;
+  background: #cef6e9;
+  color: var(--channel-primary);
 }
 .page-channels button {
   font-family: inherit;
@@ -60,44 +84,57 @@
   margin-bottom: 18px;
 }
 .page-channels .channel-metrics > .card {
-  min-height: 74px;
-  padding: 14px;
+  min-height: 82px;
+  padding: 15px;
   border: 0;
   border-radius: 9px;
   box-shadow: 0 1px 2px #182e4010;
 }
 .page-channels .channel-metrics span {
-  font-size: 12px;
+  font-size: 13.75px;
+  font-weight: 500;
+  line-height: 17.5px;
+  color: var(--channel-secondary);
 }
 .page-channels .channel-metrics p {
   margin: 4px 0 0;
-  font-size: 12px;
-  color: #567080;
+  font-size: 13.75px;
+  color: var(--channel-secondary);
+  font-weight: 400;
+  line-height: 25px;
 }
 .page-channels .channel-metrics strong {
-  font-size: 21px;
-  color: #163749;
+  font-size: 22.5px;
+  color: var(--channel-ink);
+  font-weight: 600;
+  line-height: 32.5px;
 }
 .page-channels .channel-metric-icon {
-  width: 40px;
-  height: 40px;
+  width: 45px;
+  height: 45px;
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #d1f8ed;
+  background: #d1f9e9;
   flex-shrink: 0;
 }
 .page-channels .channel-metric-icon svg {
-  color: #00614d;
+  color: var(--channel-primary);
+  padding: 0;
+  background: transparent;
+  box-sizing: border-box;
+  border-radius: 0;
+  width: 25px;
+  height: 25px;
 }
 .page-channels .channel-metric-icon.metric-1 {
-  background: #dfeaff;
+  background: #dce9ff;
 }
 .page-channels .channel-metric-icon.metric-2 {
-  background: #a8efd9;
+  background: #a3f3d3;
 }
 .page-channels .channel-metric-icon.metric-3 {
-  background: #ffddc3;
+  background: #ffdcc3;
 }
 .page-channels .channel-toolbar {
   min-height: 64px;
@@ -111,26 +148,35 @@
 .page-channels .channel-toolbar > input {
   width: 500px;
   max-width: 45%;
-  height: 38px;
-  background: #f1f5ff;
+  height: 42px;
+  background: var(--channel-panel);
   border: 1px solid #a3afbc;
-  font-size: 13px;
+  font-size: 16.25px;
+  font-weight: 400;
+  line-height: 25px;
+  color: var(--channel-ink);
 }
 .page-channels .adapter-tabs {
   margin: 0;
   gap: 2px;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--channel-secondary);
 }
 .page-channels .adapter-tabs button {
   background: #eff4ff;
   border-radius: 3px;
   padding: 6px 12px;
-  color: #456174;
+  color: var(--channel-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .page-channels .adapter-tabs button.active {
   background: white;
   box-shadow: 0 1px 3px #1e36591a;
-  color: #00523d;
+  color: var(--channel-ink);
 }
 .page-channels .channel-groups {
   gap: 16px;
@@ -146,9 +192,10 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 88px;
-  padding: 18px 20px;
+  min-height: 100px;
+  padding: 20px;
   flex-wrap: nowrap;
+  background: #f4f7ff;
 }
 .page-channels .group-toggle {
   width: 24px;
@@ -164,22 +211,22 @@
   transform: rotate(0);
 }
 .channel-provider-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border-radius: 4px;
-  background: #a9efd8;
-  color: #005440;
+  background: #a3f3d3;
+  color: var(--channel-primary);
   flex: none;
 }
 .channel-provider-icon.provider-sub2api {
-  background: #dae7ff;
-  color: #325b89;
+  background: #dce9ff;
+  color: var(--channel-ink);
 }
 .channel-provider-icon.provider-openai_compatible {
-  background: #ffdfc5;
-  color: #715131;
+  background: #ffdcc3;
+  color: #2f1500;
 }
 .page-channels .channel-group-head .channel-identity {
   min-width: 0;
@@ -192,35 +239,40 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.page-channels .channel-identity strong {
-  font-size: 16px;
-  color: #183348;
-  line-height: 1.4;
+.page-channels .channel-name-line > strong {
+  font-size: 18.75px;
+  color: var(--channel-ink);
+  line-height: 27.5px;
+  font-weight: 600;
 }
 .page-channels .channel-name-line .badge {
-  font-size: 11px;
+  font-size: 12.5px;
   border-radius: 3px;
   padding: 3px 6px;
+  font-weight: 500;
+  line-height: 17.5px;
 }
 .channel-protocols {
-  background: #e0ebff;
+  background: #dce9ff;
   border-radius: 3px;
   padding: 3px 6px;
-  font-size: 11px;
-  color: #32567d;
+  font-size: 15px;
+  color: var(--channel-ink);
+  font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  font-weight: 400;
+  line-height: 22.5px;
 }
 .page-channels .channel-identity small {
   display: flex;
   flex-wrap: wrap;
   gap: 0;
-  color: #708797;
-  font:
-    12px PrismMono,
-    "Noto Sans CJK SC",
-    monospace;
+  color: var(--channel-muted);
   margin-top: 6px;
-  line-height: 1.6;
+  line-height: 22.5px;
   overflow-wrap: anywhere;
+  font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  font-size: 15px;
+  font-weight: 400;
 }
 .channel-identity small > span + span:before {
   content: "·";
@@ -235,35 +287,47 @@
 }
 .page-channels .channel-group-head .row-actions > .button {
   border: 0;
-  background: #dfebff;
-  color: #1b435e;
-  min-height: 32px;
+  background: #dce9ff;
+  color: var(--channel-ink);
+  min-height: 35px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 13.75px;
   border-radius: 4px;
   white-space: nowrap;
+  font-weight: 500;
+  line-height: 17.5px;
 }
 .page-channels .channel-group-head .row-actions > .channel-key-pill {
   border-radius: 30px;
-  background: #ccf4e9;
-  color: #00634d;
+  background: #cef6e9;
+  color: var(--channel-primary);
+  font-weight: 600;
 }
 .page-channels .channel-group-head .row-actions > .text-link {
   border: 0;
   background: transparent;
-  color: #607687;
-  font-size: 11px;
+  color: var(--channel-secondary);
+  font-size: 13.75px;
   padding: 5px 0;
+  font-weight: 400;
 }
 .page-channels .key-pool-summary {
-  font-size: 11px;
+  font-size: 13.75px;
+  font-weight: 600;
+  line-height: 17.5px;
 }
 .page-channels .channel-table-caption {
   background: #edf3ff;
-  font-size: 12px;
+  font-size: 13.75px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--channel-secondary);
 }
 .page-channels .channel-mapping-table {
-  font-size: 12px;
+  font-size: 16.25px;
+  font-weight: 400;
+  line-height: 25px;
+  color: var(--channel-ink);
 }
 .page-channels > .management-table-card {
   border: 0;
@@ -274,11 +338,14 @@
 }
 .page-channels > .management-table-card .table-pagination {
   padding: 13px;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22.5px;
+  color: var(--channel-secondary);
 }
 .management-dialog.channel-key-drawer,
 .management-dialog.channel-config-drawer {
-  width: 750px;
+  width: 840px;
   max-width: 100vw;
   min-width: 0;
   margin: 0 0 0 auto;
@@ -290,9 +357,8 @@
   border: 0;
   border-radius: 0;
   background: white;
-  font-family: PrismInter, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
-  font-size: 13px;
-  color: #183247;
+  font-size: 16.25px;
+  color: var(--channel-ink);
 }
 .management-dialog.channel-key-drawer::backdrop,
 .management-dialog.channel-config-drawer::backdrop {
@@ -300,8 +366,8 @@
 }
 .management-dialog.channel-key-drawer .dialog-heading,
 .management-dialog.channel-config-drawer .dialog-heading {
-  padding: 21px 20px 12px;
-  background: #eff4ff;
+  padding: 20px;
+  background: var(--channel-panel);
   border: 0;
   flex: none;
   align-items: flex-start;
@@ -311,8 +377,11 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 19px;
-  line-height: 1.5;
+  font-size: 22.5px;
+  line-height: 32.5px;
+  font-weight: 600;
+  letter-spacing: -0.225px;
+  color: var(--channel-ink);
 }
 .channel-key-drawer .dialog-heading h2 svg,
 .channel-config-drawer .dialog-heading h2 svg {
@@ -320,17 +389,21 @@
   flex: none;
 }
 .channel-key-drawer .dialog-heading h2 .badge {
-  background: #aaf0d9;
-  color: #00523d;
+  background: #a3f3d3;
+  color: #002117;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 15px;
+  font-family: PrismMono, monospace;
+  font-weight: 600;
+  line-height: 22.5px;
 }
 .management-dialog.channel-key-drawer .dialog-heading .hint,
 .management-dialog.channel-config-drawer .dialog-heading .hint {
-  font-size: 11px;
-  color: #617687;
+  font-size: 15px;
+  color: var(--channel-secondary);
   margin-top: 5px;
-  line-height: 1.6;
+  line-height: 22.5px;
+  font-weight: 400;
 }
 .management-dialog.channel-key-drawer > .channel-tabs,
 .management-dialog.channel-config-drawer > .channel-tabs {
@@ -343,20 +416,23 @@
   flex: none;
 }
 .management-dialog .channel-tabs > button {
-  font-size: 13px;
-  padding: 15px 4px 12px;
+  font-size: 16.25px;
+  padding: 10px 5px;
   border-radius: 0;
-  color: #4f6373;
+  color: var(--channel-secondary);
   white-space: nowrap;
   display: flex;
   gap: 5px;
   align-items: center;
   border-bottom: 2px solid transparent;
+  font-weight: 500;
+  line-height: 22.5px;
 }
 .management-dialog .channel-tabs > button.active {
-  color: #005b46;
-  border-bottom-color: #005b46;
+  color: var(--channel-primary);
+  border-bottom-color: var(--channel-primary);
   background: transparent;
+  font-weight: 500;
 }
 .management-dialog.channel-key-drawer > .dialog-body,
 .management-dialog.channel-config-drawer > .dialog-body {
@@ -378,7 +454,10 @@
 }
 .channel-key-drawer > .dialog-footer .hint {
   margin-right: auto;
-  font-size: 11px;
+  font-size: 13.75px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--channel-muted);
 }
 .channel-key-drawer .button,
 .channel-config-drawer .button {
@@ -399,12 +478,13 @@
   align-items: flex-start;
   gap: 10px;
   padding: 13px 14px;
-  background: #e4faf2;
+  background: #e4fcf2;
   border-radius: 8px;
-  line-height: 1.8;
-  color: #265e58;
-  font-size: 12px;
+  line-height: 25px;
+  color: var(--channel-ink);
+  font-size: 16.25px;
   margin-bottom: 16px;
+  font-weight: 400;
 }
 .key-policy-note > svg {
   flex: none;
@@ -443,7 +523,9 @@
 }
 .channel-key-drawer .management-table-card > .tabs button {
   padding: 8px 0;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .channel-key-drawer .management-table-card > .table-toolbar {
   padding: 0;
@@ -462,8 +544,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13.75px;
   min-width: 0;
+  font-weight: 500;
+  line-height: 20px;
 }
 .channel-key-drawer .compact-field select {
   width: 140px;
@@ -471,16 +555,20 @@
 }
 .channel-key-drawer .table-toolbar button {
   min-height: 32px;
-  font-size: 12px;
+  font-size: 13.75px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .key-selection-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #6c8190;
-  font-size: 11px;
+  color: var(--channel-muted);
+  font-size: 13.75px;
   margin: 12px 0;
+  font-weight: 400;
+  line-height: 20px;
 }
 .key-selection-line .checkbox-label {
   margin: 0;
@@ -526,28 +614,31 @@
   min-width: 0;
 }
 .key-card-identity strong {
-  font:
-    600 13px PrismMono,
-    "Noto Sans CJK SC",
-    monospace;
   display: block;
   overflow-wrap: anywhere;
-  color: #19364c;
+  color: var(--channel-ink);
+  font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22.5px;
 }
 .key-card-identity small {
   display: block;
-  font:
-    10px PrismMono,
-    monospace;
-  color: #7b8e9b;
+  color: var(--channel-muted);
   margin-top: 5px;
   overflow-wrap: anywhere;
+  font-family: PrismMono, monospace;
+  font-size: 13.75px;
+  font-weight: 400;
+  line-height: 20px;
 }
 .key-card-top .badge {
   border-radius: 20px;
-  font-size: 10px;
+  font-size: 13.75px;
   padding: 4px 8px;
   white-space: nowrap;
+  font-weight: 500;
+  line-height: 17.5px;
 }
 .key-state-toggle {
   width: 40px;
@@ -577,18 +668,21 @@
   display: flex;
   gap: 6px 16px;
   flex-wrap: wrap;
-  font-size: 11px;
-  color: #698192;
+  font-size: 15px;
+  color: var(--channel-secondary);
   margin: 10px 0 0 61px;
-  line-height: 1.6;
+  line-height: 22.5px;
   overflow-wrap: anywhere;
+  font-weight: 400;
 }
 .key-card-note,
 .key-card-reason {
-  font-size: 11px;
-  color: #725838;
+  font-size: 13.75px;
+  color: #904d00;
   margin: 8px 0 0 61px;
   overflow-wrap: anywhere;
+  font-weight: 400;
+  line-height: 20px;
 }
 .key-card-actions {
   display: flex;
@@ -598,19 +692,27 @@
   margin-top: 12px;
 }
 .key-card-actions button {
-  font-size: 11px;
-  color: #43606f;
+  font-size: 13.75px;
+  color: var(--channel-secondary);
+  font-weight: 400;
+  line-height: 20px;
 }
 .key-card-actions button:first-child {
-  color: #006653;
+  color: var(--channel-primary);
+  font-weight: 500;
 }
 .channel-key-drawer .table-pagination {
   padding: 14px 0;
-  font-size: 11px;
+  font-size: 13.75px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--channel-secondary);
 }
 .channel-key-drawer .hint {
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: 13.75px;
+  line-height: 22.5px;
+  font-weight: 400;
+  color: var(--channel-muted);
 }
 .channel-basic-fields {
   display: flex;
@@ -621,8 +723,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15px;
   margin: 0;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--channel-ink);
 }
 .channel-basic-fields .channel-connection-fields {
   display: flex;
@@ -632,26 +737,36 @@
 .channel-basic-fields input:not([type="checkbox"]),
 .channel-basic-fields select {
   width: 100%;
-  height: 46px;
+  height: 52.5px;
   background: #eff4ff;
   border: 1px solid #a0acb5;
   border-radius: 4px;
   box-shadow: 0 1px 2px #17344412;
   padding: 10px 13px;
-  font-size: 16px;
-  color: #293e50;
+  font-size: 20px;
+  color: var(--channel-ink);
+  font-weight: 400;
+  line-height: 25px;
+  border-color: #6f7974;
 }
 .channel-basic-fields input[aria-label="Base URL"] {
   font-family: PrismMono, monospace;
-  font-size: 15px;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 25px;
 }
 .channel-basic-fields > .hint {
-  font-size: 11px;
+  font-size: 13.75px;
   margin: 0;
-  line-height: 1.6;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--channel-muted);
 }
 .channel-basic-fields .channel-field-label {
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--channel-ink);
 }
 .channel-basic-fields .protocol-checks {
   display: grid;
@@ -665,11 +780,14 @@
   align-items: center;
   background: #eff4ff;
   border: 0;
-  padding: 12px 10px;
+  padding: 10px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 16.25px;
   gap: 8px;
   min-width: 0;
+  font-weight: 400;
+  line-height: 25px;
+  color: var(--channel-ink);
 }
 .channel-basic-fields .protocol-checks input {
   width: 17px;
@@ -686,12 +804,17 @@
   background: #eff4ff;
   border-radius: 8px;
   margin-top: 2px;
+  font-size: 16.25px;
+  font-weight: 400;
+  line-height: 25px;
 }
 .channel-enabled-row small {
   display: block;
-  font-size: 10px;
-  color: #768995;
+  font-size: 13.75px;
+  color: var(--channel-muted);
   margin-top: 4px;
+  font-weight: 400;
+  line-height: 20px;
 }
 .channel-toggle-input {
   appearance: none;
@@ -886,10 +1009,14 @@
   padding: 0;
 }
 .channel-key-drawer .mini-stats .stat span {
-  font-size: 11px;
+  font-size: 13.75px;
+  font-weight: 400;
+  color: var(--channel-secondary);
 }
 .channel-key-drawer .mini-stats .stat strong {
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--channel-ink);
 }
 .key-state-toggle {
   min-height: 22px;
@@ -932,5 +1059,257 @@ input.channel-toggle-input {
   .channel-key-drawer .table-toolbar > .primary {
     grid-row: 1;
     grid-column: 3;
+  }
+}
+
+.page-channels .page-actions > button {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.page-channels .notice > strong {
+  font-weight: 600;
+  color: #904d00;
+}
+.page-channels .notice > a {
+  font-size: 13.75px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #904d00;
+}
+.page-channels .instant-chip {
+  font-size: 13.75px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #00513d;
+}
+.page-channels .channel-metrics > .card:nth-child(2) p,
+.page-channels .channel-metrics > .card:nth-child(2) strong {
+  color: var(--channel-primary);
+}
+.page-channels .channel-metrics > .card:nth-child(4) p,
+.page-channels .channel-metrics > .card:nth-child(4) strong {
+  color: #904d00;
+}
+.page-channels .channel-identity small > span:nth-child(2) {
+  color: var(--channel-secondary);
+}
+.page-channels .channel-identity small b {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--channel-ink);
+}
+.page-channels .channel-mapping-table th {
+  font-size: 13.75px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--channel-secondary);
+}
+.page-channels .channel-mapping-table td strong {
+  font-size: 18.75px;
+  font-weight: 600;
+  line-height: 27.5px;
+}
+.page-channels .channel-mapping-table .cell-small {
+  font-size: 13.75px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--channel-muted);
+}
+.page-channels .channel-mapping-table code {
+  font-family: PrismMono, monospace;
+  font-size: 15px;
+  line-height: 22.5px;
+}
+.page-channels .channel-mapping-table .text-link {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.channel-key-drawer .dialog-heading .hint strong,
+.key-policy-note strong {
+  font-weight: 600;
+  color: var(--channel-primary);
+}
+.channel-key-drawer input:not([type="checkbox"]),
+.channel-key-drawer select {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22.5px;
+  font-weight: 400;
+  color: var(--channel-ink);
+}
+.channel-key-drawer .badge.green,
+.channel-config-drawer .badge.green,
+.page-channels .badge.green {
+  background: #cef6e9;
+  color: var(--channel-primary);
+}
+.channel-key-drawer .dialog-footer button,
+.channel-config-drawer .dialog-footer button {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.channel-key-drawer .dialog-footer .danger,
+.channel-config-drawer .dialog-footer .danger {
+  color: #ba1a1a;
+}
+@media (min-width: 761px) {
+  .main-shell:has(> .page-channels) > header {
+    font-family: PrismInter, "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-synthesis: weight;
+    font-size: 16.25px;
+    line-height: 25px;
+    height: 70px;
+  }
+  .main-shell:has(> .page-channels) > header strong {
+    font-weight: 500;
+    color: #0b1c30;
+  }
+  .main-shell:has(> .page-channels) .header-actions .text-link {
+    font-size: 15px;
+    font-weight: 500;
+    color: #3f4944;
+  }
+  .main-shell:has(> .page-channels) .version-chip {
+    font-family: PrismMono, monospace;
+    font-size: 15px;
+    line-height: 22.5px;
+    color: #0b1c30;
+  }
+}
+@media (max-width: 760px) {
+  .page-channels {
+    padding: 12px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .page-channels .notice {
+    font-size: 13px;
+    line-height: 21px;
+    padding: 12px;
+  }
+  .page-channels .page-head h1 {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 30px;
+  }
+  .page-channels .page-head p {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .channel-title-badges {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .page-channels .page-actions > button {
+    font-size: 13px;
+  }
+  .page-channels .channel-metrics span,
+  .page-channels .channel-metrics p {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .page-channels .channel-metrics strong {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .page-channels .channel-name-line > strong {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .channel-protocols {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .page-channels .channel-identity small {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .page-channels .channel-group-head .row-actions > .button {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .page-channels .key-pool-summary {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .management-dialog.channel-key-drawer,
+  .management-dialog.channel-config-drawer {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .channel-key-drawer .dialog-heading h2,
+  .channel-config-drawer .dialog-heading h2 {
+    font-size: 18px;
+    line-height: 27px;
+  }
+  .channel-key-drawer .dialog-heading h2 .badge {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .management-dialog.channel-key-drawer .dialog-heading .hint,
+  .management-dialog.channel-config-drawer .dialog-heading .hint {
+    font-size: 12px;
+    line-height: 19px;
+  }
+  .management-dialog .channel-tabs > button {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .key-policy-note {
+    font-size: 14px;
+    line-height: 23px;
+  }
+  .key-card-identity strong {
+    font-size: 14px;
+    line-height: 21px;
+  }
+  .key-card-identity small {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .key-card-meta {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .key-card-top .badge {
+    font-size: 12px;
+  }
+  .key-card-actions button {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .channel-key-drawer .hint {
+    font-size: 12px;
+    line-height: 20px;
+  }
+  .channel-basic-fields label,
+  .channel-basic-fields .channel-field-label {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .channel-basic-fields input:not([type="checkbox"]),
+  .channel-basic-fields select {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .channel-basic-fields input[aria-label="Base URL"] {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .channel-basic-fields .protocol-checks label {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .channel-enabled-row small,
+  .channel-basic-fields > .hint {
+    font-size: 12px;
+    line-height: 19px;
+  }
+  .channel-key-drawer .dialog-footer button,
+  .channel-config-drawer .dialog-footer button {
+    font-size: 13px;
   }
 }

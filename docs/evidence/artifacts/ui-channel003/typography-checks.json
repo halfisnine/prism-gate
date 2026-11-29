@@ -1,0 +1,71 @@
+{
+  "scope": "UI-CHANNEL-003 incremental typography and palette correction",
+  "build": "TypeScript/Vite and fixed Docker Go embedded build passed",
+  "browser": {
+    "passed": 34,
+    "failed": 0,
+    "skipped": 0,
+    "log_sha256": "99e0be8b375309f8bc791780cf891c0d73a53813be016b7a14f3a043214197eb"
+  },
+  "screenshots": [
+    {
+      "path": ".dev/evidence/ui-channel003-typography/01-channels-desktop.png",
+      "sha256": "f722d24460d364ed5a81492a83ba54118cf7458fa15278cd13f09e388aade421"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003-typography/02-key-drawer-desktop.png",
+      "sha256": "199d2a7d617010bf38dc0b17a1bd9104f1d03dcabc5cfb9c519f8a118262dd9c"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003-typography/03-basic-drawer-desktop.png",
+      "sha256": "f7fdbf880995b937d47e8cfce5cd71421703da717b5801b4c3872961bccae7ec"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003-typography/04-channels-mobile.png",
+      "sha256": "0ab1a1f04526b32fdc95273e3cfbe84bc2251ed83f04948e5e3078e4544ea296"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003-typography/05-keys-mobile.png",
+      "sha256": "7ff44c0287e48d88d4d7237711ec00ef98e6074a94d2488db7a9355884728a12"
+    },
+    {
+      "path": ".dev/evidence/ui-channel003-typography/06-basic-mobile.png",
+      "sha256": "0ce01215f66b596922f391c323e96977c2c06bdfed129ccf4c61cb6986efca9e"
+    }
+  ],
+  "reference_dimensions": [
+    [
+      2288,
+      1251
+    ],
+    [
+      2298,
+      1269
+    ],
+    [
+      2294,
+      1257
+    ]
+  ],
+  "desktop_viewport": [
+    2508,
+    1251
+  ],
+  "mobile_viewport": [
+    390,
+    844
+  ],
+  "assertions": "Computed font sizes, weights, colors, loaded fonts, 840px drawer, no horizontal overflow; real API operations retained",
+  "independent_acceptance": {
+    "result": "accepted",
+    "agent": "channels_reference_acceptance",
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "new_agents": 0,
+    "incremental_review_calls": 1,
+    "focused_source_clarifications": 2,
+    "test_rerun": false,
+    "note": "Negative title tracking confirmed in source design; no code repair required"
+  },
+  "preview": "pending update"
+}

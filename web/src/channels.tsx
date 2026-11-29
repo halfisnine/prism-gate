@@ -178,7 +178,12 @@ export function ChannelsWorkspace(
             <span className="badge">{poolChannel?.name ?? "全部渠道"}</span>
           </>
         }
-        subtitle={`${poolChannel?.base_url ?? "全部渠道凭据"} · Key 启停即时生效，成员变更需发布`}
+        subtitle={
+          <>
+            {poolChannel?.base_url ?? "全部渠道凭据"} ·{" "}
+            <strong>Key 启停即时生效</strong>，成员变更需发布
+          </>
+        }
         onClose={() => {
           if (!keyDirty) setKeyChannel(null);
         }}
@@ -210,9 +215,11 @@ export function ChannelsWorkspace(
           <div className="key-policy-note">
             <ShieldCheck size={19} />
             <div>
-              <strong>凭据生效规则：</strong>Key
-              启停即时生效；录入、退役和备注等配置需保存草稿并统一发布。仅明确欠费自动停用；已有
-              Responses 会话固定原渠道、原目标、原 Key。
+              <strong>凭据生效规则：</strong>
+              <strong>Key 启停即时生效</strong>
+              ；录入、退役和备注等配置需保存草稿并<strong>统一发布</strong>
+              。仅明确欠费自动停用；已有 Responses 会话固定原渠道、原目标、原
+              Key。
             </div>
           </div>
           <KeysWorkspace

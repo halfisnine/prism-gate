@@ -1,6 +1,6 @@
 # PrismGate · 棱镜网关
 
-2026-11-29渠道管理按用户三图调整，范围见[渠道页计划](docs/workstreams/channels-reference-ui.md)，功能及验证见[专项记录](docs/evidence/UI-CHANNEL-003.md)；移除渠道页模型发现按钮和紧凑列表模式，保留模型页发现能力。34项正式浏览器及1轮独立验收通过，4181预览已更新并保留原数据/凭证。
+2026-11-29渠道管理按用户三图调整，范围见[渠道页计划](docs/workstreams/channels-reference-ui.md)，功能及验证见[专项记录](docs/evidence/UI-CHANNEL-003.md)；移除渠道页模型发现按钮和紧凑列表模式，保留模型页发现能力。34项正式浏览器及1轮独立验收通过，4181预览已更新并保留原数据/凭证。同日按用户补充要求细化[字体、字号、字重和配色](docs/design/2026-11-29/channels-revision/typography.md)，后续增量验证与预览状态单列于专项记录。
 
 2026-11-28模型页追加确认：按用户最新三张截图还原对外模型透视、宽编排弹窗及渠道巡检；原图、完整AC与兼容边界见[本轮界面计划](docs/workstreams/models-reference-ui.md)。可选友好别名只供后台展示/搜索，沿用草稿发布；保留精确报价、四项模型预算、Responses限制及现有转发规则。正式实现及1轮独立验收已通过，证据见[专项记录](docs/evidence/UI-MODEL-002.md)；4181运行预览已于2026-11-29更新为本轮代码。
 

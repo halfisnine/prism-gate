@@ -72,7 +72,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
       cache_write_usd_per_million: "2.5",
     },
   });
-  await page.setViewportSize({ width: 2270, height: 1136 });
+  await page.setViewportSize({ width: 2508, height: 1251 });
   await page.goto("/admin/#channels");
   await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
@@ -96,6 +96,22 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
       fullPage: true,
     });
   };
+  await expect(page.locator(".page-channels h1")).toHaveCSS(
+    "font-size",
+    "30px",
+  );
+  await expect(page.locator(".page-channels h1")).toHaveCSS(
+    "font-weight",
+    "600",
+  );
+  await expect(page.locator(".channel-name-line > strong").first()).toHaveCSS(
+    "font-size",
+    "18.75px",
+  );
+  await expect(page.locator(".channel-name-line > strong").first()).toHaveCSS(
+    "color",
+    "rgb(11, 28, 48)",
+  );
   await capture("01-channels-desktop");
   const group = groups.filter({ hasText: "渠道样式 · newapi" });
   await group
@@ -116,11 +132,27 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     exact: true,
   });
   await expect(keys.locator(".key-card")).toHaveCount(2);
-  expect(Math.round((await keys.boundingBox())!.width)).toBe(750);
+  expect(Math.round((await keys.boundingBox())!.width)).toBe(840);
   await expect(keys).toContainText("成员变更需发布");
   await expect(keys.locator(".key-state-toggle").first()).toHaveCSS(
     "min-height",
     "22px",
+  );
+  await expect(keys.locator(".dialog-heading h2")).toHaveCSS(
+    "font-size",
+    "22.5px",
+  );
+  await expect(keys.locator(".key-card-identity strong").first()).toHaveCSS(
+    "font-weight",
+    "600",
+  );
+  await expect(keys.locator(".key-card-identity strong").first()).toHaveCSS(
+    "font-size",
+    "15px",
+  );
+  await expect(keys.locator(".key-policy-note")).toHaveCSS(
+    "background-color",
+    "rgb(228, 252, 242)",
   );
   await capture("02-key-drawer-desktop");
   await keys.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
@@ -165,6 +197,56 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await expect(enabledSwitch).toBeChecked();
   await expect(enabledSwitch).toHaveCSS("width", "40px");
   await expect(enabledSwitch).toHaveCSS("height", "22px");
+  await expect(basic.getByLabel("渠道名称", { exact: true })).toHaveCSS(
+    "font-size",
+    "20px",
+  );
+  await expect(basic.getByLabel("Base URL", { exact: true })).toHaveCSS(
+    "font-size",
+    "20px",
+  );
+  await expect(basic.getByLabel("Base URL", { exact: true })).toHaveCSS(
+    "font-weight",
+    "400",
+  );
+  await expect(
+    basic.locator(".channel-basic-fields > label").first(),
+  ).toHaveCSS("font-size", "15px");
+  await expect(
+    basic.locator(".channel-basic-fields > label").first(),
+  ).toHaveCSS("font-weight", "500");
+  const typography = await page.evaluate(() => {
+    const samples = [
+      ".page-channels h1",
+      ".channel-name-line > strong",
+      ".channel-identity small",
+      ".channel-config-drawer .dialog-heading h2",
+      ".channel-basic-fields > label",
+      ".channel-basic-fields input[aria-label='Base URL']",
+    ];
+    return {
+      latinFontsLoaded:
+        document.fonts.check("600 18px PrismInter") &&
+        document.fonts.check("400 15px PrismMono"),
+      samples: samples.map((selector) => {
+        const css = getComputedStyle(document.querySelector(selector)!);
+        return {
+          selector,
+          family: css.fontFamily,
+          size: css.fontSize,
+          weight: css.fontWeight,
+          lineHeight: css.lineHeight,
+          color: css.color,
+          synthesis: css.fontSynthesis,
+        };
+      }),
+    };
+  });
+  expect(typography.latinFontsLoaded).toBe(true);
+  await info.attach("channel-typography", {
+    body: JSON.stringify(typography, null, 2),
+    contentType: "application/json",
+  });
   await capture("03-basic-drawer-desktop");
   await basic.getByLabel("渠道名称", { exact: true }).fill("未保存的渠道名称");
   const before = (await read(request)).revision;
