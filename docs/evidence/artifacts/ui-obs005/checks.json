@@ -20,7 +20,30 @@
   ],
   "limits": [
     "simulated downstream real HTTP, not paid provider or real client end-to-end",
-    "no capacity or cross-VPS benchmark",
-    "preview not yet updated"
-  ]
+    "no capacity or cross-VPS benchmark"
+  ],
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "fork_turns": "none",
+    "calls": 1,
+    "result": "accepted",
+    "usage": "not available; no token or cost estimate"
+  },
+  "preview": {
+    "source_commit": "3f95382",
+    "image": "prismgate:ui-obs005-3f95382",
+    "version": "ui-obs005-20261129",
+    "port": 4181,
+    "checks": [
+      "readyz",
+      "explicit container healthcheck",
+      "five authenticated pages and seven menus",
+      "persistent channel tabs",
+      "overview/log styles and four snapshot tabs",
+      "configuration/key state/IP and credential hashes unchanged"
+    ],
+    "no_inference_or_mutation": true,
+    "backup": "private configuration/data mode0600"
+  }
 }
