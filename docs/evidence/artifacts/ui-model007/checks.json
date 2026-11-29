@@ -1,0 +1,48 @@
+{
+  "baseline": "ad73291",
+  "build": "final TypeScript/Vite and fixed Docker Go embedded build passed",
+  "browser_regression": "10/10 passed,24.8 seconds,0 failures/skips before minor visual refinement",
+  "final_focused_browser": "1/1 passed,2.1 seconds,after visual refinement; no new full-suite claim",
+  "assertions": {
+    "toolbar_heights": [
+      40,
+      40,
+      40
+    ],
+    "toolbar_center_difference": "<1px",
+    "dialog_width": "1120px",
+    "title": "22px / 700",
+    "header_color": "rgb(239, 244, 255)",
+    "chat_combined_shares": [
+      "52.5%",
+      "17.5%",
+      "30.0%"
+    ],
+    "messages_combined_shares": [
+      "75.0%",
+      "25.0%",
+      "0.0%"
+    ],
+    "draft_revision": "unchanged after preview",
+    "mobile": "390px dialog/body/page no horizontal overflow",
+    "removed": [
+      "global topology entry/component",
+      "more-actions menu"
+    ]
+  },
+  "screenshots": [
+    ".dev/evidence/ui-model007/model-route-reference-mobile.png",
+    ".dev/evidence/ui-model007/model-route-reference-desktop.png",
+    ".dev/evidence/ui-model007/models-toolbar-mobile.png",
+    ".dev/evidence/ui-model007/models-toolbar-desktop.png"
+  ],
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "calls": 1,
+    "fork_turns": "none",
+    "result": "accepted",
+    "usage": "not available"
+  },
+  "preview": "pending"
+}

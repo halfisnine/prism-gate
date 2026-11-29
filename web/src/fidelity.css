@@ -853,17 +853,6 @@ tbody tr:hover {
   color: #146c53;
   border-radius: 6px;
 }
-.matrix-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  font-size: 11px;
-}
-.topology-matrix table th {
-  white-space: nowrap;
-}
 .release-summary {
   padding: 18px 20px;
   gap: 20px;

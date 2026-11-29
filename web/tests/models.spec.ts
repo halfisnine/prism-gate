@@ -74,13 +74,7 @@ async function login(page: Page) {
   ).toBeVisible();
 }
 
-async function openMore(page: Page) {
-  const more = page.locator(".model-more-actions");
-  if (!(await more.evaluate((e) => (e as HTMLDetailsElement).open)))
-    await more.locator("summary").click();
-}
-async function moreAction(page: Page, name: string) {
-  await openMore(page);
+async function footerAction(page: Page, name: string) {
   await page.getByRole("button", { name: new RegExp(name) }).click();
 }
 
@@ -149,7 +143,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     page.getByText("请先保存或放弃当前页面中的未保存修改，再离开页面。"),
   ).toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
-  await moreAction(page, "批量定价");
+  await footerAction(page, "批量定价");
   await expect(page.locator(".pricing-page").getByRole("alert")).toContainText(
     "先保存或放弃",
   );
@@ -160,7 +154,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await expect(row.getByText("未保存", { exact: true })).not.toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
   await page.getByLabel("选择报价模型 ui-call", { exact: true }).check();
-  await moreAction(page, "批量定价");
+  await footerAction(page, "批量定价");
   const batch = page.getByRole("dialog", { name: "批量定价" });
   await batch
     .getByLabel("调整哪项报价", { exact: true })
@@ -181,7 +175,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await expect(batch).toContainText("没有实际修改");
   await batch.getByRole("button", { name: "取消", exact: true }).click();
   expect((await draft(request)).revision).toBe(before.revision);
-  await moreAction(page, "批量定价");
+  await footerAction(page, "批量定价");
   await batch
     .getByLabel("调整哪项报价", { exact: true })
     .selectOption("input_usd_per_million");
@@ -227,7 +221,6 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   ).toBeVisible();
   await page.getByLabel("搜索模型", { exact: true }).fill("");
   await page.getByLabel("选择渠道", { exact: true }).selectOption(ch);
-  await openMore(page);
   await expect(page.getByRole("button", { name: /批量定价/ })).toBeDisabled();
   await page.screenshot({
     path: testInfo.outputPath("models-desktop.png"),
@@ -303,7 +296,7 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
     page.locator(".pricing-workspace-toolbar .field-label"),
   ).toBeHidden();
   await page.getByLabel("选择报价模型 mobile-model", { exact: true }).check();
-  await moreAction(page, "批量定价");
+  await footerAction(page, "批量定价");
   const batch = page.getByRole("dialog", { name: "批量定价" });
   await batch.getByLabel("调整哪项报价", { exact: true }).selectOption("all");
   await batch.getByLabel("怎么调整", { exact: true }).selectOption("set");
@@ -443,4 +436,189 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   expect(filtered.items.some((m: any) => m.public_name === "mc-public")).toBe(
     true,
   );
+});
+
+test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏对齐", async ({
+  page,
+  request,
+}, info) => {
+  const a = await channel(request, "newapi"),
+    b = await channel(request, "kiro2cc");
+  // Channel B is Chat-only; protocol switching must recompute the preview.
+  let d = await draft(request);
+  const base = d.config.channels.find((c: any) => c.id === b);
+  const patched = await request.patch(`/api/admin/channels/${b}`, {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      name: base.name,
+      adapter: base.adapter,
+      base_url: base.base_url,
+      enabled: true,
+      protocols: ["openai_chat"],
+      timeouts: {},
+      error_rules: [],
+    },
+  });
+  expect(patched.status()).toBe(200);
+  d = await draft(request);
+  const res = await request.post("/api/admin/models", {
+    headers,
+    data: {
+      draft_revision: d.revision,
+      public_name: "gpt-4o",
+      protocols: ["openai_chat", "anthropic_messages"],
+      channel_strategy: "weighted",
+      channel_bindings: [
+        {
+          association_id: "",
+          channel_id: a,
+          enabled: true,
+          weight: 7,
+          routing_strategy: "weighted",
+          routes: [
+            {
+              target_route_id: "",
+              downstream_name: "gpt-4o-2024-08-06",
+              enabled: true,
+              weight: 3,
+            },
+            {
+              target_route_id: "",
+              downstream_name: "gpt-4o-latest",
+              enabled: true,
+              weight: 1,
+            },
+          ],
+        },
+        {
+          association_id: "",
+          channel_id: b,
+          enabled: true,
+          weight: 3,
+          routing_strategy: "round_robin",
+          routes: [
+            {
+              target_route_id: "",
+              downstream_name: "gpt-4o-direct",
+              enabled: true,
+              weight: 1,
+            },
+          ],
+        },
+      ],
+      price: {
+        billing_type: "token",
+        input_usd_per_million: "2.5",
+        output_usd_per_million: "10",
+        cache_read_usd_per_million: "0.2",
+        cache_write_usd_per_million: "2.5",
+        free_confirmed: false,
+      },
+    },
+  });
+  expect(res.status()).toBe(200);
+  await login(page);
+  await page.getByLabel("搜索模型", { exact: true }).fill("gpt-4o");
+  const row = page
+    .locator(".model-summary-table tbody tr")
+    .filter({ hasText: "gpt-4o" });
+  await expect(row).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "拓扑矩阵", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("更多操作", { exact: true })).toHaveCount(0);
+  const bounds = await page
+    .locator(
+      ".model-toolbar-right input,.model-toolbar-right >select,.model-toolbar-right >button",
+    )
+    .evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, center: r.y + r.height / 2 };
+      }),
+    );
+  expect(bounds).toHaveLength(3);
+  expect(bounds.every((r) => r.height === 40)).toBe(true);
+  expect(
+    Math.max(...bounds.map((r) => r.center)) -
+      Math.min(...bounds.map((r) => r.center)),
+  ).toBeLessThan(1);
+  const before = await draft(request);
+  await row.getByRole("button", { name: "路由预览", exact: true }).click();
+  const preview = page.getByRole("dialog", {
+    name: "路由分配预览",
+    exact: true,
+  });
+  await expect(preview.locator(".route-channel-row")).toHaveCount(2);
+  await expect(preview.locator(".route-strategy-badge").first()).toHaveText(
+    "权重负载 70%",
+  );
+  await expect(preview.locator(".route-target-line").first()).toContainText(
+    "75%",
+  );
+  expect(
+    await preview.locator(".route-combined-share").allTextContents(),
+  ).toEqual(["52.5%", "17.5%", "30.0%"]);
+  await expect(preview.locator(".route-unified-price")).toContainText(
+    "$2.5 / $10",
+  );
+  const styles = await preview.evaluate((el) => ({
+    width: getComputedStyle(el).width,
+    titleSize: getComputedStyle(el.querySelector("h2")).fontSize,
+    titleWeight: getComputedStyle(el.querySelector("h2")).fontWeight,
+    header: getComputedStyle(el.querySelector(".dialog-heading"))
+      .backgroundColor,
+  }));
+  expect(styles).toEqual({
+    width: "1120px",
+    titleSize: "22px",
+    titleWeight: "700",
+    header: "rgb(239, 244, 255)",
+  });
+  await preview.screenshot({
+    path: info.outputPath("model-route-reference-desktop.png"),
+    animations: "disabled",
+  });
+  await preview
+    .getByLabel("预览协议", { exact: true })
+    .selectOption("anthropic_messages");
+  expect(
+    await preview.locator(".route-combined-share").allTextContents(),
+  ).toEqual(["75.0%", "25.0%", "0.0%"]);
+  await expect(preview.locator(".route-channel-row").last()).toContainText(
+    "协议不匹配",
+  );
+  await preview
+    .getByLabel("预览协议", { exact: true })
+    .selectOption("openai_chat");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await preview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  expect(
+    await preview
+      .locator(".dialog-body")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await preview.screenshot({
+    path: info.outputPath("model-route-reference-mobile.png"),
+    animations: "disabled",
+  });
+  await preview.getByRole("button", { name: "关闭", exact: true }).click();
+  expect((await draft(request)).revision).toBe(before.revision);
+  await page.screenshot({
+    path: info.outputPath("models-toolbar-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({
+    path: info.outputPath("models-toolbar-desktop.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
 });

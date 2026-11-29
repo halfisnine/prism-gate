@@ -17,7 +17,7 @@ async function post(r: APIRequestContext, path: string, data: unknown) {
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()).data;
 }
-test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛选与确认", async ({
+test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预览、筛选与确认", async ({
   page,
   request,
 }, info) => {
@@ -268,24 +268,10 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛�
     expect((await read(request, "draft")).revision).toBe(before);
     await capture("07-models-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.getByRole("button", { name: "拓扑矩阵", exact: true }).click();
-    const matrix = page.getByRole("dialog", {
-      name: "模型与渠道拓扑矩阵",
-      exact: true,
-    });
-    await matrix.getByLabel("矩阵搜索模型").fill("design-gpt-4o");
-    while (
-      !(await matrix
-        .getByRole("columnheader", { name: "design-newapi", exact: true })
-        .count())
-    ) {
-      await matrix
-        .getByRole("button", { name: "下一组渠道", exact: true })
-        .click();
-    }
-    await expect(matrix).toContainText("75.0%");
-    await capture("08-topology-matrix");
-    await matrix.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "拓扑矩阵", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.locator(".model-more-actions")).toHaveCount(0);
     for (const [section, title] of [
       ["logs", "请求日志"],
       ["releases", "草稿与发布"],

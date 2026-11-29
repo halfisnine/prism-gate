@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   CircleDot,
   Eye,
+  Waypoints,
 } from "lucide-react";
 import { modelBindings, bindingShare } from "./model-bindings";
 import { CatalogPreview, DiscoveryModal, TargetProbeModal } from "./tools";
@@ -48,7 +49,6 @@ import type {
 } from "./contracts";
 import {
   Modal,
-  PageActions,
   moneyFields,
   requestField,
   priceLabels,
@@ -110,7 +110,6 @@ export function ModelsWorkspace({
       live = false;
     };
   }, [credential, draft.revision]);
-  const [matrix, setMatrix] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [channel, setChannel] = useState(""),
     [query, setQuery] = useState(""),
@@ -345,13 +344,6 @@ export function ModelsWorkspace({
               ))}
             </select>
             <button
-              className="button model-matrix-button"
-              onClick={() => guard(() => setMatrix(true))}
-            >
-              <Network size={15} />
-              拓扑矩阵
-            </button>
-            <button
               className="primary"
               aria-label="新增模型"
               disabled={!draft.config.channels.length || busy}
@@ -366,52 +358,6 @@ export function ModelsWorkspace({
               <SlidersHorizontal size={15} />
               编辑模型与多渠道路由
             </button>
-            <details className="model-more-actions">
-              <summary>更多操作</summary>
-              <div>
-                <button
-                  className="button"
-                  disabled={busy}
-                  onClick={() =>
-                    guard(() => {
-                      void get<Draft>("draft", credential)
-                        .then((next) => {
-                          onDraft(next);
-                          void load();
-                        })
-                        .catch(fail);
-                    })
-                  }
-                >
-                  刷新
-                </button>
-                <button
-                  className="button"
-                  onClick={() => guard(() => setSyncPreview(true))}
-                >
-                  同步预览
-                </button>
-                <button
-                  className="button"
-                  disabled={!selectedRows.length || busy}
-                  onClick={() => guard(() => setBatch(true))}
-                >
-                  批量定价{" "}
-                  <span className="selected-counter">
-                    {selectedRows.length}
-                  </span>
-                </button>
-                <select
-                  aria-label="计费方式筛选"
-                  value={billing}
-                  onChange={(e) => guard(() => setBilling(e.target.value))}
-                >
-                  <option value="all">全部计费方式</option>
-                  <option value="token">按 Token</option>
-                  <option value="request">按次</option>
-                </select>
-              </div>
-            </details>
           </div>
         </div>
         {view === "models" && (
@@ -880,6 +826,47 @@ export function ModelsWorkspace({
           </div>
         )}
         <div className="model-workspace-footer">
+          <div className="model-footer-tools" aria-label="报价与同步工具">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() =>
+                guard(() => {
+                  void get<Draft>("draft", credential)
+                    .then((next) => {
+                      onDraft(next);
+                      void load();
+                    })
+                    .catch(fail);
+                })
+              }
+            >
+              刷新
+            </button>
+            <button
+              className="button"
+              onClick={() => guard(() => setSyncPreview(true))}
+            >
+              同步预览
+            </button>
+            <button
+              className="button"
+              disabled={!selectedRows.length || busy}
+              onClick={() => guard(() => setBatch(true))}
+            >
+              批量定价{" "}
+              <span className="selected-counter">{selectedRows.length}</span>
+            </button>
+            <select
+              aria-label="计费方式筛选"
+              value={billing}
+              onChange={(e) => guard(() => setBilling(e.target.value))}
+            >
+              <option value="all">全部计费方式</option>
+              <option value="token">按 Token</option>
+              <option value="request">按次</option>
+            </select>
+          </div>
           <div className={`pricing-save-bar ${dirty ? "is-dirty" : "is-idle"}`}>
             <div>
               <span>
@@ -1067,9 +1054,6 @@ export function ModelsWorkspace({
           onSave={saved}
           onError={fail}
         />
-      )}
-      {matrix && (
-        <TopologyMatrix draft={draft} onClose={() => setMatrix(false)} />
       )}
       {syncPreview && (
         <CatalogPreview
@@ -1952,7 +1936,8 @@ export function RoutePreview({
   const bindings = modelBindings(row);
   const eligible = (b: ModelChannel) =>
     b.enabled &&
-    !!channels.find(
+    b.routes.some((r) => r.enabled) &&
+    channels.some(
       (c) =>
         c.id === b.channel_id && c.enabled && c.protocols.includes(protocol),
     );
@@ -1960,87 +1945,154 @@ export function RoutePreview({
     row.channel_strategy === "weighted" ? b.weight : 1;
   const total = bindings
     .filter(eligible)
-    .reduce((n, b) => n + channelWeight(b), 0);
+    .reduce((sum, b) => sum + channelWeight(b), 0);
+  const percent = (value: number) => `${value.toFixed(1)}%`;
+  const sharePercent = (value: number) =>
+    `${value.toFixed(1).replace(/\.0$/, "")}%`;
+  const targets = bindings.reduce((sum, b) => sum + b.routes.length, 0);
+  const channelLabel =
+    bindings.length === 1
+      ? "单渠道"
+      : bindings.length === 2
+        ? "双渠道"
+        : `${bindings.length} 渠道`;
   return (
     <Modal
       title="路由分配预览"
-      subtitle="当前草稿的理论分配比例；不调用下游，也不是实时调度结果。"
+      className="model-route-preview"
+      heading={
+        <>
+          <span className="route-preview-icon">
+            <Waypoints size={26} />
+          </span>
+          <span>对外模型与渠道下游模型映射矩阵 (N:M Topology Matrix)</span>
+        </>
+      }
+      subtitle="查看客户端公开请求名如何按策略分发并在各渠道中映射至真实目标模型"
       onClose={onClose}
     >
       <div className="dialog-body">
-        <label className="compact-field">
-          请求协议
-          <select
-            aria-label="预览协议"
-            value={protocol}
-            onChange={(e) => setProtocol(e.target.value as Protocol)}
-          >
-            {row.protocols.map((p) => (
-              <option value={p} key={p}>
-                {protocolNames[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p>
-          {row.public_name} · 渠道
-          {row.channel_strategy === "weighted" ? "按权重" : "轮询"}
-        </p>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>渠道 / 渠道份额</th>
-                <th>目标模型</th>
-                <th>状态</th>
-                <th>权重</th>
-                <th>预期比例</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bindings.flatMap((b) => {
-                const share =
-                  eligible(b) && total ? channelWeight(b) / total : 0;
-                const targetTotal = b.routes
-                  .filter((r) => r.enabled)
-                  .reduce(
-                    (n, r) =>
-                      n + (b.routing_strategy === "weighted" ? r.weight : 1),
-                    0,
-                  );
-                return b.routes.map((r) => (
-                  <tr key={r.target_route_id}>
-                    <td>
-                      {channels.find((c) => c.id === b.channel_id)?.name ??
-                        b.channel_id}{" "}
-                      · {(share * 100).toFixed(1)}%
-                    </td>
-                    <td>{r.downstream_name}</td>
-                    <td>
-                      {eligible(b) && r.enabled ? "启用" : "关闭或协议不匹配"}
-                    </td>
-                    <td>{r.weight}</td>
-                    <td>
-                      {(
-                        share *
-                        (r.enabled && targetTotal
-                          ? (b.routing_strategy === "weighted" ? r.weight : 1) /
-                            targetTotal
-                          : 0) *
-                        100
-                      ).toFixed(1)}
-                      %
-                    </td>
-                  </tr>
-                ));
-              })}
-            </tbody>
-          </table>
+        <section
+          className="route-matrix-card"
+          aria-label={`${row.public_name} 路由映射`}
+        >
+          <header className="route-matrix-heading">
+            <div>
+              <Sparkles size={18} />
+              <strong>{row.public_name}</strong>
+              <span>
+                {channelLabel} {targets} 目标分流
+              </span>
+            </div>
+            <code
+              className="route-unified-price"
+              title={
+                row.price.billing_type === "token"
+                  ? "美元 / 百万 Token；输入 / 输出"
+                  : "美元 / 次"
+              }
+            >
+              {row.price.billing_type === "token"
+                ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : "$" + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : "$" + row.price.output_usd_per_million})`
+                : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : "$" + row.price.usd_per_request} / 次)`}
+            </code>
+          </header>
+          {bindings.map((b, i) => {
+            const share = eligible(b) && total ? channelWeight(b) / total : 0;
+            const targetTotal = b.routes
+              .filter((r) => r.enabled)
+              .reduce(
+                (sum, r) =>
+                  sum + (b.routing_strategy === "weighted" ? r.weight : 1),
+                0,
+              );
+            return (
+              <div
+                className={`route-channel-row tone-${i % 2}${eligible(b) ? "" : " is-ineligible"}`}
+                key={b.association_id || b.channel_id}
+              >
+                <div className="route-channel-name">
+                  ↳{" "}
+                  {channels.find((c) => c.id === b.channel_id)?.name ||
+                    b.channel_id}{" "}
+                  ({sharePercent(share * 100)})
+                  {!eligible(b) && <small>关闭、无启用目标或协议不匹配</small>}
+                </div>
+                <div>
+                  <span className="route-strategy-badge">
+                    {row.channel_strategy === "weighted"
+                      ? "权重负载"
+                      : "轮询分流"}{" "}
+                    {sharePercent(share * 100)}
+                  </span>
+                </div>
+                <div
+                  className="route-target-pairs"
+                  aria-label="目标模型与综合分配比例"
+                >
+                  {b.routes.map((r) => {
+                    const targetShare =
+                      r.enabled && targetTotal
+                        ? (b.routing_strategy === "weighted" ? r.weight : 1) /
+                          targetTotal
+                        : 0;
+                    return (
+                      <div
+                        className="route-target-pair"
+                        key={r.target_route_id || r.downstream_name}
+                      >
+                        <div
+                          className={`route-target-line${r.enabled ? "" : " is-disabled"}`}
+                        >
+                          <strong>{r.downstream_name}</strong>
+                          <span>
+                            {!r.enabled
+                              ? "已关闭"
+                              : targetShare === 1
+                                ? "独占 100%"
+                                : sharePercent(targetShare * 100)}
+                          </span>
+                        </div>
+                        <strong className="route-combined-share">
+                          {percent(share * targetShare * 100)}
+                        </strong>
+                      </div>
+                    );
+                  })}
+                  {!b.routes.length && <p className="hint">未配置目标模型</p>}
+                </div>
+              </div>
+            );
+          })}
+          {!bindings.length && <p className="hint">未配置渠道关联。</p>}
+        </section>
+        <div className="route-preview-scope">
+          {row.protocols.length > 1 ? (
+            <label>
+              请求协议
+              <select
+                aria-label="预览协议"
+                value={protocol}
+                onChange={(e) => setProtocol(e.target.value as Protocol)}
+              >
+                {row.protocols.map((p) => (
+                  <option key={p} value={p}>
+                    {protocolNames[p]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span>{protocolNames[protocol]}</span>
+          )}
+          <span>
+            当前草稿理论比例；不调用下游。故障切换与 Key
+            可用情况会影响实际结果。
+            {row.price.billing_type === "token"
+              ? "报价单位：USD / 百万 Token。"
+              : "报价单位：USD / 次。"}
+          </span>
         </div>
-        <p className="hint">
-          渠道内目标共用该渠道 Key
-          池；全部渠道共用对外报价。没有跨渠道失败重放。
-        </p>
       </div>
       <div className="dialog-footer">
         <button className="button" onClick={onClose}>
@@ -2349,152 +2401,6 @@ function BatchPrices({
           onClick={() => void save()}
         >
           保存批量草稿
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-function TopologyMatrix({
-  draft,
-  onClose,
-}: {
-  draft: Draft;
-  onClose: () => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [rowPage, setRowPage] = useState(0);
-  const [columnPage, setColumnPage] = useState(0);
-  const [protocol, setProtocol] = useState<Protocol>("openai_chat");
-  const models = draft.config.models.filter((m) =>
-    m.public_name.toLowerCase().includes(query.toLowerCase()),
-  );
-  const channels = draft.config.channels.slice(
-    columnPage * 12,
-    columnPage * 12 + 12,
-  );
-  return (
-    <Modal
-      title="模型与渠道拓扑矩阵"
-      subtitle="当前草稿 · 按所选协议计算理论渠道份额，不调用下游"
-      onClose={onClose}
-    >
-      <div className="dialog-body topology-matrix">
-        <div className="table-toolbar">
-          <input
-            aria-label="矩阵搜索模型"
-            placeholder="搜索对外模型"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setRowPage(0);
-            }}
-          />
-          <select
-            aria-label="矩阵请求协议"
-            value={protocol}
-            onChange={(e) => setProtocol(e.target.value as Protocol)}
-          >
-            {Object.entries(protocolNames).map(([v, n]) => (
-              <option key={v} value={v}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <span className="hint">每页最多25模型 × 12渠道</span>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>对外模型</th>
-                {channels.map((c) => (
-                  <th key={c.id}>{c.name}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {models.slice(rowPage * 25, rowPage * 25 + 25).map((m) => (
-                <tr key={m.id}>
-                  <th>{m.public_name}</th>
-                  {channels.map((c) => {
-                    const b = modelBindings(m).find(
-                      (v) => v.channel_id === c.id,
-                    );
-                    return (
-                      <td key={c.id}>
-                        {b ? (
-                          <>
-                            <span
-                              className={`badge ${b.enabled ? "green" : "amber"}`}
-                            >
-                              {bindingShare(
-                                m,
-                                c.id,
-                                draft.config.channels,
-                                protocol,
-                              ).toFixed(1)}
-                              %
-                            </span>
-                            <small className="cell-small">
-                              {b.routes.filter((r) => r.enabled).length}/
-                              {b.routes.length} 目标
-                            </small>
-                          </>
-                        ) : (
-                          <span className="hint">—</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!models.length && <p className="empty">没有符合条件的模型。</p>}
-        <div className="matrix-pagination">
-          <span>
-            模型 {rowPage * 25 + 1}–
-            {Math.min((rowPage + 1) * 25, models.length)} / {models.length}
-          </span>
-          <button
-            className="button"
-            disabled={!rowPage}
-            onClick={() => setRowPage((v) => v - 1)}
-          >
-            上一页模型
-          </button>
-          <button
-            className="button"
-            disabled={(rowPage + 1) * 25 >= models.length}
-            onClick={() => setRowPage((v) => v + 1)}
-          >
-            下一页模型
-          </button>
-          <span>
-            渠道 {columnPage * 12 + 1}–
-            {Math.min((columnPage + 1) * 12, draft.config.channels.length)}
-          </span>
-          <button
-            className="button"
-            disabled={!columnPage}
-            onClick={() => setColumnPage((v) => v - 1)}
-          >
-            上一组渠道
-          </button>
-          <button
-            className="button"
-            disabled={(columnPage + 1) * 12 >= draft.config.channels.length}
-            onClick={() => setColumnPage((v) => v + 1)}
-          >
-            下一组渠道
-          </button>
-        </div>
-      </div>
-      <div className="dialog-footer">
-        <button className="button" onClick={onClose}>
-          关闭
         </button>
       </div>
     </Modal>

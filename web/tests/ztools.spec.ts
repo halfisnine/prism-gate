@@ -146,16 +146,12 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     });
     // New editor loads fresh draft; failed discovery leaves manual entry and prices intact.
     async function refreshModels() {
-      const menu = page.locator(".model-more-actions");
-      if (!(await menu.evaluate((e) => (e as HTMLDetailsElement).open)))
-        await menu.locator("summary").click();
       await Promise.all([
         page.waitForResponse(
           (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
         ),
         page.getByRole("button", { name: "刷新", exact: true }).click(),
       ]);
-      await menu.locator("summary").click();
     }
     await refreshModels();
     const modelRow = page
@@ -200,12 +196,6 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         (p: any) => p.model_id === price.model_id,
       ),
     ).toEqual(price);
-    if (
-      !(await page
-        .locator(".model-more-actions")
-        .evaluate((e) => (e as HTMLDetailsElement).open))
-    )
-      await page.locator(".model-more-actions summary").click();
     await page.getByRole("button", { name: "同步预览", exact: true }).click();
     const preview = page.getByRole("dialog", { name: "上游同步预览" });
     await expect(preview).toContainText("tools-public");

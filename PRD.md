@@ -1,5 +1,8 @@
 # PrismGate 产品需求文档
 
+2026-11-29模型预览追加调整：删除全量拓扑矩阵入口/界面及更多操作菜单；小眼睛按最新图展示单模型渠道与目标映射和理论份额，顶部控件同行对齐，原报价/同步工具移至页底，见[专项清单](docs/workstreams/model-eye-preview-ui.md)。
+
+
 2026-11-29运行概览/请求日志追加确认：按用户三图调整正式界面字体、配色与布局，详情按实际尝试展示渠道/目标/Key变化及四类原始报文；只使用真实时序，保持轻量刷新与历史原值，见[本轮设计](docs/design/2026-11-29/observability-revision/README.md)和[验收清单](docs/workstreams/observability-reference-ui.md)。
 
 
