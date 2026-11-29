@@ -34,5 +34,16 @@
     "result": "accepted",
     "usage": "not available"
   },
-  "preview": "pending"
+  "preview": {
+    "image": "prismgate:ui-key006-60c3661",
+    "source_commit": "60c3661",
+    "version": "ui-key006-20261129",
+    "port": 4181,
+    "readyz": "passed",
+    "explicit_healthcheck": "passed",
+    "browser": "five authenticated pages, seven menus, key detail width/actions, toolbar heights and count alignment passed",
+    "data_and_credentials": "unchanged",
+    "inference_or_save": false,
+    "backup": "private config/data mode0600"
+  }
 }
