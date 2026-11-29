@@ -7,6 +7,14 @@ import {
   RefreshCw,
   Download,
   RotateCcw,
+  Copy,
+  Activity,
+  ShieldCheck,
+  TriangleAlert,
+  Gauge,
+  CircleAlert,
+  Code2,
+  Filter,
 } from "lucide-react";
 import { get, ApiError } from "./api";
 import type {
@@ -21,7 +29,8 @@ import type {
   ErrorRule,
   Error as FinalError,
 } from "./contracts";
-import { Modal, PageActions } from "./ui";
+import { logDate, requestResult, RequestTimeline } from "./log-presentation";
+import { Modal, PageActions, PageTitleMeta } from "./ui";
 import { ErrorRulesEditor } from "./error-rules";
 const protocolNames: Record<string, string> = {
   openai_chat: "Chat",
@@ -52,13 +61,6 @@ const actionNames: Record<string, string> = {
   "settings.update": "修改设置",
   "model.update": "修改模型",
   "price.update": "修改报价",
-};
-const categoryNames: Record<string, string> = {
-  success: "成功",
-  quota_insufficient: "明确欠费",
-  auth_error: "鉴权失败",
-  rate_limited: "限流",
-  provider_error: "其他下游故障",
 };
 const captureNames: Record<string, string> = {
   stored: "已保存",
@@ -91,25 +93,31 @@ function text(f?: LogFragment) {
     return "无法解码；原始字节仍可在详情API读取。";
   }
 }
-function Gap({ health }: { health: LogHealth }) {
-  const n = health.dropped_metadata + health.dropped_snapshots;
+function Gap({
+  health,
+  compact = false,
+}: {
+  health: LogHealth;
+  compact?: boolean;
+}) {
+  const degraded =
+    health.dropped_metadata ||
+    health.dropped_snapshots ||
+    health.storage_failures ||
+    health.unclean_shutdown;
   return (
-    <p
-      className={
-        n || health.storage_failures || health.unclean_shutdown
-          ? "notice"
-          : "hint"
-      }
+    <span
+      className={`collection-health${degraded ? " degraded" : ""}${compact ? " compact" : ""}`}
       role="status"
+      title={`元数据队列 ${health.metadata_queued}/256 · 快照队列 ${health.snapshots_queued}/16${health.last_error_at ? ` · 最近异常 ${health.last_error_at}` : ""}`}
     >
+      <i />
       采集缺口：元数据 {health.dropped_metadata} / 快照{" "}
       {health.dropped_snapshots} · 存储失败 {health.storage_failures} · 队列{" "}
-      {health.metadata_queued}/256，快照 {health.snapshots_queued}/16
-      {health.unclean_shutdown
-        ? " · 曾发生未正常关闭，可能有未刷盘记录丢失"
-        : ""}
-      {health.last_error_at && ` · 最近异常 ${health.last_error_at}`}
-    </p>
+      {health.metadata_queued}/256
+      {!compact && ` · 快照池 ${health.snapshots_queued}/16`}
+      {health.unclean_shutdown ? " · 曾未正常关闭，可能丢失未刷盘记录" : ""}
+    </span>
   );
 }
 function RequestTable({
@@ -131,12 +139,12 @@ function RequestTable({
         <thead>
           <tr>
             <th>时间 / 请求 ID</th>
-            <th>模型</th>
+            <th>{compact ? "模型" : "逻辑模型"}</th>
             <th>协议</th>
             <th>最终渠道</th>
             {!compact && <th>实际下游物理目标 / Key</th>}
-            <th>结果 / HTTP</th>
-            <th>尝试</th>
+            <th>执行结果</th>
+            <th>{compact ? "尝试" : "重试"}</th>
             <th>总耗时</th>
             <th>操作</th>
           </tr>
@@ -195,17 +203,21 @@ function RequestTable({
               )}
               <td>
                 <span
-                  className={`badge ${r.result === "success" ? "green" : "red"}`}
+                  className={`request-result result-${requestResult(r).tone}`}
                 >
-                  {resultNames[r.result] || r.result}
+                  {requestResult(r).label}
+                  {!compact && ` HTTP ${r.status || "—"}`}
                 </span>
-                <small className="cell-small">HTTP {r.status || "—"}</small>
-                {r.result === "success" && r.attempts > 1 && (
-                  <small className="switch-label">换 Key 成功</small>
-                )}
               </td>
-              <td>{r.attempts} 次</td>
-              <td>
+              <td
+                className="request-attempt-count"
+                title={`实际调用 ${r.attempts} 次`}
+              >
+                {compact ? r.attempts : Math.max(0, r.attempts - 1)} 次
+              </td>
+              <td
+                className={`request-duration${r.result !== "success" ? " is-error" : ""}`}
+              >
                 {millis(r.duration_ms)}
                 {!compact && (
                   <small className="cell-small">
@@ -327,7 +339,15 @@ export function LogsWorkspace(p: Props) {
   return (
     <>
       <PageActions>
-        {" "}
+        {data && (
+          <div className="log-action-health">
+            <span>
+              <Clock3 size={14} />
+              快照留存：7 天
+            </span>
+            <Gap health={data.health} compact />
+          </div>
+        )}
         <button
           className="button"
           disabled={busy || !data?.items.length}
@@ -345,13 +365,14 @@ export function LogsWorkspace(p: Props) {
           刷新日志
         </button>
       </PageActions>
-      <div className="log-summary">
-        <span>
-          <Clock3 size={14} /> 请求与快照保留策略：7 天
-        </span>
-        <span>成功正文不保存，失败快照保留认证头原值。</span>
-      </div>
-      {data && <Gap health={data.health} />}
+      <PageTitleMeta>
+        {data && (
+          <span className="log-live-badge">
+            <i />
+            管理 API 已连接
+          </span>
+        )}
+      </PageTitleMeta>
       <section className="card log-workspace">
         <div className="log-tabbar">
           <div className="tabs">
@@ -359,7 +380,8 @@ export function LogsWorkspace(p: Props) {
               ["", "全部请求"],
               ["success", "成功请求"],
               ["failed", "失败请求"],
-              ["switched", "换 Key 成功"],
+              ["switched", "重试后成功"],
+              ["slow", "慢请求（>3s）"],
             ].map(([v, n]) => (
               <button
                 className={
@@ -378,6 +400,11 @@ export function LogsWorkspace(p: Props) {
               </button>
             ))}
           </div>
+          <span className="log-page-count">
+            {data
+              ? `本页已载入 ${data.items.length} 条 · 每页最多 50 条`
+              : "按条件查询真实记录"}
+          </span>
         </div>
         <form
           className="log-filters"
@@ -396,6 +423,7 @@ export function LogsWorkspace(p: Props) {
               <input
                 placeholder={n}
                 aria-label={`日志${n}`}
+                list={v === "model" ? "log-model-options" : undefined}
                 value={filters[v] || ""}
                 onChange={(e) =>
                   setFilters({ ...filters, [v]: e.target.value })
@@ -403,6 +431,11 @@ export function LogsWorkspace(p: Props) {
               />
             </label>
           ))}
+          <datalist id="log-model-options">
+            {p.draft.config.models.map((m) => (
+              <option key={m.id} value={m.public_name} />
+            ))}
+          </datalist>
           <label>
             协议
             <select
@@ -448,7 +481,8 @@ export function LogsWorkspace(p: Props) {
             >
               <option value="">全部结果</option>
               <option value="failed">全部失败</option>
-              <option value="switched">换 Key 成功</option>
+              <option value="switched">重试后成功</option>
+              <option value="slow">慢请求（&gt;3s）</option>
               {Object.entries(resultNames).map(([v, n]) => (
                 <option key={v} value={v}>
                   {n}
@@ -483,6 +517,7 @@ export function LogsWorkspace(p: Props) {
             </div>
           </details>
           <button className="primary" disabled={busy}>
+            <Filter size={15} />
             筛选
           </button>
           <button
@@ -541,6 +576,12 @@ export function LogsWorkspace(p: Props) {
           </>
         )}
       </section>
+      <div className="log-summary">
+        <span>
+          <Clock3 size={14} /> 请求与快照保留策略：7 天
+        </span>
+        <span>成功正文不保存，失败快照保留认证头原值。</span>
+      </div>
       {selected && (
         <LogDrawer {...p} id={selected} onClose={() => setSelected("")} />
       )}
@@ -548,11 +589,12 @@ export function LogsWorkspace(p: Props) {
   );
 }
 function LogDrawer(p: Props & { id: string; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [snapshotRefresh, setSnapshotRefresh] = useState(0);
   const [detail, setDetail] = useState<LogDetail | null>(null),
     [error, setError] = useState(""),
     [snapshot, setSnapshot] = useState<FailureSnapshot | null>(null),
-    [attempt, setAttempt] = useState<number | "final">(1),
+    [attempt, setAttempt] = useState(1),
     [tab, setTab] = useState("response"),
     [busy, setBusy] = useState(false),
     [after, setAfter] = useState(""),
@@ -583,11 +625,13 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
       active = false;
     };
   }, [p.id, after]);
-  const selected = detail?.attempts.find((a) => a.sequence === attempt),
-    hasSnapshot =
-      attempt === "final"
-        ? !!detail?.request.snapshot_id
-        : !!selected?.snapshot_id;
+  const selected = detail?.attempts.find((a) => a.sequence === attempt);
+  const snapshotAttempt =
+    tab === "public" || detail?.request.attempts === 0 ? "final" : attempt;
+  const hasSnapshot =
+    snapshotAttempt === "final"
+      ? !!detail?.request.snapshot_id
+      : !!selected?.snapshot_id;
   useEffect(() => {
     let active = true;
     setSnapshot(null);
@@ -598,7 +642,7 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
     }
     setBusy(true);
     get<FailureSnapshot>(
-      `logs/${p.id}/snapshot?attempt=${attempt}`,
+      `logs/${p.id}/snapshot?attempt=${snapshotAttempt}`,
       p.credential,
     )
       .then((s) => {
@@ -618,7 +662,7 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
     return () => {
       active = false;
     };
-  }, [p.id, attempt, hasSnapshot]);
+  }, [p.id, snapshotAttempt, hasSnapshot, snapshotRefresh]);
   async function seed() {
     setError("");
     try {
@@ -658,11 +702,57 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
           ? ["upstream_response"]
           : [
               "response_headers",
-              attempt === "final" ? "raw_error" : "response_body",
+              snapshotAttempt === "final" ? "raw_error" : "response_body",
               "transport_error",
             ];
+  async function copyID(button: HTMLButtonElement) {
+    try {
+      if (navigator.clipboard) await navigator.clipboard.writeText(p.id);
+      else {
+        const area = document.createElement("textarea");
+        area.value = p.id;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        button.closest("dialog")?.append(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        area.remove();
+        if (!ok) throw Error("copy failed");
+      }
+      setCopied("id");
+    } catch {
+      setError("复制失败，请手动选择请求 ID 复制。");
+    }
+  }
   return (
-    <Modal title="请求详情" subtitle={p.id} onClose={p.onClose} drawer>
+    <Modal
+      title="请求详情"
+      className="request-log-drawer"
+      heading={
+        <>
+          <span>请求排障详情</span>
+          {r && (
+            <span className={`request-result result-${requestResult(r).tone}`}>
+              {requestResult(r).label} · HTTP {r.status || "—"}
+            </span>
+          )}
+        </>
+      }
+      subtitle={
+        <span className="log-drawer-subtitle">
+          <code title={p.id}>{p.id}</code>
+          <span>
+            {r && (
+              <>
+                {logDate(r.started_at)} · <b>{millis(r.duration_ms)}</b>
+              </>
+            )}
+          </span>
+        </span>
+      }
+      onClose={p.onClose}
+      drawer
+    >
       <div className="dialog-body log-detail">
         {error && (
           <p className="error" role="alert">
@@ -672,43 +762,150 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
         {!r && <p>读取中…</p>}
         {r && (
           <>
-            <div className="log-result">
-              <span className="badge">{resultNames[r.result]}</span>
-              <span>
-                {new Date(r.started_at).toLocaleString("zh-CN", {
-                  hour12: false,
-                })}{" "}
-                · {millis(r.duration_ms)}
-              </span>
-            </div>
-            <dl className="log-meta">
-              {Object.entries({
-                模型: r.model,
-                协议: protocolNames[r.protocol],
-                最终渠道: r.channel_id,
-                渠道关联: r.association_id || "历史记录未提供",
-                Key标识: r.key_id,
-                上游槽位: r.upstream_slot,
-                配置版本:
-                  r.config_version === null ? "未知" : `v${r.config_version}`,
-                选中模型路由: r.target_id,
-                实际下游模型: r.target_name,
-                SSE已提交: !r.stream
-                  ? "非流式"
-                  : r.response_committed
-                    ? "是（提交后不重放）"
-                    : "否",
-                "首字节（请求起算）": millis(r.first_response_ms),
-                "输入 / 输出 Token": `${r.usage.input ?? "未知"} / ${r.usage.output ?? "未知"}`,
-                "缓存读取 / 写入 Token": `${r.usage.cache_read ?? "未知"} / ${r.usage.cache_write ?? "未知"}`,
-              }).map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v || "—"}</dd>
+            <section className="log-section log-route-meta">
+              <div className="diagnostic-section-heading">
+                <h3>路由与调度元数据</h3>
+                <span className="diagnostic-state">
+                  {r.attempts ? `已记录 ${r.attempts} 次调用` : "未调用下游"}
+                </span>
+              </div>
+              <dl className="log-meta">
+                {Object.entries({
+                  "逻辑模型（对外）": r.model,
+                  调用协议: protocolNames[r.protocol] || r.protocol,
+                  "最终渠道 ID": r.channel_id,
+                  上游槽位: r.upstream_slot,
+                  配置版本:
+                    r.config_version === null ? "未知" : `v${r.config_version}`,
+                  "实际下游模型（最终）": r.target_name,
+                  "SSE 流式已提交": !r.stream
+                    ? "非流式"
+                    : r.response_committed
+                      ? "是（提交后不重放）"
+                      : "否",
+                }).map(([k, v]) => (
+                  <div
+                    key={k}
+                    className={k === "最终渠道 ID" ? "full-width" : ""}
+                  >
+                    <dt>{k}</dt>
+                    <dd
+                      className={
+                        ["逻辑模型（对外）", "实际下游模型（最终）"].includes(k)
+                          ? "diagnostic-model"
+                          : "diagnostic-value"
+                      }
+                    >
+                      {v || "—"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <details className="diagnostic-identities">
+                <summary>完整身份与会话信息</summary>
+                <dl className="log-meta">
+                  {Object.entries({
+                    渠道关联: r.association_id || "历史记录未提供",
+                    Key标识: r.key_id,
+                    选中模型路由: r.target_id,
+                    实例: r.instance_id || "历史记录未提供",
+                  }).map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            </section>
+            <section className="log-section log-usage-section">
+              <div className="diagnostic-section-heading">
+                <h3>耗时与 TOKEN 核算</h3>
+                <small>按实际记录展示</small>
+              </div>
+              <div className="log-usage-grid">
+                <div>
+                  <span>首字节耗时（请求起算）</span>
+                  <strong className={r.result === "success" ? "" : "is-error"}>
+                    {millis(r.first_response_ms)}
+                  </strong>
                 </div>
-              ))}
-            </dl>
-            <section className="routing-log-policy" aria-label="请求尝试预算">
+                <div>
+                  <span>输入 / 输出 Token</span>
+                  <strong>
+                    {r.usage.input ?? "未知"} / {r.usage.output ?? "未知"}
+                  </strong>
+                </div>
+              </div>
+              <p className="usage-cache">
+                <span>缓存读取 / 写入 Token</span>
+                <code>
+                  {r.usage.cache_read ?? "未知"} /{" "}
+                  {r.usage.cache_write ?? "未知"}
+                </code>
+              </p>
+            </section>
+            {r.final && (
+              <section className="log-section log-rule-summary">
+                <h3>
+                  <CircleAlert size={17} />
+                  请求当时的最终错误响应
+                </h3>
+                <p>
+                  最终原因：
+                  <strong>
+                    {r.final.source} /{" "}
+                    {r.final.local_reason || r.final.category} · 尝试{" "}
+                    {r.final.attempt}
+                  </strong>
+                </p>
+                <p>命中规则：</p>
+                <code className="historical-rule">
+                  {r.final.rule_name || "未改写"} · {r.final.rule_id || "—"} ·{" "}
+                  {r.final.rule_origin || "—"} · HTTP {r.final.response_status}{" "}
+                  · 配置 v{r.config_version}
+                </code>
+                {r.final.write_error && (
+                  <p>响应写入失败：{r.final.write_error}</p>
+                )}
+                <p className="diagnostic-footnote">
+                  历史记录固定保存，不按当前规则重算。
+                  {r.final.match_truncated ? "原始匹配样本已截断。" : ""}
+                </p>
+                <div className="diagnostic-actions">
+                  {["local", "downstream"].includes(r.final.source) && (
+                    <button className="button" onClick={() => void seed()}>
+                      带入规则测试
+                    </button>
+                  )}
+                  <button
+                    className="button"
+                    onClick={() =>
+                      document
+                        .getElementById("request-snapshot-inspector")
+                        ?.scrollIntoView({ block: "start" })
+                    }
+                  >
+                    <Code2 size={15} />
+                    查看原始报文
+                  </button>
+                </div>
+              </section>
+            )}
+            <RequestTimeline
+              detail={detail!}
+              draft={p.draft}
+              selected={attempt}
+              onSelect={(sequence) => {
+                setAttempt(sequence);
+                setTab("response");
+                setError("");
+              }}
+            />
+            <section
+              className="routing-log-policy log-section"
+              aria-label="请求尝试预算"
+            >
               <strong>请求当时的预算</strong>
               <p>{policySummary(r.routing_policy)}</p>
               <p>
@@ -717,78 +914,6 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 {r.last_attempt ?? (r.attempts === 0 ? "无" : "未记录")}
               </p>
             </section>
-            {r.final && (
-              <section className="log-rule-summary">
-                <strong>请求当时的最终错误响应</strong>
-                <p>
-                  最终原因：{r.final.source} /{" "}
-                  {r.final.local_reason || r.final.category} · 尝试{" "}
-                  {r.final.attempt}
-                </p>
-                <p>
-                  规则：{r.final.rule_name || "未改写"} ·{" "}
-                  {r.final.rule_id || "—"} · {r.final.rule_origin || "—"} · HTTP{" "}
-                  {r.final.response_status} · 配置 v{r.config_version}
-                </p>
-                {r.final.write_error && (
-                  <p>响应写入失败：{r.final.write_error}</p>
-                )}
-                <p>历史记录固定保存，不按当前规则重算。</p>
-                {["local", "downstream"].includes(r.final.source) && (
-                  <button className="button" onClick={() => void seed()}>
-                    带入规则测试
-                  </button>
-                )}
-              </section>
-            )}
-            <h3>尝试链路 · {r.attempts} 次</h3>
-            <div className="attempt-chain">
-              {detail!.attempts.map((a) => (
-                <button
-                  className={attempt === a.sequence ? "selected" : ""}
-                  key={a.sequence}
-                  onClick={() => {
-                    setAttempt(a.sequence);
-                    setTab("response");
-                    setError("");
-                  }}
-                >
-                  <strong>
-                    尝试 {a.sequence} · HTTP {a.status || "无响应"}
-                  </strong>
-                  <small>
-                    {categoryNames[a.category] || a.category} ·{" "}
-                    {p.draft.config.channels.find((c) => c.id === a.channel_id)
-                      ?.name || a.channel_id}{" "}
-                    · {a.key_id}
-                  </small>
-                  <small>
-                    关联 {a.association_id || "未记录"} · revision{" "}
-                    {a.state_revision}
-                  </small>
-                  <small>
-                    动作：
-                    {(
-                      {
-                        next_key: "换 Key",
-                        next_channel: "换渠道",
-                        success: "成功",
-                        stop: "结束",
-                      } as Record<string, string>
-                    )[a.routing_action || ""] || "未记录"}{" "}
-                    · 原因：{a.routing_reason || "未记录"}
-                  </small>
-                  <small>
-                    {a.target_name} · {millis(a.duration_ms)} ·{" "}
-                    {!a.stream
-                      ? "非流式"
-                      : a.response_committed
-                        ? "SSE已提交"
-                        : "SSE未提交"}
-                  </small>
-                </button>
-              ))}
-            </div>
             {detail!.next_attempt && (
               <button
                 className="button"
@@ -808,110 +933,135 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 首批尝试
               </button>
             )}
-            <div className="snapshot-head">
-              <h3>原始失败快照</h3>
-              <span className="hint">
-                按需读取 · 无脱敏 · 采集状态：
-                {
-                  captureNames[
-                    (attempt === "final"
-                      ? r.capture_state
-                      : selected?.capture_state) || "none"
-                  ]
-                }
-              </span>
-            </div>
-            <div className="tabs">
-              {[
-                ["response", "下游原始响应"],
-                ["inbound", "入站请求"],
-                ["outbound", "实际出站"],
-                ["public", "对上游响应"],
-              ].map(([v, n]) => (
-                <button
-                  className={tab === v ? "selected" : ""}
-                  key={v}
-                  onClick={() => {
-                    setTab(v);
-                    if (v === "public") setAttempt("final");
-                    else if (attempt === "final")
-                      setAttempt(detail!.attempts.at(-1)?.sequence || 1);
-                  }}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            {busy ? (
-              <p>读取快照中…</p>
-            ) : !hasSnapshot ? (
-              <p className="success-no-body">
-                {tab === "public" && r.result === "success"
-                  ? "整体请求成功，对上游成功正文不保存。"
-                  : "本次尝试无失败快照；成功正文不保存。"}
-              </p>
-            ) : snapshot ? (
-              <div className="log-code">
+            <section
+              className="log-section log-snapshot-section"
+              id="request-snapshot-inspector"
+              aria-label="原始报文检查器"
+            >
+              <div className="snapshot-head">
+                <h3>原始失败快照</h3>
                 <button
                   className="text-link"
-                  onClick={async (e) => {
-                    const value = JSON.stringify(
-                      Object.fromEntries(
-                        keys
-                          .filter((k) => snapshot.fields[k])
-                          .map((k) => [
-                            k,
-                            {
-                              ...snapshot.fields[k],
-                              text: text(snapshot.fields[k]),
-                            },
-                          ]),
-                      ),
-                      null,
-                      2,
-                    );
-                    const dialog = e.currentTarget.closest("dialog");
-                    try {
-                      if (navigator.clipboard) {
-                        await navigator.clipboard.writeText(value);
-                      } else {
-                        const area = document.createElement("textarea");
-                        area.value = value;
-                        area.style.position = "fixed";
-                        area.style.opacity = "0";
-                        dialog?.append(area);
-                        area.select();
-                        const ok = document.execCommand("copy");
-                        area.remove();
-                        if (!ok) throw Error("copy failed");
-                      }
-                      setCopied(true);
-                    } catch {
-                      setError("复制失败，请在文本区手动选择复制。");
-                    }
-                  }}
+                  disabled={busy || !hasSnapshot}
+                  onClick={() => setSnapshotRefresh((n) => n + 1)}
                 >
-                  复制当前快照
+                  重新读取快照
                 </button>
-                {copied && <span className="hint">已复制</span>}
-                {keys.map((k) => {
-                  const f = snapshot.fields[k];
-                  return (
-                    <section key={k}>
-                      <strong>
-                        {fragmentNames[k] || k} <small>({k})</small>
-                      </strong>
-                      <p className="hint">
-                        {f
-                          ? `原长 ${f.original_bytes} B · 保存 ${f.captured_bytes} B · ${f.missing ? "缺失" : f.truncated ? "已截断" : "未截断"} · ${f.utf8 ? "UTF-8" : "二进制/无效UTF-8"} · ${f.json ? "合法JSON" : "非JSON或片段"}`
-                          : "本类快照不含此字段"}
-                      </p>
-                      <pre>{text(f)}</pre>
-                    </section>
-                  );
-                })}
+                <span className="hint">
+                  按需读取 · 无脱敏 · 采集状态：
+                  {
+                    captureNames[
+                      (snapshotAttempt === "final"
+                        ? r.capture_state
+                        : selected?.capture_state) || "none"
+                    ]
+                  }
+                </span>
               </div>
-            ) : null}
+              <p className="snapshot-scope">
+                {snapshotAttempt === "final"
+                  ? "整次请求的最终响应快照"
+                  : `尝试 ${attempt} · ${selected?.channel_id || "渠道未记录"} · ${selected?.target_name || "目标未记录"}`}
+                ；
+                {tab === "public"
+                  ? "展示网关实际对上游返回的内容"
+                  : "展示所选尝试的原值"}
+              </p>
+              <div className="tabs snapshot-tabs">
+                {[
+                  ["response", "下游原始响应"],
+                  ["inbound", "入站请求"],
+                  ["outbound", "实际出站"],
+                  ["public", "对上游响应"],
+                ].map(([v, n]) => (
+                  <button
+                    className={tab === v ? "selected" : ""}
+                    key={v}
+                    onClick={() => {
+                      setTab(v);
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              {busy ? (
+                <p>读取快照中…</p>
+              ) : !hasSnapshot ? (
+                <p className="success-no-body">
+                  {snapshotAttempt === "final"
+                    ? r.result === "success"
+                      ? "整体请求成功，对上游成功正文不保存。"
+                      : "最终失败快照不可用，请检查采集状态；可能尚未刷盘或存在采集缺口。"
+                    : selected?.category === "success"
+                      ? "本次尝试成功，成功正文不保存。"
+                      : "本次失败尝试快照不可用，请检查采集状态；可能尚未刷盘或存在采集缺口。"}
+                </p>
+              ) : snapshot ? (
+                <div className="log-code">
+                  <button
+                    className="text-link"
+                    onClick={async (e) => {
+                      const value = JSON.stringify(
+                        Object.fromEntries(
+                          keys
+                            .filter((k) => snapshot.fields[k])
+                            .map((k) => [
+                              k,
+                              {
+                                ...snapshot.fields[k],
+                                text: text(snapshot.fields[k]),
+                              },
+                            ]),
+                        ),
+                        null,
+                        2,
+                      );
+                      const dialog = e.currentTarget.closest("dialog");
+                      try {
+                        if (navigator.clipboard) {
+                          await navigator.clipboard.writeText(value);
+                        } else {
+                          const area = document.createElement("textarea");
+                          area.value = value;
+                          area.style.position = "fixed";
+                          area.style.opacity = "0";
+                          dialog?.append(area);
+                          area.select();
+                          const ok = document.execCommand("copy");
+                          area.remove();
+                          if (!ok) throw Error("copy failed");
+                        }
+                        setCopied("snapshot");
+                      } catch {
+                        setError("复制失败，请在文本区手动选择复制。");
+                      }
+                    }}
+                  >
+                    复制当前快照
+                  </button>
+                  {copied === "snapshot" && (
+                    <span className="hint">已复制</span>
+                  )}
+                  {keys.map((k) => {
+                    const f = snapshot.fields[k];
+                    return (
+                      <section key={k}>
+                        <strong>
+                          {fragmentNames[k] || k} <small>({k})</small>
+                        </strong>
+                        <p className="hint">
+                          {f
+                            ? `原长 ${f.original_bytes} B · 保存 ${f.captured_bytes} B · ${f.missing ? "缺失" : f.truncated ? "已截断" : "未截断"} · ${f.utf8 ? "UTF-8" : "二进制/无效UTF-8"} · ${f.json ? "合法JSON" : "非JSON或片段"}`
+                            : "本类快照不含此字段"}
+                        </p>
+                        <pre>{text(f)}</pre>
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
             {testSeed && (
               <section className="log-test">
                 <h3>历史错误 → 当前草稿规则测试</h3>
@@ -936,6 +1086,23 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
             )}
           </>
         )}
+      </div>
+      <div className="dialog-footer">
+        <button className="button" onClick={p.onClose}>
+          收起详情（ESC）
+        </button>
+        <span />
+        {copied === "id" && <small>已复制</small>}
+        <button
+          className="button"
+          onClick={(e) => void copyID(e.currentTarget)}
+        >
+          <Copy size={15} />
+          复制请求 ID
+        </button>
+        <a href="#channels" className="primary diagnostic-channel-link">
+          打开渠道管理
+        </a>
       </div>
     </Modal>
   );
@@ -1029,7 +1196,7 @@ export function OverviewWorkspace(p: Props) {
         const [overview, requests, activity] = results;
         if (overview.status === "fulfilled") {
           setData(overview.value);
-          setUpdated(new Date().toLocaleString());
+          setUpdated(logDate(new Date().toISOString()));
           setError("");
         } else
           setError(
@@ -1148,7 +1315,9 @@ export function OverviewWorkspace(p: Props) {
       {!data && !error && <p className="hint">读取统计中…</p>}
       {data && (
         <>
-          <Gap health={data.health} />
+          <PageTitleMeta>
+            <Gap health={data.health} compact />
+          </PageTitleMeta>
           <div className="stats overview-stats">
             {[
               [
@@ -1159,12 +1328,12 @@ export function OverviewWorkspace(p: Props) {
               [
                 "成功率",
                 rate,
-                `换 Key / 换渠道后成功 ${totals!.switched} · 超时 ${totals!.timed_out}`,
+                `重试后成功 ${totals!.switched} / 拒绝 ${totals!.rejected} / 取消 ${totals!.canceled} / 超时 ${totals!.timed_out}`,
               ],
               [
                 "P95 总耗时（分桶近似）",
                 p95,
-                `拒绝 ${totals!.rejected} · 取消 ${totals!.canceled}`,
+                `已知输入/输出 Token：${totals!.known_input ? totals!.input_tokens : "未知"} / ${totals!.known_output ? totals!.output_tokens : "未知"}`,
               ],
               [
                 "可用 Key",
@@ -1175,34 +1344,61 @@ export function OverviewWorkspace(p: Props) {
                     : "活动配置 · 即时状态缓存"
                   : "活动配置读取失败",
               ],
-            ].map(([name, value, hint]) => (
-              <section className="card stat" key={name}>
-                <span>{name}</span>
-                <strong>{value}</strong>
-                <small>{hint}</small>
-              </section>
-            ))}
+            ].map(([name, value, hint], index) => {
+              const Icon = [Activity, TriangleAlert, Gauge, ShieldCheck][index];
+              const tone =
+                index === 1 &&
+                totals!.requests &&
+                totals!.success < totals!.requests
+                  ? " is-error"
+                  : "";
+              return (
+                <section
+                  className={`card stat overview-metric metric-${index}${tone}`}
+                  key={name}
+                >
+                  <div className="metric-heading">
+                    <span>{name}</span>
+                    <Icon size={18} />
+                  </div>
+                  <div className="metric-value">
+                    <strong>{value}</strong>
+                    <span className={`metric-chip${tone}`}>
+                      {index === 0
+                        ? range === "24h"
+                          ? "近 24h"
+                          : "近 7d"
+                        : index === 1
+                          ? tone
+                            ? "有失败记录"
+                            : totals!.requests
+                              ? "全部成功"
+                              : "暂无请求"
+                          : index === 3
+                            ? data.key_pool_known
+                              ? unknown
+                                ? "含未知状态"
+                                : "状态已读取"
+                              : "状态未知"
+                            : "分桶近似"}
+                    </span>
+                  </div>
+                  <small>{hint}</small>
+                </section>
+              );
+            })}
           </div>
           <div className="overview-top">
             <section className="card overview-trend">
               <div className="section-heading">
                 <h2>请求趋势</h2>
-                <span className="hint">
+                <span className="hint chart-bucket">
                   每柱 {data.window_seconds / 3600} 小时
                 </span>
-              </div>
-              <div className="chart-legend">
-                <span>
-                  <i />
-                  成功
+                <span className="chart-window">
+                  {logDate(data.from)} ~ {logDate(data.to)} · 总计{" "}
+                  {totals!.requests} 次
                 </span>
-                <span>
-                  <i className="failed" />
-                  未成功（含拒绝/取消/超时）
-                </span>
-                <small>
-                  峰值 {max === 1 && totals!.requests === 0 ? 0 : max}
-                </small>
               </div>
               {totals!.requests === 0 ? (
                 <p className="empty">暂无请求数据。</p>
@@ -1215,7 +1411,7 @@ export function OverviewWorkspace(p: Props) {
                   {data.minutes.map((m, i) => (
                     <div
                       key={m.minute}
-                      title={`${new Date(m.minute).toLocaleString()} · 请求 ${m.requests} / 成功 ${m.success} / 未成功 ${m.requests - m.success}`}
+                      title={`${logDate(m.minute)} · 请求 ${m.requests} / 成功 ${m.success} / 未成功 ${m.requests - m.success}`}
                     >
                       <div
                         className="traffic-stack"
@@ -1248,14 +1444,26 @@ export function OverviewWorkspace(p: Props) {
                   ))}
                 </div>
               )}
+              <div className="chart-legend">
+                <span>
+                  <i />
+                  成功
+                </span>
+                <span>
+                  <i className="failed" />
+                  未成功（含拒绝/取消/超时）
+                </span>
+                <small>
+                  峰值 {max === 1 && totals!.requests === 0 ? 0 : max}
+                </small>
+              </div>
               <p className="hint chart-range">
-                {new Date(data.from).toLocaleString()} —{" "}
-                {new Date(data.to).toLocaleString()}
+                {logDate(data.from)} —{" "}
+                {logDate(data.to)}
               </p>
               <p className="hint usage-summary">
-                已知输入 / 输出 Token{" "}
-                {`${totals!.known_input ? totals!.input_tokens : "未知"} / ${totals!.known_output ? totals!.output_tokens : "未知"}`}
-                （{totals!.known_usage} 条有用量）。隐藏页面时暂停自动刷新。
+                仅统计已落库记录（{totals!.known_usage} 条有用量） ·
+                隐藏页面时暂停自动刷新。
               </p>
             </section>
             <section className="card overview-activity">
@@ -1279,7 +1487,7 @@ export function OverviewWorkspace(p: Props) {
                   <strong>
                     {actionNames[a.action] || a.action} · {a.entity_id}
                   </strong>
-                  <small>{new Date(a.created_at).toLocaleString()}</small>
+                  <small>{logDate(a.created_at)}</small>
                 </div>
               ))}
               {!auditError && !audits.length && (
@@ -1291,7 +1499,7 @@ export function OverviewWorkspace(p: Props) {
             <section className="card overview-channels">
               <div className="section-heading">
                 <h2>
-                  渠道统计 <small>点击行筛选最终渠道</small>
+                  渠道统计 <small>点击行筛选右侧请求</small>
                 </h2>
                 <span className="hint">
                   请求归属最终渠道 · 尝试归属实际渠道 · 当前 Key 池 · 非在线探测

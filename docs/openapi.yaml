@@ -214,7 +214,7 @@ paths:
         - { name: protocol, in: query, schema: { type: string, enum: [openai_chat, openai_responses, anthropic_messages, gemini] } }
         - { name: channel_id, in: query, schema: { type: string, maxLength: 256 } }
         - { name: key_id, in: query, schema: { type: string, maxLength: 256 } }
-        - { name: result, in: query, schema: { type: string, enum: [success, error, rejected, canceled, timeout, switched, failed] } }
+        - { name: result, in: query, description: 'slow为总耗时严格大于3000ms，switched为成功且调用次数大于1；两者为派生筛选，不修改历史结果。', schema: { type: string, enum: [success, error, rejected, canceled, timeout, switched, failed, slow] } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
       responses:

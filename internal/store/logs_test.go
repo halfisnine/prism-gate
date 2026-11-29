@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -158,4 +159,54 @@ func TestLogOverviewSevenDayBoundedWindows(t *testing.T) {
 	if _, err = s.LogOverview(ctx, start.Format(time.RFC3339), start.Add(8*24*time.Hour).Format(time.RFC3339)); err == nil {
 		t.Fatal("unbounded range accepted")
 	}
+}
+
+func checkSlowLogFilter(t *testing.T, s *SQLStore) {
+	t.Helper()
+	ctx := context.Background()
+	at := time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")
+	for i, duration := range []int64{0, 3000, 3001, 4500} {
+		r := domain.LogRequest{ID: fmt.Sprintf("%032x", i+1700), StartedAt: at, Model: "slow-filter-test", Protocol: domain.Chat, ChannelID: "slow-channel", Result: "success", DurationMS: duration}
+		if i == 3 {
+			r.Result = "error"
+		}
+		if err := s.WriteLogBatch(ctx, domain.LogBatch{Events: []domain.LogEvent{{Request: &r}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := domain.LogQuery{Limit: 1, Model: "slow-filter-test", Result: "slow"}
+	page, err := s.Logs(ctx, q)
+	if err != nil || len(page.Items) != 1 || page.Items[0].DurationMS != 4500 || page.NextCursor == nil {
+		t.Fatal(page, err)
+	}
+	q.Before, err = strconv.ParseInt(*page.NextCursor, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err = s.Logs(ctx, q)
+	if err != nil || len(page.Items) != 1 || page.Items[0].DurationMS != 3001 || page.NextCursor != nil {
+		t.Fatal(page, err)
+	}
+	q.Before = 0
+	q.Limit = 50
+	q.ChannelID = "absent-channel"
+	page, err = s.Logs(ctx, q)
+	if err != nil || len(page.Items) != 0 {
+		t.Fatal(page, err)
+	}
+	q.ChannelID = "slow-channel"
+	q.Protocol = string(domain.Chat)
+	page, err = s.Logs(ctx, q)
+	if err != nil || len(page.Items) != 2 {
+		t.Fatal(page, err)
+	}
+}
+func TestSlowLogFilterThresholdAndCursor(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenSQLite(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	checkSlowLogFilter(t, s)
 }

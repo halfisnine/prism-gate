@@ -1,5 +1,8 @@
 # PrismGate 首期详细设计
 
+2026-11-29运行概览/请求日志追加确认：按用户三图调整正式界面字体、配色与布局，详情按实际尝试展示渠道/目标/Key变化及四类原始报文；只使用真实时序，保持轻量刷新与历史原值，见[本轮设计](docs/design/2026-11-29/observability-revision/README.md)和[验收清单](docs/workstreams/observability-reference-ui.md)。
+
+
 2026-11-29渠道交互追加确认：渠道卡片的Key池与基本设置合并为“配置与 Key 池”；同一抽屉固定五页签，切换保留输入，继续保留即时Key状态及草稿发布边界，见[统一抽屉计划](docs/workstreams/channel-unified-tabs.md)。
 
 2026-11-29渠道页追加确认：按[渠道管理三图](docs/workstreams/channels-reference-ui.md)重排渠道首页、Key卡片抽屉及基本配置；移除渠道页发现模型按钮及紧凑列表模式。保留真实管理功能、模型页发现入口、Key即时启停与配置草稿发布边界；本轮不修改转发规则。 同日补充字体、字号、字重与配色要求，见[字体规范](docs/design/2026-11-29/channels-revision/typography.md)；桌面抽屉按原生截图修正为840px。

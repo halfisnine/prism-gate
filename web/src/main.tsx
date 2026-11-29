@@ -30,6 +30,7 @@ import "./next-ui.css";
 import "./fidelity.css";
 import "./models-design.css";
 import "./channels-design.css";
+import "./observability-design.css";
 import { Modal } from "./ui";
 
 const pages = [
@@ -276,7 +277,7 @@ function App() {
           </div>
         </header>
         <main className={`page page-${page}`}>
-          {["channels", "releases", "settings"].includes(page) && (
+          {["channels", "releases", "settings", "logs"].includes(page) && (
             <div className="notice">
               <strong>变更策略：</strong>
               渠道、模型映射与报价先保存草稿，再统一发布；
@@ -290,6 +291,7 @@ function App() {
             <div>
               <h1 aria-label={current.name}>
                 {current.name}
+                <span id="page-title-meta" />
                 {page === "channels" && state.draft && (
                   <span className="channel-title-badges">
                     <span>{state.draft.config.channels.length} 个下游渠道</span>
@@ -304,7 +306,9 @@ function App() {
                     ? "连接并编排下游渠道、认证凭据与转发规则，巡检渠道挂载的模型关联与分流拓扑。"
                     : page === "overview"
                       ? "查看请求趋势、渠道统计与近期活动。"
-                      : "管理网关的配置与运行数据。"}
+                      : page === "logs"
+                        ? "连接本实例的真实管理数据，查看路由、尝试链路与上下游报文。"
+                        : "管理网关的配置与运行数据。"}
               </p>
             </div>
             <div id="page-actions" className="page-actions">

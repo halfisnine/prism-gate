@@ -398,6 +398,10 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 			where = append(where, "r.result='success' AND json_extract(r.log_json,'$.attempts')>1")
 			continue
 		}
+		if f.column == "result" && f.value == "slow" {
+			where = append(where, "json_extract(r.log_json,'$.duration_ms')>3000")
+			continue
+		}
 		if f.value != "" {
 			where = append(where, "r."+f.column+"=?")
 			args = append(args, f.value)

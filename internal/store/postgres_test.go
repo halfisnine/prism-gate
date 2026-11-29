@@ -302,3 +302,8 @@ func TestPostgresMigrationRegistrationAndUncertainCommit(t *testing.T) {
 		t.Fatal("newer schema accepted")
 	}
 }
+
+func TestPostgresSlowLogFilterThresholdAndCursor(t *testing.T) {
+	path, master, identity := postgresFixture(t)
+	checkSlowLogFilter(t, openTestPostgres(t, path, master, identity))
+}

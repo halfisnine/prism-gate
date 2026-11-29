@@ -9,6 +9,14 @@ export function PageActions({ children }: { children: ReactNode }) {
   }, []);
   return target ? createPortal(children, target) : null;
 }
+
+export function PageTitleMeta({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTarget(document.getElementById("page-title-meta"));
+  }, []);
+  return target ? createPortal(children, target) : null;
+}
 export function Modal({
   title,
   subtitle,

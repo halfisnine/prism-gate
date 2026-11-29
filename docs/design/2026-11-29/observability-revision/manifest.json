@@ -1,0 +1,14 @@
+[
+  {
+    "file": "overview-reference.png",
+    "sha256": "12760bdd815e39d72d7a6e3c438ae458ed14cd0dfd6b06cac94d5f381e8c9e5e"
+  },
+  {
+    "file": "logs-reference.png",
+    "sha256": "3e150b3cbfddf9f6f2073093203f785490a6cf5550e97cd72fcc39ec3cce685f"
+  },
+  {
+    "file": "detail-reference.png",
+    "sha256": "08861c09b30b7f3d63931c386742d521c6cdaf4639f23ebab25ac4d2e9caf49f"
+  }
+]

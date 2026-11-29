@@ -39,6 +39,7 @@ func dialect(query string, pg bool) string {
 		query += " ON CONFLICT DO NOTHING"
 	}
 	query = strings.ReplaceAll(query, "json_extract(r.log_json,'$.attempts')", "(r.log_json::jsonb->>'attempts')::bigint")
+	query = strings.ReplaceAll(query, "json_extract(r.log_json,'$.duration_ms')", "(r.log_json::jsonb->>'duration_ms')::bigint")
 	for _, f := range []string{"requests", "success", "first_response_ms", "known_first", "attempts", "attempt_failed"} {
 		query = strings.ReplaceAll(query, "json_extract(stats_json,'$."+f+"')", "(stats_json::jsonb->>'"+f+"')::bigint")
 	}

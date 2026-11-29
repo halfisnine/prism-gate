@@ -1,0 +1,26 @@
+{
+  "baseline": "a2b0682",
+  "build": "TypeScript/Vite and fixed Docker Go embedded build passed",
+  "go": [
+    "ok  \tgithub.com/halfisnine/prism-gate/internal/store\t1.473s",
+    "ok  \tgithub.com/halfisnine/prism-gate/internal/httpapi\t5.214s"
+  ],
+  "browser_regression": "6/6 existing cases passed in combined run; new case failed on incorrect local-status test assertion in that run",
+  "browser_diagnostic_final": "1/1 passed, 8.9s after fixture/expectation/navigation fixes; not reported as a new full 7/7 run",
+  "artifacts": [
+    ".dev/evidence/ui-obs005/detail-reference-mobile.png",
+    ".dev/evidence/ui-obs005/detail-retry-timeline.png",
+    ".dev/evidence/ui-obs005/logs-reference-mobile.png",
+    ".dev/evidence/ui-obs005/detail-reference-desktop.png",
+    ".dev/evidence/ui-obs005/detail-timeline-snapshots.png",
+    ".dev/evidence/ui-obs005/observability-checks.json",
+    ".dev/evidence/ui-obs005/overview-reference-mobile.png",
+    ".dev/evidence/ui-obs005/overview-reference-desktop.png",
+    ".dev/evidence/ui-obs005/logs-reference-desktop.png"
+  ],
+  "limits": [
+    "simulated downstream real HTTP, not paid provider or real client end-to-end",
+    "no capacity or cross-VPS benchmark",
+    "preview not yet updated"
+  ]
+}

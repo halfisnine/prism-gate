@@ -193,6 +193,13 @@ func TestLoggedFinalResponseIsHistoricalAndQueriesAreBounded(t *testing.T) {
 	for _, query := range []string{"limit=101", "before=-1", "protocol=invalid", "result=invalid", "from=bad", "from=2020-01-01T00:00:00Z"} {
 		f.call("GET", "logs?"+query, nil, 400, nil)
 	}
+	var slow domain.LogPage
+	f.call("GET", "logs?result=slow&model=history-model", nil, 200, &slow)
+	for _, request := range slow.Items {
+		if request.DurationMS <= 3000 {
+			t.Fatal("slow filter returned a fast request", request)
+		}
+	}
 	f.call("GET", "logs/"+first.ID+"?limit=1", nil, 200, nil)
 	f.call("GET", "logs/"+first.ID+"/snapshot?attempt=0", nil, 400, nil)
 	// Snapshot routes require the same administrator boundary as other management routes.

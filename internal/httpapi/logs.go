@@ -64,7 +64,7 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 			writeError(w, 400, "invalid_filter", "协议筛选无效。")
 			return true
 		}
-		if q.Result != "" && q.Result != "success" && q.Result != "error" && q.Result != "rejected" && q.Result != "canceled" && q.Result != "timeout" && q.Result != "switched" && q.Result != "failed" {
+		if q.Result != "" && q.Result != "success" && q.Result != "error" && q.Result != "rejected" && q.Result != "canceled" && q.Result != "timeout" && q.Result != "switched" && q.Result != "failed" && q.Result != "slow" {
 			writeError(w, 400, "invalid_filter", "结果筛选无效。")
 			return true
 		}

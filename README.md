@@ -1,5 +1,8 @@
 # PrismGate · 棱镜网关
 
+2026-11-29运行概览/请求日志追加确认：按用户三图调整正式界面字体、配色与布局，详情按实际尝试展示渠道/目标/Key变化及四类原始报文；只使用真实时序，保持轻量刷新与历史原值，见[本轮设计](docs/design/2026-11-29/observability-revision/README.md)和[验收清单](docs/workstreams/observability-reference-ui.md)。
+
+
 2026-11-29渠道交互追加确认：渠道卡片的Key池与基本设置合并为“配置与 Key 池”；同一抽屉固定五页签，切换保留输入，继续保留即时Key状态及草稿发布边界，见[统一抽屉计划](docs/workstreams/channel-unified-tabs.md)。
 
 2026-11-29渠道管理按用户三图调整，范围见[渠道页计划](docs/workstreams/channels-reference-ui.md)，功能及验证见[专项记录](docs/evidence/UI-CHANNEL-003.md)；移除渠道页模型发现按钮和紧凑列表模式，保留模型页发现能力。34项正式浏览器及1轮独立验收通过，4181预览已更新并保留原数据/凭证。同日按用户补充要求细化[字体、字号、字重和配色](docs/design/2026-11-29/channels-revision/typography.md)，后续增量验证与预览状态单列于专项记录。

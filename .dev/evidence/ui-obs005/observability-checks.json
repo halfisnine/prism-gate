@@ -1,0 +1,44 @@
+{
+  "styles": {
+    "drawer": {
+      "width": "700px",
+      "font": "PrismInter, \"Microsoft YaHei\", \"PingFang SC\", \"Noto Sans CJK SC\", sans-serif",
+      "size": "13px",
+      "color": "rgb(11, 28, 48)"
+    },
+    "detailTitle": {
+      "size": "16px",
+      "weight": "600"
+    },
+    "overviewTitle": {
+      "size": "28px",
+      "weight": "600",
+      "color": "rgb(11, 28, 48)"
+    }
+  },
+  "slowDuration": 3155,
+  "initialCalls": [
+    {
+      "key": "Bearer obs-A1",
+      "model": "obs-target-0"
+    },
+    {
+      "key": "Bearer obs-A2",
+      "model": "obs-target-0"
+    },
+    {
+      "key": "Bearer obs-B1",
+      "model": "obs-target-1"
+    }
+  ],
+  "checks": [
+    "three-real-attempts",
+    "key-and-channel-and-target-change",
+    "raw-credentials-and-bodies",
+    "snapshot-selection-preserved",
+    "success-body-absent",
+    "server-slow-filter",
+    "zero-attempt-local-rejection",
+    "responsive-no-overflow"
+  ]
+}
