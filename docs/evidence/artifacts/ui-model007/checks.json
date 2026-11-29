@@ -44,5 +44,16 @@
     "result": "accepted",
     "usage": "not available"
   },
-  "preview": "pending"
+  "preview": {
+    "source_commit": "89b14b0",
+    "image": "prismgate:ui-model007-89b14b0",
+    "version": "ui-model007-20261129",
+    "port": 4181,
+    "readyz": "passed",
+    "explicit_healthcheck": "passed",
+    "browser": "five authenticated pages/seven menus, removed entries, three40px controls, real single-model preview1120px/22px700, footer tools retained",
+    "configuration_keys_ip_credentials": "unchanged",
+    "save_or_inference": false,
+    "backup": "private config/data mode0600"
+  }
 }
