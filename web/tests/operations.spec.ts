@@ -93,8 +93,12 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
   const row = page
     .locator(".channel-groups > .channel-group")
     .filter({ hasText: "browser-channel" });
-  await row.getByRole("button", { name: "配置", exact: true }).click();
-  const edit = page.getByRole("dialog", { name: "配置下游渠道" });
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByLabel("导入IP文本", { exact: true }).setInputFiles({
     name: "ips.txt",
@@ -108,7 +112,11 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     (await draft(request)).config.channels.find((c: any) => c.id === ch.id)
       .ip_rewrite.addresses,
   ).toHaveLength(2);
-  await row.getByRole("button", { name: "配置", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
   await edit
     .getByLabel("渠道名称", { exact: true })
     .fill("keep-after-conflict");
@@ -267,8 +275,12 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   const row = page
     .locator(".channel-groups > .channel-group")
     .filter({ hasText: "mobile-ops-channel" });
-  await row.getByRole("button", { name: "配置", exact: true }).click();
-  const edit = page.getByRole("dialog", { name: "配置下游渠道" });
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByLabel("开启IP请求头替换", { exact: true }).check();
   await edit.getByLabel("导入IP文本", { exact: true }).setInputFiles({
@@ -290,7 +302,11 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     "192.0.2.101",
     "192.0.2.102",
   ]);
-  await row.getByRole("button", { name: "配置", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit
     .getByRole("button", { name: "暂存换绑", exact: true })
@@ -299,12 +315,20 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
   await expect(edit).not.toBeVisible();
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
-  await row.getByRole("button", { name: "配置", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByRole("button", { name: "暂存批量换绑", exact: true }).click();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
-  await row.getByRole("button", { name: "配置", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByRole("button", { name: "暂存批量换绑", exact: true }).click();
   await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
@@ -313,7 +337,11 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     "192.0.2.101",
     "192.0.2.104",
   ]);
-  await row.getByRole("button", { name: "配置", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit
     .getByRole("button", { name: "移除IP 192.0.2.101", exact: true })
@@ -321,7 +349,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
   await expect(edit.getByRole("alert")).toBeVisible();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
-  await row.getByRole("button", { name: "Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
   await page.getByLabel("Key所属渠道", { exact: true }).selectOption(ch);
   await expect(page.locator(".key-card-list > .key-card")).toHaveCount(2);
   expect(
@@ -371,8 +399,12 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
   await row.getByRole("button", { name: "关闭", exact: true }).click();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(row).toContainText("渠道关闭");
-  await row.getByRole("button", { name: "配置", exact: true }).click();
-  const edit = page.getByRole("dialog", { name: "配置下游渠道" });
+  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   page.once("dialog", (d) => d.accept());
   await edit.getByRole("button", { name: "删除渠道", exact: true }).click();
   await expect(edit).not.toBeVisible();
@@ -440,7 +472,9 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     path: info.outputPath("channels-desktop.png"),
     fullPage: true,
   });
-  await group.getByRole("button", { name: "Key 池", exact: true }).click();
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
   await expect(page.getByLabel("Key所属渠道", { exact: true })).toHaveValue(a);
   await page.getByRole("button", { name: "导入 Key", exact: true }).click();
   await expect(
@@ -452,7 +486,7 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     .click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    page.getByRole("dialog", { name: /Key 池/ }).first(),
+    page.getByRole("dialog", { name: "渠道配置与凭据池", exact: true }).first(),
   ).toBeInViewport();
   await expect(page.locator(".sidebar")).toHaveCSS(
     "transform",

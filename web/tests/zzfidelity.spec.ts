@@ -181,9 +181,11 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛�
     await page.setViewportSize({ width: 390, height: 844 });
     await capture("01-channels-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await group.getByRole("button", { name: "Key 池", exact: true }).click();
+    await group
+      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .click();
     const keys = page.getByRole("dialog", {
-      name: "渠道凭据与 Key 池",
+      name: "渠道配置与凭据池",
       exact: true,
     });
     await expect(keys.locator(".key-card-list > .key-card")).toHaveCount(1);
@@ -206,9 +208,15 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、矩阵、筛�
       .getByRole("button", { name: "返回渠道列表", exact: true })
       .click();
     await expect(group.locator(".channel-mapping-table")).toBeVisible();
-    await group.getByRole("button", { name: "配置", exact: true }).click();
+    await group
+      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+      .getByRole("button", { name: "基本配置", exact: true })
+      .click();
     const settings = page.getByRole("dialog", {
-      name: "配置下游渠道",
+      name: "渠道配置与凭据池",
       exact: true,
     });
     await expect(settings).toHaveClass(/management-drawer/);

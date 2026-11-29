@@ -388,7 +388,8 @@
   color: #00604a;
   flex: none;
 }
-.channel-key-drawer .dialog-heading h2 .badge {
+.channel-key-drawer .dialog-heading h2 .badge,
+.channel-config-drawer .dialog-heading h2 .badge {
   background: #a3f3d3;
   color: #002117;
   border-radius: 20px;
@@ -1126,6 +1127,7 @@ input.channel-toggle-input {
   line-height: 20px;
   font-weight: 500;
 }
+.channel-config-drawer .dialog-heading .hint strong,
 .channel-key-drawer .dialog-heading .hint strong,
 .key-policy-note strong {
   font-weight: 600;
@@ -1245,7 +1247,8 @@ input.channel-toggle-input {
     font-size: 18px;
     line-height: 27px;
   }
-  .channel-key-drawer .dialog-heading h2 .badge {
+  .channel-key-drawer .dialog-heading h2 .badge,
+  .channel-config-drawer .dialog-heading h2 .badge {
     font-size: 12px;
     line-height: 18px;
   }

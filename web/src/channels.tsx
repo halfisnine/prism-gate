@@ -1,5 +1,5 @@
 import { draftConversationImpact } from "./routing-policy";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   Upload,
@@ -8,7 +8,6 @@ import {
   KeyRound,
   ChevronDown,
   Link2,
-  Settings2,
   Search,
   Layers3,
   Server,
@@ -80,7 +79,7 @@ export function ChannelsWorkspace(
     return () => {
       active = false;
     };
-  }, [credential, draft.revision, keyChannel]);
+  }, [credential, draft.revision, keyChannel, reload]);
   function rowFor(modelID: string): EditableModel {
     const model = draft.config.models.find((m) => m.id === modelID);
     const price = draft.config.prices.find((p) => p.model_id === modelID);
@@ -164,7 +163,6 @@ export function ChannelsWorkspace(
     setEditorTab(tab);
     setEditor(channel);
   }
-  const poolChannel = draft.config.channels.find((c) => c.id === keyChannel);
   const keyPool =
     keyChannel !== null ? (
       <Modal
@@ -174,14 +172,12 @@ export function ChannelsWorkspace(
         heading={
           <>
             <Layers3 size={20} />
-            渠道配置与凭证池{" "}
-            <span className="badge">{poolChannel?.name ?? "全部渠道"}</span>
+            渠道配置与凭证池 <span className="badge">全部渠道</span>
           </>
         }
         subtitle={
           <>
-            {poolChannel?.base_url ?? "全部渠道凭据"} ·{" "}
-            <strong>Key 启停即时生效</strong>，成员变更需发布
+            全部渠道凭据 · <strong>Key 启停即时生效</strong>，成员变更需发布
           </>
         }
         onClose={() => {
@@ -193,23 +189,6 @@ export function ChannelsWorkspace(
             <KeyRound size={15} />
             凭据与 Key 池
           </button>
-          {poolChannel &&
-            [
-              ["basic", "基本与连接配置"],
-              ["routing", "调度与超时"],
-              ["headers", "请求头与错误响应"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                disabled={keyDirty}
-                onClick={() => {
-                  setKeyChannel(null);
-                  openEditor(poolChannel, id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
         </div>
         <div className="dialog-body key-workspace-body">
           <div className="key-policy-note">
@@ -225,7 +204,13 @@ export function ChannelsWorkspace(
           <KeysWorkspace
             {...props}
             initialChannel={keyChannel}
-            onChannelChange={setKeyChannel}
+            onChannelChange={(id) => {
+              const channel = draft.config.channels.find((c) => c.id === id);
+              if (channel) {
+                setKeyChannel(null);
+                openEditor(channel, "keys");
+              }
+            }}
             onDirtyChange={setKeyDirty}
           />
         </div>
@@ -406,11 +391,11 @@ export function ChannelsWorkspace(
                   <div className="row-actions">
                     <button
                       className="button channel-key-pill"
-                      aria-label="Key 池"
-                      onClick={() => setKeyChannel(ch.id)}
+                      aria-label="配置与 Key 池"
+                      onClick={() => openEditor(ch, "keys")}
                     >
                       <KeyRound size={13} />
-                      Key 池{" "}
+                      配置与 Key 池{" "}
                       <span className="key-pool-summary">
                         {pool?.key_pool_known &&
                         pool.channels.some((c) => c.id === ch.id)
@@ -424,14 +409,6 @@ export function ChannelsWorkspace(
                     >
                       <Link2 size={13} />
                       挂载对外模型
-                    </button>
-                    <button
-                      className="button"
-                      aria-label="配置"
-                      onClick={() => openEditor(ch)}
-                    >
-                      <Settings2 size={13} />
-                      基本设置
                     </button>
                     <button
                       className="text-link"
@@ -628,11 +605,21 @@ export function ChannelsWorkspace(
       {editor && (
         <ChannelEditor
           {...props}
+          key={editor === "new" ? "new" : editor.id}
           row={editor === "new" ? undefined : editor}
           revision={page?.draft_revision ?? draft.revision}
           initialTab={editorTab}
+          onSelectChannel={(id) => {
+            const channel = draft.config.channels.find((c) => c.id === id);
+            setEditor(null);
+            if (channel) openEditor(channel, "keys");
+            else setKeyChannel("");
+          }}
           onSave={saved}
-          onClose={() => setEditor(null)}
+          onClose={() => {
+            setEditor(null);
+            setReload((v) => v + 1);
+          }}
           onError={fail}
         />
       )}
@@ -647,9 +634,12 @@ const timeoutNames: Record<keyof Timeouts, string> = {
 };
 function ChannelEditor({
   row,
-  revision,
+  revision: initialRevision,
   credential,
   draft,
+  onDraft,
+  onUnauthorized,
+  onSelectChannel,
   onSave,
   onClose,
   onError,
@@ -657,11 +647,14 @@ function ChannelEditor({
 }: ManagementProps & {
   row?: Channel;
   initialTab?: string;
+  onSelectChannel: (id: string) => void;
   revision: number;
   onSave: (d: Draft) => Promise<void>;
   onClose: () => void;
   onError: (e: unknown) => void;
 }) {
+  const [revision, setRevision] = useState(initialRevision);
+  const [keyDirty, setKeyDirty] = useState(false);
   const [name, setName] = useState(row?.name || ""),
     [adapter, setAdapter] = useState(row?.adapter || "newapi"),
     [url, setURL] = useState(row?.base_url || ""),
@@ -706,6 +699,62 @@ function ChannelEditor({
     ),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const fields = JSON.stringify([
+    name,
+    adapter,
+    url,
+    enabled,
+    protocols,
+    mode,
+    attempts,
+    timeouts,
+    headerText,
+    removeText,
+    ipEnabled,
+    ipHeaders,
+    addresses,
+    ipText,
+    rebind,
+    errorRules,
+    quotaRules,
+    quotaMode,
+    quotaMessage,
+  ]);
+  const originalFields = useRef(fields);
+  const configDirty = fields !== originalFields.current;
+  function channelSignature(channel?: Channel) {
+    return JSON.stringify(
+      channel && {
+        ...channel,
+        ip_rewrite: { ...channel.ip_rewrite, bindings: {} },
+      },
+    );
+  }
+  function keysChanged(next: Draft) {
+    // Key-only changes may advance the draft without discarding local channel edits.
+    // A concurrent channel edit must still conflict rather than be overwritten.
+    if (
+      channelSignature(row) ===
+      channelSignature(next.config.channels.find((c) => c.id === row?.id))
+    )
+      setRevision(next.revision);
+    onDraft(next);
+  }
+  function closeEditor() {
+    if (busy || keyDirty) return;
+    if (configDirty && !window.confirm("放弃当前未保存的渠道配置并关闭？"))
+      return;
+    onClose();
+  }
+  function selectChannel(id: string) {
+    if (keyDirty || busy || ruleEditing) return false;
+    if (
+      configDirty &&
+      !window.confirm("切换渠道会放弃当前未保存的渠道配置，是否继续？")
+    )
+      return false;
+    onSelectChannel(id);
+  }
   const keys = draft.config.keys.filter((k) => k.channel_id === row?.id);
   useEffect(() => {
     let active = true;
@@ -850,21 +899,35 @@ function ChannelEditor({
   return (
     <Modal
       drawer
-      className="channel-config-drawer"
-      title={row ? "配置下游渠道" : "新增下游渠道"}
+      className={`channel-config-drawer${tab === "keys" ? " channel-key-drawer" : ""}`}
+      title={row ? "渠道配置与凭据池" : "新增下游渠道"}
       heading={
         <>
-          <Settings2 size={21} />
-          {row ? `编辑下游渠道配置 · ${row.name}` : "新增下游渠道"}
+          <Layers3 size={21} />
+          {row ? (
+            <>
+              渠道配置与凭据池 <span className="badge">{row.name}</span>
+            </>
+          ) : (
+            "新增下游渠道"
+          )}
         </>
       }
-      subtitle="配置、请求头与IP操作暂存，保存草稿并统一发布后生效。"
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      subtitle={
+        row ? (
+          <>
+            {row.base_url} · <strong>Key 启停即时生效</strong>
+            ，配置及成员变更需发布
+          </>
+        ) : (
+          "先保存渠道草稿，再管理凭据与 Key 池。"
+        )
+      }
+      onClose={closeEditor}
     >
       <div className="tabs channel-tabs">
         {[
+          ["keys", "凭据与 Key 池"],
           ["basic", "基本配置"],
           ["routing", "调度策略"],
           ["headers", "请求头与 IP"],
@@ -872,7 +935,10 @@ function ChannelEditor({
         ].map(([id, label]) => (
           <button
             key={id}
-            disabled={ruleEditing}
+            disabled={
+              busy || keyDirty || ruleEditing || (id === "keys" && !row)
+            }
+            title={id === "keys" && !row ? "请先保存渠道" : undefined}
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
           >
@@ -880,7 +946,31 @@ function ChannelEditor({
           </button>
         ))}
       </div>
-      <div className="dialog-body">
+      <div
+        className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
+      >
+        {row && (
+          <div hidden={tab !== "keys"}>
+            <div className="key-policy-note">
+              <ShieldCheck size={19} />
+              <div>
+                <strong>凭据生效规则：Key 启停即时生效</strong>
+                ；录入、退役和备注等配置需保存草稿并<strong>统一发布</strong>。
+                仅明确欠费自动停用；已有 Responses 会话固定原渠道、原目标、原
+                Key。
+              </div>
+            </div>
+            <KeysWorkspace
+              credential={credential}
+              draft={draft}
+              onDraft={keysChanged}
+              onUnauthorized={onUnauthorized}
+              onDirtyChange={setKeyDirty}
+              initialChannel={row.id}
+              onChannelChange={selectChannel}
+            />
+          </div>
+        )}
         {error && (
           <div className="error" role="alert">
             {error}
@@ -1180,7 +1270,8 @@ function ChannelEditor({
                     <tr key={k.id}>
                       <td>{k.name}</td>
                       <td>
-                        {row?.ip_rewrite.bindings[k.id] || "未绑定"}
+                        {draft.config.channels.find((c) => c.id === row?.id)
+                          ?.ip_rewrite.bindings[k.id] || "未绑定"}
                         {rebind.includes(k.id) && (
                           <small className="cell-small">
                             已暂存，保存时换绑
@@ -1255,26 +1346,44 @@ function ChannelEditor({
         )}
       </div>
       <div className="dialog-footer">
-        {row && (
-          <button
-            className="text-link danger"
-            disabled={busy}
-            onClick={() => void remove()}
-          >
-            <Trash2 size={14} />
-            删除渠道
-          </button>
+        {tab === "keys" ? (
+          <>
+            <span className="hint">
+              Key 启停即时生效 · 配置及成员变更需发布
+              {configDirty ? " · 有未保存的渠道配置" : ""}
+            </span>
+            <button
+              className="button"
+              disabled={keyDirty || busy}
+              onClick={closeEditor}
+            >
+              返回渠道列表
+            </button>
+          </>
+        ) : (
+          <>
+            {row && (
+              <button
+                className="text-link danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                <Trash2 size={14} />
+                删除渠道
+              </button>
+            )}
+            <button className="button" disabled={busy} onClick={onClose}>
+              取消
+            </button>
+            <button
+              className="primary"
+              disabled={busy || maxSeconds === null || ruleEditing}
+              onClick={() => void save()}
+            >
+              保存渠道草稿
+            </button>
+          </>
         )}
-        <button className="button" disabled={busy} onClick={onClose}>
-          取消
-        </button>
-        <button
-          className="primary"
-          disabled={busy || maxSeconds === null || ruleEditing}
-          onClick={() => void save()}
-        >
-          保存渠道草稿
-        </button>
       </div>
     </Modal>
   );

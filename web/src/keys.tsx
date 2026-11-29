@@ -16,7 +16,7 @@ import { Modal } from "./ui";
 export function KeysWorkspace(
   props: ManagementProps & {
     initialChannel?: string;
-    onChannelChange?: (id: string) => void;
+    onChannelChange?: (id: string) => boolean | void;
   },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
@@ -174,12 +174,11 @@ export function KeysWorkspace(
             <select
               aria-label="Key所属渠道"
               value={channel}
-              onChange={(e) =>
-                filter(() => {
-                  setChannel(e.target.value);
-                  props.onChannelChange?.(e.target.value);
-                })
-              }
+              onChange={(e) => {
+                const id = e.target.value;
+                if (props.onChannelChange?.(id) === false) return;
+                filter(() => setChannel(id));
+              }}
             >
               <option value="">全部渠道</option>
               {draft.config.channels.map((ch) => (

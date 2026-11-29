@@ -212,7 +212,13 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
     const row = page
       .locator(".channel-group")
       .filter({ hasText: "stream-browser-channel" });
-    await row.getByRole("button", { name: "配置", exact: true }).click();
+    await row
+      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+      .getByRole("button", { name: "基本配置", exact: true })
+      .click();
     const editor = page.getByRole("dialog");
     await expect(
       editor.getByLabel("Claude Messages", { exact: true }),

@@ -61,9 +61,13 @@ test("欠费识别规则保存重读、受限正则拒绝及紧凑手机布局",
   await page
     .locator(".channel-group")
     .filter({ hasText: "quota-browser" })
-    .getByRole("button", { name: "配置", exact: true })
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
     .click();
-  const edit = page.getByRole("dialog", { name: "配置下游渠道" });
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
+  const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await edit.getByRole("button", { name: "调度策略", exact: true }).click();
   await edit.locator("summary").filter({ hasText: "欠费识别补充规则" }).click();
   await expect(edit.getByLabel("规则1消息", { exact: true })).toHaveValue(

@@ -448,13 +448,21 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
       (c: any) => c.id === ids[0],
     ).enabled,
   ).toBe(true);
-  await group.getByRole("button", { name: "配置", exact: true }).click();
-  const ch = page.getByRole("dialog", { name: "配置下游渠道" });
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
+    .getByRole("button", { name: "基本配置", exact: true })
+    .click();
+  const ch = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await ch.getByLabel("渠道开启（配置草稿）", { exact: true }).click();
   expect(messages.at(-1)).toContain("保存草稿并发布后");
   await ch.getByRole("button", { name: "取消", exact: true }).click();
-  await group.getByRole("button", { name: "Key 池", exact: true }).click();
-  const pool = page.getByRole("dialog", { name: "渠道凭据与 Key 池" });
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
+  const pool = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   const key = (await read(request, "keys?channel_id=" + ids[0])).items[0];
   await pool.getByRole("button", { name: "停用", exact: true }).click();
   expect(messages.at(-1)).toContain("立即生效");

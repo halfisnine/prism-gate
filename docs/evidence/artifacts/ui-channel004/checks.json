@@ -1,0 +1,74 @@
+{
+  "baseline": "2927525",
+  "scope": "unified formal channel drawer and navigation; no backend change",
+  "build": "TypeScript/Vite + fixed Docker Go embedded: pass",
+  "browser": {
+    "full_run": {
+      "passed": 35,
+      "failed": 1,
+      "skipped": 0,
+      "failure": "New concurrency fixture PATCH included read-only Channel fields; rejected with 400 before concurrency assertion",
+      "log_sha256": "ac5f1accb2e5b1e60da56b6a3fca8af078881f3454781798272040866e7dc827"
+    },
+    "targeted_after_fixture_fix": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "log_sha256": "787d2d1c81f395fbb4f80e543a5b33e7b4f0d07e9fbb6e9ec337ee5e9080d143"
+    },
+    "unique_cases_verified": 36,
+    "unresolved_failures": 0,
+    "note": "Targeted recheck covers original reference and both new regression cases; no claim of a new full36/36 run",
+    "final_after_close_refresh": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "log_sha256": "128878d7d22c9ea8a0c0915c52db42bc680c7cf3cb6721127004a42aed728669"
+    }
+  },
+  "screenshots": [
+    {
+      "path": ".dev/evidence/ui-channel004/01-channels-desktop.png",
+      "sha256": "7b6a807b47ac0bce109fac56a0268491a912d11bd31fdc120880deff49c6e701"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/02-key-drawer-desktop.png",
+      "sha256": "0cf1f5dc7414f98b381105cbb6320641d5a7fda47476d054a86e870ebfbbcfb7"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/03-basic-drawer-desktop.png",
+      "sha256": "ac904a757a936f3da63feb349c03fdf528be272fb5af59017b6f91acaede9afa"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/04-channels-mobile.png",
+      "sha256": "b184325092b1fcd02c012f1018db0d15fc882963b7d6bb65cb570dabb9880659"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/05-keys-mobile.png",
+      "sha256": "cd8c8b9a2f4b7aca5a89f740ee355ff028400e763ba5fb956066afa1665cae94"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/06-basic-mobile.png",
+      "sha256": "c83391be384ba41c663e9cb81fbc0f9f5dd180fee72cd774016551c5840fa246"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/unified-basic-desktop.png",
+      "sha256": "2ae8f79f633b98213578f6cfe7a784a132b047ecf4d2c9cfed957a6629652089"
+    },
+    {
+      "path": ".dev/evidence/ui-channel004/unified-keys-mobile.png",
+      "sha256": "b44d64d27d08bea964668b3aebecf3dd2867a6e90e9c8e6411be7d3c71e4165f"
+    }
+  ],
+  "independent_acceptance": {
+    "result": "accepted",
+    "model": "gpt-6-luna",
+    "effort": "medium",
+    "fork_turns": "none",
+    "agents": 1,
+    "review_calls": 1,
+    "small_incremental_followup": 1,
+    "test_rerun": false
+  },
+  "preview": "pending"
+}

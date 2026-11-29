@@ -126,9 +126,11 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await group
     .getByRole("button", { name: "收起渠道 渠道样式 · newapi", exact: true })
     .click();
-  await group.getByRole("button", { name: "Key 池", exact: true }).click();
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
   const keys = page.getByRole("dialog", {
-    name: "渠道凭据与 Key 池",
+    name: "渠道配置与凭据池",
     exact: true,
   });
   await expect(keys.locator(".key-card")).toHaveCount(2);
@@ -176,10 +178,11 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     ).enabled,
   ).toBe(false);
   await first.getByRole("button", { name: "启用", exact: true }).click();
-  await keys
-    .getByRole("button", { name: "基本与连接配置", exact: true })
-    .click();
-  const basic = page.getByRole("dialog", { name: "配置下游渠道", exact: true });
+  await keys.getByRole("button", { name: "基本配置", exact: true }).click();
+  const basic = page.getByRole("dialog", {
+    name: "渠道配置与凭据池",
+    exact: true,
+  });
   await expect(basic.getByLabel("渠道名称", { exact: true })).toHaveValue(
     "渠道样式 · newapi",
   );
@@ -257,13 +260,13 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await group.getByRole("button", { name: "Key 池", exact: true }).click();
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
   await expect(keys.locator(".key-card")).toHaveCount(2);
   await capture("05-keys-mobile");
   expect(await keys.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-  await keys
-    .getByRole("button", { name: "基本与连接配置", exact: true })
-    .click();
+  await keys.getByRole("button", { name: "基本配置", exact: true }).click();
   await expect(basic.getByLabel("Base URL", { exact: true })).toHaveValue(
     "https://newapi.example.test",
   );
@@ -272,4 +275,244 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     true,
   );
   await basic.getByRole("button", { name: "取消", exact: true }).click();
+});
+
+test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入后可保存及切换保护", async ({
+  page,
+  request,
+}, info) => {
+  let d = await read(request);
+  const ids: string[] = [];
+  for (const name of ["unified-tabs-A", "unified-tabs-B"]) {
+    d = await write(request, "channels", {
+      draft_revision: d.revision,
+      name,
+      adapter: "newapi",
+      base_url: "https://unified.example.test",
+      enabled: true,
+      protocols: ["openai_chat"],
+      timeouts: {},
+      error_rules: [],
+    });
+    ids.push(d.config.channels.at(-1).id);
+  }
+  await page.goto("/admin/#channels");
+  await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("button", { name: "新增渠道", exact: true }).click();
+  const create = page.getByRole("dialog", {
+    name: "新增下游渠道",
+    exact: true,
+  });
+  await expect(
+    create.getByRole("button", { name: "凭据与 Key 池", exact: true }),
+  ).toBeDisabled();
+  await create.getByRole("button", { name: "取消", exact: true }).click();
+  await page.getByLabel("搜索渠道", { exact: true }).fill("unified-tabs-A");
+  const group = page
+    .locator(".channel-group")
+    .filter({ hasText: "unified-tabs-A" });
+  await expect(
+    group.getByRole("button", { name: "配置与 Key 池", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    group.getByRole("button", { name: "配置", exact: true }),
+  ).toHaveCount(0);
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
+  const drawer = page.getByRole("dialog", {
+    name: "渠道配置与凭据池",
+    exact: true,
+  });
+  await drawer.evaluate((el) => {
+    (window as any).__channelDrawer = el;
+  });
+  for (const tab of [
+    "基本配置",
+    "调度策略",
+    "请求头与 IP",
+    "错误响应",
+    "凭据与 Key 池",
+  ]) {
+    await drawer.getByRole("button", { name: tab, exact: true }).click();
+    await expect(drawer.locator(":scope > .channel-tabs > button")).toHaveCount(
+      5,
+    );
+    await expect(
+      drawer.getByRole("button", { name: "凭据与 Key 池", exact: true }),
+    ).toBeVisible();
+    expect(
+      await drawer.evaluate((el) => el === (window as any).__channelDrawer),
+    ).toBe(true);
+  }
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await drawer
+    .getByLabel("渠道名称", { exact: true })
+    .fill("unified-tabs-A-saved");
+  await drawer
+    .getByRole("button", { name: "凭据与 Key 池", exact: true })
+    .click();
+  await drawer.getByLabel("搜索Key", { exact: true }).fill("sticky-filter");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
+  await expect(drawer.getByLabel("Key所属渠道", { exact: true })).toHaveValue(
+    ids[0],
+  );
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await drawer
+    .getByRole("button", { name: "返回渠道列表", exact: true })
+    .click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(
+    "unified-tabs-A-saved",
+  );
+  await drawer
+    .getByRole("button", { name: "凭据与 Key 池", exact: true })
+    .click();
+  await expect(drawer.getByLabel("搜索Key", { exact: true })).toHaveValue(
+    "sticky-filter",
+  );
+  await drawer.getByLabel("搜索Key", { exact: true }).fill("");
+  await drawer.getByRole("button", { name: "导入 Key", exact: true }).click();
+  const importer = page.getByRole("dialog", { name: "导入 Key", exact: true });
+  await expect(
+    drawer.getByRole("button", { name: "基本配置", exact: true }),
+  ).toBeDisabled();
+  await importer
+    .getByLabel("Key凭证内容", { exact: true })
+    .fill("unified-tabs-test-key");
+  await importer
+    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .click();
+  await expect(importer.getByRole("status")).toContainText("新增1");
+  await importer.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(drawer.locator(".key-card")).toHaveCount(1);
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(
+    "unified-tabs-A-saved",
+  );
+  await page.screenshot({
+    path: info.outputPath("unified-basic-desktop.png"),
+    animations: "disabled",
+  });
+  await drawer
+    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .click();
+  await expect(drawer).not.toBeVisible();
+  d = await read(request);
+  expect(d.config.channels.find((c: any) => c.id === ids[0]).name).toBe(
+    "unified-tabs-A-saved",
+  );
+  expect(
+    d.config.keys.filter((k: any) => k.channel_id === ids[0]),
+  ).toHaveLength(1);
+  await group
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await drawer.getByRole("button", { name: "错误响应", exact: true }).click();
+  await drawer
+    .getByRole("button", { name: "凭据与 Key 池", exact: true })
+    .click();
+  expect(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.screenshot({
+    path: info.outputPath("unified-keys-mobile.png"),
+    animations: "disabled",
+  });
+  await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
+  await expect(drawer.locator(".dialog-heading")).toContainText(
+    "unified-tabs-B",
+  );
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(
+    "unified-tabs-B",
+  );
+});
+
+test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async ({
+  page,
+  request,
+}) => {
+  let d = await read(request);
+  d = await write(request, "channels", {
+    draft_revision: d.revision,
+    name: "unified-conflict",
+    adapter: "newapi",
+    base_url: "https://unified.example.test",
+    enabled: true,
+    protocols: ["openai_chat"],
+    timeouts: {},
+    error_rules: [],
+  });
+  const channel = d.config.channels.at(-1);
+  await page.goto("/admin/#channels");
+  await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByLabel("搜索渠道", { exact: true }).fill("unified-conflict");
+  await page
+    .locator(".channel-group")
+    .filter({ hasText: "unified-conflict" })
+    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .click();
+  const drawer = page.getByRole("dialog", {
+    name: "渠道配置与凭据池",
+    exact: true,
+  });
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await drawer
+    .getByLabel("渠道名称", { exact: true })
+    .fill("local-input-must-survive");
+  await page.route("**/api/admin/keys/import", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    const latest = await read(request);
+    const concurrent = await request.patch(
+      `/api/admin/channels/${channel.id}`,
+      {
+        headers,
+        data: {
+          draft_revision: latest.revision,
+          name: "external-change",
+          adapter: channel.adapter,
+          base_url: channel.base_url,
+          enabled: channel.enabled,
+          protocols: channel.protocols,
+          timeouts: channel.timeouts,
+          error_rules: channel.error_rules,
+        },
+      },
+    );
+    expect(concurrent.status()).toBe(200);
+    await route.fulfill({ response });
+  });
+  await drawer
+    .getByRole("button", { name: "凭据与 Key 池", exact: true })
+    .click();
+  await drawer.getByRole("button", { name: "导入 Key", exact: true }).click();
+  const importer = page.getByRole("dialog", { name: "导入 Key", exact: true });
+  await importer
+    .getByLabel("Key凭证内容", { exact: true })
+    .fill("unified-conflict-key");
+  await importer
+    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .click();
+  await expect(importer.getByRole("status")).toContainText("新增1");
+  await importer.getByRole("button", { name: "关闭", exact: true }).click();
+  // Key import re-read the externally changed channel; its newer revision cannot overwrite it.
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await drawer
+    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .click();
+  await expect(drawer.getByRole("alert")).toContainText("输入已保留");
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(
+    "local-input-must-survive",
+  );
+  expect(
+    (await read(request)).config.channels.find((c: any) => c.id === channel.id)
+      .name,
+  ).toBe("external-change");
 });
