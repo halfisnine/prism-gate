@@ -1,5 +1,5 @@
 import { ProtocolSelect } from "./protocol-select";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ModelRoutingPolicy,
   defaultRoutingPolicy,
@@ -1033,6 +1033,9 @@ export function ModelsWorkspace({
     </div>
   );
 }
+const cachePriceFields = ["cache_read_usd_per_million", "cache_write_usd_per_million"] as const;
+const isCachePrice = (field: string): field is typeof cachePriceFields[number] =>
+  cachePriceFields.some(item => item === field);
 const emptyPrice = (): PriceInput => ({
   billing_type: "token",
   input_usd_per_million: null,
@@ -1124,25 +1127,39 @@ export function ModelEditor({
     [discovering, setDiscovering] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const priceFieldID = useId();
+  const [cacheEnabled, setCacheEnabled] = useState(() => ({
+    cache_read_usd_per_million: price.cache_read_usd_per_million != null,
+    cache_write_usd_per_million: price.cache_write_usd_per_million != null,
+  }));
   // Only editable price fields are sent; model_id is not accepted in the price input.
   function priceInput(): PriceInput {
     return {
       billing_type: price.billing_type,
       input_usd_per_million: price.input_usd_per_million,
       output_usd_per_million: price.output_usd_per_million,
-      cache_read_usd_per_million: price.cache_read_usd_per_million,
-      cache_write_usd_per_million: price.cache_write_usd_per_million,
+      cache_read_usd_per_million: cacheEnabled.cache_read_usd_per_million ? price.cache_read_usd_per_million : null,
+      cache_write_usd_per_million: cacheEnabled.cache_write_usd_per_million ? price.cache_write_usd_per_million : null,
       usd_per_request: price.usd_per_request,
       free_confirmed: price.free_confirmed,
     };
   }
   async function save() {
     setError("");
+    if (price.billing_type === "token") {
+      for (const field of cachePriceFields) {
+        if (cacheEnabled[field] && !price[field]) {
+          setError(`请填写${priceLabels[field]}报价，或关闭该项开关。`);
+          return;
+        }
+      }
+    }
+    const submittedPrice = priceInput();
     const invalid = checkMoney(
       Object.fromEntries(
         [...moneyFields, requestField].map((f) => [
           f,
-          price[f as keyof PriceInput] as string | null,
+          submittedPrice[f as keyof PriceInput] as string | null,
         ]),
       ),
     );
@@ -1776,8 +1793,8 @@ export function ModelEditor({
           <h3>
             统一对外报价 <small>USD / 百万 Token · 按次 USD / 次</small>
           </h3>
-          <label>
-            计费方式
+          <label className="composer-billing-type">
+            <span>计费方式</span>
             <select
               aria-label="模型计费方式"
               value={price.billing_type}
@@ -1797,13 +1814,24 @@ export function ModelEditor({
               ? moneyFields
               : [requestField]
             ).map((f) => (
-              <label key={f}>
-                {priceLabels[f]}报价
+              <div className="composer-price-field" key={f}>
+                <div className="composer-price-label">
+                  <label htmlFor={`${priceFieldID}-${f}`}>{priceLabels[f]}报价</label>
+                  {isCachePrice(f) && (
+                    <input type="checkbox" role="switch" className="cache-price-toggle"
+                      aria-label={`启用${priceLabels[f]}报价`}
+                      checked={cacheEnabled[f]}
+                      onChange={event => setCacheEnabled({ ...cacheEnabled, [f]: event.target.checked })}
+                    />
+                  )}
+                </div>
                 <input
+                  id={`${priceFieldID}-${f}`}
                   aria-label={`模型${priceLabels[f]}报价`}
                   inputMode="decimal"
-                  placeholder="未配置"
-                  value={(price[f as keyof PriceInput] as string | null) ?? ""}
+                  disabled={isCachePrice(f) && !cacheEnabled[f]}
+                  placeholder={isCachePrice(f) && !cacheEnabled[f] ? "未启用" : "未配置"}
+                  value={isCachePrice(f) && !cacheEnabled[f] ? "" : ((price[f as keyof PriceInput] as string | null) ?? "")}
                   onChange={(e) =>
                     setPrice({
                       ...price,
@@ -1811,7 +1839,7 @@ export function ModelEditor({
                     })
                   }
                 />
-              </label>
+              </div>
             ))}
           </div>
           <label className="checkbox-label">
@@ -1825,7 +1853,7 @@ export function ModelEditor({
             明确确认为免费报价（仅适用于所有适用价格为0）
           </label>
           <p className="hint">
-            未填写的价格保持未配置，发布前需补齐。输入价为0且其他价格非0时无法发布。
+            发布前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法发布。
           </p>
         </section>
         <ModelRoutingPolicy

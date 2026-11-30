@@ -151,7 +151,7 @@ func TestPublicationInvalidPricesReferencesAndDiscard(t *testing.T) {
 	key := f.importKey(ch, "single", "validation-key-a").Items[0].KeyID
 	m := f.model(ch, "validation-model")
 	d := f.draft()
-	f.call("PATCH", "prices", domain.PricesWrite{DraftRevision: d.Revision, Items: []domain.PricePatch{{ModelID: m.ID, Values: map[string]*domain.Money{"cache_write_usd_per_million": nil}}}}, 200, nil)
+	f.call("PATCH", "prices", domain.PricesWrite{DraftRevision: d.Revision, Items: []domain.PricePatch{{ModelID: m.ID, Values: map[string]*domain.Money{"output_usd_per_million": nil}}}}, 200, nil)
 	before := f.draft()
 	f.call("POST", "draft/publish", domain.PublishRequest{ExpectedDraftRevision: before.Revision, ExpectedActiveVersion: 1}, 422, nil)
 	if f.count("config_versions") != 1 {

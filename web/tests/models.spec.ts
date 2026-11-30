@@ -99,6 +99,8 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     .fill("target-backup");
   await editor.getByRole("button", { name: "按权重", exact: true }).click();
   await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
+  await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
+  await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, v] of [
     ["输入", "2"],
     ["输出", "10"],
@@ -354,6 +356,8 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     .click();
   await editor.getByLabel("绑定渠道2", { exact: true }).selectOption(b);
   await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
+  await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, value] of [
     ["输入", "2"],
     ["输出", "8"],
@@ -691,4 +695,57 @@ test("模型协议多选下拉：两项摘要、加N、键盘收起和真实草�
   page.once("dialog", d => d.accept());
   await editor.getByRole("button", {name: "取消", exact: true}).click();
   expect((await draft(request)).config.models.find((m:any) => m.id === id).protocols).toHaveLength(4);
+});
+
+test("缓存报价独立开关：空值关闭、零价启用、保存重开及取消", async ({page, request}, info) => {
+  const ch = await channel(request, "cache-toggle-channel");
+  const id = await model(request, ch, "cache-toggle-model");
+  await login(page);
+  await page.getByLabel("搜索模型", {exact:true}).fill("cache-toggle-model");
+  const row = page.locator(".model-summary-table tbody tr").filter({hasText:"cache-toggle-model"});
+  const editor = page.getByRole("dialog", {name:"编辑模型与报价"});
+  const readToggle = editor.getByRole("switch", {name:"启用缓存读报价",exact:true});
+  const writeToggle = editor.getByRole("switch", {name:"启用缓存写报价",exact:true});
+  const readInput = editor.getByLabel("模型缓存读报价",{exact:true});
+  const writeInput = editor.getByLabel("模型缓存写报价",{exact:true});
+  async function open() { await row.getByRole("button",{name:"编辑",exact:true}).click(); }
+  async function save() { await editor.getByRole("button",{name:"保存模型草稿",exact:true}).click(); await expect(editor).not.toBeVisible(); }
+  async function price() { return (await draft(request)).config.prices.find((p:any)=>p.model_id === id); }
+  await open();
+  await expect(readToggle).toBeChecked();await expect(writeToggle).toBeChecked();
+  await readToggle.uncheck();
+  await expect(readInput).toBeDisabled();await expect(readInput).toHaveValue("");
+  await expect(writeInput).toBeEnabled();await expect(writeInput).toHaveValue("2.5");
+  await readToggle.check();await expect(readInput).toHaveValue("0.2");
+  await readToggle.uncheck();
+  await save();
+  expect((await price()).cache_read_usd_per_million).toBeNull();
+  expect((await price()).cache_write_usd_per_million).toBe("2.5");
+  await open();await expect(readToggle).not.toBeChecked();await expect(readInput).toBeDisabled();
+  await readToggle.check();
+  const before = (await draft(request)).revision;
+  await editor.getByRole("button",{name:"保存模型草稿",exact:true}).click();
+  await expect(editor.getByRole("alert")).toContainText("请填写缓存读报价");
+  expect((await draft(request)).revision).toBe(before);
+  await readInput.fill("0");await writeToggle.uncheck();
+  await editor.getByLabel("模型计费方式").selectOption("request");
+  await editor.getByLabel("模型计费方式").selectOption("token");
+  await expect(readToggle).toBeChecked();await expect(writeToggle).not.toBeChecked();
+  await expect(readInput).toHaveValue("0");
+  await editor.locator(".composer-pricing").screenshot({path:info.outputPath("cache-pricing-desktop.png")});
+  await save();
+  expect((await price()).cache_read_usd_per_million).toBe("0");
+  expect((await price()).cache_write_usd_per_million).toBeNull();
+  await open();await expect(readToggle).toBeChecked();await expect(writeToggle).not.toBeChecked();
+  await readToggle.uncheck();await writeToggle.check();await writeInput.fill("1.234567891");
+  await page.setViewportSize({width:390,height:844});
+  await editor.locator(".composer-pricing").scrollIntoViewIfNeeded();
+  expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+  await editor.screenshot({path:info.outputPath("cache-pricing-mobile.png")});
+  await editor.getByRole("button",{name:"取消",exact:true}).click();
+  expect((await price()).cache_read_usd_per_million).toBe("0");
+  expect((await price()).cache_write_usd_per_million).toBeNull();
+  await open();await readToggle.uncheck();await save();
+  expect((await price()).cache_read_usd_per_million).toBeNull();
+  expect((await price()).cache_write_usd_per_million).toBeNull();
 });

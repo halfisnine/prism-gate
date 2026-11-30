@@ -139,6 +139,13 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   }
   expect((await editor.getByRole("button", { name: "关联另一个渠道", exact: true }).boundingBox())!.height).toBeLessThanOrEqual(34);
   expect((await editor.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
+  const centers = await firstCard.locator(".binding-card-head > *").evaluateAll(nodes => nodes.map(n => { const r=n.getBoundingClientRect(); return r.y + r.height/2; }));
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+  const billing = editor.locator(".composer-billing-type");
+  const labelBox = (await billing.locator("span").boundingBox())!;
+  const selectBox = (await billing.locator("select").boundingBox())!;
+  expect(selectBox.x - labelBox.x - labelBox.width).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(selectBox.y + selectBox.height/2 - labelBox.y - labelBox.height/2)).toBeLessThanOrEqual(1);
   await capture("02-model-composer-desktop");
   await editor
     .getByRole("button", { name: "拨测 渠道1目标模型1", exact: true })

@@ -194,7 +194,7 @@ func TestActualPublicPricingUsesFixedSilvermoonParser(t *testing.T) {
 	}
 	d = f.draft()
 	_, err = f.repo.MutateDraft(context.Background(), d.Revision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		c.Prices[0].CacheRead = nil
+		c.Prices[0].Output = nil
 		return []domain.AuditEvent{{Action: domain.AuditPrice, EntityID: "prices"}}, nil
 	})
 	if err != nil {
@@ -346,4 +346,57 @@ func TestDiscoveryConcurrencyAndUnsupportedFailure(t *testing.T) {
 	f.call("POST", "channels/"+ch+"/discover-models", req, 502, nil)
 	// Failure leaves manual model and quote input available.
 	f.model(ch, "manual-after-failure")
+}
+
+func TestOptionalCachePricesPublishAndSyncIndependently(t *testing.T) {
+	f := entitySetup(t)
+	ch, _ := f.toolChannel("https://never-called.example")
+	m := f.model(ch, "optional-cache")
+	f.publish()
+	for _, readOn := range []bool{false, true} {
+		for _, writeOn := range []bool{false, true} {
+			before, _ := f.publicGet("/api/pricing", nil, 200)
+			var read, write *domain.Money
+			if readOn {
+				read = priceMoney(t, "0")
+			}
+			if writeOn {
+				write = priceMoney(t, "2.5")
+			}
+			f.call("PATCH", "prices", domain.PricesWrite{DraftRevision: f.draft().Revision, Items: []domain.PricePatch{{ModelID: m.ID, Values: map[string]*domain.Money{domain.TokenPriceFields[2]: read, domain.TokenPriceFields[3]: write}}}}, 200, nil)
+			same, _ := f.publicGet("/api/pricing", nil, 200)
+			if string(same) != string(before) {
+				t.Fatal("cache draft changed published pricing")
+			}
+			f.publish()
+			raw, _ := f.publicGet("/api/pricing", nil, 200)
+			var body struct{ Data []map[string]json.RawMessage }
+			if err := json.Unmarshal(raw, &body); err != nil {
+				t.Fatal(err)
+			}
+			for field, enabled := range map[string]bool{"cache_ratio": readOn, "create_cache_ratio": writeOn} {
+				value, present := body.Data[0][field]
+				if present != enabled {
+					t.Fatalf("%s enabled=%v: %s", field, enabled, raw)
+				}
+				if field == "cache_ratio" && readOn && string(value) != "0" {
+					t.Fatal("zero cache read lost", string(raw))
+				}
+			}
+			data, err := json.Marshal(body.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			converted, err := testcontract.ParseSilvermoonPricing(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for field, enabled := range map[string]bool{"cache_ratio": readOn, "create_cache_ratio": writeOn} {
+				_, present := converted[field]
+				if present != enabled {
+					t.Fatalf("silvermoon parser %s enabled=%v", field, enabled)
+				}
+			}
+		}
+	}
 }

@@ -2183,3 +2183,93 @@ dialog.management-dialog.model-composer-dialog {
   padding: 3px 4px;
   line-height: 20px;
 }
+
+/* Align labels and controls in compact billing and channel rows. */
+.model-composer-dialog .composer-billing-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.model-composer-dialog .composer-billing-type > span { white-space: nowrap; }
+.model-composer-dialog .composer-billing-type select { margin: 0; }
+.model-composer-dialog .binding-card-head > .compact-field,
+.model-composer-dialog .binding-card-head > .checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 30px;
+  line-height: 20px;
+}
+.model-composer-dialog .binding-card-head select {
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+}
+.model-composer-dialog .binding-card-head input { margin: 0; }
+.model-composer-dialog .binding-internal-strategy {
+  height: 30px;
+  padding: 2px;
+  line-height: 20px;
+}
+.model-composer-dialog .binding-internal-strategy .segmented {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border: 0;
+  margin: 0;
+}
+.model-composer-dialog .binding-internal-strategy .segmented button {
+  height: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  line-height: 20px;
+}
+.model-composer-dialog .binding-card-head > .danger {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px;
+  line-height: 20px;
+}
+
+.model-composer-dialog .composer-price-field { min-width: 0; }
+.model-composer-dialog .composer-price-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 20px;
+  margin-bottom: 6px;
+}
+.model-composer-dialog .composer-price-label label {
+  margin: 0;
+  line-height: 20px;
+}
+.model-composer-dialog .composer-price-field > input { width: 100%; margin: 0; }
+.model-composer-dialog .composer-pricing input.cache-price-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 28px;
+  height: 16px;
+  min-height: 16px;
+  flex: none;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: #a2afba;
+  cursor: pointer;
+}
+.model-composer-dialog .cache-price-toggle::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.model-composer-dialog .composer-pricing .cache-price-toggle:checked { background: #00523d; }
+.model-composer-dialog .cache-price-toggle:checked::before { transform: translateX(12px); }

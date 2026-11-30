@@ -1,5 +1,7 @@
 # PrismGate · 棱镜网关
 
+2026-11-30报价开关与对齐补充：模型编辑中缓存读/写报价独立开关；关闭保存null并省略上游cache_ratio/create_cache_ratio，0仍表示显式零价；输入/输出报价仍需完整，计费方式留出标签间距，渠道头控件居中对齐，见[专项清单](docs/workstreams/model-cache-price-ui.md)。
+
 2026-11-30模型编辑密度补充：压缩模型编排弹窗标题/表单/路由卡片/报价与预算区间距，身份输入与协议框34px、主要按钮30px、目标输入26px；全部功能和原配色保留，见[专项清单](docs/workstreams/model-composer-density-ui.md)。
 
 2026-11-30模型协议选择补充：模型编辑中的“上游支持协议”改为多选下拉，收起时最多显示两个已选协议，其余按“+N”汇总；展开保留四个协议勾选，草稿保存与Responses提示保持，见[专项清单](docs/workstreams/model-protocol-select-ui.md)。

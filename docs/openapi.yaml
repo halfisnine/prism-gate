@@ -104,7 +104,7 @@ paths:
     get:
       operationId: getPublicPricing
       summary: Get public pricing
-      description: 默认公开供silvermoon拉价；仅活动报价，USD每百万Token输入除2为model_ratio，输出和缓存除输入为倍率；按次quota_type=1及model_price。无下游价格。免费零输入时其余必须零，倍率取1。数字倍率最多40位小数，接收方silvermoon使用float64。
+      description: 默认公开供silvermoon拉价；仅活动报价，USD每百万Token输入除2为model_ratio，输出和缓存除输入为倍率；按次quota_type=1及model_price。无下游价格。缓存读/写为null时分别关闭，省略cache_ratio/create_cache_ratio；已填写0仍输出零倍率。输入/输出仍必填；免费零输入时其余启用价格必须零，已启用项倍率取1。数字倍率最多40位小数，接收方silvermoon使用float64。
       security: []
       parameters:
         - { name: If-None-Match, in: header, schema: { type: string } }

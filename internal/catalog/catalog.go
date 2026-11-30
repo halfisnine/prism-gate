@@ -77,12 +77,20 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 			row["model_ratio"] = number(int64(*p.Input), 2*domain.MoneyScale)
 			if *p.Input == 0 {
 				row["completion_ratio"] = 1
-				row["cache_ratio"] = 1
-				row["create_cache_ratio"] = 1
+				if p.CacheRead != nil {
+					row["cache_ratio"] = 1
+				}
+				if p.CacheWrite != nil {
+					row["create_cache_ratio"] = 1
+				}
 			} else {
 				row["completion_ratio"] = number(int64(*p.Output), int64(*p.Input))
-				row["cache_ratio"] = number(int64(*p.CacheRead), int64(*p.Input))
-				row["create_cache_ratio"] = number(int64(*p.CacheWrite), int64(*p.Input))
+				if p.CacheRead != nil {
+					row["cache_ratio"] = number(int64(*p.CacheRead), int64(*p.Input))
+				}
+				if p.CacheWrite != nil {
+					row["create_cache_ratio"] = number(int64(*p.CacheWrite), int64(*p.Input))
+				}
 			}
 		}
 		prices = append(prices, row)

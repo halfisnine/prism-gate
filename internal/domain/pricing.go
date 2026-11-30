@@ -114,7 +114,15 @@ func (p Price) ApplicableFields() []string {
 	if p.BillingType == RequestBilling {
 		return []string{RequestPriceField}
 	}
-	return TokenPriceFields
+	// A nil cache price disables that optional quote; input and output remain required.
+	fields := []string{TokenPriceFields[0], TokenPriceFields[1]}
+	if p.CacheRead != nil {
+		fields = append(fields, TokenPriceFields[2])
+	}
+	if p.CacheWrite != nil {
+		fields = append(fields, TokenPriceFields[3])
+	}
+	return fields
 }
 func (p Price) ValidateDraft() error {
 	if p.BillingType != TokenBilling && p.BillingType != RequestBilling {

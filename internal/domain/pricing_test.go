@@ -49,11 +49,53 @@ func TestPrecisePriceOperationsAndPublishGate(t *testing.T) {
 		t.Fatal(e)
 	}
 	p.CacheWrite = nil
-	if e := p.ValidatePublish(); e == nil {
-		t.Fatal("missing became free")
+	if e := p.ValidatePublish(); e != nil {
+		t.Fatal("disabled cache write must not block confirmed free pricing", e)
 	}
 	p = Price{BillingType: RequestBilling, PerRequest: moneyPtr(t, "0"), FreeConfirmed: true}
 	if e := p.ValidatePublish(); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestCachePricesAreOptionalAndZeroIsEnabled(t *testing.T) {
+	for _, caches := range []struct{ read, write *Money }{
+		{}, {moneyPtr(t, "0"), nil}, {nil, moneyPtr(t, "0")},
+		{moneyPtr(t, "0.2"), moneyPtr(t, "2.5")},
+	} {
+		p := Price{BillingType: TokenBilling, Input: moneyPtr(t, "2"), Output: moneyPtr(t, "10"), CacheRead: caches.read, CacheWrite: caches.write}
+		if err := p.ValidatePublish(); err != nil {
+			t.Fatal(err)
+		}
+		want := 2
+		if caches.read != nil {
+			want++
+		}
+		if caches.write != nil {
+			want++
+		}
+		if len(p.ApplicableFields()) != want {
+			t.Fatal(p.ApplicableFields())
+		}
+		p.Input = nil
+		if p.ValidatePublish() == nil {
+			t.Fatal("missing input accepted")
+		}
+		p.Input, p.Output = moneyPtr(t, "2"), nil
+		if p.ValidatePublish() == nil {
+			t.Fatal("missing output accepted")
+		}
+	}
+	p := Price{BillingType: TokenBilling, Input: moneyPtr(t, "0"), Output: moneyPtr(t, "0")}
+	if p.ValidatePublish() == nil {
+		t.Fatal("unconfirmed free price accepted")
+	}
+	p.FreeConfirmed = true
+	if err := p.ValidatePublish(); err != nil {
+		t.Fatal(err)
+	}
+	p.CacheRead = moneyPtr(t, "1")
+	if p.ValidatePublish() == nil {
+		t.Fatal("nonzero cache with zero input accepted")
 	}
 }
