@@ -1,7 +1,7 @@
 import { KeyReservations } from "./lifecycle";
 import { ProbeModal } from "./tools";
 import { useEffect, useState } from "react";
-import { Upload, Play, KeyRound, Pencil, CircleHelp } from "lucide-react";
+import { Upload, Play, KeyRound, Pencil } from "lucide-react";
 import { ApiError, get, send } from "./api";
 import type {
   Draft,
@@ -278,42 +278,61 @@ export function KeysWorkspace(
               className={`key-card ${k.enabled ? "is-enabled" : "is-disabled"}`}
               key={k.id}
             >
-              <div className="key-card-top">
-                <input
-                  type="checkbox"
-                  aria-label={`选择Key ${k.name}`}
-                  checked={!!selected[k.id]}
-                  onChange={(e) =>
-                    setSelected((prev) => {
-                      const next = { ...prev };
-                      if (e.target.checked) next[k.id] = k;
-                      else delete next[k.id];
-                      return next;
-                    })
-                  }
-                />
-                <span className="key-card-icon">
-                  <KeyRound size={20} />
-                </span>
-                <div className="key-card-identity">
-                  <strong>{k.name}</strong>
-                  <small>{k.id}</small>
+              <div className="key-card-row">
+                <div className="key-card-top">
+                  <input
+                    type="checkbox"
+                    aria-label={`选择Key ${k.name}`}
+                    checked={!!selected[k.id]}
+                    onChange={(e) =>
+                      setSelected((prev) => {
+                        const next = { ...prev };
+                        if (e.target.checked) next[k.id] = k;
+                        else delete next[k.id];
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="key-card-icon">
+                    <KeyRound size={20} />
+                  </span>
+                  <div className="key-card-identity">
+                    <strong>{k.name}</strong>
+                    <small>{k.id}</small>
+                  </div>
                 </div>
-                <span className={`badge ${k.enabled ? "green" : "amber"}`}>
-                  {k.enabled ? "已启用" : "已停用"}
-                </span>
-                <button
-                  className={`key-state-toggle ${k.enabled ? "on" : ""}`}
-                  aria-label={k.enabled ? "停用" : "启用"}
-                  aria-pressed={k.enabled}
-                  title={
-                    k.enabled ? "停用 Key（立即生效）" : "启用 Key（立即生效）"
-                  }
-                  disabled={busy}
-                  onClick={() => void state([k], !k.enabled)}
-                >
-                  <span />
-                </button>
+                <div className="key-card-state">
+                  <span className={`badge ${k.enabled ? "green" : "amber"}`}>
+                    {k.enabled ? "已启用" : "已停用"}
+                  </span>
+                  <button
+                    className={`key-state-toggle ${k.enabled ? "on" : ""}`}
+                    aria-label={k.enabled ? "停用" : "启用"}
+                    aria-pressed={k.enabled}
+                    title={
+                      k.enabled ? "停用 Key（立即生效）" : "启用 Key（立即生效）"
+                    }
+                    disabled={busy}
+                    onClick={() => void state([k], !k.enabled)}
+                  >
+                    <span />
+                  </button>
+                </div>
+                <div className="key-card-actions">
+                  <button
+                    className="text-link"
+                    aria-label={`拨测 ${k.name}`}
+                    disabled={busy || !k.draft_member}
+                    onClick={() => setProbe(k)}
+                  >
+                    <Play size={12} />
+                    验证
+                  </button>
+                  <button className="text-link" onClick={() => setDetail(k)}>
+                    <Pencil size={12} />
+                    编辑
+                  </button>
+                </div>
               </div>
               {!channel && (
                 <div className="key-card-channel">
@@ -328,25 +347,6 @@ export function KeysWorkspace(
                   {k.disabled_reason || "未提供停用原因"}
                 </p>
               )}
-              <div className="key-card-actions">
-                <button
-                  className="text-link"
-                  aria-label={`拨测 ${k.name}`}
-                  disabled={busy || !k.draft_member}
-                  onClick={() => setProbe(k)}
-                >
-                  <Play size={12} />
-                  验证测试
-                </button>
-                <button className="text-link" onClick={() => setDetail(k)}>
-                  <CircleHelp size={13} />
-                  详情
-                </button>
-                <button className="text-link" onClick={() => setDetail(k)}>
-                  <Pencil size={12} />
-                  编辑 / 退役
-                </button>
-              </div>
             </article>
           ))}
           {!shown.length && (

@@ -436,8 +436,8 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   });
   await page.goto("/admin/#channels");
   await page.reload();
-  await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByRole("button", { name: "新增渠道", exact: true })).toBeVisible();
+  await expect(page.getByLabel("管理员 Key", { exact: true })).toHaveCount(0);
   await page.getByPlaceholder("搜索渠道名称或地址").fill("impact-A");
   const group = page.locator(".channel-group").filter({ hasText: "impact-A" });
   accept = false;
@@ -477,7 +477,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
         (await read(request, "keys?channel_id=" + ids[0])).items[0].enabled,
     )
     .toBe(false);
-  await pool.getByRole("button", { name: "详情", exact: true }).click();
+  await pool.getByRole("button", { name: "编辑", exact: true }).click();
   const detail = page.getByRole("dialog", { name: "Key 详情" });
   accept = false;
   await detail

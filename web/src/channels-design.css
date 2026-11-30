@@ -595,7 +595,19 @@
   background: #fff7ee;
   border-color: #f1dfcc;
 }
+.key-card-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 118px;
+  align-items: center;
+  gap: 20px;
+}
+.key-card-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
 .key-card-top {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -636,7 +648,7 @@
   font-weight: 400;
   line-height: 16px;
 }
-.key-card-top .badge {
+.key-card-state .badge {
   border-radius: 20px;
   font-size: 11px;
   padding: 2px 6px;
@@ -693,7 +705,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: 0;
 }
 .key-card-actions button {
   min-height: 26px;
@@ -966,14 +978,18 @@
   .key-card {
     padding: 10px;
   }
+  .key-card-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
   .key-card-top {
+    grid-column: 1 / -1;
     gap: 6px;
-    flex-wrap: wrap;
   }
   .key-card-identity {
-    min-width: 140px;
+    min-width: 0;
   }
-  .key-card-top .badge {
+  .key-card-state .badge {
     margin-left: 0;
   }
   .key-card-channel,
@@ -1271,7 +1287,7 @@ input.channel-toggle-input {
     font-size: 12px;
     line-height: 20px;
   }
-  .key-card-top .badge {
+  .key-card-state .badge {
     font-size: 12px;
   }
   .key-card-actions button {

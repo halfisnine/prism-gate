@@ -1,5 +1,7 @@
 # PrismGate 首期详细设计
 
+2026-11-30 Key卡片三列补充：名称/ID与选择保持左列，状态和开关居中列，“验证”“编辑”同行放右列；编辑沿用原详情/凭证替换/退役功能，手机按行折叠，见[专项清单](docs/workstreams/key-card-columns-ui.md)。
+
 2026-11-30渠道抽屉切换补充：删除首页“全部 Key”按钮和Key卡片的成员/revision/固定IP说明；切换具体渠道或全部渠道保留同一抽屉，仅重置对应表单和列表，未保存保护继续生效，详情保留完整信息，见[专项清单](docs/workstreams/channel-switch-ui.md)。
 
 2026-11-30抽屉内容密度补充：渠道配置与凭据池继续压缩Key卡片、基本配置字段/协议选项及固定底栏；输入框34px、底栏按钮32px，保留全部字段和操作，见[专项清单](docs/workstreams/channel-drawer-density-ui.md)。

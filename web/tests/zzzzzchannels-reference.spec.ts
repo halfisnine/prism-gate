@@ -177,6 +177,14 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   );
   expect((await keys.locator(".key-card").first().boundingBox())!.height).toBeLessThanOrEqual(120);
   expect((await keys.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
+  const keyCard = keys.locator(".key-card").first();
+  const columns = await Promise.all([".key-card-top", ".key-card-state", ".key-card-actions"].map(s => keyCard.locator(s).boundingBox()));
+  for (let i = 1; i < columns.length; i++) {
+    expect(columns[i]!.x).toBeGreaterThan(columns[i - 1]!.x + columns[i - 1]!.width);
+    expect(Math.abs(columns[i]!.y + columns[i]!.height / 2 - columns[0]!.y - columns[0]!.height / 2)).toBeLessThanOrEqual(1);
+  }
+  await expect(keyCard.locator(".key-card-actions button")).toHaveText(["验证", "编辑"]);
+  await expect(keyCard.getByRole("button", { name: "详情", exact: true })).toHaveCount(0);
   await capture("02-key-drawer-desktop");
   await keys.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
   await expect(keys.locator(".dialog-heading")).toContainText(
@@ -189,7 +197,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   const first = keys.locator(".key-card").first();
   await expect(first.locator(".key-card-meta")).toHaveCount(0);
   await expect(first).not.toContainText(/已发布成员|固定 IP：|rev /);
-  await first.getByRole("button", { name: "详情", exact: true }).click();
+  await first.getByRole("button", { name: "编辑", exact: true }).click();
   const detail = page.getByRole("dialog", { name: "Key 详情", exact: true });
   await expect(detail).toContainText("成员状态");
   await expect(detail).toContainText("固定IP");
@@ -298,6 +306,10 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     .getByRole("button", { name: "配置与 Key 池", exact: true })
     .click();
   await expect(keys.locator(".key-card")).toHaveCount(2);
+  const mobileCard = keys.locator(".key-card").first();
+  expect(await mobileCard.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await expect(mobileCard.getByRole("button", { name: "编辑", exact: true })).toBeVisible();
+  await expect(mobileCard.locator(".key-state-toggle")).toBeVisible();
   await capture("05-keys-mobile");
   expect(await keys.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await keys.getByRole("button", { name: "基本配置", exact: true }).click();
