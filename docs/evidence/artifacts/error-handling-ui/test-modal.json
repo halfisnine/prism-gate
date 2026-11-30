@@ -1,0 +1,11 @@
+{
+  "browser_regression": {
+    "expected": 9,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "frontend_build": "passed",
+  "embedded_go_build": "passed",
+  "scope": "final error rule tester dialog; existing pure API and runtime algorithms unchanged"
+}

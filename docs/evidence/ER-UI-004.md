@@ -48,3 +48,14 @@
 实际原预览8组定点检查通过：运行版本、五项可访问分组、1440/1100px双列与390px单列、说明位于全部选项上方、无横向溢出、取消编辑保留原勾选、草稿不变、无业务写入或浏览器异常。实际截图私有保存于.dev/private/preview-error-reason-layout/，没有提交业务页面内容。
 
 原gpt-6-luna/medium验收代理完成1次本布局增量的定点复验，结论接受、无阻塞问题；仅查指定展示diff及证据，没有重复全量阅读/测试/部署或后端算法审查。容器running/healthy。原Codex预览入口沿用，刷新原标签页即可。源码9e75bb4已本地提交，未推送；本次收尾只更新证据，不改变已部署运行代码。统计见[reason-layout.json](artifacts/error-handling-ui/reason-layout.json)。
+
+
+## 规则测试弹窗增量
+
+2026-11-30用户要求“测试规则”也弹出对话框。最终消息测试表单及结果移入共享Modal；全局/渠道及日志历史错误带入入口复用，场景、协议、范围、原始错误与结果保持。提供关闭按钮、右上角关闭及Esc，内层关闭不关闭渠道/日志抽屉并恢复触发按钮焦点。
+
+关闭保留测试输入和场景选择、清除结果及错误，并使在途测试失效；重新打开/新测试不会被旧响应及旧finally覆盖。测试仍使用当前暂存规则的纯预览API，不保存草稿、不启停Key、不调用服务商。编辑暂存流程和匹配语义不变。
+
+主线程正式前端及内嵌Go构建通过；rules/zlogs/zzzfailover共9项真实API浏览器通过，0失败/跳过/flaky，覆盖四协议预览、暂存保存、嵌套关闭/焦点、手机布局、日志带入无副作用及关闭重开丢弃旧响应。复用现有用例做受影响增量验证，不重复后台算法及整套管理测试。
+
+源码提交、预览更新和同一低成本代理的最小增量验收待后续记录。统计见[test-modal.json](artifacts/error-handling-ui/test-modal.json)，[桌面截图](artifacts/error-handling-ui/test-modal-desktop.png)、[手机截图](artifacts/error-handling-ui/test-modal-mobile.png)。

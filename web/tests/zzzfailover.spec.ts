@@ -672,6 +672,7 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     await page.screenshot({ path: info.outputPath("routing-rule-mobile.png") });
     await page.setViewportSize({ width: 1440, height: 1000 });
     expect((await invoke()).body).toContain("当前模型暂时不可用");
+    await page.getByRole("button", { name: "关闭测试", exact: true }).click();
     await page
       .getByRole("button", { name: "保存设置草稿", exact: true })
       .click();

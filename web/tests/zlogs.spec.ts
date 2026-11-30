@@ -293,6 +293,8 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     expect((await read(request, "logs?model=zlogs-model")).items[0]).toEqual(
       history,
     );
+    await page.getByRole("button", { name: "关闭测试", exact: true }).click();
+    await expect(dialog).toBeVisible();
     await dialog
       .locator(".dialog-body")
       .evaluate((node) => node.scrollTo(0, 0));

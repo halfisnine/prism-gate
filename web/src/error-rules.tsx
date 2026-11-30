@@ -156,6 +156,15 @@ export function ErrorRulesEditor(p: Props) {
     ),
     [result, setResult] = useState<Result | null>(null),
     [testError, setTestError] = useState("");
+  const [scenario, setScenario] = useState(p.seed ? "history" : "quota");
+  const testGeneration = useRef(0);
+  function closeTest() {
+    testGeneration.current++;
+    setTestOpen(false);
+    setResult(null);
+    setTestError("");
+    setBusy(false);
+  }
   const [statuses, setStatuses] = useState(""),
     [codes, setCodes] = useState(""),
     [contains, setContains] = useState("");
@@ -270,22 +279,31 @@ export function ErrorRulesEditor(p: Props) {
     }
   }
   async function test() {
+    const generation = ++testGeneration.current;
+    const requested = previewRevision.current;
     setResult(null);
     setTestError("");
     setBusy(true);
     try {
-      const requested = previewRevision.current;
       const response = await send<Result>(
         "error-rules/preview",
         p.credential,
         "POST",
         payload(),
       );
-      if (requested === previewRevision.current) setResult(response);
+      if (
+        generation === testGeneration.current &&
+        requested === previewRevision.current
+      )
+        setResult(response);
     } catch (e) {
-      setTestError(e instanceof Error ? e.message : "测试失败。");
+      if (
+        generation === testGeneration.current &&
+        requested === previewRevision.current
+      )
+        setTestError(e instanceof Error ? e.message : "测试失败。");
     } finally {
-      setBusy(false);
+      if (generation === testGeneration.current) setBusy(false);
     }
   }
   function patch(v: Partial<ErrorRule>) {
@@ -311,9 +329,16 @@ export function ErrorRulesEditor(p: Props) {
         <div>
           <button
             className="button"
+            disabled={busy || !!editing}
             onClick={() => {
-              setTestOpen(!testOpen);
+              opener.current =
+                document.activeElement instanceof HTMLElement
+                  ? document.activeElement
+                  : null;
+              testGeneration.current++;
+              setTestOpen(true);
               setResult(null);
+              setTestError("");
             }}
           >
             <FlaskConical size={14} />
@@ -626,187 +651,200 @@ export function ErrorRulesEditor(p: Props) {
         </Modal>
       )}
       {testOpen && (
-        <section className="rule-tester" aria-label="规则测试">
-          <h3>测试最终失败</h3>
-          <div className="form-grid">
-            <label>
-              场景样本
-              <select
-                aria-label="测试场景"
-                defaultValue={p.seed ? "history" : "quota"}
-                onChange={(e) =>
-                  setInput(
-                    structuredClone(
-                      e.target.value === "history"
-                        ? p.seed!.error
-                        : scenarios[e.target.value].error,
-                    ),
-                  )
-                }
-              >
-                {p.seed && (
-                  <option value="history">来自历史请求的最终错误</option>
-                )}
-                {Object.entries(scenarios).map(([v, s]) => (
-                  <option key={v} value={v}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              响应协议
-              <select
-                aria-label="测试协议"
-                value={protocol}
-                onChange={(e) => setProtocol(e.target.value as Protocol)}
-              >
-                <option value="openai_chat">OpenAI Chat</option>
-                <option value="openai_responses">Responses</option>
-                <option value="anthropic_messages">Claude Messages</option>
-                <option value="gemini">Gemini</option>
-              </select>
-            </label>
-          </div>
-          {p.scope === "global" && (
-            <label>
-              测试范围
-              <select
-                aria-label="测试范围"
-                value={testChannel}
-                onChange={(e) => setTestChannel(e.target.value)}
-              >
-                <option value="global">仅全局规则</option>
-                {p.channels.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="form-grid">
-            <label>
-              最终错误来源
-              <select
-                aria-label="测试错误来源"
-                value={input.source}
-                onChange={(e) =>
-                  setInput({
-                    ...input,
-                    source: e.target.value,
-                    local_reason:
-                      e.target.value === "local" ? "total_timeout" : "",
-                  })
-                }
-              >
-                <option value="downstream">服务商返回的错误</option>
-                <option value="local">网关自身的失败</option>
-              </select>
-            </label>
-            {input.source === "local" ? (
+        <Modal
+          title="测试最终错误消息规则"
+          className="error-test-modal"
+          restoreFocus={opener.current}
+          onClose={closeTest}
+        >
+          <section className="rule-tester" aria-label="规则测试">
+            <h3>测试最终失败</h3>
+            <div className="form-grid">
               <label>
-                本地原因
+                场景样本
                 <select
-                  aria-label="测试本地原因"
-                  value={input.local_reason}
-                  onChange={(e) =>
-                    setInput({ ...input, local_reason: e.target.value })
-                  }
+                  aria-label="测试场景"
+                  value={scenario}
+                  onChange={(e) => {
+                    setScenario(e.target.value);
+                    setInput(
+                      structuredClone(
+                        e.target.value === "history"
+                          ? p.seed!.error
+                          : scenarios[e.target.value].error,
+                      ),
+                    );
+                  }}
                 >
-                  {Object.entries(localNames).map(([v, s]) => (
+                  {p.seed && (
+                    <option value="history">来自历史请求的最终错误</option>
+                  )}
+                  {Object.entries(scenarios).map(([v, s]) => (
                     <option key={v} value={v}>
-                      {s}
+                      {s.name}
                     </option>
                   ))}
                 </select>
               </label>
-            ) : (
-              <>
+              <label>
+                响应协议
+                <select
+                  aria-label="测试协议"
+                  value={protocol}
+                  onChange={(e) => setProtocol(e.target.value as Protocol)}
+                >
+                  <option value="openai_chat">OpenAI Chat</option>
+                  <option value="openai_responses">Responses</option>
+                  <option value="anthropic_messages">Claude Messages</option>
+                  <option value="gemini">Gemini</option>
+                </select>
+              </label>
+            </div>
+            {p.scope === "global" && (
+              <label>
+                测试范围
+                <select
+                  aria-label="测试范围"
+                  value={testChannel}
+                  onChange={(e) => setTestChannel(e.target.value)}
+                >
+                  <option value="global">仅全局规则</option>
+                  {p.channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="form-grid">
+              <label>
+                最终错误来源
+                <select
+                  aria-label="测试错误来源"
+                  value={input.source}
+                  onChange={(e) =>
+                    setInput({
+                      ...input,
+                      source: e.target.value,
+                      local_reason:
+                        e.target.value === "local" ? "total_timeout" : "",
+                    })
+                  }
+                >
+                  <option value="downstream">服务商返回的错误</option>
+                  <option value="local">网关自身的失败</option>
+                </select>
+              </label>
+              {input.source === "local" ? (
                 <label>
-                  已识别的错误类型
+                  本地原因
                   <select
-                    aria-label="测试分类"
-                    value={input.category}
+                    aria-label="测试本地原因"
+                    value={input.local_reason}
                     onChange={(e) =>
-                      setInput({ ...input, category: e.target.value })
+                      setInput({ ...input, local_reason: e.target.value })
                     }
                   >
-                    {Object.entries(categoryNames).map(([v, s]) => (
+                    {Object.entries(localNames).map(([v, s]) => (
                       <option key={v} value={v}>
                         {s}
                       </option>
                     ))}
                   </select>
                 </label>
-                <label>
-                  原始HTTP状态
-                  <input
-                    aria-label="测试原始状态"
-                    type="number"
-                    value={input.status}
-                    onChange={(e) =>
-                      setInput({ ...input, status: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label>
-                  业务错误码
-                  <input
-                    aria-label="测试错误码"
-                    value={input.code}
-                    onChange={(e) =>
-                      setInput({ ...input, code: e.target.value })
-                    }
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          <label>
-            原始错误正文
-            <textarea
-              aria-label="测试原始正文"
-              rows={3}
-              value={input.body}
-              onChange={(e) => setInput({ ...input, body: e.target.value })}
-            />
-          </label>
-          <button
-            className="button"
-            disabled={busy || !!editing}
-            onClick={() => void test()}
-          >
-            执行规则测试
-          </button>
-          <p className="hint">
-            使用当前页面暂存配置，无下游调用、启停、保存或发布副作用。欠费覆盖关闭或全局内置关闭时直接回退原始错误，不再被通用规则改写。
-          </p>
-          {testError && (
-            <div role="alert" className="error">
-              {testError}
-            </div>
-          )}
-          {result && (
-            <div className="rule-test-result" aria-label="规则测试结果">
-              <strong>{result.rule_name || "未改写"}</strong>
-              <dl>
-                <dt>规则ID / 来源</dt>
-                <dd>
-                  {result.rule_id || "—"} / {result.origin || "原始回退"}
-                </dd>
-                <dt>原因</dt>
-                <dd>{result.reason}</dd>
-                <dt>返回状态</dt>
-                <dd>HTTP {result.status}</dd>
-              </dl>
-              <pre>{result.body}</pre>
-              {result.match_body_truncated && (
-                <small>匹配正文窗口已截断。</small>
+              ) : (
+                <>
+                  <label>
+                    已识别的错误类型
+                    <select
+                      aria-label="测试分类"
+                      value={input.category}
+                      onChange={(e) =>
+                        setInput({ ...input, category: e.target.value })
+                      }
+                    >
+                      {Object.entries(categoryNames).map(([v, s]) => (
+                        <option key={v} value={v}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    原始HTTP状态
+                    <input
+                      aria-label="测试原始状态"
+                      type="number"
+                      value={input.status}
+                      onChange={(e) =>
+                        setInput({ ...input, status: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label>
+                    业务错误码
+                    <input
+                      aria-label="测试错误码"
+                      value={input.code}
+                      onChange={(e) =>
+                        setInput({ ...input, code: e.target.value })
+                      }
+                    />
+                  </label>
+                </>
               )}
             </div>
-          )}
-        </section>
+            <label>
+              原始错误正文
+              <textarea
+                aria-label="测试原始正文"
+                rows={3}
+                value={input.body}
+                onChange={(e) => setInput({ ...input, body: e.target.value })}
+              />
+            </label>
+            <button
+              className="button"
+              disabled={busy || !!editing}
+              onClick={() => void test()}
+            >
+              执行规则测试
+            </button>
+            <p className="hint">
+              使用当前页面暂存配置，无下游调用、启停、保存或发布副作用。欠费覆盖关闭或全局内置关闭时直接回退原始错误，不再被通用规则改写。
+            </p>
+            {testError && (
+              <div role="alert" className="error">
+                {testError}
+              </div>
+            )}
+            {result && (
+              <div className="rule-test-result" aria-label="规则测试结果">
+                <strong>{result.rule_name || "未改写"}</strong>
+                <dl>
+                  <dt>规则ID / 来源</dt>
+                  <dd>
+                    {result.rule_id || "—"} / {result.origin || "原始回退"}
+                  </dd>
+                  <dt>原因</dt>
+                  <dd>{result.reason}</dd>
+                  <dt>返回状态</dt>
+                  <dd>HTTP {result.status}</dd>
+                </dl>
+                <pre>{result.body}</pre>
+                {result.match_body_truncated && (
+                  <small>匹配正文窗口已截断。</small>
+                )}
+              </div>
+            )}
+            <div className="rule-editor-footer">
+              <button className="button" onClick={closeTest}>
+                关闭测试
+              </button>
+            </div>
+          </section>
+        </Modal>
       )}
     </div>
   );

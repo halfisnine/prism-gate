@@ -61,13 +61,19 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
   await expect(result).not.toBeVisible();
   await page.getByRole("button", { name: "执行规则测试", exact: true }).click();
   await expect(result).toContainText("UNAVAILABLE");
+  await page.getByRole("button", { name: "关闭测试", exact: true }).click();
   await row
     .getByRole("switch", { name: "启用规则 browser-odd-error", exact: true })
     .click();
   await expect(result).not.toBeVisible();
+  await page.getByRole("button", { name: "测试规则", exact: true }).click();
+  await expect(page.getByLabel("测试场景", { exact: true })).toHaveValue(
+    "unknown",
+  );
   await page.getByRole("button", { name: "执行规则测试", exact: true }).click();
   await expect(result).toContainText("未改写");
   await expect(result).toContainText("HTTP 418");
+  await page.keyboard.press("Escape");
   await row
     .getByRole("switch", { name: "启用规则 browser-odd-error", exact: true })
     .click();
@@ -80,6 +86,12 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
   expect(r.id).toMatch(/^rule_[a-f0-9]{32}$/);
   expect(r.enabled).toBe(true);
   expect(r.match.statuses).toEqual([418]);
+  await page.getByRole("button", { name: "测试规则", exact: true }).click();
+  const tester = page.getByRole("dialog", {
+    name: "测试最终错误消息规则",
+    exact: true,
+  });
+  await expect(tester).toBeVisible();
   await page.getByRole("button", { name: "执行规则测试", exact: true }).click();
   await expect(result).toContainText("browser-odd-error");
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -104,6 +116,13 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
         .evaluate((node) => node.getBoundingClientRect().right),
     )
     .toBeLessThanOrEqual(0);
+  expect(await tester.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await tester.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "测试规则", exact: true }),
+  ).toBeFocused();
   await row
     .getByRole("button", { name: "删除规则 browser-odd-error", exact: true })
     .click();
@@ -182,6 +201,11 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   await expect(
     dialog.getByLabel("规则测试结果", { exact: true }),
   ).toContainText("HTTP 403");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "测试规则", exact: true }),
+  ).toBeFocused();
   await dialog
     .getByRole("button", { name: "保存渠道草稿", exact: true })
     .click();
@@ -280,12 +304,43 @@ test("预览请求在途时修改输入，不显示旧响应", async ({ page }) 
   await expect(
     page.getByLabel("规则测试结果", { exact: true }),
   ).not.toBeVisible();
+  await page.unroute("**/api/admin/error-rules/preview");
+  let finish!: () => void;
+  const hold = new Promise<void>((r) => {
+    finish = r;
+  });
+  await page.route("**/api/admin/error-rules/preview", async (route) => {
+    const response = await route.fetch();
+    await hold;
+    await route.fulfill({ response });
+  });
+  const pending = page.waitForRequest("**/api/admin/error-rules/preview");
+  await page.getByRole("button", { name: "执行规则测试", exact: true }).click();
+  await pending;
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "测试规则", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "执行规则测试", exact: true }),
+  ).toBeEnabled();
+  const response = page.waitForResponse("**/api/admin/error-rules/preview");
+  finish();
+  await (await response).finished();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(
+    page.getByLabel("规则测试结果", { exact: true }),
+  ).not.toBeVisible();
 });
 
 test("无效预览样本不阻止规则暂存与真实保存", async ({ page, request }) => {
   await login(page);
   await page.getByRole("button", { name: "测试规则", exact: true }).click();
   await page.getByLabel("测试原始状态", { exact: true }).fill("0");
+  await page.getByRole("button", { name: "关闭测试", exact: true }).click();
   const row = page.locator(".error-rule-row").first();
   await row.getByRole("button", { name: /编辑规则/ }).click();
   const editor = page.getByRole("region", { name: "编辑错误规则" });
