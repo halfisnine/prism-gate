@@ -7,5 +7,64 @@
   },
   "frontend_build": "passed",
   "embedded_go_build": "passed",
-  "scope": "layout only; matching and configuration contracts unchanged"
+  "scope": "layout only; matching and configuration contracts unchanged",
+  "deployment": {
+    "code_revision": "9e75bb4",
+    "image": "prismgate:error-layout-9e75bb4",
+    "previous_image": "prismgate:error-ui-175edb9",
+    "healthz": 200,
+    "readyz": 200,
+    "critical_tables_unchanged": 13,
+    "configuration_and_master_key_unchanged": true,
+    "backup_created": true,
+    "port": "127.0.0.1:4181",
+    "business_data_reset": false,
+    "binary_matches_container": true,
+    "served_frontend_matches_build": true,
+    "data_verified_after_browser": true,
+    "embedded_frontend_asset": "index-CJso5gb6.js",
+    "container_health": "healthy"
+  },
+  "preview_browser": {
+    "geometry": [
+      {
+        "width": 1440,
+        "columns": 2,
+        "all_options_below_explanation": true,
+        "overflow": false
+      },
+      {
+        "width": 1100,
+        "columns": 2,
+        "all_options_below_explanation": true,
+        "overflow": false
+      },
+      {
+        "width": 390,
+        "columns": 1,
+        "all_options_below_explanation": true,
+        "overflow": false
+      }
+    ],
+    "checks": [
+      "deployed_version",
+      "five_options_grouped",
+      "desktop_two_columns",
+      "mobile_one_column",
+      "explanation_separate",
+      "cancel_preserves_original_selection",
+      "draft_unchanged",
+      "no_writes_or_client_errors"
+    ],
+    "passed": 8,
+    "failed": 0,
+    "business_writes": 0
+  },
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "rounds_for_this_layout_increment": 1,
+    "result": "accepted",
+    "scope": "targeted incremental read-only review; no repeated backend review"
+  }
 }

@@ -43,4 +43,8 @@
 
 只改error-rules.tsx的展示结构及对应CSS，匹配字段、启用状态、保存与优先级不变。主线程正式前端/内嵌Go构建通过；rules.spec.ts及zzzfailover.spec.ts共7项真实API浏览器回归通过，0失败/跳过/flaky。采用受影响验证，不重复上一轮完整49项及后端算法验收。本次不新增永久测试用例。
 
-预览更新、实际页面布局检查及同一低成本验收代理的定点增量复验待后续记录。统计见[reason-layout.json](artifacts/error-handling-ui/reason-layout.json)。
+源码9e75bb4已正式构建并更新原prismgate-preview-prismgate-1预览，镜像prismgate:error-layout-9e75bb4；端口、Compose及配置数据挂载保持。替换前备份于.dev/private/preview-error-reason-layout/backup，配置/master.key及13业务表更新前后、实际页面检查后摘要相同。HTTP healthz/readyz200，容器二进制与构建一致，HTTP静态资源与web/dist一致。
+
+实际原预览8组定点检查通过：运行版本、五项可访问分组、1440/1100px双列与390px单列、说明位于全部选项上方、无横向溢出、取消编辑保留原勾选、草稿不变、无业务写入或浏览器异常。实际截图私有保存于.dev/private/preview-error-reason-layout/，没有提交业务页面内容。
+
+原gpt-6-luna/medium验收代理完成1次本布局增量的定点复验，结论接受、无阻塞问题；仅查指定展示diff及证据，没有重复全量阅读/测试/部署或后端算法审查。容器running/healthy。原Codex预览入口沿用，刷新原标签页即可。源码9e75bb4已本地提交，未推送；本次收尾只更新证据，不改变已部署运行代码。统计见[reason-layout.json](artifacts/error-handling-ui/reason-layout.json)。
