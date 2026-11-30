@@ -25,6 +25,9 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
+	Source                       string
+	DraftRevision                *domain.DraftRevision
+	TestCapture                  *FinalRecord
 	RoutingPolicy                *domain.RoutingPolicy
 	ChannelsTried                int
 	StopReason                   string
@@ -106,6 +109,7 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 }
 func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, protocol domain.Protocol) {
 	started := time.Now()
+	test, _ := r.Context().Value(managementTestKey{}).(*managementTestCall)
 	meta := Metadata{UpstreamSlot: slot, RequestID: newRequestID(), StartedAt: started, Protocol: protocol, InboundURL: inboundURL(r)}
 	var pinned *snapshot.Snapshot
 	var original []byte
@@ -132,6 +136,21 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			}
 		}
 		meta.Duration = time.Since(started)
+		if test != nil {
+			meta.Source = "model_test"
+			if meta.Status >= 200 && meta.Status < 300 && meta.Reason == "" {
+				description := adapter.DescribeProbe(protocol, meta.Status, test.writer.body, test.writer.size > int64(len(test.writer.body)))
+				if description.Truncated {
+					meta.Reason, meta.StopReason = "response_limit", "response_limit"
+				} else if !description.ResponseValid {
+					meta.Reason, meta.StopReason = "invalid_response", "invalid_response"
+				}
+			}
+			meta.TestCapture = makeFinal(meta.Version, finalerror.Error{}, finalerror.Result{Status: meta.Status, Body: string(test.writer.body)}, r, original)
+			meta.TestCapture.ResponseLength = test.writer.size
+			captureDownstream(meta.TestCapture)
+			test.metadata = meta
+		}
 		if e.Observe != nil {
 			e.Observe(meta)
 		}
@@ -221,6 +240,10 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	defer h.Release()
 	pinned = h.Snapshot
 	meta.Version = h.Snapshot.Version()
+	if test != nil && meta.Version != test.expected {
+		fail(409, "active_version_changed", "活动配置已变化，请刷新后重新测试。")
+		return
+	}
 	settings := h.Snapshot.Settings()
 	if r.ContentLength > e.config.Limits.RequestBodyBytes {
 		fail(413, "request_too_large", "请求正文超过限制。")
@@ -706,6 +729,9 @@ routingLoop:
 				}
 			}
 			if e.ObserveAttempt != nil {
+				if test != nil {
+					meta.Source = "model_test"
+				}
 				attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
 				attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
 				if result != nil {
@@ -714,7 +740,7 @@ routingLoop:
 				if attemptErr != nil {
 					attempt.Error = attemptErr.Error()
 				}
-				if attemptErr != nil || classification.Category != "success" {
+				if test != nil || attemptErr != nil || classification.Category != "success" {
 					inbound := inboundHeaders(r)
 					outbound := outboundHeaders(headers, destination, len(body))
 					attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(inbound)

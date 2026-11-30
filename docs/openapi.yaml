@@ -156,7 +156,7 @@ paths:
     post:
       operationId: probeDownstreamKey
       summary: Probe downstream key
-      description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；返回实际耗时/状态/有界错误。成功和失败都不改变Key状态，不混入客户日志和统计。
+      description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；输入prompt最多4096字节、max_output_tokens默认64且16–512；返回实际文本、原始响应、用量、状态及有界错误。成功和失败都不改变Key状态，记录channel_test日志及草稿修订，不计业务统计。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -202,12 +202,57 @@ paths:
                       pricing: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/models/{id}/test-config:
+    get:
+      operationId: getPublishedModelTestConfig
+      summary: Read published model test configuration
+      description: 管理员读取已发布模型名称、协议及活动版本；按稳定模型ID查找，未发布返回422，无下游调用。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 已发布测试配置及服务端保护超时
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ModelProbeConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { description: 模型尚未发布 }
+  /api/admin/models/{id}/probe:
+    post:
+      operationId: probePublishedModel
+      summary: Test published model through actual routing
+      description: 管理员显式单轮非流式文本测试，输入最多4096字节，输出默认64且16–512 Token。校验expected_active_version并在执行快照再次检查，复用正式路由/Key授权/欠费停用和有限故障切换。无需网关接入Key；source仅由后端设置为model_test。正文展示最多32KiB，测试成败及成功报文写有界异步日志，不计业务统计；可能产生调用费用并停用明确欠费Key。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/ModelProbeRequest' }
+      responses:
+        '200':
+          description: 实际执行结果，success区分测试结果，status为推理响应状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ProbeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: 活动版本变化，未发起下游调用 }
+        '422': { description: 参数或已发布模型/协议无效 }
+        '429': { description: 管理并发2已满 }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/logs:
     get:
       operationId: listRequestLogs
       summary: List request logs
-      description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。采集缺口来自有界异步队列；不是计费账本。
+      description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。source默认business，历史缺来源视为业务；management合并渠道/模型测试，all含全部。管理测试不进入业务聚合。采集缺口来自有界异步队列；不是计费账本。
       parameters:
+        - { name: source, in: query, schema: { type: string, enum: [business, management, channel_test, model_test, all], default: business } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: before, in: query, schema: { type: integer, minimum: 1 } }
         - { name: id, in: query, schema: { type: string, maxLength: 256 } }

@@ -21,7 +21,7 @@ func (l *Logger) Request(m gateway.Metadata) {
 	if m.Reason == "total_timeout" || m.Reason == "first_response_timeout" || m.Reason == "stream_idle_timeout" {
 		result = "timeout"
 	}
-	r := &domain.LogRequest{RoutingPolicy: m.RoutingPolicy.Clone(), StopReason: m.StopReason, LastAttempt: m.LastAttempt, AssociationID: m.AssociationID, Stream: m.Stream, ResponseCommitted: m.Committed, ID: m.RequestID, StartedAt: m.StartedAt.UTC().Format(time.RFC3339Nano), UpstreamSlot: m.UpstreamSlot, Protocol: m.Protocol, Model: m.Model, ChannelID: m.Channel, TargetID: m.TargetID, TargetName: m.TargetName, KeyID: m.KeyID, Result: result, Status: m.Status, Reason: m.Reason, DurationMS: m.Duration.Milliseconds(), FirstResponseMS: m.FirstResponseMS, Attempts: m.Attempts, Accepted: m.Accepted, Usage: m.Usage}
+	r := &domain.LogRequest{Source: m.Source, DraftRevision: m.DraftRevision, RoutingPolicy: m.RoutingPolicy.Clone(), StopReason: m.StopReason, LastAttempt: m.LastAttempt, AssociationID: m.AssociationID, Stream: m.Stream, ResponseCommitted: m.Committed, ID: m.RequestID, StartedAt: m.StartedAt.UTC().Format(time.RFC3339Nano), UpstreamSlot: m.UpstreamSlot, Protocol: m.Protocol, Model: m.Model, ChannelID: m.Channel, TargetID: m.TargetID, TargetName: m.TargetName, KeyID: m.KeyID, Result: result, Status: m.Status, Reason: m.Reason, DurationMS: m.Duration.Milliseconds(), FirstResponseMS: m.FirstResponseMS, Attempts: m.Attempts, Accepted: m.Accepted, Usage: m.Usage}
 	if m.RoutingPolicy != nil {
 		n := m.ChannelsTried
 		r.ChannelsTried = &n
@@ -37,6 +37,11 @@ func (l *Logger) Request(m gateway.Metadata) {
 	}
 	if f != nil {
 		r.Final = &domain.LogFinal{Source: f.Error.Source, Category: f.Error.Category, Attempt: f.Error.Attempt, Status: f.Error.Status, Code: f.Error.Code, LocalReason: f.Error.LocalReason, RuleID: f.Response.RuleID, RuleName: f.Response.RuleName, RuleOrigin: f.Response.Origin, ResponseStatus: f.Response.Status, MatchTruncated: f.Response.MatchBodyTruncated, WriteError: f.WriteError}
+	}
+	if f == nil && m.TestCapture != nil {
+		f = m.TestCapture
+	}
+	if f != nil {
 		r.SnapshotID = m.RequestID + ":final"
 		b := NewBuilder(r.SnapshotID, m.RequestID, m.Attempts, "final")
 		b.Add("inbound_url", []byte(m.InboundURL), int64(len(m.InboundURL)), false, URLLimit)
@@ -54,7 +59,7 @@ func (l *Logger) Request(m gateway.Metadata) {
 	l.Submit(domain.LogEvent{Request: r}, snap)
 }
 func (l *Logger) Attempt(a gateway.Attempt) {
-	r := &domain.LogAttempt{ClassificationEvidence: a.Classification.Evidence, RoutingAction: a.RoutingAction, RoutingReason: a.RoutingReason, AssociationID: a.AssociationID, Stream: a.Stream, ResponseCommitted: a.Committed, RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
+	r := &domain.LogAttempt{Source: a.Source, ClassificationEvidence: a.Classification.Evidence, RoutingAction: a.RoutingAction, RoutingReason: a.RoutingReason, AssociationID: a.AssociationID, Stream: a.Stream, ResponseCommitted: a.Committed, RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
 	for _, key := range []string{"error.code", "response.error.code", "data.error.code"} {
 		if code := a.Classification.Evidence[key]; code != "" {
 			r.ErrorCode = code
@@ -65,7 +70,7 @@ func (l *Logger) Attempt(a gateway.Attempt) {
 		r.Reason = "transport_error"
 	}
 	var snap *domain.FailureSnapshot
-	if a.Error != "" || a.Classification.Category != "success" {
+	if a.Source != "" || a.Error != "" || a.Classification.Category != "success" {
 		r.SnapshotID = a.RequestID + ":" + strconv.Itoa(a.Attempts)
 		b := NewBuilder(r.SnapshotID, a.RequestID, a.Attempts, "attempt")
 		b.Add("inbound_url", []byte(a.InboundURL), int64(len(a.InboundURL)), false, URLLimit)

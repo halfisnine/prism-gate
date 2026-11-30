@@ -1398,6 +1398,9 @@
         "snapshot_id": {
           "type": "string"
         },
+        "source": {
+          "type": "string"
+        },
         "started_at": {
           "type": "string"
         },
@@ -1788,6 +1791,16 @@
             }
           ]
         },
+        "draft_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "duration_ms": {
           "type": "integer"
         },
@@ -1849,6 +1862,9 @@
           "$ref": "#/$defs/RoutingPolicy"
         },
         "snapshot_id": {
+          "type": "string"
+        },
+        "source": {
           "type": "string"
         },
         "started_at": {
@@ -2169,6 +2185,61 @@
         "active_version",
         "total",
         "next_cursor"
+      ],
+      "type": "object"
+    },
+    "ModelProbeConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "config_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "timeout_seconds",
+        "model_id",
+        "public_name",
+        "protocols",
+        "config_version"
+      ],
+      "type": "object"
+    },
+    "ModelProbeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_active_version": {
+          "$ref": "#/$defs/VersionID"
+        },
+        "max_output_tokens": {
+          "type": "integer"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        }
+      },
+      "required": [
+        "protocol",
+        "expected_active_version",
+        "prompt",
+        "max_output_tokens"
       ],
       "type": "object"
     },
@@ -2823,7 +2894,13 @@
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
         },
+        "max_output_tokens": {
+          "type": "integer"
+        },
         "model": {
+          "type": "string"
+        },
+        "prompt": {
           "type": "string"
         },
         "protocol": {
@@ -2840,13 +2917,54 @@
     "ProbeResult": {
       "additionalProperties": false,
       "properties": {
+        "attempts": {
+          "type": "integer"
+        },
         "category": {
           "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "config_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VersionID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "duration_ms": {
           "type": "integer"
         },
         "error_body": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "response_body": {
+          "type": "string"
+        },
+        "response_valid": {
+          "type": "boolean"
+        },
+        "source": {
           "type": "string"
         },
         "status": {
@@ -2855,11 +2973,36 @@
         "success": {
           "type": "boolean"
         },
+        "target_name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
         "truncated": {
           "type": "boolean"
+        },
+        "usage": {
+          "$ref": "#/$defs/LogUsage"
+        },
+        "warning": {
+          "type": "string"
         }
       },
       "required": [
+        "request_id",
+        "source",
+        "response_body",
+        "text",
+        "warning",
+        "response_valid",
+        "usage",
+        "channel_id",
+        "target_name",
+        "key_id",
+        "config_version",
+        "draft_revision",
+        "attempts",
         "success",
         "status",
         "duration_ms",

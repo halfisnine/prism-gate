@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -96,18 +97,14 @@ func (c *ToolClient) do(ctx context.Context, ch domain.Channel, p domain.Protoco
 	method := "GET"
 	if !discovery {
 		method = "POST"
-		var value any
-		switch p {
-		case domain.Chat:
-			value = map[string]any{"model": model, "messages": []any{map[string]string{"role": "user", "content": "Reply OK."}}, "max_tokens": 8, "stream": false}
-		case domain.Responses:
-			value = map[string]any{"model": model, "input": "Reply OK.", "max_output_tokens": 16, "store": false, "stream": false}
-		case domain.Messages:
-			value = map[string]any{"model": model, "messages": []any{map[string]string{"role": "user", "content": "Reply OK."}}, "max_tokens": 8, "stream": false}
-		case domain.Gemini:
-			value = map[string]any{"contents": []any{map[string]any{"parts": []any{map[string]string{"text": "Reply OK."}}}}, "generationConfig": map[string]int{"maxOutputTokens": 8}}
+		if options, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
+			body, err = TestBody(p, model, options.Prompt, options.Maximum)
+		} else {
+			body, err = TestBody(p, model, "Reply OK.", 16)
 		}
-		body, _ = json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
 	}
 	u, _ := url.Parse(endpoint)
 	q := u.Query()
@@ -145,6 +142,14 @@ func (c *ToolClient) do(ctx context.Context, ch domain.Channel, p domain.Protoco
 	}
 	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
 		return nil, context.DeadlineExceeded
+	}
+	if trace, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
+		trace.URL = req.URL.String()
+		trace.Headers = req.Header.Clone()
+		trace.Headers.Set("Host", req.URL.Host)
+		trace.Headers.Set("Content-Length", fmt.Sprint(len(body)))
+		trace.Body = body
+		trace.Sent = true
 	}
 	return c.client.Do(req)
 }
@@ -284,12 +289,20 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 	raw, readErr := io.ReadAll(io.LimitReader(response.Body, (32<<10)+1))
 	out.DurationMS = time.Since(started).Milliseconds()
 	out.Status = response.StatusCode
+	if trace, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
+		trace.ResponseHeaders = response.Header.Clone()
+		trace.ResponseBytes = int64(len(raw))
+		trace.Raw = append([]byte(nil), raw...)
+	}
 	out.Truncated = len(raw) > 32<<10
 	if out.Truncated {
 		raw = raw[:32<<10]
 	}
 	rules, _ := domain.CompileQuotaRules(ch.QuotaRules)
 	classification := Classify(ch.Adapter, response.StatusCode, raw, rules)
+	if trace, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
+		trace.Classification = classification
+	}
 	out.Category = classification.Category
 	out.Success = readErr == nil && !out.Truncated && response.StatusCode >= 200 && response.StatusCode < 300 && classification.Category == "success"
 	if !out.Success {
@@ -301,5 +314,31 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 			out.Category = "response_limit"
 		}
 	}
+	described := DescribeProbe(p, out.Status, raw, out.Truncated)
+	out.ResponseBody, out.Text, out.Warning, out.ResponseValid, out.Usage = described.ResponseBody, described.Text, described.Warning, described.ResponseValid, described.Usage
+	if out.Success && !out.ResponseValid {
+		out.Success = false
+		out.Category = "invalid_response"
+		out.ErrorBody = string(raw)
+	}
 	return out, nil
+}
+
+// ProbeTrace holds only one bounded management call; never shared between requests.
+type probeOptionsKey struct{}
+type ProbeTrace struct {
+	Classification           Classification
+	Prompt                   string
+	Maximum                  int
+	URL                      string
+	Headers, ResponseHeaders http.Header
+	Body, Raw                []byte
+	ResponseBytes            int64
+	Sent                     bool
+}
+
+func (c *ToolClient) ProbeDetailed(ctx context.Context, ch domain.Channel, p domain.Protocol, keyID, secret, model, prompt string, maximum int) (domain.ProbeResult, ProbeTrace, error) {
+	trace := ProbeTrace{Prompt: prompt, Maximum: maximum}
+	result, err := c.Probe(context.WithValue(ctx, probeOptionsKey{}, &trace), ch, p, keyID, secret, model)
+	return result, trace, err
 }

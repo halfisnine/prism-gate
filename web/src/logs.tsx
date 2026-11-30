@@ -180,7 +180,7 @@ function RequestTable({
                 </div>
               </td>
               <td>
-                <strong>{r.model || "未解析"}</strong>
+                <strong>{r.model || "未解析"}</strong>{r.source&&r.source!=="business"&&<small className="cell-small">{r.source==="channel_test"?"渠道测试":"模型测试"}</small>}
               </td>
               <td>
                 <span className="protocol-tag">
@@ -305,6 +305,7 @@ export function LogsWorkspace(p: Props) {
     const fields: (keyof LogRequest)[] = [
       "id",
       "started_at",
+      "source",
       "model",
       "protocol",
       "association_id",
@@ -415,6 +416,7 @@ export function LogsWorkspace(p: Props) {
             apply();
           }}
         >
+          <label>请求来源<select aria-label="请求来源" value={filters.source||"business"} onChange={e=>setFilters({...filters,source:e.target.value})}><option value="business">业务请求</option><option value="management">管理测试</option><option value="channel_test">渠道测试</option><option value="model_test">模型测试</option><option value="all">全部</option></select></label>
           {[
             ["id", "请求 ID"],
             ["model", "模型名称"],
@@ -590,7 +592,7 @@ export function LogsWorkspace(p: Props) {
     </>
   );
 }
-function LogDrawer(p: Props & { id: string; onClose: () => void }) {
+export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
   const [copied, setCopied] = useState("");
   const [snapshotRefresh, setSnapshotRefresh] = useState(0);
   const [detail, setDetail] = useState<LogDetail | null>(null),
@@ -859,6 +861,7 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </dl>
               </details>
             </section>
+            {r.source&&r.source!=="business"&&<p className="hint">请求来源：{r.source==="channel_test"?"渠道测试":"模型测试"} · {r.draft_revision?`草稿修订 ${r.draft_revision}`:`已发布版本 ${r.config_version??"未知"}`} · 不计入业务统计</p>}
             <section className="log-section log-usage-section">
               <div className="diagnostic-section-heading">
                 <h3>耗时与 TOKEN 核算</h3>
@@ -980,7 +983,7 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
               aria-label="原始报文检查器"
             >
               <div className="snapshot-head">
-                <h3>原始失败快照</h3>
+                <h3>{r.source&&r.source!=="business"?"测试原始报文":"原始失败快照"}</h3>
                 <button
                   className="text-link"
                   disabled={!selected?.snapshot_id || busy}

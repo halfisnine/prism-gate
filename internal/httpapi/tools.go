@@ -34,6 +34,8 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 	var revision domain.DraftRevision
 	var protocol domain.Protocol
 	var keyID, model, channelID string
+	var prompt string
+	var maximum int
 	if discovery {
 		var req domain.DiscoveryRequest
 		if !readManagementJSON(w, r, &req) {
@@ -46,6 +48,12 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 		revision, protocol, model, keyID = req.DraftRevision, req.Protocol, req.Model, parts[1]
+		var inputErr error
+		prompt, maximum, inputErr = adapter.TestInput(req.Prompt, req.MaxOutputTokens)
+		if inputErr != nil {
+			s.managementError(w, inputErr)
+			return true
+		}
 		if !domain.ValidName(model, 200) {
 			s.managementError(w, domain.Invalid("model", "invalid"))
 			return true
@@ -114,7 +122,10 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 			data(w, domain.DiscoveryResult{DraftRevision: d.Revision, Items: items, Truncated: truncated, DurationMS: time.Since(started).Milliseconds()})
 		}
 	} else {
-		result, err := s.toolClient.Probe(ctx, channel, protocol, keyID, secret, model)
+		result, trace, err := s.toolClient.ProbeDetailed(ctx, channel, protocol, keyID, secret, model, prompt, maximum)
+		if !errors.Is(err, adapter.ErrToolAuthorization) {
+			s.recordChannelTest(r, started, d.Revision, channel, keyID, protocol, model, &result, trace)
+		}
 		if errors.Is(err, adapter.ErrToolAuthorization) {
 			s.managementError(w, err)
 		} else if errors.Is(err, adapter.ErrUnsupported) {

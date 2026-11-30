@@ -1,0 +1,68 @@
+package gateway
+
+import (
+	"context"
+	"github.com/halfisnine/prism-gate/internal/adapter"
+	"github.com/halfisnine/prism-gate/internal/domain"
+	"net/http"
+)
+
+type managementTestKey struct{}
+type managementTestCall struct {
+	expected domain.VersionID
+	metadata Metadata
+	writer   *testResponseWriter
+}
+type testResponseWriter struct {
+	header http.Header
+	status int
+	body   []byte
+	size   int64
+}
+
+func (w *testResponseWriter) Header() http.Header { return w.header }
+func (w *testResponseWriter) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+}
+func (w *testResponseWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = 200
+	}
+	w.size += int64(len(p))
+	n := (32 << 10) - len(w.body)
+	if n > len(p) {
+		n = len(p)
+	}
+	w.body = append(w.body, p[:n]...)
+	return len(p), nil
+}
+
+// TestInference is reachable only after management authentication. It uses the
+// same engine/admission/selectors/state authorization as ordinary inference.
+// The private context marker cannot be supplied by client headers or JSON.
+func (e *Engine) TestInference(r *http.Request, p domain.Protocol, expected domain.VersionID) domain.ProbeResult {
+	writer := &testResponseWriter{header: http.Header{}}
+	call := &managementTestCall{expected: expected, writer: writer}
+	e.Inference(writer, r.WithContext(context.WithValue(r.Context(), managementTestKey{}, call)), "management", p)
+	m := call.metadata
+	out := adapter.DescribeProbe(p, writer.status, writer.body, writer.size > int64(len(writer.body)))
+	out.RequestID, out.Source, out.DurationMS, out.ChannelID, out.TargetName, out.KeyID, out.Attempts = m.RequestID, "model_test", m.Duration.Milliseconds(), m.Channel, m.TargetName, m.KeyID, m.Attempts
+	out.Usage = m.Usage
+	if m.Version > 0 {
+		v := m.Version
+		out.Version = &v
+	}
+	if m.Reason != "" {
+		out.Success = false
+		out.Category = m.Reason
+		if out.ErrorBody == "" {
+			out.ErrorBody = out.ResponseBody
+		}
+	}
+	return out
+}
+
+// NewManagementRequestID uses the same collision-resistant IDs as inference.
+func NewManagementRequestID() string { return newRequestID() }

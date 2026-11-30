@@ -277,6 +277,7 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  source?: string;
   classification_evidence?: Record<string, string>;
   routing_action?: string;
   routing_reason?: string;
@@ -374,6 +375,8 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  source?: string;
+  draft_revision?: DraftRevision | null;
   routing_policy?: RoutingPolicy;
   channels_tried?: number | null;
   stop_reason?: string;
@@ -458,6 +461,19 @@ export type ModelPage = {
   active_version: VersionID;
   total: number;
   next_cursor: string | null;
+};
+export type ModelProbeConfig = {
+  timeout_seconds: number;
+  model_id: string;
+  public_name: string;
+  protocols: Array<Protocol>;
+  config_version: VersionID;
+};
+export type ModelProbeRequest = {
+  protocol: Protocol;
+  expected_active_version: VersionID;
+  prompt: string;
+  max_output_tokens: number;
 };
 export type ModelRow = {
   display_name?: string;
@@ -574,11 +590,26 @@ export type PricesWrite = {
   items: Array<PricePatch>;
 };
 export type ProbeRequest = {
+  prompt?: string;
+  max_output_tokens?: number;
   draft_revision: DraftRevision;
   protocol: Protocol;
   model: string;
 };
 export type ProbeResult = {
+  request_id: string;
+  source: string;
+  response_body: string;
+  text: string;
+  warning: string;
+  response_valid: boolean;
+  usage: LogUsage;
+  channel_id: string;
+  target_name: string;
+  key_id: string;
+  config_version: VersionID | null;
+  draft_revision: DraftRevision | null;
+  attempts: number;
   success: boolean;
   status: number;
   duration_ms: number;

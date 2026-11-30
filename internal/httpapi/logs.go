@@ -52,13 +52,17 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	if r.URL.Path == "/api/admin/logs" {
-		q := domain.LogQuery{Limit: limit, Model: query.Get("model"), Protocol: query.Get("protocol"), ChannelID: query.Get("channel_id"), KeyID: query.Get("key_id"), Result: query.Get("result"), ID: query.Get("id")}
+		q := domain.LogQuery{Source: query.Get("source"), Limit: limit, Model: query.Get("model"), Protocol: query.Get("protocol"), ChannelID: query.Get("channel_id"), KeyID: query.Get("key_id"), Result: query.Get("result"), ID: query.Get("id")}
 		if raw := query.Get("before"); raw != "" {
 			q.Before, err = strconv.ParseInt(raw, 10, 64)
 			if err != nil || q.Before < 1 {
 				writeError(w, 400, "invalid_pagination", "分页参数无效。")
 				return true
 			}
+		}
+		if q.Source != "" && q.Source != "business" && q.Source != "management" && q.Source != "channel_test" && q.Source != "model_test" && q.Source != "all" {
+			writeError(w, 400, "invalid_filter", "请求来源筛选无效。")
+			return true
 		}
 		if q.Protocol != "" && q.Protocol != string(domain.Chat) && q.Protocol != string(domain.Responses) && q.Protocol != string(domain.Messages) && q.Protocol != string(domain.Gemini) {
 			writeError(w, 400, "invalid_filter", "协议筛选无效。")

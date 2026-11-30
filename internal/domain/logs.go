@@ -22,6 +22,8 @@ type LogFinal struct {
 	WriteError     string `json:"write_error"`
 }
 type LogRequest struct {
+	Source            string         `json:"source,omitempty"`
+	DraftRevision     *DraftRevision `json:"draft_revision,omitempty"`
 	RoutingPolicy     *RoutingPolicy `json:"routing_policy,omitempty"`
 	ChannelsTried     *int           `json:"channels_tried,omitempty"`
 	StopReason        string         `json:"stop_reason,omitempty"`
@@ -53,6 +55,7 @@ type LogRequest struct {
 	CaptureState      string         `json:"capture_state"`
 }
 type LogAttempt struct {
+	Source                 string            `json:"source,omitempty"`
 	ClassificationEvidence map[string]string `json:"classification_evidence,omitempty"`
 	RoutingAction          string            `json:"routing_action,omitempty"`
 	RoutingReason          string            `json:"routing_reason,omitempty"`
@@ -120,9 +123,9 @@ type LogBatch struct {
 	Health    LogHealth
 }
 type LogQuery struct {
-	Before                                                  int64
-	Limit                                                   int
-	Model, Protocol, ChannelID, KeyID, Result, From, To, ID string
+	Before                                                          int64
+	Limit                                                           int
+	Model, Protocol, ChannelID, KeyID, Result, From, To, ID, Source string
 }
 type LogPage struct {
 	Items      []LogRequest `json:"items"`

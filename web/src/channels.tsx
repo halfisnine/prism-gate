@@ -1,3 +1,4 @@
+import { TargetProbeModal } from "./tools";
 import { draftConversationImpact } from "./routing-policy";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import {
@@ -55,6 +56,7 @@ export function ChannelsWorkspace(
   props: ManagementProps & { initialKeyPool?: boolean },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
+  const [testChannel,setTestChannel]=useState<Channel|null>(null);
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
@@ -320,6 +322,7 @@ export function ChannelsWorkspace(
                     </small>
                   </div>
                   <div className="row-actions">
+                    <button className="button" aria-label={`测试渠道 ${ch.name}`} onClick={()=>setTestChannel(ch)}>测试</button>
                     <button
                       className="button channel-key-pill"
                       aria-label="配置与 Key 池"
@@ -510,6 +513,7 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
+      {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (
         <ModelEditor
           draft={draft}

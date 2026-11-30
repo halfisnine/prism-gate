@@ -1,3 +1,4 @@
+import { ModelTestModal } from "./management-test";
 import { ProtocolSelect } from "./protocol-select";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -117,6 +118,7 @@ export function ModelsWorkspace({
   const [channel, setChannel] = useState(""),
     [query, setQuery] = useState(""),
     [billing, setBilling] = useState("all");
+  const [testModel,setTestModel]=useState<string|null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({}),
     [selected, setSelected] = useState<Record<string, ModelRow>>({});
   const [editing, setEditing] = useState<ModelRow | "new" | null>(null),
@@ -569,6 +571,7 @@ export function ModelsWorkspace({
                       </td>
                       <td>
                         <div className="pricing-row-actions">
+                          <button className="model-icon-action" title="测试已发布模型" aria-label={`测试模型 ${row.public_name}`} onClick={()=>setTestModel(row.id)}><Zap size={16}/></button>
                           <button
                             className="model-icon-action"
                             aria-label="路由预览"
@@ -994,6 +997,7 @@ export function ModelsWorkspace({
           </div>
         </Modal>
       )}
+      {testModel&&<ModelTestModal modelID={testModel} credential={credential} draft={draft} onClose={()=>setTestModel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {editing && (
         <ModelEditor
           row={editing === "new" ? undefined : editing}

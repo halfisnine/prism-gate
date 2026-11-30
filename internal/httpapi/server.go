@@ -167,6 +167,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if s.manageLifecycle(w, r) {
 		return
 	}
+	if s.manageModelTests(w, r) {
+		return
+	}
 	if s.manageTools(w, r) {
 		return
 	}

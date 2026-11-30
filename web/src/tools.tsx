@@ -1,3 +1,4 @@
+import { TestInputs, TestResult } from "./management-test";
 import { modelBindings } from "./model-bindings";
 import { useEffect, useState } from "react";
 import { get, send } from "./api";
@@ -261,6 +262,8 @@ export function ProbeModal({
           ?.routes.find((r) => r.enabled)?.downstream_name ||
           ""),
     ),
+    [prompt,setPrompt]=useState("请简短回复：测试成功"),
+    [maximum,setMaximum]=useState(64),
     [result, setResult] = useState<ProbeResult | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -274,7 +277,7 @@ export function ProbeModal({
           `keys/${row.id}/probe`,
           credential,
           "POST",
-          { draft_revision: draft.revision, protocol, model },
+          { draft_revision: draft.revision, protocol, model, prompt, max_output_tokens:maximum },
           65000,
         ),
       );
@@ -296,7 +299,7 @@ export function ProbeModal({
     >
       <div className="dialog-body">
         <p className="hint">
-          点击开始后发送一次小输出真实请求（最多60秒），可能消耗下游额度。不改变Key启停状态，不计入客户请求统计。
+          使用已保存的渠道草稿，固定当前 Key，最多60秒，不重试或切换。不改变Key启停状态，记录为渠道测试，不计入业务统计。
         </p>
         <div className="form-grid">
           <label>
@@ -305,7 +308,7 @@ export function ProbeModal({
               aria-label="拨测协议"
               value={protocol}
               disabled={busy}
-              onChange={(e) => setProtocol(e.target.value as Protocol)}
+              onChange={(e) => {setProtocol(e.target.value as Protocol);setResult(null);}}
             >
               {channel.protocols.map((p) => (
                 <option key={p} value={p}>
@@ -320,10 +323,11 @@ export function ProbeModal({
               aria-label="拨测下游模型"
               value={model}
               disabled={busy}
-              onChange={(e) => setModel(e.target.value)}
+              onChange={(e) => {setModel(e.target.value);setResult(null);}}
             />
           </label>
         </div>
+        <TestInputs prompt={prompt} maximum={maximum} busy={busy} onPrompt={v=>{setPrompt(v);setResult(null);}} onMaximum={v=>{setMaximum(v);setResult(null);}}/>
         <p className="hint">
           当前Key：{row.enabled ? "已启用" : "已停用"}
           ；即使拨测成功也不会自动启用。
@@ -333,21 +337,7 @@ export function ProbeModal({
             {error}
           </div>
         )}
-        {result && (
-          <section aria-label="拨测结果">
-            <strong>{result.success ? "拨测成功" : "拨测失败"}</strong>
-            <p>
-              HTTP {result.status || "未收到响应"} · {result.duration_ms}ms ·{" "}
-              {result.category}
-            </p>
-            {result.error_body && (
-              <pre className="log-code">{result.error_body}</pre>
-            )}
-            {result.truncated && (
-              <p className="hint">响应超出拨测读取限制，内容已截断。</p>
-            )}
-          </section>
-        )}
+        {result && <TestResult key={result.request_id} result={result} credential={credential} draft={draft} onError={onError}/>}
       </div>
       <div className="dialog-footer">
         <button className="button" disabled={busy} onClick={onClose}>
@@ -355,7 +345,7 @@ export function ProbeModal({
         </button>
         <button
           className="primary"
-          disabled={busy || !model.trim()}
+          disabled={busy || !model.trim() || !prompt.trim() || maximum<16 || maximum>512}
           onClick={() => void probe()}
         >
           {busy ? "拨测中…" : "开始拨测"}
@@ -477,7 +467,7 @@ export function TargetProbeModal({
     <>
       <Modal
         title="选择拨测 Key"
-        subtitle={`${channel.name} → ${model}`}
+        subtitle={model?`${channel.name} → ${model}`:channel.name}
         onClose={common.onClose}
       >
         <div className="dialog-body">

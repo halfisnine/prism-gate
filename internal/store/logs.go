@@ -245,6 +245,9 @@ func (s *SQLStore) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 			if n == 0 {
 				continue
 			}
+			if r.Source == "channel_test" || r.Source == "model_test" {
+				continue
+			}
 			started = r.StartedAt
 			channel = r.ChannelID
 			if r.FirstResponseMS != nil {
@@ -311,6 +314,9 @@ func (s *SQLStore) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
 			}
 			n, _ := inserted.RowsAffected()
 			if n == 0 {
+				continue
+			}
+			if a.Source == "channel_test" || a.Source == "model_test" {
 				continue
 			}
 			started = a.StartedAt
@@ -385,6 +391,20 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 	}
 	where := []string{"r.started_at>?"}
 	args := []any{s.logCutoff()}
+	source := q.Source
+	if source == "" {
+		source = "business"
+	}
+	if source != "business" && source != "management" && source != "channel_test" && source != "model_test" && source != "all" {
+		return out, domain.Invalid("source", "invalid")
+	}
+	expression := "COALESCE(json_extract(r.log_json,'$.source'),'business')"
+	if source == "management" {
+		where = append(where, expression+" IN ('channel_test','model_test')")
+	} else if source != "all" {
+		where = append(where, expression+"=?")
+		args = append(args, source)
+	}
 	if q.Before > 0 {
 		where = append(where, "r.id<?")
 		args = append(args, q.Before)

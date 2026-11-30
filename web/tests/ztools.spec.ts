@@ -224,7 +224,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      expect(JSON.parse(body).max_tokens).toBe(8);
+      expect(JSON.parse(body).max_tokens).toBe(64);
       res.setHeader("content-type", "application/json");
       if (fail) {
         res.writeHead(403);
@@ -286,7 +286,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       "browser-probe-error",
     );
     await expect(probe.getByLabel("拨测结果")).toContainText("HTTP 403");
-    await expect(probe.locator("pre.log-code")).toContainText(
+    await expect(probe.locator("pre.log-code").first()).toContainText(
       "end-of-original-error",
     );
     expect(await probe.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
@@ -299,7 +299,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
     ).toBe(true);
     expect(
       await probe
-        .locator("pre.log-code")
+        .locator("pre.log-code").first()
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
     const controlHeights = await probe
@@ -329,7 +329,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
     ).toBe(true);
     expect(
       await probe
-        .locator("pre.log-code")
+        .locator("pre.log-code").first()
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
     await page.screenshot({
