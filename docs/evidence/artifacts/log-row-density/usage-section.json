@@ -34,5 +34,69 @@
   },
   "frontend_build": "passed",
   "embedded_go_build": "passed",
-  "scope": "timing/token section CSS only; unchanged data/markup/runtime"
+  "scope": "timing/token section CSS only; unchanged data/markup/runtime",
+  "after_measurement": {
+    "phase": "after",
+    "version": "log-usage-d2e54ee",
+    "measurements": [
+      {
+        "width": 1440,
+        "height": 104,
+        "overflow": false,
+        "metric_cards": 2,
+        "value_font": "16px",
+        "columns": 2
+      },
+      {
+        "width": 390,
+        "height": 144,
+        "overflow": false,
+        "metric_cards": 2,
+        "value_font": "16px",
+        "columns": 1
+      }
+    ],
+    "fields_retained": true,
+    "details_accessible": true,
+    "business_writes": 0,
+    "draft_unchanged": true,
+    "client_errors": 0,
+    "desktop_height_reduction_percent": 35
+  },
+  "preview_deployment": {
+    "code_revision": "d2e54ee",
+    "image": "prismgate:log-usage-d2e54ee",
+    "previous_image": "prismgate:log-density-9fd839f",
+    "healthz": 200,
+    "readyz": 200,
+    "critical_tables_unchanged": 13,
+    "configuration_and_master_key_unchanged": true,
+    "backup_created": true,
+    "port": "127.0.0.1:4181",
+    "business_data_reset": false
+  },
+  "runtime_verification": {
+    "binary_matches": true,
+    "served_js_matches": true,
+    "js_asset": "/admin/assets/index-BR6-tdno.js",
+    "business_tables_unchanged_after_browser": 13,
+    "configuration_and_master_key_unchanged_after_browser": true
+  },
+  "container_status": "running/healthy",
+  "displayed_values_unchanged": true,
+  "visual_inspection": "actual preview desktop1440 and mobile390 screenshots inspected; readable, no clipping",
+  "independent_acceptance": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "calls_for_this_increment": 1,
+    "result": "accepted",
+    "scope": "target CSS diff, unchanged detail fields and supplied build/browser/deployment evidence; no repeated tests or private data review"
+  },
+  "delivery": {
+    "source_commit": "d2e54ee",
+    "branch": "codex/multi-channel-ui",
+    "pushed": false,
+    "preview_updated": true,
+    "existing_codex_preview_tab": "refresh"
+  }
 }
