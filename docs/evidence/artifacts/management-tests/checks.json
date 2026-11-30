@@ -96,6 +96,79 @@
     "desktop1440_and_mobile390": "passed; actual isolated-service screenshots inspected",
     "paid_provider_calls": 0
   },
-  "acceptance": "pending",
-  "preview": "pending"
+  "acceptance": {
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "high",
+    "dispatches": 1,
+    "same_round_incremental_fix_review": true,
+    "result": "accepted",
+    "scope": "actual scoped implementation and supplied automated/preview evidence; no repeated tests/deployment/private-data access by reviewer",
+    "token_or_cost_estimate": null
+  },
+  "preview": {
+    "deployment": {
+      "code_revision": "8798dfd",
+      "image": "prismgate:management-tests-8798dfd",
+      "previous_image": "prismgate:management-tests-3655732",
+      "healthz": 200,
+      "readyz": 200,
+      "critical_tables_unchanged": 13,
+      "configuration_and_master_key_unchanged": true,
+      "backup_created": true,
+      "port": "127.0.0.1:4181",
+      "business_data_reset": false
+    },
+    "browser": {
+      "runtime_version": "management-tests-8798dfd",
+      "channel_entry": true,
+      "channel_input_form": true,
+      "published_model_form": true,
+      "source_filter": true,
+      "desktop_and_mobile_no_overflow": true,
+      "draft_unchanged": true,
+      "business_writes": 0,
+      "paid_calls": 0,
+      "client_errors": 0
+    },
+    "runtime": {
+      "binary_matches": true,
+      "served_js_matches": true,
+      "js_asset": "/admin/assets/index-Dg5Ul2E2.js",
+      "business_tables_unchanged_after_browser": 13,
+      "configuration_and_master_key_unchanged_after_browser": true,
+      "unchanged_since_initial_delivery_backup": true,
+      "container_status": "running/healthy"
+    },
+    "existing_codex_tab": "refresh",
+    "real_provider_calls": 0
+  },
+  "source_commit": "8798dfd",
+  "draft_attempt_version_fix": {
+    "reason": "draft diagnostics must not expose fictitious published version 0",
+    "attempt_draft_revision_retained": true,
+    "published_version_omitted_when_zero": true,
+    "race_tests_and_subtests_passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "requestlog_and_contract_regression": "both packages passed",
+    "browser": {
+      "startTime": "2026-11-30T15:12:50.576Z",
+      "duration": 9194.83,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "frontend_then_go_rebuild": "passed"
+  },
+  "initial_source_commit": "3655732",
+  "delivery": {
+    "branch": "codex/multi-channel-ui",
+    "source_commits": [
+      "3655732",
+      "8798dfd"
+    ],
+    "pushed": false,
+    "preview_updated": true
+  }
 }
