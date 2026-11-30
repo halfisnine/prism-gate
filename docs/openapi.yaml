@@ -205,13 +205,14 @@ paths:
   /api/admin/models/{id}/test-config:
     get:
       operationId: getPublishedModelTestConfig
-      summary: Read published model test configuration
-      description: 管理员读取已发布模型名称、协议及活动版本；按稳定模型ID查找，未发布返回422，无下游调用。
+      summary: Read saved draft or published model test configuration
+      description: 管理员按稳定模型ID读取所选配置中的名称、协议及版本。config_source缺省published兼容旧客户端；draft返回已保存草稿修订号、无发布版本。所选配置没有模型返回422，无下游调用。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: config_source, in: query, schema: { type: string, enum: [draft, published], default: published } }
       responses:
         '200':
-          description: 已发布测试配置及服务端保护超时
+          description: 所选草稿或已发布测试配置及服务端保护超时
           content:
             application/json:
               schema:
@@ -219,12 +220,12 @@ paths:
                 properties:
                   data: { $ref: './business.schema.json#/$defs/ModelProbeConfig' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '422': { description: 模型尚未发布 }
+        '422': { description: 所选配置中没有模型或配置来源无效 }
   /api/admin/models/{id}/probe:
     post:
       operationId: probePublishedModel
-      summary: Test published model through actual routing
-      description: 管理员显式单轮非流式文本测试，输入最多4096字节，输出默认64且16–512 Token。校验expected_active_version并在执行快照再次检查，复用正式路由/Key授权/欠费停用和有限故障切换。无需网关接入Key；source仅由后端设置为model_test。正文展示最多32KiB，测试成败及成功报文写有界异步日志，不计业务统计；可能产生调用费用并停用明确欠费Key。
+      summary: Test saved draft or published model through actual routing
+      description: 管理员显式单轮非流式文本测试，输入最多4096字节，输出默认64且16–512 Token。config_source缺省published，校验expected_active_version并在执行快照再次检查，沿用正式Key授权/欠费停用和有限切换。draft使用expected_draft_revision、独立且计入内存预算的未发布快照、请求内选择器；每次发送事务检查草稿修订/成员/维护/当前Key状态并保留凭证，不实际改变Key状态、不发布、不写Responses会话关联，仍验证本次有限换Key/切换流程。两种模式禁止混传版本字段。无需网关接入Key；source由后端固定model_test。正文最多32KiB，成败及成功报文写有界异步日志并固定草稿修订或发布版本，不计业务统计，可能产生调用费用。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -242,7 +243,7 @@ paths:
                 properties:
                   data: { $ref: './business.schema.json#/$defs/ProbeResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { description: 活动版本变化，未发起下游调用 }
+        '409': { description: 所选配置变化，拒绝使用旧配置发起下一次下游调用；本次已授权调用可能已发生 }
         '422': { description: 参数或已发布模型/协议无效 }
         '429': { description: 管理并发2已满 }
         '503': { $ref: '#/components/responses/Unavailable' }

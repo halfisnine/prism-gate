@@ -301,6 +301,7 @@ export function ProbeModal({
         <p className="hint">
           使用已保存的渠道草稿，固定当前 Key，最多60秒，不重试或切换。不改变Key启停状态，记录为渠道测试，不计入业务统计。
         </p>
+        <p>当前草稿修订：{draft.revision} · 尚未保存的修改不参与测试。</p>
         <div className="form-grid">
           <label>
             协议

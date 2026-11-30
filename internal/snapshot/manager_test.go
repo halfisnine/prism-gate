@@ -26,6 +26,38 @@ func memorySetup() *memoryRepo {
 	raw, _ := json.Marshal(c)
 	return &memoryRepo{active: 1, versions: map[domain.VersionID]string{1: string(raw)}, draft: domain.Draft{Revision: 1, BaseVersionID: 1, Config: c}}
 }
+
+func TestDraftSnapshotBudgetAndImmutability(t *testing.T) {
+	r := memorySetup()
+	size := Estimate(r.versions[1])
+	m := New(r, size, 3600)
+	h, err := m.AcquireDraft(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Snapshot.Version() != 0 {
+		t.Fatal("draft pretends to be published")
+	}
+	if _, err = m.AcquireDraft(context.Background(), 1); !errors.Is(err, ErrBudget) {
+		t.Fatal("draft bypasses budget", err)
+	}
+	if _, err = m.AcquireDraft(context.Background(), 2); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("stale revision", err)
+	}
+	h.Release()
+	h.Release()
+	if used, entries := m.Stats(); used != 0 || entries != 0 {
+		t.Fatal("draft snapshot leak", used, entries)
+	}
+	active, err := m.AcquireActive(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer active.Release()
+	if active.Snapshot.Version() != 1 {
+		t.Fatal("draft changed active snapshot")
+	}
+}
 func (r *memoryRepo) ActiveVersion(ctx context.Context) (int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

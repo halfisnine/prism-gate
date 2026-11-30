@@ -2200,8 +2200,21 @@
     "ModelProbeConfig": {
       "additionalProperties": false,
       "properties": {
+        "config_source": {
+          "type": "string"
+        },
         "config_version": {
           "$ref": "#/$defs/VersionID"
+        },
+        "draft_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "model_id": {
           "type": "string"
@@ -2220,19 +2233,25 @@
         }
       },
       "required": [
+        "config_source",
         "timeout_seconds",
         "model_id",
         "public_name",
-        "protocols",
-        "config_version"
+        "protocols"
       ],
       "type": "object"
     },
     "ModelProbeRequest": {
       "additionalProperties": false,
       "properties": {
+        "config_source": {
+          "type": "string"
+        },
         "expected_active_version": {
           "$ref": "#/$defs/VersionID"
+        },
+        "expected_draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
         },
         "max_output_tokens": {
           "type": "integer"
@@ -2246,7 +2265,6 @@
       },
       "required": [
         "protocol",
-        "expected_active_version",
         "prompt",
         "max_output_tokens"
       ],

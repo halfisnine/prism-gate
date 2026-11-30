@@ -92,60 +92,81 @@ func migrateLifetimes(ctx context.Context, tx *dbTx) error {
 // and draft edits. One bounded retention record per Key also protects draft-only
 // credentials/IPs across nodes; it expires without depending on a node's liveness.
 func (s *SQLStore) AuthorizeTool(ctx context.Context, revision domain.DraftRevision, key, channel string) error {
-	deadline, ok := ctx.Deadline()
-	if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > 60*time.Second {
-		return errors.New("tool requires a finite deadline of at most 60 seconds")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	tx, err := s.config.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err = s.checkClusterTx(ctx, tx, false); err != nil {
-		return err
-	}
-	var current domain.DraftRevision
-	if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&current); err != nil {
-		return err
-	}
-	if revision != current {
-		return domain.ErrConflict
-	}
-	draft, err := referencedDraft(ctx, tx)
-	if err != nil {
-		return err
-	}
-	member := false
-	for _, k := range draft.Keys {
-		if k.ID == key && k.ChannelID == channel {
-			member = true
-			break
+	_, err := s.authorizeDraft(ctx, revision, key, channel, 60*time.Second, false)
+	return err
+}
+
+// AuthorizeDraftAttempt protects draft credentials and orders each model-test
+// send against draft edits, maintenance and authoritative Key state.
+func (s *SQLStore) AuthorizeDraftAttempt(ctx context.Context, revision domain.DraftRevision, key, channel string) (domain.KeyState, error) {
+	return s.authorizeDraft(ctx, revision, key, channel, time.Duration(1<<63-1), true)
+}
+
+func (s *SQLStore) authorizeDraft(ctx context.Context, revision domain.DraftRevision, key, channel string, maximum time.Duration, withState bool) (domain.KeyState, error) {
+	var state domain.KeyState
+	err := func() error {
+		deadline, ok := ctx.Deadline()
+		if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > maximum {
+			return errors.New("draft test requires a bounded deadline")
 		}
-	}
-	if !member {
-		return domain.ErrNotFound
-	}
-	now, err := databaseNow(ctx, tx)
-	if err != nil {
-		return err
-	}
-	remaining := time.Until(deadline)
-	if remaining <= 0 {
-		return context.DeadlineExceeded
-	}
-	until := now.Add(remaining + RetirementMargin).UnixNano()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO tool_retention(key_id,retain_until) VALUES(?,?) ON CONFLICT(key_id) DO UPDATE SET retain_until=CASE WHEN excluded.retain_until>tool_retention.retain_until THEN excluded.retain_until ELSE tool_retention.retain_until END`, key, until); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
-		return domain.ErrStateUncertain
-	}
-	if !time.Now().Before(deadline) {
-		return context.DeadlineExceeded
-	}
-	return nil
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		tx, err := s.config.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err = s.checkClusterTx(ctx, tx, false); err != nil {
+			return err
+		}
+		var current domain.DraftRevision
+		if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&current); err != nil {
+			return err
+		}
+		if revision != current {
+			return domain.ErrConflict
+		}
+		draft, err := referencedDraft(ctx, tx)
+		if err != nil {
+			return err
+		}
+		member := false
+		for _, k := range draft.Keys {
+			if k.ID == key && k.ChannelID == channel {
+				member = true
+				break
+			}
+		}
+		if !member {
+			return domain.ErrNotFound
+		}
+		if withState {
+			state, err = readState(ctx, tx, key)
+			if err != nil {
+				return err
+			}
+		}
+		now, err := databaseNow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return context.DeadlineExceeded
+		}
+		until := now.Add(remaining + RetirementMargin).UnixNano()
+		if _, err = tx.ExecContext(ctx, `INSERT INTO tool_retention(key_id,retain_until) VALUES(?,?) ON CONFLICT(key_id) DO UPDATE SET retain_until=CASE WHEN excluded.retain_until>tool_retention.retain_until THEN excluded.retain_until ELSE tool_retention.retain_until END`, key, until); err != nil {
+			return err
+		}
+		if err = tx.Commit(); err != nil {
+			return domain.ErrStateUncertain
+		}
+		if !time.Now().Before(deadline) {
+			return context.DeadlineExceeded
+		}
+		return nil
+	}()
+	return state, err
 }
 func recordVersion(ctx context.Context, tx *dbTx, id domain.VersionID, c domain.BusinessConfig) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO version_lifetimes(version_id,max_seconds) VALUES(?,?)`, id, maxDuration(c)); err != nil {
@@ -289,4 +310,61 @@ func referencedDraft(ctx context.Context, tx *dbTx) (domain.BusinessConfig, erro
 		return domain.BusinessConfig{}, err
 	}
 	return domain.DecodeConfig([]byte(raw))
+}
+
+// InitialDraftModelStates reads candidate state in one bounded transaction;
+// retained or published-only keys are never candidates for a draft test.
+func (s *SQLStore) InitialDraftModelStates(ctx context.Context, revision domain.DraftRevision, channels []string) (map[string]domain.KeyState, error) {
+	if len(channels) < 1 || len(channels) > domain.MaxChannels {
+		return nil, domain.Invalid("channels", "invalid")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if err = s.checkClusterTx(ctx, tx, false); err != nil {
+		return nil, err
+	}
+	var current domain.DraftRevision
+	var raw string
+	if err = tx.QueryRowContext(ctx, `SELECT revision,config_json FROM config_drafts WHERE id=1`).Scan(&current, &raw); err != nil {
+		return nil, err
+	}
+	if current != revision {
+		return nil, domain.ErrConflict
+	}
+	args := []any{raw}
+	for _, ch := range channels {
+		args = append(args, ch)
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(channels)), ",")
+	query := `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM json_each(?,'$.keys') d JOIN key_states k ON k.key_id=json_extract(d.value,'$.id') WHERE json_extract(d.value,'$.channel_id') IN (` + marks + `)`
+	if s.Shared() {
+		query = `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM jsonb_array_elements(?::jsonb->'keys') d JOIN key_states k ON k.key_id=d->>'id' WHERE d->>'channel_id' IN (` + marks + `)`
+	}
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	states := map[string]domain.KeyState{}
+	for rows.Next() {
+		var state domain.KeyState
+		if err = rows.Scan(&state.KeyID, &state.Enabled, &state.Revision, &state.Reason, &state.UpdatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		states[state.KeyID] = state
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return states, nil
 }

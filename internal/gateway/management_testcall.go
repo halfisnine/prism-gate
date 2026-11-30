@@ -4,11 +4,15 @@ import (
 	"context"
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"net/http"
+	"strings"
 )
 
 type managementTestKey struct{}
 type managementTestCall struct {
+	draft    *snapshot.Snapshot
+	revision *domain.DraftRevision
 	expected domain.VersionID
 	metadata Metadata
 	writer   *testResponseWriter
@@ -43,13 +47,27 @@ func (w *testResponseWriter) Write(p []byte) (int, error) {
 // same engine/admission/selectors/state authorization as ordinary inference.
 // The private context marker cannot be supplied by client headers or JSON.
 func (e *Engine) TestInference(r *http.Request, p domain.Protocol, expected domain.VersionID) domain.ProbeResult {
+	return e.testInference(r, p, &managementTestCall{expected: expected})
+}
+
+// TestDraftInference uses an unpublished immutable snapshot and request-local
+// selectors. It never publishes, changes Key state or persists Responses IDs.
+func (e *Engine) TestDraftInference(r *http.Request, p domain.Protocol, draft *snapshot.Snapshot, revision domain.DraftRevision) domain.ProbeResult {
+	return e.testInference(r, p, &managementTestCall{draft: draft, revision: &revision})
+}
+
+func (e *Engine) testInference(r *http.Request, p domain.Protocol, call *managementTestCall) domain.ProbeResult {
 	writer := &testResponseWriter{header: http.Header{}}
-	call := &managementTestCall{expected: expected, writer: writer}
+	call.writer = writer
 	e.Inference(writer, r.WithContext(context.WithValue(r.Context(), managementTestKey{}, call)), "management", p)
 	m := call.metadata
 	out := adapter.DescribeProbe(p, writer.status, writer.body, writer.size > int64(len(writer.body)))
 	out.RequestID, out.Source, out.DurationMS, out.ChannelID, out.TargetName, out.KeyID, out.Attempts = m.RequestID, "model_test", m.Duration.Milliseconds(), m.Channel, m.TargetName, m.KeyID, m.Attempts
 	out.Usage = m.Usage
+	out.DraftRevision = call.revision
+	if call.revision != nil {
+		out.Warning = strings.TrimSpace(out.Warning + " 草稿测试不发布配置、不改变实际Key启停状态；欠费换Key和故障切换仅作用于本次测试。")
+	}
 	if m.Version > 0 {
 		v := m.Version
 		out.Version = &v

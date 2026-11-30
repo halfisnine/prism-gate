@@ -110,7 +110,15 @@ func (e *Engine) Chat(w http.ResponseWriter, r *http.Request, slot string) {
 func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, protocol domain.Protocol) {
 	started := time.Now()
 	test, _ := r.Context().Value(managementTestKey{}).(*managementTestCall)
+	draftTest := test != nil && test.draft != nil
+	routeSelectors := &e.selectors
+	if draftTest {
+		routeSelectors = &selectors{routes: map[string]selectorEntry{}, keys: map[string]*keyCursor{}}
+	}
 	meta := Metadata{UpstreamSlot: slot, RequestID: newRequestID(), StartedAt: started, Protocol: protocol, InboundURL: inboundURL(r)}
+	if draftTest {
+		meta.DraftRevision = test.revision
+	}
 	var pinned *snapshot.Snapshot
 	var original []byte
 	var lastHeaders http.Header
@@ -232,19 +240,26 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	}
 	defer release()
 	meta.Accepted = true
-	h, err := e.snapshots.AcquireActive(ctx)
-	if err != nil {
-		fail(503, "config_unavailable", "无法加载活动配置。")
-		return
+	var requestSnapshot *snapshot.Snapshot
+	if draftTest {
+		requestSnapshot = test.draft
+	} else {
+		h, acquireErr := e.snapshots.AcquireActive(ctx)
+		err = acquireErr
+		if err != nil {
+			fail(503, "config_unavailable", "无法加载活动配置。")
+			return
+		}
+		defer h.Release()
+		requestSnapshot = h.Snapshot
 	}
-	defer h.Release()
-	pinned = h.Snapshot
-	meta.Version = h.Snapshot.Version()
-	if test != nil && meta.Version != test.expected {
+	pinned = requestSnapshot
+	meta.Version = requestSnapshot.Version()
+	if test != nil && !draftTest && meta.Version != test.expected {
 		fail(409, "active_version_changed", "活动配置已变化，请刷新后重新测试。")
 		return
 	}
-	settings := h.Snapshot.Settings()
+	settings := requestSnapshot.Settings()
 	if r.ContentLength > e.config.Limits.RequestBodyBytes {
 		fail(413, "request_too_large", "请求正文超过限制。")
 		return
@@ -306,13 +321,13 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	}
 	var affinity *domain.ResponseAffinity
 	if protocol == domain.Responses {
-		affinity, err = e.previousResponse(ctx, h.Snapshot, slot, model, raw)
+		affinity, err = e.previousResponse(ctx, requestSnapshot, slot, model, raw)
 		if a, ok := affinityFailure(err); ok {
 			fail(a.status, a.code, "无法续接此响应，请检查会话关联或新建会话。")
 			return
 		}
 	}
-	m, ok := h.Snapshot.Model(model)
+	m, ok := requestSnapshot.Model(model)
 	if !ok {
 		fail(404, "model_not_found", "对外模型未发布。")
 		return
@@ -336,9 +351,11 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			return
 		}
 		if affinity == nil {
-			plan, err = e.planRouting(ctx, h.Snapshot, m, protocol)
+			plan, err = e.planRouting(ctx, requestSnapshot, m, protocol, meta.DraftRevision)
 			if err != nil {
-				if ctx.Err() != nil {
+				if errors.Is(err, domain.ErrConflict) {
+					fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")
+				} else if ctx.Err() != nil {
 					fail(504, "total_timeout", "请求总时长已到期。")
 				} else if errors.Is(err, ErrLimit) {
 					fail(503, "parse_budget_exhausted", "路由候选内存预算不足。")
@@ -386,7 +403,7 @@ routingLoop:
 				return
 			}
 		}
-		binding, ok := e.chooseChannelAllowed(meta.Version, m, protocol, affinity, h.Snapshot, allowed)
+		binding, ok := routeSelectors.chooseChannelAllowed(meta.Version, m, protocol, affinity, requestSnapshot, allowed)
 		if !ok {
 			fail(503, "channel_unavailable", "没有可承接本协议的启用渠道关联。")
 			return
@@ -401,7 +418,7 @@ routingLoop:
 		if !failover {
 			meta.AssociationID = binding.ID
 		}
-		ch, ok := h.Snapshot.ForwardChannel(m.ChannelID)
+		ch, ok := requestSnapshot.ForwardChannel(m.ChannelID)
 		if !ok || !ch.Enabled || !hasProtocol(ch.Protocols, protocol) {
 			fail(503, "channel_unavailable", "模型所属渠道不可用。")
 			return
@@ -428,7 +445,7 @@ routingLoop:
 			target = domain.TargetRoute{ID: affinity.TargetID, DownstreamName: affinity.DownstreamModel, Enabled: true}
 			candidates = []domain.KeyConfig{{ID: affinity.KeyID, ChannelID: ch.ID}}
 		} else {
-			targetSelector, keySelector := e.selectors.get(meta.Version, m, h.Snapshot.EntityIDs)
+			targetSelector, keySelector := routeSelectors.get(meta.Version, m, requestSnapshot.EntityIDs)
 			target, ok = targetSelector.next()
 			if !ok {
 				fail(503, "no_available_target", "没有启用的目标模型。")
@@ -437,23 +454,40 @@ routingLoop:
 			if plan != nil {
 				candidates = keySelector.order(plan.keys[ch.ID])
 			} else {
-				candidateBudget := int64(h.Snapshot.ChannelKeyCount(ch.ID)) * 512
+				candidateBudget := int64(requestSnapshot.ChannelKeyCount(ch.ID)) * 512
 				if !e.parse.take(candidateBudget) {
 					fail(503, "parse_budget_exhausted", "候选Key内存预算不足。")
 					return
 				}
 				defer e.parse.give(candidateBudget)
 				var initialStates map[string]domain.KeyState
-				if authority, ok := e.repo.(interface {
+				if draftTest {
+					authority, ok := e.repo.(interface {
+						InitialDraftModelStates(context.Context, domain.DraftRevision, []string) (map[string]domain.KeyState, error)
+					})
+					if !ok {
+						fail(503, "state_unavailable", "无法读取草稿Key状态。")
+						return
+					}
+					initialStates, err = authority.InitialDraftModelStates(ctx, *test.revision, []string{ch.ID})
+					if err != nil {
+						if errors.Is(err, domain.ErrConflict) {
+							fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")
+						} else {
+							fail(503, "state_unavailable", "无法确认草稿Key状态。")
+						}
+						return
+					}
+				} else if authority, ok := e.repo.(interface {
 					InitialStates(context.Context, domain.VersionID, string) (map[string]domain.KeyState, error)
-				}); ok && e.states.Shared() {
+				}); ok && e.states.Shared() && !draftTest {
 					initialStates, err = authority.InitialStates(ctx, meta.Version, ch.ID)
 					if err != nil {
 						fail(503, "state_unavailable", "无法确认共享Key状态。")
 						return
 					}
 				}
-				for _, key := range h.Snapshot.ChannelKeys(ch.ID) {
+				for _, key := range requestSnapshot.ChannelKeys(ch.ID) {
 					var state domain.KeyState
 					var known bool
 					if initialStates != nil {
@@ -558,7 +592,7 @@ routingLoop:
 			}
 			// Never reuse A's bindings/authentication when moving to B.
 			ch.IPRewrite.Bindings = nil
-			if ip := h.Snapshot.Binding(ch.ID, selected.ID); ip != "" {
+			if ip := requestSnapshot.Binding(ch.ID, selected.ID); ip != "" {
 				ch.IPRewrite.Bindings = map[string]string{selected.ID: ip}
 			}
 			incoming := r.Header
@@ -572,7 +606,25 @@ routingLoop:
 				return
 			}
 			remainingAuthorization := time.Duration(1<<63 - 1)
-			if authority, ok := e.repo.(interface {
+			if draftTest {
+				authority, ok := e.repo.(interface {
+					AuthorizeDraftAttempt(context.Context, domain.DraftRevision, string, string) (domain.KeyState, error)
+				})
+				if !ok {
+					fail(503, "state_unavailable", "无法确认草稿测试授权。")
+					return
+				}
+				state, err = authority.AuthorizeDraftAttempt(ctx, *test.revision, selected.ID, ch.ID)
+				known = err == nil
+				if err != nil {
+					if errors.Is(err, domain.ErrConflict) {
+						fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")
+						return
+					}
+					fail(503, "state_unavailable", "无法确认草稿、维护标记或Key状态。")
+					return
+				}
+			} else if authority, ok := e.repo.(interface {
 				AuthorizeAttempt(context.Context, domain.VersionID, string, string) (domain.KeyState, time.Duration, error)
 			}); ok {
 				state, remainingAuthorization, err = authority.AuthorizeAttempt(ctx, meta.Version, selected.ID, ch.ID)
@@ -633,7 +685,9 @@ routingLoop:
 			var persistedID string
 			callCtx, callCancel := context.WithTimeout(ctx, remainingAuthorization)
 			if stream {
-				result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification { return h.Snapshot.Classify(ch.ID, status, raw) }, func(event []byte) error {
+				result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification {
+					return requestSnapshot.Classify(ch.ID, status, raw)
+				}, func(event []byte) error {
 					if protocol == domain.Responses {
 						return e.saveResponseIDs(callCtx, event, true, responseAssociation(meta, ch), &persistedID)
 					}
@@ -664,7 +718,7 @@ routingLoop:
 				}
 				if result.response.Header.Get("Content-Encoding") == "" || result.response.Header.Get("Content-Encoding") == "identity" {
 					probe, _ := result.body.prefix(adapter.MaxErrorBytes + 1)
-					classification = h.Snapshot.Classify(ch.ID, result.response.StatusCode, probe)
+					classification = requestSnapshot.Classify(ch.ID, result.response.StatusCode, probe)
 				}
 			}
 			if result != nil && result.sse {
@@ -695,7 +749,7 @@ routingLoop:
 					if readErr != nil {
 						attemptErr = readErr
 					} else {
-						if classification.Category == "success" || json.Valid(data) {
+						if !draftTest && (classification.Category == "success" || json.Valid(data)) {
 							attemptErr = e.saveResponseIDs(ctx, data, false, responseAssociation(meta, ch))
 						}
 					}
@@ -703,7 +757,7 @@ routingLoop:
 				}
 			}
 			var changeErr error
-			if classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
+			if !draftTest && classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
 				_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
 			}
 			switchWhy := ""

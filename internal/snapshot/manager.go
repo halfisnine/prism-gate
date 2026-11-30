@@ -179,6 +179,27 @@ func (m *Manager) Stats() (int64, int) {
 	defer m.mu.Unlock()
 	return m.used, len(m.entries)
 }
+
+// AcquireDraft compiles a bounded, request-owned snapshot without publishing or
+// entering the version cache. Authorization rechecks its revision before IO.
+func (m *Manager) AcquireDraft(ctx context.Context, revision domain.DraftRevision) (*Handle, error) {
+	d, err := m.repo.Draft(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if d.Revision != revision {
+		return nil, domain.ErrConflict
+	}
+	raw, err := json.Marshal(d.Config)
+	if err != nil {
+		return nil, err
+	}
+	s, err := m.prepare(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	return &Handle{Snapshot: s, release: func() { m.mu.Lock(); m.used -= s.size; m.mu.Unlock() }}, nil
+}
 func (m *Manager) releaseLocked(e *entry) {
 	e.refs--
 	if e.refs == 0 {

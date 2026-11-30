@@ -161,6 +161,9 @@ func (e *Engine) chooseChannel(version domain.VersionID, m domain.Model, protoco
 	return e.chooseChannelAllowed(version, m, protocol, affinity, s, nil)
 }
 func (e *Engine) chooseChannelAllowed(version domain.VersionID, m domain.Model, protocol domain.Protocol, affinity *domain.ResponseAffinity, s *snapshot.Snapshot, allowed map[string]bool) (domain.ModelChannel, bool) {
+	return e.selectors.chooseChannelAllowed(version, m, protocol, affinity, s, allowed)
+}
+func (ss *selectors) chooseChannelAllowed(version domain.VersionID, m domain.Model, protocol domain.Protocol, affinity *domain.ResponseAffinity, s *snapshot.Snapshot, allowed map[string]bool) (domain.ModelChannel, bool) {
 	bindings := m.Bindings()
 	if affinity != nil {
 		for _, b := range bindings {
@@ -180,7 +183,7 @@ func (e *Engine) chooseChannelAllowed(version domain.VersionID, m domain.Model, 
 			choice.Routes = append(choice.Routes, domain.TargetRoute{ID: b.ID, DownstreamName: b.ChannelID, Enabled: true, Weight: b.Weight})
 		}
 	}
-	selector, _ := e.selectors.get(version, choice, s.EntityIDs)
+	selector, _ := ss.get(version, choice, s.EntityIDs)
 	selected, ok := selector.nextAllowed(allowed)
 	if !ok {
 		return domain.ModelChannel{}, false

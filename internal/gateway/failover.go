@@ -23,7 +23,7 @@ type routingPlan struct {
 	release func()
 }
 
-func (e *Engine) planRouting(ctx context.Context, s *snapshot.Snapshot, m domain.Model, p domain.Protocol) (*routingPlan, error) {
+func (e *Engine) planRouting(ctx context.Context, s *snapshot.Snapshot, m domain.Model, p domain.Protocol, draftRevision *domain.DraftRevision) (*routingPlan, error) {
 	channels := []string{}
 	count := 0
 	for _, b := range m.Bindings() {
@@ -42,17 +42,34 @@ func (e *Engine) planRouting(ctx context.Context, s *snapshot.Snapshot, m domain
 		return nil, ErrLimit
 	}
 	plan.release = func() { e.parse.give(amount) }
-	authority, ok := e.repo.(interface {
-		InitialModelStates(context.Context, domain.VersionID, []string) (map[string]domain.KeyState, error)
-	})
-	if !ok {
-		plan.release()
-		return nil, domain.ErrStateUncertain
-	}
-	states, err := authority.InitialModelStates(ctx, s.Version(), channels)
-	if err != nil {
-		plan.release()
-		return nil, err
+	var states map[string]domain.KeyState
+	var err error
+	if draftRevision != nil {
+		authority, ok := e.repo.(interface {
+			InitialDraftModelStates(context.Context, domain.DraftRevision, []string) (map[string]domain.KeyState, error)
+		})
+		if !ok {
+			plan.release()
+			return nil, domain.ErrStateUncertain
+		}
+		states, err = authority.InitialDraftModelStates(ctx, *draftRevision, channels)
+		if err != nil {
+			plan.release()
+			return nil, err
+		}
+	} else {
+		authority, ok := e.repo.(interface {
+			InitialModelStates(context.Context, domain.VersionID, []string) (map[string]domain.KeyState, error)
+		})
+		if !ok {
+			plan.release()
+			return nil, domain.ErrStateUncertain
+		}
+		states, err = authority.InitialModelStates(ctx, s.Version(), channels)
+		if err != nil {
+			plan.release()
+			return nil, err
+		}
 	}
 	for _, ch := range channels {
 		for _, key := range s.ChannelKeys(ch) {

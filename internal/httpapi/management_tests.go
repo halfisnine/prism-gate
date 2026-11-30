@@ -9,6 +9,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/requestlog"
+	"github.com/halfisnine/prism-gate/internal/snapshot"
 	"net/http"
 	"net/url"
 	"strings"
@@ -56,17 +57,71 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), s.config.Limits.MaxRequestDuration)
 	defer cancel()
-	h, err := s.snapshots.AcquireActive(ctx)
-	if err != nil {
-		s.managementError(w, err)
+	source := r.URL.Query().Get("config_source")
+	var input domain.ModelProbeRequest
+	if r.Method == "POST" {
+		select {
+		case s.managementSlots <- struct{}{}:
+			defer func() { <-s.managementSlots }()
+		default:
+			writeError(w, 429, "management_busy", "管理操作繁忙，请稍后重试。")
+			return true
+		}
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Second))
+		if !readManagementJSON(w, r, &input) {
+			return true
+		}
+		_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+		source = input.ConfigSource
+	}
+	if source == "" {
+		source = "published"
+	}
+	if source != "published" && source != "draft" {
+		s.managementError(w, domain.Invalid("config_source", "invalid"))
 		return true
 	}
-	config, err := h.Snapshot.ConfigCopy()
-	version := h.Snapshot.Version()
-	h.Release()
-	if err != nil {
-		s.storageError(w)
-		return true
+	var config domain.BusinessConfig
+	var version domain.VersionID
+	var revision domain.DraftRevision
+	var draftSnapshot *snapshot.Snapshot
+	if source == "draft" {
+		d, err := s.repo.Draft(ctx)
+		if err != nil {
+			s.managementError(w, err)
+			return true
+		}
+		config, revision = d.Config, d.Revision
+		if r.Method == "POST" {
+			if input.ExpectedActiveVersion != 0 || input.ExpectedDraftRevision != revision {
+				s.managementError(w, domain.ErrConflict)
+				return true
+			}
+			h, err := s.snapshots.AcquireDraft(ctx, revision)
+			if err != nil {
+				s.managementError(w, err)
+				return true
+			}
+			defer h.Release()
+			draftSnapshot = h.Snapshot
+		}
+	} else {
+		h, err := s.snapshots.AcquireActive(ctx)
+		if err != nil {
+			s.managementError(w, err)
+			return true
+		}
+		defer h.Release()
+		config, err = h.Snapshot.ConfigCopy()
+		if err != nil {
+			s.storageError(w)
+			return true
+		}
+		version = h.Snapshot.Version()
+		if r.Method == "POST" && (input.ExpectedDraftRevision != 0 || input.ExpectedActiveVersion != version) {
+			s.managementError(w, domain.ErrConflict)
+			return true
+		}
 	}
 	var model domain.Model
 	for _, m := range config.Models {
@@ -76,28 +131,15 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	if model.ID == "" {
-		writeError(w, 422, "model_not_published", "该模型尚未发布或已从活动配置移除，请先发布再测试。")
+		writeError(w, 422, "model_not_found_in_config", "所选配置中没有此模型，请保存草稿或确认发布版本后重试。")
 		return true
 	}
 	if r.Method == "GET" {
-		data(w, domain.ModelProbeConfig{TimeoutSeconds: int(s.config.Limits.MaxRequestDuration.Seconds()), ModelID: model.ID, PublicName: model.PublicName, Protocols: model.Protocols, Version: version})
-		return true
-	}
-	select {
-	case s.managementSlots <- struct{}{}:
-		defer func() { <-s.managementSlots }()
-	default:
-		writeError(w, 429, "management_busy", "管理操作繁忙，请稍后重试。")
-		return true
-	}
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Second))
-	var input domain.ModelProbeRequest
-	if !readManagementJSON(w, r, &input) {
-		return true
-	}
-	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
-	if input.ExpectedActiveVersion != version {
-		s.managementError(w, domain.ErrConflict)
+		out := domain.ModelProbeConfig{ConfigSource: source, TimeoutSeconds: int(s.config.Limits.MaxRequestDuration.Seconds()), ModelID: model.ID, PublicName: model.PublicName, Protocols: model.Protocols, Version: version}
+		if source == "draft" {
+			out.DraftRevision = &revision
+		}
+		data(w, out)
 		return true
 	}
 	prompt, maximum, err := adapter.TestInput(input.Prompt, input.MaxOutputTokens)
@@ -112,7 +154,7 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	if !allowed {
-		writeError(w, 422, "protocol_mismatch", "已发布模型未配置此协议。")
+		writeError(w, 422, "protocol_mismatch", "所选配置中的模型未配置此协议。")
 		return true
 	}
 	body, err := adapter.TestBody(input.Protocol, model.PublicName, prompt, maximum)
@@ -139,8 +181,13 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	if input.Protocol == domain.Messages {
 		inference.Header.Set("Anthropic-Version", "2023-06-01")
 	}
-	result := s.engine.TestInference(inference, input.Protocol, version)
-	if result.Category == "active_version_changed" {
+	var result domain.ProbeResult
+	if source == "draft" {
+		result = s.engine.TestDraftInference(inference, input.Protocol, draftSnapshot, revision)
+	} else {
+		result = s.engine.TestInference(inference, input.Protocol, version)
+	}
+	if result.Category == "active_version_changed" || result.Category == "draft_revision_changed" {
 		s.managementError(w, domain.ErrConflict)
 		return true
 	}

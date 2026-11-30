@@ -24,17 +24,21 @@ type ProbeRequest struct {
 	Model           string        `json:"model"`
 }
 type ModelProbeConfig struct {
-	TimeoutSeconds int        `json:"timeout_seconds"`
-	ModelID        string     `json:"model_id"`
-	PublicName     string     `json:"public_name"`
-	Protocols      []Protocol `json:"protocols"`
-	Version        VersionID  `json:"config_version"`
+	ConfigSource   string         `json:"config_source"`
+	DraftRevision  *DraftRevision `json:"draft_revision,omitempty"`
+	TimeoutSeconds int            `json:"timeout_seconds"`
+	ModelID        string         `json:"model_id"`
+	PublicName     string         `json:"public_name"`
+	Protocols      []Protocol     `json:"protocols"`
+	Version        VersionID      `json:"config_version,omitempty"`
 }
 type ModelProbeRequest struct {
-	Protocol              Protocol  `json:"protocol"`
-	ExpectedActiveVersion VersionID `json:"expected_active_version"`
-	Prompt                string    `json:"prompt"`
-	MaxOutputTokens       int       `json:"max_output_tokens"`
+	ConfigSource          string        `json:"config_source,omitempty"`
+	ExpectedDraftRevision DraftRevision `json:"expected_draft_revision,omitempty"`
+	Protocol              Protocol      `json:"protocol"`
+	ExpectedActiveVersion VersionID     `json:"expected_active_version,omitempty"`
+	Prompt                string        `json:"prompt"`
+	MaxOutputTokens       int           `json:"max_output_tokens"`
 }
 type ProbeResult struct {
 	RequestID     string         `json:"request_id"`

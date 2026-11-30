@@ -464,15 +464,19 @@ export type ModelPage = {
   next_cursor: string | null;
 };
 export type ModelProbeConfig = {
+  config_source: string;
+  draft_revision?: DraftRevision | null;
   timeout_seconds: number;
   model_id: string;
   public_name: string;
   protocols: Array<Protocol>;
-  config_version: VersionID;
+  config_version?: VersionID;
 };
 export type ModelProbeRequest = {
+  config_source?: string;
+  expected_draft_revision?: DraftRevision;
   protocol: Protocol;
-  expected_active_version: VersionID;
+  expected_active_version?: VersionID;
   prompt: string;
   max_output_tokens: number;
 };

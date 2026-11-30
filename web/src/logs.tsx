@@ -925,7 +925,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 <code className="historical-rule">
                   {r.final.rule_name || "未改写"} · {r.final.rule_id || "—"} ·{" "}
                   {r.final.rule_origin || "—"} · HTTP {r.final.response_status}{" "}
-                  · 配置 v{r.config_version}
+                  · {r.draft_revision ? `草稿修订 ${r.draft_revision}` : `配置 v${r.config_version ?? "未知"}`}
                 </code>
                 {r.final.write_error && (
                   <p>响应写入失败：{r.final.write_error}</p>

@@ -218,6 +218,9 @@ func toolRetentionContract(t *testing.T, a, b *SQLStore) {
 		if err = b.AuthorizeTool(toolCtx, imp.DraftRevision, key, ch); !errors.Is(err, ErrMaintenance) {
 			t.Fatal("maintenance allowed tools", err)
 		}
+		if _, err = b.AuthorizeDraftAttempt(toolCtx, imp.DraftRevision, key, ch); !errors.Is(err, ErrMaintenance) {
+			t.Fatal("maintenance allowed draft model test", err)
+		}
 		if err = a.SetMaintenance(ctx, 1, false); err != nil {
 			t.Fatal(err)
 		}
@@ -229,9 +232,16 @@ func toolRetentionContract(t *testing.T, a, b *SQLStore) {
 	if err = a.AuthorizeTool(toolCtx, imp.DraftRevision, key, ch); err != nil {
 		t.Fatal(err)
 	}
+	state, err := b.AuthorizeDraftAttempt(toolCtx, imp.DraftRevision, key, ch)
+	if err != nil || state.Enabled || state.Revision != 2 {
+		t.Fatal("draft authorization lost current state", state, err)
+	}
 	retired, err := b.RetireKey(ctx, key, imp.DraftRevision)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err = b.AuthorizeDraftAttempt(toolCtx, imp.DraftRevision, key, ch); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("stale draft authorized", err)
 	}
 	result, err := b.CollectResources(ctx, retired.DraftRevision, nil)
 	if err != nil || result.SecretsReleased != 0 || result.IPsReleased != 0 {
