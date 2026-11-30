@@ -31,5 +31,50 @@
     "scope": "read-only focused UI implementation, tests and 1440/2048/390 screenshots",
     "preview_reviewed": false
   },
-  "preview": "pending"
+  "preview": {
+    "deployment": {
+      "code_revision": "fc64ec3",
+      "image": "prismgate:log-filters-fc64ec3",
+      "previous_image": "prismgate:management-tests-8798dfd",
+      "healthz": 200,
+      "readyz": 200,
+      "critical_tables_unchanged": 13,
+      "configuration_and_master_key_unchanged": true,
+      "backup_created": true,
+      "port": "127.0.0.1:4181",
+      "business_data_reset": false
+    },
+    "browser": {
+      "runtime_version": "log-filters-fc64ec3",
+      "source_counts": {
+        "all": 49,
+        "business": 31,
+        "management": 18,
+        "channel_test": 11,
+        "model_test": 7
+      },
+      "default_and_reset_all": true,
+      "source_immediate": true,
+      "desktop_single_row": [
+        1440,
+        2048
+      ],
+      "mobile_no_overflow": 390,
+      "draft_unchanged": true,
+      "business_writes": 0,
+      "paid_calls": 0,
+      "client_errors": 0
+    },
+    "preservation_and_assets": {
+      "business_tables_unchanged": 13,
+      "config_and_master_key_unchanged": true,
+      "container_binary_matches_build": true,
+      "served_js_matches_build": true,
+      "served_asset": "/admin/assets/index-D6NT42ER.js"
+    },
+    "container_health": "running/healthy",
+    "preview_entry": "existing Codex tab; refresh",
+    "source_commit": "fc64ec3",
+    "pushed": false
+  }
 }
