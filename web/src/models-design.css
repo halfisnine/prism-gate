@@ -749,13 +749,13 @@ dialog.management-dialog.model-composer-dialog {
 }
 .model-composer-dialog > .dialog-heading {
   background: #eff4ff;
-  padding: 18px 30px;
+  padding: 12px 20px;
   border-bottom: 1px solid #dce3ef;
   flex-shrink: 0;
 }
 .model-composer-dialog .dialog-heading h2 {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 700;
   color: #0b1c30;
 }
@@ -766,7 +766,7 @@ dialog.management-dialog.model-composer-dialog {
   margin-top: 2px;
 }
 .model-composer-dialog > .dialog-body {
-  padding: 26px 30px;
+  padding: 14px 20px;
   overflow: auto;
   min-height: 0;
   scroll-behavior: smooth;
@@ -776,13 +776,13 @@ dialog.management-dialog.model-composer-dialog {
 .model-composer-dialog > .dialog-footer {
   background: #eff4ff;
   border-top: 1px solid #dce3ef;
-  padding: 10px 30px;
+  padding: 8px 20px;
   flex-shrink: 0;
-  min-height: 58px;
+  min-height: 48px;
 }
 .model-composer-dialog .dialog-footer button {
   font-size: 12px;
-  min-height: 34px;
+  min-height: 30px;
   border-radius: 4px;
 }
 .model-composer-dialog .dialog-footer .primary {
@@ -795,13 +795,13 @@ dialog.management-dialog.model-composer-dialog {
 .composer-heading {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .composer-heading-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   background: #00523d;
   border-radius: 5px;
   color: white;
@@ -812,19 +812,19 @@ dialog.management-dialog.model-composer-dialog {
   background: #ffdcc3;
   color: #663500;
   border-radius: 16px;
-  padding: 4px 10px;
+  padding: 2px 8px;
   letter-spacing: 0;
 }
 .model-composer-dialog .model-editor-identity.composer-identity {
   display: grid;
   grid-template-columns: 1fr 1fr 1.05fr;
   align-items: start;
-  gap: 16px;
+  gap: 12px;
   background: #f8faff;
   border: 1px solid #edf0f6;
   border-radius: 10px;
-  padding: 14px 15px;
-  margin: 0 0 18px;
+  padding: 10px 12px;
+  margin: 0 0 10px;
 }
 .composer-identity label {
   font-size: 12px;
@@ -837,7 +837,10 @@ dialog.management-dialog.model-composer-dialog {
 }
 .composer-identity input:not([type="checkbox"]) {
   font-size: 13px;
-  min-height: 40px;
+  height: 34px;
+  min-height: 34px;
+  padding: 6px 10px;
+  line-height: 20px;
   background: #fff;
   border: 1px solid #e5e9e6;
   border-radius: 5px;
@@ -871,34 +874,34 @@ dialog.management-dialog.model-composer-dialog {
   color: #0b1c30;
 }
 .model-composer-dialog input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   accent-color: #2563eb;
 }
 .composer-section-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding-bottom: 10px;
+  gap: 8px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #e1e8e5;
-  margin: 18px 0 14px;
+  margin: 10px 0 8px;
 }
 .composer-mark {
   background: #e2eeea;
   color: #00523d;
-  padding: 8px;
+  padding: 5px;
   border-radius: 5px;
 }
 .composer-section-heading h3 {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 25px;
+  line-height: 22px;
   margin: 0;
 }
 .composer-section-heading p {
   font-size: 12px;
   line-height: 20px;
-  margin-top: 3px;
+  margin-top: 1px;
   color: #3f4944;
 }
 .composer-section-heading > .button {
@@ -911,7 +914,7 @@ dialog.management-dialog.model-composer-dialog {
   gap: 7px;
   white-space: nowrap;
   font-size: 12px;
-  padding: 7px 12px;
+  padding: 4px 9px;
 }
 .composer-tag {
   display: inline-block;
@@ -920,7 +923,7 @@ dialog.management-dialog.model-composer-dialog {
   font-size: 10px;
   vertical-align: middle;
   line-height: 20px;
-  padding: 2px 8px;
+  padding: 0 6px;
   border-radius: 12px;
   margin-left: 5px;
 }
@@ -928,12 +931,12 @@ dialog.management-dialog.model-composer-dialog {
   border: 1px solid #bed0db;
   border-radius: 8px;
   background: #eff4ff;
-  padding: 14px 15px;
+  padding: 8px 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
-  margin: 0 0 14px;
+  gap: 6px;
+  margin: 0 0 8px;
 }
 .channel-level-title {
   font-size: 13px;
@@ -943,7 +946,7 @@ dialog.management-dialog.model-composer-dialog {
   display: inline-block;
   background: #00523d;
   color: #fff;
-  padding: 4px 9px;
+  padding: 2px 7px;
   border-radius: 3px;
   margin-right: 8px;
 }
@@ -954,13 +957,13 @@ dialog.management-dialog.model-composer-dialog {
   margin-left: auto;
   background: #fff;
   border: 1px solid #e7ece9;
-  padding: 4px;
+  padding: 2px;
   border-radius: 5px;
   display: flex;
 }
 .composer-main-strategy button {
   min-height: 28px;
-  padding: 4px 12px;
+  padding: 2px 8px;
   border: 0;
   font-size: 12px;
   color: #3f4944;
@@ -976,7 +979,7 @@ dialog.management-dialog.model-composer-dialog {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 11px;
+  padding: 5px 8px;
   background: #fff;
   border: 1px solid #e5e9e6;
   border-radius: 5px;
@@ -995,13 +998,13 @@ dialog.management-dialog.model-composer-dialog {
     monospace;
 }
 .model-composer-dialog .binding-cards {
-  gap: 14px;
+  gap: 8px;
 }
 .model-composer-dialog .binding-card {
   border: 1px solid #bed0db;
   box-shadow: 0 1px 2px #0b1c300c;
   border-radius: 9px;
-  padding: 15px;
+  padding: 10px;
   background: #eff4ff;
   min-width: 0;
 }
@@ -1030,15 +1033,15 @@ dialog.management-dialog.model-composer-dialog {
   background: #fe932c;
 }
 .binding-channel-number {
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .model-composer-dialog .binding-card-head select {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   background: transparent;
   border: 0;
-  min-height: 31px;
+  min-height: 28px;
   min-width: 60px;
   max-width: 170px;
   width: auto;
@@ -1051,12 +1054,14 @@ dialog.management-dialog.model-composer-dialog {
   gap: 6px;
 }
 .model-composer-dialog .binding-card-head .weight-input {
-  width: 64px;
+  width: 52px;
+  height: 30px;
+  padding: 4px 8px;
   background: #fff;
   font:
-    700 17px/22px PrismMono,
+    600 13px/20px PrismMono,
     monospace;
-  min-height: 34px;
+  min-height: 30px;
   border-color: #dbe2e6;
   border-radius: 3px;
 }
@@ -1100,7 +1105,7 @@ dialog.management-dialog.model-composer-dialog {
 }
 .model-composer-dialog .binding-target-controls {
   display: block;
-  margin-top: 12px;
+  margin-top: 8px;
   padding: 0;
   border: 0;
   background: none;
@@ -1114,7 +1119,7 @@ dialog.management-dialog.model-composer-dialog {
   background: #dce9ff;
   border: 1px solid #d0dfed;
   border-radius: 4px;
-  padding: 10px;
+  padding: 5px 8px;
   color: #20485a;
   margin: 0;
 }
@@ -1131,14 +1136,14 @@ dialog.management-dialog.model-composer-dialog {
 .model-composer-dialog .binding-target-table {
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 0 6px;
+  border-spacing: 0 4px;
   min-width: 600px;
   background: transparent;
 }
 .model-composer-dialog .binding-target-table th {
   background: none;
   border: 0;
-  padding: 7px 7px 1px;
+  padding: 4px 6px 0;
   font-size: 11px;
   color: #6f7974;
 }
@@ -1161,7 +1166,7 @@ dialog.management-dialog.model-composer-dialog {
   background: #fff;
   border-top: 1px solid #e5e9e6;
   border-bottom: 1px solid #e5e9e6;
-  padding: 8px 7px;
+  padding: 4px 6px;
 }
 .model-composer-dialog .binding-target-table td:first-child {
   border-left: 1px solid #e5e9e6;
@@ -1180,9 +1185,9 @@ dialog.management-dialog.model-composer-dialog {
   width: 100%;
   border: 0;
   background: #eff4ff;
-  padding: 6px 10px;
+  padding: 3px 7px;
   font:
-    400 13px/20px PrismMono,
+    400 12px/20px PrismMono,
     monospace;
   border-radius: 0;
 }
@@ -1193,7 +1198,7 @@ dialog.management-dialog.model-composer-dialog {
     monospace;
   width: 100%;
   min-width: 0;
-  min-height: 30px;
+  min-height: 26px;
   border: 1px solid #cfd9e8;
   border-radius: 3px;
 }
@@ -1205,9 +1210,9 @@ dialog.management-dialog.model-composer-dialog {
 }
 .binding-add-actions {
   display: flex;
-  gap: 9px;
+  gap: 6px;
   align-items: center;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .model-composer-dialog .binding-add-actions .button {
   display: flex;
@@ -1216,7 +1221,7 @@ dialog.management-dialog.model-composer-dialog {
   background: #fff;
   border: 1px solid #dce3e6;
   font-size: 12px;
-  min-height: 34px;
+  min-height: 30px;
 }
 .model-composer-dialog .binding-add-actions .discovery-target-button {
   color: #00523d;
@@ -1224,25 +1229,27 @@ dialog.management-dialog.model-composer-dialog {
   border-color: #a3f3d3;
 }
 .model-composer-dialog .add-association {
+  padding: 4px 10px;
+  line-height: 20px;
   border: 2px dashed #d4e0d9;
   background: #fff;
-  margin: 14px 0 18px;
+  margin: 8px 0 10px;
   width: 100%;
-  min-height: 46px;
+  min-height: 32px;
   color: #3f4944;
-  font-size: 13px;
+  font-size: 12px;
 }
 .composer-pricing {
   border: 1px solid #e0e7ef;
   background: #f8faff;
   border-radius: 9px;
-  padding: 15px;
-  margin-top: 18px;
+  padding: 10px 12px;
+  margin-top: 10px;
   scroll-margin-top: 10px;
 }
 .composer-pricing h3 {
   font-size: 15px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
 }
 .composer-pricing h3 small {
   font-size: 11px;
@@ -1255,7 +1262,7 @@ dialog.management-dialog.model-composer-dialog {
   margin-top: 10px;
 }
 .model-composer-dialog .model-basic-policy {
-  margin: 16px 0 0;
+  margin: 10px 0 0;
   border-radius: 8px;
 }
 .model-composer-dialog .model-budget-grid {
@@ -1269,8 +1276,8 @@ dialog.management-dialog.model-composer-dialog {
   line-height: 18px;
 }
 .model-composer-dialog .composer-responses-note {
-  margin: -5px 0 16px;
-  padding: 8px 12px;
+  margin: 0 0 10px;
+  padding: 5px 8px;
 }
 .model-composer-dialog input,
 .model-composer-dialog select {
@@ -1517,7 +1524,7 @@ dialog.management-dialog.model-composer-dialog {
   }
   .model-composer-dialog .binding-card-head .weight-input {
     width: 52px;
-    font-size: 14px;
+    font-size: 13px;
   }
   .model-composer-dialog .binding-target-controls > .hint {
     flex-basis: 100%;
@@ -1597,7 +1604,7 @@ dialog.management-dialog.model-composer-dialog {
   border: 0;
 }
 .model-composer-dialog .dialog-heading p {
-  margin-left: 50px;
+  margin-left: 40px;
 }
 .model-composer-dialog .binding-card-head > .checkbox-label {
   margin-left: 0;
@@ -2072,8 +2079,8 @@ dialog.management-dialog.model-composer-dialog {
   gap: 6px;
   width: 100%;
   min-width: 0;
-  height: 40px;
-  padding: 6px 8px;
+  height: 34px;
+  padding: 3px 8px;
   border: 1px solid #e5e9e6;
   border-radius: 5px;
   background: #fff;
@@ -2135,4 +2142,44 @@ dialog.management-dialog.model-composer-dialog {
   height: 14px;
   min-height: 14px;
   flex: none;
+}
+
+/* Shared compact controls within the model composer only. */
+.model-composer-dialog button.button,
+.model-composer-dialog .dialog-footer button {
+  min-height: 30px;
+  padding: 4px 10px;
+  line-height: 20px;
+}
+.model-composer-dialog .binding-target-table input:not([type="checkbox"]) {
+  height: 26px;
+  min-height: 26px;
+}
+.model-composer-dialog .binding-target-table .target-row-actions button {
+  min-height: 26px;
+  padding: 2px 4px;
+  line-height: 20px;
+}
+.model-composer-dialog .binding-target-table input.weight-input { padding: 2px 6px; }
+.model-composer-dialog .composer-pricing input,
+.model-composer-dialog .composer-pricing select,
+.model-composer-dialog .model-basic-policy input:not([type="checkbox"]),
+.model-composer-dialog .model-basic-policy select {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.model-composer-dialog .model-basic-policy { padding: 10px; }
+.model-composer-dialog .composer-pricing > .form-grid { gap: 8px 12px; }
+@media (max-width: 700px) {
+  .model-composer-dialog > .dialog-heading,
+  .model-composer-dialog > .dialog-body { padding: 12px; }
+  .model-composer-dialog > .dialog-footer { padding: 8px 12px; }
+  .model-composer-dialog .model-editor-identity.composer-identity { padding: 10px; }
+}
+
+.model-composer-dialog .binding-card > .table-scroll { margin: 4px 0; }
+.model-composer-dialog .binding-card-head > .text-link {
+  min-height: 28px;
+  padding: 3px 4px;
+  line-height: 20px;
 }

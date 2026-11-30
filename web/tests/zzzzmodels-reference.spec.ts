@@ -123,6 +123,22 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   );
   await expect(editor.locator(".binding-card")).toHaveCount(2);
   await expect(editor.getByRole("note")).toContainText("previous_response_id");
+  await expect(editor.locator(".dialog-heading h2")).toHaveCSS("font-size", "18px");
+  await expect(editor.locator(":scope > .dialog-body")).toHaveCSS("padding", "14px 20px");
+  for (const label of ["对外模型名称", "显示友好别名"]) {
+    expect((await editor.getByLabel(label, { exact: true }).boundingBox())!.height).toBeLessThanOrEqual(34);
+  }
+  expect((await editor.locator(".model-protocol-trigger").boundingBox())!.height).toBe(34);
+  const firstCard = editor.locator(".binding-card").first();
+  expect((await firstCard.boundingBox())!.height).toBeLessThanOrEqual(270);
+  for (const row of await firstCard.locator(".binding-target-table tbody tr").all()) {
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(40);
+  }
+  for (const button of await firstCard.locator(".binding-add-actions button").all()) {
+    expect((await button.boundingBox())!.height).toBe(30);
+  }
+  expect((await editor.getByRole("button", { name: "关联另一个渠道", exact: true }).boundingBox())!.height).toBeLessThanOrEqual(34);
+  expect((await editor.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
   await capture("02-model-composer-desktop");
   await editor
     .getByRole("button", { name: "拨测 渠道1目标模型1", exact: true })
@@ -153,7 +169,11 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  expect(await editor.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   await capture("04-model-composer-mobile");
+  await firstCard.scrollIntoViewIfNeeded();
+  expect(await firstCard.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await capture("04b-model-channels-mobile");
   await editor
     .getByRole("button", { name: "保存模型草稿", exact: true })
     .click();

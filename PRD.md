@@ -1,5 +1,7 @@
 # PrismGate 产品需求文档
 
+2026-11-30模型编辑密度补充：压缩模型编排弹窗标题/表单/路由卡片/报价与预算区间距，身份输入与协议框34px、主要按钮30px、目标输入26px；全部功能和原配色保留，见[专项清单](docs/workstreams/model-composer-density-ui.md)。
+
 2026-11-30模型协议选择补充：模型编辑中的“上游支持协议”改为多选下拉，收起时最多显示两个已选协议，其余按“+N”汇总；展开保留四个协议勾选，草稿保存与Responses提示保持，见[专项清单](docs/workstreams/model-protocol-select-ui.md)。
 
 2026-11-30 Key卡片三列补充：名称/ID与选择保持左列，状态和开关居中列，“验证”“编辑”同行放右列；编辑沿用原详情/凭证替换/退役功能，手机按行折叠，见[专项清单](docs/workstreams/key-card-columns-ui.md)。
