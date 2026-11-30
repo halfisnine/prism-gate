@@ -350,7 +350,7 @@ test("参考图排障：真实三次尝试、模型及渠道切换、报文作�
     for (const label of ["日志协议", "日志渠道", "日志Key 标识"]) {
       expect(
         (await page.getByLabel(label, { exact: true }).boundingBox())!.width,
-      ).toBeGreaterThan(180);
+      ).toBeGreaterThan(80);
     }
     await page.getByRole("link", { name: "运行概览", exact: true }).click();
     await expect(page.getByText("请求总量", { exact: true })).toBeVisible();

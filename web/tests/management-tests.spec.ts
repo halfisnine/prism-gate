@@ -73,13 +73,41 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         await modelTest.getByRole("button", { name: "关闭", exact: true }).click();
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.getByRole("link", { name: "请求日志", exact: true }).click();
-        await expect(page.getByLabel("请求来源", { exact: true })).toHaveValue("business");
+        const source = page.getByLabel("请求来源", { exact: true });
+        await expect(source).toHaveValue("all");
+        await expect(page.locator(".request-row")).toHaveCount(2);
+        await source.selectOption("business");
         await expect(page.locator(".request-row").filter({ hasText: "management-ui-model" })).toHaveCount(0);
-        await page.getByLabel("请求来源", { exact: true }).selectOption("management");
-        await page.getByRole("button", { name: "筛选", exact: true }).click();
+        await expect(page.locator(".request-row")).toHaveCount(0);
+        await source.selectOption("management");
         await expect(page.locator(".request-row")).toHaveCount(2);
         await expect(page.locator(".request-row").filter({ hasText: "渠道测试" })).toHaveCount(1);
         await expect(page.locator(".request-row").filter({ hasText: "模型测试" })).toHaveCount(1);
+        await source.selectOption("channel_test");
+        await expect(page.locator(".request-row")).toHaveCount(1);
+        await expect(page.locator(".request-row")).toContainText("渠道测试");
+        await source.selectOption("model_test");
+        await expect(page.locator(".request-row")).toHaveCount(1);
+        await expect(page.locator(".request-row")).toContainText("模型测试");
+        await page.getByRole("button", { name: "重置筛选", exact: true }).click();
+        await expect(source).toHaveValue("all");
+        await expect(page.locator(".request-row")).toHaveCount(2);
+        for (const width of [1440, 2048]) {
+            await page.setViewportSize({ width, height: 1000 });
+            const controls = await page.locator(".log-filters > label input, .log-filters > label select, .log-filters > button").evaluateAll(els => els.map(el => {
+                const box = el.getBoundingClientRect();
+                return { top: box.top, bottom: box.bottom, width: box.width, noWrap: getComputedStyle(el).whiteSpace === "nowrap" };
+            }));
+            expect(controls).toHaveLength(9);
+            expect(Math.max(...controls.map(c => c.bottom)) - Math.min(...controls.map(c => c.bottom))).toBeLessThanOrEqual(1);
+            expect(controls.slice(-2).every(c => c.noWrap && c.width >= 40)).toBe(true);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.screenshot({ path: info.outputPath(`logs-filters-${width}.png`) });
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+        await expect(source).toBeVisible();
+        await page.screenshot({ path: info.outputPath("logs-filters-mobile.png") });
         const overviewAfter = await read(request, "overview");
         expect(overviewAfter.totals).toEqual(overviewBefore.totals);
         expect(await read(request, "draft")).toEqual(draftBefore);

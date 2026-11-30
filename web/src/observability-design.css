@@ -481,7 +481,7 @@
   white-space: nowrap;
 }
 .page-logs .log-filters {
-  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(100px, 0.85fr) 42px;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 88px 42px;
   align-items: end;
   gap: 10px;
   background: #fff;
@@ -490,6 +490,7 @@
   margin: 0 0 18px;
 }
 .page-logs .log-filters > label {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -536,6 +537,7 @@
   background: #146c53;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .page-logs .log-filters > .button {
   order: 8;
@@ -546,6 +548,7 @@
   gap: 0;
   background: #e5eeff;
   border: 0;
+  white-space: nowrap;
 }
 .page-logs .log-filters > .button svg {
   font-size: 14px;
@@ -1213,25 +1216,6 @@
   .page-logs .page-head {
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-  .page-logs .log-filters {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .page-logs .log-filters > label {
-    grid-column: span 2;
-  }
-  .page-logs .log-filters > .primary {
-    grid-column: 5;
-    grid-row: 3;
-  }
-  .page-logs .log-filters > .button {
-    grid-column: 6;
-    grid-row: 3;
-    width: 100%;
-  }
-  .page-logs .log-filters > .log-advanced {
-    grid-row: 3;
-    grid-column: 1 / 5;
   }
   .page-logs .request-table th,
   .page-logs .request-table td {

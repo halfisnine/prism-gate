@@ -254,8 +254,8 @@ type Props = {
   refreshToken: number;
 };
 export function LogsWorkspace(p: Props) {
-  const [filters, setFilters] = useState<Record<string, string>>({}),
-    [query, setQuery] = useState<Record<string, string>>({}),
+  const [filters, setFilters] = useState<Record<string, string>>({ source: "all" }),
+    [query, setQuery] = useState<Record<string, string>>({ source: "all" }),
     [cursors, setCursors] = useState<string[]>([""]),
     [data, setData] = useState<LogPage | null>(null),
     [error, setError] = useState(""),
@@ -416,7 +416,25 @@ export function LogsWorkspace(p: Props) {
             apply();
           }}
         >
-          <label>请求来源<select aria-label="请求来源" value={filters.source||"business"} onChange={e=>setFilters({...filters,source:e.target.value})}><option value="business">业务请求</option><option value="management">管理测试</option><option value="channel_test">渠道测试</option><option value="model_test">模型测试</option><option value="all">全部</option></select></label>
+          <label>
+            请求来源
+            <select
+              aria-label="请求来源"
+              value={filters.source || "all"}
+              onChange={(e) => {
+                const next = { ...filters, source: e.target.value };
+                setFilters(next);
+                setQuery(next);
+                setCursors([""]);
+              }}
+            >
+              <option value="all">全部请求</option>
+              <option value="business">业务请求</option>
+              <option value="management">管理测试</option>
+              <option value="channel_test">渠道测试</option>
+              <option value="model_test">模型测试</option>
+            </select>
+          </label>
           {[
             ["id", "请求 ID"],
             ["model", "模型名称"],
@@ -529,8 +547,8 @@ export function LogsWorkspace(p: Props) {
             type="button"
             disabled={busy}
             onClick={() => {
-              setFilters({});
-              setQuery({});
+              setFilters({ source: "all" });
+              setQuery({ source: "all" });
               setCursors([""]);
             }}
           >
