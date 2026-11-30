@@ -29,7 +29,9 @@ export async function send<T>(
       : AbortSignal.timeout(timeoutMS),
   });
   if (response.status === 401)
-    window.dispatchEvent(new CustomEvent(adminUnauthorizedEvent, { detail: key }));
+    window.dispatchEvent(
+      new CustomEvent(adminUnauthorizedEvent, { detail: key }),
+    );
   const body = await response.json();
   if (!response.ok)
     throw new ApiError(response.status, managementMessage(body.error));
@@ -106,18 +108,20 @@ function managementMessage(error?: {
     return "错误规则配置无效：请保留唯一内置欠费规则，填写明确条件和消息，并检查64条、每列16值及消息1024字节限制。";
   if (field?.field === "quota_rules") {
     const quotaMessages: Record<string, string> = {
-      too_many: "每个渠道最多16条欠费识别补充规则。",
+      too_many: "每个渠道最多32条欠费识别规则（包含预置项）。",
       invalid:
         "欠费识别规则无效：消息需12至256字节，状态/错误码列表最多8项，ID不能重复。",
+      invalid_capture: "正整数捕获组必须是受限正则中存在的命名组。",
       invalid_reason: "请选择余额不足、Key额度耗尽或明确预扣不足。",
       invalid_status: "欠费识别状态仅支持200或400至599。",
       invalid_code: "欠费识别错误码无效或过长。",
       unanchored_regex: "欠费正则必须以 ^ 开头。",
       invalid_regex: "欠费识别正则不符合RE2语法。",
-      broad_regex: "欠费正则必须包含至少12字节固定前缀，不能使用宽泛关键词。",
+      broad_regex:
+        "欠费正则必须包含至少12字节必需固定文本，不能使用宽泛关键词。",
       complex_regex: "欠费正则过于复杂或重复展开过多，请简化表达式。",
     };
-    return quotaMessages[field.code] || "请检查欠费识别补充规则。";
+    return quotaMessages[field.code] || "请检查欠费识别规则。";
   }
   const code = field?.code;
   return (code && messages[code]) || error?.message || "请求失败，请稍后重试。";

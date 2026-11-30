@@ -19,6 +19,7 @@ import {
 import { get, ApiError } from "./api";
 import type {
   Draft,
+  Channel,
   LogRequest,
   LogPage,
   LogDetail,
@@ -31,6 +32,7 @@ import type {
 } from "./contracts";
 import { logDate, requestResult, RequestTimeline } from "./log-presentation";
 import { Modal, PageActions, PageTitleMeta } from "./ui";
+import { QuotaRuleTester, type QuotaSample } from "./quota-rules";
 import { ErrorRulesEditor } from "./error-rules";
 const protocolNames: Record<string, string> = {
   openai_chat: "Chat",
@@ -599,6 +601,11 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
     [busy, setBusy] = useState(false),
     [after, setAfter] = useState(""),
     [testSeed, setTestSeed] = useState<FinalError | null>(null),
+    [quotaSeed, setQuotaSeed] = useState<{
+      sample: QuotaSample;
+      channel: Channel;
+      attempt: number;
+    } | null>(null),
     [rules, setRules] = useState<ErrorRule[]>(() =>
       structuredClone(p.draft.config.settings.error_rules),
     );
@@ -687,6 +694,40 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
         body: text(field),
         local_reason: f.local_reason,
         incomplete: !!field?.truncated,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "读取失败");
+    }
+  }
+  async function seedQuota() {
+    if (!selected) return;
+    setError("");
+    const channel = p.draft.config.channels.find(
+      (c) => c.id === selected.channel_id,
+    );
+    if (!channel) {
+      setError("当前草稿中已无此渠道，无法使用其欠费规则测试。");
+      return;
+    }
+    const sequence = selected.sequence;
+    try {
+      const s = await get<FailureSnapshot>(
+        `logs/${p.id}/snapshot?attempt=${sequence}`,
+        p.credential,
+      );
+      const field = s.fields.response_body;
+      if (!field || field.missing || !field.utf8) {
+        setError("该尝试没有可用的文本错误正文，不能带入欠费识别测试。");
+        return;
+      }
+      setQuotaSeed({
+        sample: {
+          status: selected.status,
+          body: text(field),
+          incomplete: !!field.truncated,
+        },
+        channel: structuredClone(channel),
+        attempt: sequence,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "读取失败");
@@ -942,6 +983,13 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 <h3>原始失败快照</h3>
                 <button
                   className="text-link"
+                  disabled={!selected?.snapshot_id || busy}
+                  onClick={() => void seedQuota()}
+                >
+                  带入欠费识别测试
+                </button>
+                <button
+                  className="text-link"
                   disabled={busy || !hasSnapshot}
                   onClick={() => setSnapshotRefresh((n) => n + 1)}
                 >
@@ -1062,6 +1110,23 @@ function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </div>
               ) : null}
             </section>
+            {quotaSeed && (
+              <section className="log-test">
+                <h3>尝试 {quotaSeed.attempt} → 当前草稿欠费识别测试</h3>
+                <p className="hint">
+                  使用渠道“{quotaSeed.channel.name}
+                  ”的草稿规则副本；结果不代表历史识别结果，也不修改历史或 Key
+                  状态。
+                </p>
+                <QuotaRuleTester
+                  key={`${quotaSeed.attempt}-${quotaSeed.sample.body}`}
+                  credential={p.credential}
+                  adapter={quotaSeed.channel.adapter}
+                  rules={quotaSeed.channel.quota_rules}
+                  seed={quotaSeed.sample}
+                />
+              </section>
+            )}
             {testSeed && (
               <section className="log-test">
                 <h3>历史错误 → 当前草稿规则测试</h3>
@@ -1458,8 +1523,7 @@ export function OverviewWorkspace(p: Props) {
                 </small>
               </div>
               <p className="hint chart-range">
-                {logDate(data.from)} —{" "}
-                {logDate(data.to)}
+                {logDate(data.from)} — {logDate(data.to)}
               </p>
               <p className="hint usage-summary">
                 仅统计已落库记录（{totals!.known_usage} 条有用量） ·

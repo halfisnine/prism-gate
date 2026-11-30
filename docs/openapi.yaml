@@ -461,6 +461,48 @@ paths:
                       id: { type: string, pattern: '^rule_[a-f0-9]{32}$' }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/quota-rules/defaults:
+    post:
+      operationId: quotaRuleDefaults
+      summary: 获取指定渠道类型的欠费预置规则
+      description: 只返回初始化模板，不保存、不覆盖现有配置。未知适配器拒绝；尚无验证样本的类型返回空数组。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/QuotaDefaultsRequest" }
+      responses:
+        '200':
+          description: 预置列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "./business.schema.json#/$defs/QuotaRule" } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { description: 无效适配器 }
+  /api/admin/quota-rules/preview:
+    post:
+      operationId: previewQuotaRules
+      summary: 无副作用测试暂存欠费识别规则
+      description: 使用提交规则和真实适配器匹配器；不调用服务商、不改变Key/配置/审计。body最多64KiB，实际识别最多32KiB完整JSON；incomplete样本不授权停用。返回命中规则名称/ID、原因和依据。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/QuotaPreviewRequest" }
+      responses:
+        '200':
+          description: 识别结果，动作仅为说明
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/QuotaPreviewResult" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { description: 无效规则、状态或样本 }
   /api/admin/error-rules/preview:
     post:
       operationId: previewErrorRules

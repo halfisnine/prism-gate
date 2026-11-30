@@ -380,7 +380,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     "基本配置",
     "调度策略",
     "请求头与 IP",
-    "错误响应",
+    "错误处理",
     "凭据与 Key 池",
   ]) {
     await drawer.getByRole("button", { name: tab, exact: true }).click();
@@ -465,7 +465,8 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     el.addEventListener("close", () => (window as any).__channelDrawerClosed++);
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await drawer.getByRole("button", { name: "错误响应", exact: true }).click();
+  await drawer.getByRole("button", { name: "错误处理", exact: true }).click();
+  await drawer.getByRole("button", { name: "最终错误消息", exact: true }).click();
   await drawer
     .getByRole("button", { name: "凭据与 Key 池", exact: true })
     .click();

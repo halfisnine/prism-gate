@@ -74,7 +74,8 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     .getByLabel("粘贴IP地址", { exact: true })
     .fill("192.0.2.20\n2001:0db8::20\n192.0.2.20");
   await editor.getByRole("button", { name: "加入地址池", exact: true }).click();
-  await editor.getByRole("button", { name: "错误响应", exact: true }).click();
+  await editor.getByRole("button", { name: "错误处理", exact: true }).click();
+  await editor.getByRole("button", { name: "最终错误消息", exact: true }).click();
   await editor
     .getByLabel("渠道欠费响应方式", { exact: true })
     .selectOption("custom");

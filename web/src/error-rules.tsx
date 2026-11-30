@@ -296,7 +296,7 @@ export function ErrorRulesEditor(p: Props) {
       <div className="rules-toolbar">
         <div>
           <strong>
-            {p.scope === "global" ? "最终错误响应规则" : "渠道优先规则"}
+            {p.scope === "global" ? "最终错误消息规则" : "渠道优先规则"}
           </strong>
           <small>
             渠道 → 全局，按顺序首条命中；不同条件 AND，同列多值 OR。
@@ -444,39 +444,58 @@ export function ErrorRulesEditor(p: Props) {
                     setContains("");
                   }}
                 >
-                  <option value="downstream">下游最终错误</option>
-                  <option value="local">网关本地错误</option>
+                  <option value="downstream">服务商返回的错误</option>
+                  <option value="local">网关自身的失败</option>
                 </select>
               </label>
             </div>
-            {editing.source === "downstream" ? (
+            {editing.builtin === "quota" ? (
+              <p className="hint">
+                适用条件：本次请求最终以“已确认欠费”结束。此处只替换最终提示，不负责识别欠费、停用
+                Key 或决定重试。
+              </p>
+            ) : editing.source === "downstream" ? (
               <>
-                <label>
-                  适配器分类
-                  <select
-                    aria-label="规则分类"
-                    disabled={!!editing.builtin}
-                    value={editing.match.category || ""}
-                    onChange={(e) =>
-                      patch({
-                        match: {
-                          ...editing.match,
-                          category: e.target.value || undefined,
-                        },
-                      })
-                    }
-                  >
-                    <option value="">不限分类</option>
-                    {Object.entries(categoryNames).map(([v, s]) => (
-                      <option key={v} value={v}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <details
+                  className="rule-advanced"
+                  open={editing.match.category ? true : undefined}
+                >
+                  <summary>
+                    高级条件
+                    {editing.match.category
+                      ? ` · 已识别类型：${categoryNames[editing.match.category]}`
+                      : "（可选）"}
+                  </summary>
+                  <label>
+                    已识别的错误类型
+                    <select
+                      aria-label="规则分类"
+                      disabled={!!editing.builtin}
+                      value={editing.match.category || ""}
+                      onChange={(e) =>
+                        patch({
+                          match: {
+                            ...editing.match,
+                            category: e.target.value || undefined,
+                          },
+                        })
+                      }
+                    >
+                      <option value="">不限分类</option>
+                      {Object.entries(categoryNames).map(([v, s]) => (
+                        <option key={v} value={v}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="hint">
+                    匹配系统已经识别的结果；选择类型不会改变识别、停用或重试。与下方填写的条件必须同时满足。
+                  </p>
+                </details>
                 <div className="form-grid">
                   <label>
-                    原始HTTP状态
+                    HTTP 状态码
                     <input
                       aria-label="规则原始状态"
                       disabled={!!editing.builtin}
@@ -486,7 +505,7 @@ export function ErrorRulesEditor(p: Props) {
                     />
                   </label>
                   <label>
-                    原始错误码
+                    业务错误码
                     <input
                       aria-label="规则错误码"
                       disabled={!!editing.builtin}
@@ -497,7 +516,7 @@ export function ErrorRulesEditor(p: Props) {
                   </label>
                 </div>
                 <label>
-                  正文关键词（不区分大小写）
+                  错误内容关键词（不区分大小写）
                   <input
                     aria-label="规则关键词"
                     disabled={!!editing.builtin}
@@ -508,6 +527,9 @@ export function ErrorRulesEditor(p: Props) {
               </>
             ) : (
               <div className="rule-reason-checks">
+                <p className="hint">
+                  按最终网关原因匹配。模型路由不可用包含候选/渠道数/调用次数耗尽，只使用全局规则；具体停止原因见日志。总超时单独匹配。
+                </p>
                 {Object.entries(localNames).map(([v, s]) => (
                   <label key={v}>
                     <input
@@ -644,8 +666,8 @@ export function ErrorRulesEditor(p: Props) {
                   })
                 }
               >
-                <option value="downstream">下游错误</option>
-                <option value="local">网关本地错误</option>
+                <option value="downstream">服务商返回的错误</option>
+                <option value="local">网关自身的失败</option>
               </select>
             </label>
             {input.source === "local" ? (
@@ -668,7 +690,7 @@ export function ErrorRulesEditor(p: Props) {
             ) : (
               <>
                 <label>
-                  最终分类
+                  已识别的错误类型
                   <select
                     aria-label="测试分类"
                     value={input.category}
@@ -695,7 +717,7 @@ export function ErrorRulesEditor(p: Props) {
                   />
                 </label>
                 <label>
-                  原始错误码
+                  业务错误码
                   <input
                     aria-label="测试错误码"
                     value={input.code}

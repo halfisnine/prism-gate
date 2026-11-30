@@ -598,6 +598,24 @@ export type PublishRequest = {
   source_version?: VersionID;
   note: string;
 };
+export type QuotaDefaultsRequest = {
+  adapter: Adapter;
+};
+export type QuotaPreviewRequest = {
+  adapter: Adapter;
+  status: number;
+  body: string;
+  incomplete: boolean;
+  rules: Array<QuotaRule>;
+};
+export type QuotaPreviewResult = {
+  matched: boolean;
+  rule_id: string;
+  rule_name: string;
+  reason: string;
+  evidence: Record<string, string>;
+  explanation: string;
+};
 export type QuotaResponse = {
   enabled: boolean;
   message?: string;

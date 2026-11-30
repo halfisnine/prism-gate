@@ -85,7 +85,7 @@ export function SettingsWorkspace({
       <div className="settings-layout">
         <aside className="settings-nav">
           {[
-            ["errors", "错误响应"],
+            ["errors", "最终错误消息"],
             ["routing", "调度与超时"],
             ["logs", "日志与保留"],
             ["access", "接入与数据库"],
@@ -191,7 +191,7 @@ export function SettingsWorkspace({
           )}
           {tab === "errors" && (
             <>
-              <h2>全局错误响应规则</h2>
+              <h2>全局最终错误消息</h2>
               <ErrorRulesEditor
                 credential={credential}
                 rules={form.error_rules}

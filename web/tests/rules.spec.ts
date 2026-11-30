@@ -14,7 +14,7 @@ async function login(page: Page) {
   await page.goto("/admin/#settings");
   await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByRole("button", { name: "错误响应", exact: true }).click();
+  await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
 }
 test("正式错误编辑器暂存保护、排序启停删除、真实保存及四协议预览", async ({
   page,
@@ -149,7 +149,10 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByRole("button", { name: "基本配置", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "渠道配置与凭据池" });
-  await dialog.getByRole("button", { name: "错误响应", exact: true }).click();
+  await dialog.getByRole("button", { name: "错误处理", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "最终错误消息", exact: true })
+    .click();
   await dialog
     .getByLabel("渠道欠费响应方式", { exact: true })
     .selectOption("disabled");
@@ -194,7 +197,10 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
     .click();
-  await dialog.getByRole("button", { name: "错误响应", exact: true }).click();
+  await dialog.getByRole("button", { name: "错误处理", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "最终错误消息", exact: true })
+    .click();
   await dialog
     .getByRole("button", { name: "编辑规则 channel-403-catch", exact: true })
     .click();
@@ -225,9 +231,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   await expect(dialog.getByRole("alert")).toContainText("输入已保留");
   await expect(dialog).toContainText("channel-403-catch");
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
-  await page.reload();
-  await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
-  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.reload(); // Current console restores this tab's authenticated session.
   await page
     .getByPlaceholder("搜索渠道名称或地址")
     .fill("browser-rules-channel");
@@ -240,7 +244,10 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
     .click();
-  await dialog.getByRole("button", { name: "错误响应", exact: true }).click();
+  await dialog.getByRole("button", { name: "错误处理", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "最终错误消息", exact: true })
+    .click();
   await expect(dialog).toContainText("channel-403-catch");
   await expect(
     dialog.getByLabel("渠道欠费响应方式", { exact: true }),

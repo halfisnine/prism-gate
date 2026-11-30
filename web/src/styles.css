@@ -1822,3 +1822,69 @@ input[type="radio"] {
     justify-content: center;
   }
 }
+
+/* Error handling: compact rule cards, explicit effect and bounded evidence. */
+.quota-rule-editor {
+  min-width: 0;
+}
+.quota-rule-card {
+  border: 1px solid var(--border, #dce7e4);
+  border-radius: 8px;
+  margin: 8px 0;
+  background: var(--surface, #fff);
+}
+.quota-rule-card > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.quota-rule-card > summary span {
+  overflow-wrap: anywhere;
+}
+.quota-rule-card > summary small {
+  white-space: nowrap;
+  color: #748780;
+}
+.quota-rule-card fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0 12px 12px;
+  min-width: 0;
+}
+.quota-rule-card label {
+  margin: 8px 0;
+}
+.quota-rule-card input,
+.quota-rule-card select,
+.quota-rule-card textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.quota-rule-editor pre,
+.rule-tester pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rule-advanced {
+  margin: 8px 0 12px;
+}
+.rule-advanced > summary {
+  cursor: pointer;
+  color: #55776b;
+  font-size: 12px;
+}
+.error-processing-tabs {
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) {
+  .quota-rule-editor .inline-actions {
+    flex-wrap: wrap;
+  }
+  .quota-rule-card > summary {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}

@@ -616,7 +616,7 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     expect(original.body).toContain("当前模型暂时不可用");
     await login(page);
     await page.goto("/admin/#settings");
-    await page.getByRole("button", { name: "错误响应", exact: true }).click();
+    await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
     const row = page
       .locator(".error-rule-row")
       .filter({ hasText: "模型路由不可用" });
@@ -699,7 +699,7 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     await page.reload();
     await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
     await page.getByRole("button", { name: "登录", exact: true }).click();
-    await page.getByRole("button", { name: "错误响应", exact: true }).click();
+    await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
     await row
       .getByRole("switch", { name: "启用规则 模型路由不可用", exact: true })
       .click();

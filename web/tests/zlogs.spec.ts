@@ -225,6 +225,19 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     await expect(dialog.locator(".log-code")).toContainText(
       "remaining quota: $0.12",
     );
+    const beforeQuota = await read(request, "draft"),
+      beforeCalls = calls;
+    await dialog
+      .getByRole("button", { name: "带入欠费识别测试", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "执行欠费识别测试", exact: true })
+      .click();
+    await expect(
+      dialog.getByLabel("欠费识别测试结果", { exact: true }),
+    ).toContainText("账户余额不足");
+    expect((await read(request, "draft")).revision).toBe(beforeQuota.revision);
+    expect(calls).toBe(beforeCalls);
     await dialog.getByRole("button", { name: "实际出站", exact: true }).click();
     await expect(dialog.locator(".log-code")).toContainText("browser-log-a");
     await expect(dialog.locator(".log-code")).toContainText("zlogs-target");

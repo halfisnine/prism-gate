@@ -597,7 +597,8 @@ function ChannelEditor(props: ChannelEditorProps) {
       subtitle={
         row || allKeys ? (
           <>
-            {row?.base_url ?? "全部渠道凭据"} · <strong>Key 启停即时生效</strong>
+            {row?.base_url ?? "全部渠道凭据"} ·{" "}
+            <strong>Key 启停即时生效</strong>
             ，配置及成员变更需发布
           </>
         ) : (
@@ -668,6 +669,31 @@ function ChannelEditorForm({
   const [errorRules, setErrorRules] = useState(row?.error_rules || []);
   const [ruleEditing, setRuleEditing] = useState(false);
   const [quotaRules, setQuotaRules] = useState(row?.quota_rules || []);
+  const [errorSection, setErrorSection] = useState("quota");
+  const [quotaLoading, setQuotaLoading] = useState(!row);
+  const [quotaLoadError, setQuotaLoadError] = useState("");
+  const [quotaReload, setQuotaReload] = useState(0);
+  useEffect(() => {
+    if (row) return;
+    let active = true;
+    setQuotaLoading(true);
+    setQuotaLoadError("");
+    send<Channel["quota_rules"]>("quota-rules/defaults", credential, "POST", {
+      adapter,
+    })
+      .then((r) => {
+        if (active) {
+          setQuotaRules(r);
+          setQuotaLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (active) setQuotaLoadError(String(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [adapter, quotaReload]);
   const [quotaMode, setQuotaMode] = useState(
       row?.quota_error_response
         ? row.quota_error_response.enabled
@@ -892,12 +918,14 @@ function ChannelEditorForm({
           ["basic", "基本配置"],
           ["routing", "调度策略"],
           ["headers", "请求头与 IP"],
-          ["error", "错误响应"],
+          ["error", "错误处理"],
         ].map(([id, label]) => (
           <button
             key={id}
             disabled={
-              busy || keyDirty || ruleEditing ||
+              busy ||
+              keyDirty ||
+              ruleEditing ||
               (id === "keys" && !row && !allKeys) ||
               (allKeys && id !== "keys")
             }
@@ -945,6 +973,20 @@ function ChannelEditorForm({
             {error}
           </div>
         )}
+        {quotaLoadError && (
+          <div className="error" role="alert">
+            {quotaLoadError}
+            <button
+              className="button"
+              onClick={() => setQuotaReload((n) => n + 1)}
+            >
+              重新加载预置规则
+            </button>
+          </div>
+        )}
+        {quotaLoading && !quotaLoadError && (
+          <p className="hint">读取适用欠费规则中…</p>
+        )}
         {tab === "basic" && (
           <>
             <div className="channel-basic-fields">
@@ -962,9 +1004,17 @@ function ChannelEditorForm({
                   <select
                     aria-label="下游适配器"
                     value={adapter}
-                    onChange={(e) =>
-                      setAdapter(e.target.value as Channel["adapter"])
-                    }
+                    onChange={(e) => {
+                      if (
+                        !row &&
+                        quotaRules.length &&
+                        !window.confirm(
+                          "切换渠道类型将重新载入该类型的默认欠费规则，继续？",
+                        )
+                      )
+                        return;
+                      setAdapter(e.target.value as Channel["adapter"]);
+                    }}
                   >
                     <option value="newapi">NewAPI</option>
                     <option value="sub2api">Sub2API</option>
@@ -1057,11 +1107,6 @@ function ChannelEditorForm({
             <p className="hint">
               此处次数和总时长仅适用于“兼容原策略”的模型。新模式使用模型基本配置的预算；连接、首响应和流式无数据超时仍可在此覆盖。
             </p>
-            <QuotaRulesEditor
-              adapter={adapter}
-              value={quotaRules}
-              onChange={setQuotaRules}
-            />
             <h3>阶段超时</h3>
             {(Object.keys(timeoutNames) as (keyof Timeouts)[]).map((key) => (
               <div className="timeout-row" key={key}>
@@ -1273,44 +1318,79 @@ function ChannelEditorForm({
         )}
         {tab === "error" && (
           <>
-            <h3>欠费响应覆盖</h3>
-            <label>
-              响应方式
-              <select
-                aria-label="渠道欠费响应方式"
-                value={quotaMode}
-                onChange={(e) => setQuotaMode(e.target.value)}
+            <div className="tabs error-processing-tabs">
+              <button
+                className={errorSection === "quota" ? "selected" : ""}
+                disabled={ruleEditing}
+                onClick={() => setErrorSection("quota")}
               >
-                <option value="inherit">继承全局</option>
-                <option value="custom">使用本渠道消息</option>
-                <option value="disabled">关闭本渠道欠费覆盖</option>
-              </select>
-            </label>
-            {quotaMode === "custom" && (
-              <label>
-                自定义消息
-                <textarea
-                  aria-label="渠道欠费消息"
-                  rows={3}
-                  value={quotaMessage}
-                  onChange={(e) => setQuotaMessage(e.target.value)}
+                欠费识别
+              </button>
+              <button
+                className={errorSection === "messages" ? "selected" : ""}
+                onClick={() => setErrorSection("messages")}
+              >
+                最终错误消息
+              </button>
+            </div>
+            {errorSection === "quota" ? (
+              quotaLoading ? null : (
+                <QuotaRulesEditor
+                  credential={credential}
+                  adapter={adapter}
+                  value={quotaRules}
+                  onChange={setQuotaRules}
                 />
-              </label>
+              )
+            ) : (
+              <>
+                <h3>欠费最终失败消息</h3>
+                <p className="hint">
+                  仅在最终原因为已确认欠费时适用。关闭消息替换不会关闭欠费识别或阻止
+                  Key 停用。模型路由不可用只使用全局对应消息。
+                </p>
+                <label>
+                  响应方式
+                  <select
+                    aria-label="渠道欠费响应方式"
+                    value={quotaMode}
+                    onChange={(e) => setQuotaMode(e.target.value)}
+                  >
+                    <option value="inherit">继承全局</option>
+                    <option value="custom">使用本渠道消息</option>
+                    <option value="disabled">关闭本渠道欠费覆盖</option>
+                  </select>
+                </label>
+                {quotaMode === "custom" && (
+                  <label>
+                    自定义消息
+                    <textarea
+                      aria-label="渠道欠费消息"
+                      rows={3}
+                      value={quotaMessage}
+                      onChange={(e) => setQuotaMessage(e.target.value)}
+                    />
+                  </label>
+                )}
+                <ErrorRulesEditor
+                  credential={credential}
+                  rules={errorRules}
+                  onChange={setErrorRules}
+                  globalRules={draft.config.settings.error_rules}
+                  channels={draft.config.channels}
+                  scope="channel"
+                  quotaOverride={
+                    quotaMode === "inherit"
+                      ? null
+                      : {
+                          enabled: quotaMode === "custom",
+                          message: quotaMessage,
+                        }
+                  }
+                  onEditingChange={setRuleEditing}
+                />
+              </>
             )}
-            <ErrorRulesEditor
-              credential={credential}
-              rules={errorRules}
-              onChange={setErrorRules}
-              globalRules={draft.config.settings.error_rules}
-              channels={draft.config.channels}
-              scope="channel"
-              quotaOverride={
-                quotaMode === "inherit"
-                  ? null
-                  : { enabled: quotaMode === "custom", message: quotaMessage }
-              }
-              onEditingChange={setRuleEditing}
-            />
           </>
         )}
       </div>
@@ -1346,7 +1426,9 @@ function ChannelEditorForm({
             </button>
             <button
               className="primary"
-              disabled={busy || maxSeconds === null || ruleEditing}
+              disabled={
+                busy || maxSeconds === null || ruleEditing || quotaLoading
+              }
               onClick={() => void save()}
             >
               保存渠道草稿

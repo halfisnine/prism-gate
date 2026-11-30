@@ -2920,6 +2920,84 @@
       ],
       "type": "object"
     },
+    "QuotaDefaultsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "type": "object"
+    },
+    "QuotaPreviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        },
+        "body": {
+          "type": "string"
+        },
+        "incomplete": {
+          "type": "boolean"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/QuotaRule"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "adapter",
+        "status",
+        "body",
+        "incomplete",
+        "rules"
+      ],
+      "type": "object"
+    },
+    "QuotaPreviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "matched",
+        "rule_id",
+        "rule_name",
+        "reason",
+        "evidence",
+        "explanation"
+      ],
+      "type": "object"
+    },
     "QuotaResponse": {
       "additionalProperties": false,
       "properties": {

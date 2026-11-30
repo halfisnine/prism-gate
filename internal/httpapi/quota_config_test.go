@@ -68,3 +68,54 @@ func TestQuotaConfigSavePublishRollbackAndState(t *testing.T) {
 		t.Fatal("rollback resurrected defaults")
 	}
 }
+
+func TestQuotaPreviewIsPureAndRejectsIncompleteEvidence(t *testing.T) {
+	f := entitySetup(t)
+	ch := f.channel()
+	keys := f.importKey(ch, "single", "preview-quota-key")
+	before := f.draft()
+	var audits domain.AuditPage
+	f.call("GET", "audits?limit=100", nil, 200, &audits)
+	count := len(audits.Items)
+	var defaults []domain.QuotaRule
+	f.call("POST", "quota-rules/defaults", domain.QuotaDefaultsRequest{Adapter: domain.NewAPI}, 200, &defaults)
+	req := domain.QuotaPreviewRequest{Adapter: domain.NewAPI, Status: 403, Body: `{"error":{"code":"insufficient_user_quota","message":"wallet quota insufficient"}}`, Rules: defaults}
+	var result domain.QuotaPreviewResult
+	f.call("POST", "quota-rules/preview", req, 200, &result)
+	if !result.Matched || result.RuleName != "账户余额不足" || result.RuleID != "preset_wallet" || result.Evidence["error.code"] != "insufficient_user_quota" {
+		t.Fatal(result)
+	}
+	req.Incomplete = true
+	f.call("POST", "quota-rules/preview", req, 200, &result)
+	if result.Matched {
+		t.Fatal("truncated confirmed")
+	}
+	req.Incomplete = false
+	for i := range req.Rules {
+		req.Rules[i].Enabled = false
+	}
+	f.call("POST", "quota-rules/preview", req, 200, &result)
+	if result.Matched {
+		t.Fatal("disabled still matched")
+	}
+	req.Status = 0
+	f.call("POST", "quota-rules/preview", req, 422, nil)
+	req.Status = 403
+	req.Rules[0].Message = "^quota.*"
+	f.call("POST", "quota-rules/preview", req, 422, nil)
+	f.call("GET", "audits?limit=100", nil, 200, &audits)
+	state, _ := f.repo.ReadState(context.Background(), keys.Items[0].KeyID)
+	if f.draft().Revision != before.Revision || len(audits.Items) != count || !state.Enabled || state.Revision != 1 {
+		t.Fatal("preview mutated state")
+	}
+	for _, path := range []string{"quota-rules/defaults", "quota-rules/preview"} {
+		res, err := http.Post(f.http.URL+"/api/admin/"+path, "application/json", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 401 {
+			t.Fatal("no auth", res.StatusCode)
+		}
+	}
+}
