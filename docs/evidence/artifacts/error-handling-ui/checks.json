@@ -11,7 +11,7 @@
     "unexpected": 0,
     "flaky": 0,
     "skipped": 0,
-    "duration": 4803.999000000001
+    "duration": 4766.871
   },
   "unique_test_cases": 50,
   "frontend_build": "passed",

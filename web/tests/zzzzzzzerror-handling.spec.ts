@@ -142,6 +142,7 @@ test("集中错误处理双分类、弹窗取消与保存重读，保留渠道�
     "集中管理余额规则",
   ]);
   await page.screenshot({
+    animations: "disabled",
     path: info.outputPath("error-handling-desktop.png"),
   });
   await page
@@ -295,7 +296,13 @@ test("切换渠道后不采用上一渠道在途返回的预置规则", async ({
   await scope.selectOption(b.id);
   const response = page.waitForResponse("**/api/admin/quota-rules/defaults");
   release();
-  await response;
+  await (await response).finished();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await expect(scope).toHaveValue(b.id);
   await expect(page.locator(".quota-rule-card")).toHaveCount(7);
   await expect(
