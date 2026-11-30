@@ -1,0 +1,44 @@
+{
+  "browser_regression": {
+    "expected": 3,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "before_measurement": {
+    "phase": "before",
+    "version": "error-test-5c60e6a",
+    "measurements": [
+      {
+        "width": 1440,
+        "sampled_rows": 20,
+        "min_height": 82.5,
+        "median_height": 83,
+        "max_height": 83
+      },
+      {
+        "width": 1920,
+        "sampled_rows": 20,
+        "min_height": 82.5,
+        "median_height": 83,
+        "max_height": 83
+      },
+      {
+        "width": 390,
+        "sampled_rows": 20,
+        "min_height": 82.5,
+        "median_height": 83,
+        "max_height": 83
+      }
+    ],
+    "details_accessible": true,
+    "column_count": 9,
+    "document_no_horizontal_overflow": true,
+    "business_writes": 0,
+    "draft_unchanged": true,
+    "client_errors": 0
+  },
+  "frontend_build": "passed",
+  "embedded_go_build": "passed",
+  "scope": "request log table CSS only; no backend or configuration changes"
+}

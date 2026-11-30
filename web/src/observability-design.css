@@ -578,14 +578,14 @@
   line-height: 20px;
   font-weight: 500;
   color: #3f4944;
-  padding: 12px 15px;
+  padding: 10px 15px;
   border: 0;
   white-space: nowrap;
 }
 .page-logs .request-table td {
-  padding: 18px 15px;
+  padding: 7px 15px;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
   font-weight: 400;
   border-bottom: 1px solid #eff4ff;
   color: #0b1c30;
@@ -604,10 +604,10 @@
 .page-logs .request-table .request-id small {
   font-family: PrismMono, monospace;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 16px;
   color: #6f7974;
   max-width: 225px;
-  margin-top: 3px;
+  margin-top: 1px;
 }
 .page-logs .request-table td strong {
   font-size: 15px;
@@ -616,7 +616,7 @@
 .page-logs .actual-target {
   font-family: PrismMono, monospace;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
   font-weight: 600;
   color: #0b1c30;
 }
@@ -624,7 +624,8 @@
   color: #6f7974;
   font-family: PrismMono, monospace;
   font-size: 12px;
-  margin-top: 2px;
+  line-height: 16px;
+  margin-top: 1px;
 }
 .page-logs .protocol-tag {
   background: #dce9ff;
@@ -644,8 +645,8 @@
 .page-logs .request-duration small {
   font-family: inherit;
   font-size: 11px;
-  line-height: 18px;
-  margin-top: 3px;
+  line-height: 16px;
+  margin-top: 1px;
   color: #6f7974;
 }
 .page-logs .request-table .request-duration.is-error {
