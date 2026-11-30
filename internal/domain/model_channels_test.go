@@ -10,7 +10,7 @@ func TestMultiChannelLegacyReadMigrationAndProtocolValidation(t *testing.T) {
 	c.SchemaVersion = 3
 	raw, _ := json.Marshal(c)
 	migrated, err := DecodeConfig(raw)
-	if err != nil || migrated.SchemaVersion != 5 {
+	if err != nil || migrated.SchemaVersion != 6 {
 		t.Fatal(err, migrated.SchemaVersion)
 	}
 	a := migrated.Models[0].Bindings()[0]

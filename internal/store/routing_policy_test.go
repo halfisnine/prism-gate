@@ -43,7 +43,7 @@ func routingPolicyContract(t *testing.T, a, b *SQLStore) {
 	d, err = a.WriteModel(ctx, "", req)
 	must(err)
 	m := d.Config.Models[0]
-	if !reflect.DeepEqual(m.RoutingPolicy, domain.DefaultRoutingPolicy()) || d.Config.SchemaVersion != 5 {
+	if !reflect.DeepEqual(m.RoutingPolicy, domain.DefaultRoutingPolicy()) || d.Config.SchemaVersion != 6 {
 		t.Fatal("new default", m)
 	}
 	copyDraft, err := b.Draft(ctx)

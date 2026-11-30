@@ -5,6 +5,7 @@ info:
   description: |
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
+    业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -302,7 +303,7 @@ paths:
     post:
       operationId: forwardChat
       summary: Forward chat
-      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多16条补充识别：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
+      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []

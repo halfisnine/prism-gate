@@ -45,7 +45,7 @@ type DraftDifference struct {
 }
 
 func ValidateConfig(c BusinessConfig, maxSeconds int) error {
-	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 && c.SchemaVersion != 5 {
+	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 && c.SchemaVersion != 5 && c.SchemaVersion != 6 {
 		return Invalid("schema_version", "unsupported")
 	}
 	raw, err := json.Marshal(c)

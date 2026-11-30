@@ -82,7 +82,7 @@ export type Channel = {
   attempt_policy?: AttemptPolicy | null;
   timeouts: TimeoutOverrides;
   error_rules: Array<ErrorRule>;
-  quota_rules?: Array<QuotaRule>;
+  quota_rules: Array<QuotaRule>;
   quota_error_response?: QuotaResponse | null;
   route_identity_id?: string;
 };
@@ -603,6 +603,10 @@ export type QuotaResponse = {
   message?: string;
 };
 export type QuotaRule = {
+  name?: string;
+  preset?: boolean;
+  ignore_case?: boolean;
+  positive_capture?: string;
   id: string;
   enabled: boolean;
   statuses?: Array<number>;

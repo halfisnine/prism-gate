@@ -322,3 +322,43 @@ func TestQuotaHTTPOKErrorRetriesAndFailureEvidenceIsBounded(t *testing.T) {
 	}
 	assertReleased(t, f)
 }
+
+func TestConfiguredQuotaDisableAndDeletePublish(t *testing.T) {
+	for _, mode := range []string{"disabled", "deleted"} {
+		t.Run(mode, func(t *testing.T) {
+			down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeQuota(w, `{"error":{"code":"insufficient_user_quota","message":"wallet quota insufficient"}}`)
+			}))
+			defer down.Close()
+			f := setupEngine(t, down.URL, nil)
+			in := f.channelInput()
+			in.QuotaRules = domain.DefaultQuotaRules(domain.NewAPI)
+			if mode == "disabled" {
+				for i := range in.QuotaRules {
+					in.QuotaRules[i].Enabled = false
+				}
+			} else {
+				in.QuotaRules = []domain.QuotaRule{}
+			}
+			f.changeChannel(in)
+			f.publish()
+			for n := 0; n < 2; n++ {
+				status, _, meta := f.call(`{"model":"public-a"}`, nil)
+				if status != 403 || meta.Attempts != 1 {
+					t.Fatal("hidden classification/retry", status, meta)
+				}
+				for _, id := range f.keys {
+					s, err := f.e.states.Read(context.Background(), id)
+					if err != nil || !s.Enabled {
+						t.Fatal("disabled key", err, s)
+					}
+				}
+				if n == 0 {
+					unchanged := f.channelInput()
+					f.changeChannel(unchanged)
+					f.publish()
+				}
+			}
+		})
+	}
+}

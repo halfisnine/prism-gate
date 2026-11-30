@@ -1,5 +1,7 @@
 # PrismGate 产品需求文档
 
+2026-11-30错误处理配置化已授权：欠费识别预置条件外置到渠道规则；最终错误消息简化为服务商原始条件/网关原因，保留高级旧分类与模型故障切换边界。按[专项计划](docs/workstreams/error-processing.md)逐项开发、自测和独立验收，未勾选不代表完成。
+
 2026-11-30报价开关与对齐补充：模型编辑中缓存读/写报价独立开关；关闭保存null并省略上游cache_ratio/create_cache_ratio，0仍表示显式零价；输入/输出报价仍需完整，计费方式留出标签间距，渠道头控件居中对齐，见[专项清单](docs/workstreams/model-cache-price-ui.md)。
 
 2026-11-30模型编辑密度补充：压缩模型编排弹窗标题/表单/路由卡片/报价与预算区间距，身份输入与协议框34px、主要按钮30px、目标输入26px；全部功能和原配色保留，见[专项清单](docs/workstreams/model-composer-density-ui.md)。

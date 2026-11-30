@@ -107,7 +107,7 @@ func (g *generator) fields(t reflect.Type, emit func(reflect.StructField, string
 		if tag[0] == "" || tag[0] == "-" {
 			continue
 		}
-		emit(f, tag[0], len(tag) > 1 && tag[1] == "omitempty")
+		emit(f, tag[0], len(tag) > 1 && (tag[1] == "omitempty" || tag[1] == "omitzero"))
 	}
 }
 func (g *generator) ts(t reflect.Type) string {

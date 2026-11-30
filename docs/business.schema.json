@@ -440,7 +440,8 @@
         "header_remove",
         "ip_rewrite",
         "timeouts",
-        "error_rules"
+        "error_rules",
+        "quota_rules"
       ],
       "type": "object"
     },
@@ -2949,8 +2950,20 @@
         "id": {
           "type": "string"
         },
+        "ignore_case": {
+          "type": "boolean"
+        },
         "message": {
           "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "positive_capture": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "boolean"
         },
         "reason": {
           "type": "string"

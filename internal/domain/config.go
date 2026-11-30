@@ -51,7 +51,7 @@ type Channel struct {
 	AttemptPolicy      *AttemptPolicy    `json:"attempt_policy,omitempty"`
 	Timeouts           TimeoutOverrides  `json:"timeouts"`
 	ErrorRules         []ErrorRule       `json:"error_rules"`
-	QuotaRules         []QuotaRule       `json:"quota_rules,omitempty"`
+	QuotaRules         []QuotaRule       `json:"quota_rules"`
 	QuotaErrorResponse *QuotaResponse    `json:"quota_error_response,omitempty"`
 	RouteIdentityID    string            `json:"route_identity_id,omitempty"`
 }

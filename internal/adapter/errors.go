@@ -101,28 +101,12 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 	if missing {
 		return result
 	}
-	if kind == domain.NewAPI && (status == 200 || status == 403 || status == 429) {
-		if code == "pre_consume_token_quota_failed" && strings.HasPrefix(msg, "token quota is not enough, token remain quota:") && strings.Contains(msg, ", need quota:") {
-			return quota("newapi.token_preconsume.v1", "preconsume")
-		}
-		if code == "insufficient_user_quota" {
-			if strings.HasPrefix(msg, "not enough quota to pre-consume for this request:") || strings.HasPrefix(msg, "预扣费额度失败, 用户剩余额度:") {
-				return quota("newapi.wallet_preconsume.v1", "preconsume")
-			}
-			if strings.HasPrefix(msg, "insufficient user quota, remaining quota:") || strings.HasPrefix(msg, "用户额度不足, 剩余额度:") || msg == "wallet quota insufficient" {
-				return quota("newapi.wallet.v1", "balance")
-			}
-			if subscriptionInsufficient(msg) {
-				return quota("newapi.subscription.v1", "balance")
-			}
-		}
-	}
 	for _, c := range rules {
 		r := c.Rule
 		if !r.Enabled || !intMatch(r.Statuses, status) || !stringMatch(r.Codes, code) {
 			continue
 		}
-		if c.Pattern != nil && c.Pattern.MatchString(n.Message) || c.Pattern == nil && n.Message == r.Message {
+		if c.MatchesMessage(n.Message) {
 			return quota("channel."+r.ID, r.Reason)
 		}
 	}
@@ -181,14 +165,4 @@ func stringMatch(values []string, v string) bool {
 		}
 	}
 	return false
-}
-
-func subscriptionInsufficient(msg string) bool {
-	const prefix = ": subscription quota insufficient, need="
-	i := strings.LastIndex(msg, prefix)
-	if i < 0 {
-		return false
-	}
-	n, err := strconv.ParseInt(msg[i+len(prefix):], 10, 64)
-	return err == nil && n > 0
 }

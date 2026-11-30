@@ -122,7 +122,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
 			c.Models[index].Routes = bindings[0].Routes
 		}
-		c.SchemaVersion = 5
+		c.SchemaVersion = 6
 		pi := findPrice(c, id)
 		if pi < 0 {
 			pi = len(c.Prices)

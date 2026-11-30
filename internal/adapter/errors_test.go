@@ -29,7 +29,10 @@ func TestVersionedErrorSamples(t *testing.T) {
 			if tc.Source == "" || tc.Provenance == "" {
 				t.Fatal("missing provenance")
 			}
-			var rules []domain.CompiledQuotaRule
+			rules, compileErr := domain.CompileQuotaRules(domain.DefaultQuotaRules(tc.Adapter))
+			if compileErr != nil {
+				t.Fatal(compileErr)
+			}
 			if tc.Supplement {
 				rules, err = domain.CompileQuotaRules([]domain.QuotaRule{{ID: "key_empty", Enabled: true, Codes: []string{"key_budget_empty"}, Message: "Key allowance depleted permanently", Reason: "key_quota"}})
 				if err != nil {

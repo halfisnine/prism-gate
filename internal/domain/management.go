@@ -21,7 +21,7 @@ type ChannelInput struct {
 	AttemptPolicy      *AttemptPolicy     `json:"attempt_policy,omitempty"`
 	Timeouts           TimeoutOverrides   `json:"timeouts"`
 	ErrorRules         []ErrorRule        `json:"error_rules"`
-	QuotaRules         []QuotaRule        `json:"quota_rules,omitempty"`
+	QuotaRules         []QuotaRule        `json:"quota_rules,omitzero"`
 	QuotaErrorResponse *QuotaResponse     `json:"quota_error_response,omitempty"`
 }
 type ChannelWrite struct {
@@ -184,7 +184,11 @@ func (o TimeoutOverrides) Resolve(t Timeouts) Timeouts {
 	return t
 }
 func (c ChannelInput) Apply(dst *Channel) {
-	dst.QuotaRules = c.QuotaRules
+	if c.QuotaRules != nil {
+		dst.QuotaRules = c.QuotaRules
+	} else if dst.Name == "" {
+		dst.QuotaRules = DefaultQuotaRules(c.Adapter)
+	}
 	dst.Name = c.Name
 	dst.Adapter = c.Adapter
 	dst.BaseURL = c.BaseURL
