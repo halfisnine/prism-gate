@@ -150,6 +150,8 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     exact: true,
   });
   await expect(keys.locator(".key-card")).toHaveCount(2);
+  await expect(keys.locator(":scope > .channel-tabs > button").first()).toHaveCSS("font-size", "13px");
+  await expect(keys.locator(".management-table-card > .tabs button").first()).toHaveCSS("font-size", "13px");
   expect(Math.round((await keys.boundingBox())!.width)).toBe(840);
   await expect(keys).toContainText("成员变更需发布");
   await expect(keys.locator(".key-state-toggle").first()).toHaveCSS(
@@ -158,7 +160,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   );
   await expect(keys.locator(".dialog-heading h2")).toHaveCSS(
     "font-size",
-    "22.5px",
+    "20px",
   );
   await expect(keys.locator(".key-card-identity strong").first()).toHaveCSS(
     "font-weight",

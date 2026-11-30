@@ -76,19 +76,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     });
     await login(page, "models");
     const before = await read(request, "draft");
-    await page
-      .getByRole("button", { name: "下游模型发现", exact: true })
-      .click();
-    const chooser = page.getByRole("dialog", {
-      name: "选择下游模型发现渠道",
-      exact: true,
-    });
-    await chooser
-      .getByLabel("发现模型的渠道", { exact: true })
-      .selectOption(ch);
-    await chooser
-      .getByRole("button", { name: "进入模型发现", exact: true })
-      .click();
+    await page.getByRole("button", { name: /按渠道聚合巡检/ }).click();
+    await page.getByRole("button", { name: `发现渠道模型 ${d.config.channels.at(-1).name}`, exact: true }).click();
     const discovery = page.getByRole("dialog", { name: "下游模型发现" });
     expect(calls).toBe(0);
     await discovery.getByRole("button", { name: "拉取下游模型" }).click();
@@ -100,6 +89,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     );
     expect((await read(request, "draft")).revision).toBe(before.revision);
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: /按对外模型透视/ }).click();
     await page.getByRole("link", { name: "模型与报价", exact: true }).click();
     await page.getByRole("button", { name: "新增模型", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "新增模型映射" });

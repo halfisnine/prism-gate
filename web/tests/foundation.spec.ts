@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 
-test("真实管理员鉴权、空库读取、退出与刷新不保存凭证", async ({
+test("真实管理员鉴权、同标签页刷新恢复、退出清除且新标签不共享凭证", async ({
   page,
   request,
+  context,
 }) => {
   const anonymous = await request.get("/api/admin/draft");
   expect(anonymous.status()).toBe(401);
@@ -12,6 +13,7 @@ test("真实管理员鉴权、空库读取、退出与刷新不保存凭证", as
   await page.getByLabel("管理员 Key").fill("invalid-key");
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("凭证无效");
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   await page.getByLabel("管理员 Key").fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(
@@ -33,7 +35,15 @@ test("真实管理员鉴权、空库读取、退出与刷新不保存凭证", as
       local: localStorage.length,
       session: sessionStorage.length,
     })),
-  ).toEqual({ local: 0, session: 0 });
+  ).toEqual({ local: 0, session: 1 });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "渠道管理", exact: true })).toBeVisible();
+  const newTab = await context.newPage();
+  await newTab.goto("/admin/");
+  await expect(newTab.getByRole("heading", { name: "管理员登录" })).toBeVisible();
+  await newTab.close();
+  await page.getByRole("button", { name: "退出", exact: true }).click();
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   await page.reload();
   await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
   await expect(page.getByLabel("管理员 Key")).toHaveValue("");
@@ -151,4 +161,60 @@ test("设置写入仅改草稿，事务审计可查，冲突和校验失败无�
   await expect(page.getByLabel("全局请求总时长", { exact: true })).toHaveValue(
     "1200",
   );
+});
+
+
+test("恢复登录时暂时断网保留会话，认证失效清除会话", async ({ page }) => {
+  await page.goto("/admin/#models");
+  await page.getByLabel("管理员 Key").fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.locator(".model-design-page")).toBeVisible();
+  await page.route("**/api/admin/session", route => route.abort());
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("无法连接服务");
+  expect(await page.evaluate(() => !!sessionStorage.getItem("prismgate.admin.session"))).toBe(true);
+  await page.unroute("**/api/admin/session");
+  await page.reload();
+  await expect(page.locator(".model-design-page")).toBeVisible();
+  await page.route("**/api/admin/session", route => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({error:{message:"凭证无效"}}) }));
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("凭证无效");
+  expect(await page.evaluate(() => sessionStorage.getItem("prismgate.admin.session"))).toBeNull();
+  await page.unroute("**/api/admin/session");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
+});
+
+
+test("浏览器禁用会话存储时仍可登录和退出", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get() { throw new DOMException("Blocked", "SecurityError"); },
+    });
+  });
+  await page.goto("/admin/");
+  await page.getByLabel("管理员 Key").fill(admin);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "运行概览", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "退出", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
+});
+
+test("后台差异请求401同样立即退出并清除会话", async ({ page }) => {
+  await page.route("**/api/admin/draft/diff", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: { message: "凭证无效" } }),
+  }));
+  await page.goto("/admin/");
+  await page.getByLabel("管理员 Key").fill(admin);
+  const rejected = page.waitForResponse(response =>
+    response.url().endsWith("/api/admin/draft/diff") && response.status() === 401,
+  );
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await rejected;
+  await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+  await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
+  await page.unroute("**/api/admin/draft/diff");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "管理员登录" })).toBeVisible();
 });

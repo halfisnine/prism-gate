@@ -6,6 +6,7 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export const adminUnauthorizedEvent = "prismgate:admin-unauthorized";
 export async function send<T>(
   path: string,
   key: string,
@@ -27,6 +28,8 @@ export async function send<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
       : AbortSignal.timeout(timeoutMS),
   });
+  if (response.status === 401)
+    window.dispatchEvent(new CustomEvent(adminUnauthorizedEvent, { detail: key }));
   const body = await response.json();
   if (!response.ok)
     throw new ApiError(response.status, managementMessage(body.error));

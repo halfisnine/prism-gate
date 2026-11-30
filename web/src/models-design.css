@@ -524,6 +524,9 @@
   align-items: center;
   min-width: 0;
 }
+.inspection-channel-identity .group-toggle svg {
+  transform: none;
+}
 .inspection-channel-identity > input {
   width: 14px;
   height: 14px;

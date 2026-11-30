@@ -169,13 +169,15 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     .locator(".model-channel-groups .channel-group")
     .filter({ hasText: "newapi.example.test" });
   await expect(group.locator(".inspection-model-card")).toHaveCount(2);
-  await group
-    .getByRole("button", { name: "展开模型渠道 newapi", exact: true })
-    .click();
   await expect(group.locator(".inspection-channel-detail")).not.toBeVisible();
-  await group
-    .getByRole("button", { name: "展开模型渠道 newapi", exact: true })
-    .click();
+  const toggle = group.getByRole("button", { name: "展开模型渠道 newapi", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle.locator("svg")).toHaveCSS("transform", "none");
+  await toggle.click();
+  await expect(group.locator(".inspection-channel-detail")).toBeVisible();
+  await toggle.click();
+  await expect(group.locator(".inspection-channel-detail")).not.toBeVisible();
+  await toggle.click();
   await expect(group.locator(".inspection-channel-detail")).toBeVisible();
   await group
     .getByRole("button", { name: "编排渠道 newapi", exact: true })
@@ -191,10 +193,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   await capture("05-channels-mobile");
   await page.getByRole("button", { name: /按对外模型透视/ }).click();
   await capture("06-public-models-mobile");
-  await page.getByRole("button", { name: "下游模型发现", exact: true }).click();
-  const choice = page.getByRole("dialog", { name: "选择下游模型发现渠道" });
-  await expect(choice.getByLabel("发现模型的渠道")).toBeVisible();
-  await choice.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.locator(".model-design-banner").getByRole("button", { name: "下游模型发现", exact: true })).toHaveCount(0);
 });
 
 test("模型编排目标拨测：明确选Key、真实结果、失败不改状态及外层输入保留", async ({

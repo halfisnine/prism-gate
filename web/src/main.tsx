@@ -19,7 +19,10 @@ import {
   CircleHelp,
   UserRound,
 } from "lucide-react";
-import { get, ApiError, type Draft, type Runtime, type Release } from "./api";
+import {
+  get, ApiError, adminUnauthorizedEvent,
+  type Draft, type Runtime, type Release,
+} from "./api";
 import { ModelsWorkspace } from "./models";
 import { ChannelsWorkspace } from "./channels";
 import { ReleasesWorkspace } from "./releases";
@@ -61,13 +64,29 @@ function Brand() {
     </div>
   );
 }
+const sessionCredentialKey = "prismgate.admin.session";
+function readSessionCredential() {
+  try {
+    return sessionStorage.getItem(sessionCredentialKey) || "";
+  } catch {
+    return "";
+  }
+}
+function saveSessionCredential(key: string) {
+  try {
+    if (key) sessionStorage.setItem(sessionCredentialKey, key);
+    else sessionStorage.removeItem(sessionCredentialKey);
+  } catch {
+    // Storage may be disabled; in-memory login still works.
+  }
+}
 function App() {
   const [credential, setCredential] = useState("");
   const [input, setInput] = useState("");
   const [state, setState] = useState<State | null>(null);
   const [page, setPage] = useState(activePage);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(() => !!readSessionCredential());
   const [menu, setMenu] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [modelsDirty, setModelsDirty] = useState(false);
@@ -123,6 +142,19 @@ function App() {
     ]);
     setState({ draft, runtime, releases: releases.items });
   }
+  useEffect(() => {
+    const saved = readSessionCredential();
+    if (!saved) return;
+    load(saved)
+      .then(() => setCredential(saved))
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) saveSessionCredential("");
+        setError(
+          e instanceof ApiError ? e.message : "无法连接服务，请检查连接后重试。",
+        );
+      })
+      .finally(() => setBusy(false));
+  }, []);
   async function login(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -130,8 +162,10 @@ function App() {
     try {
       await load(input);
       setCredential(input);
+      saveSessionCredential(input);
       setInput("");
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) saveSessionCredential("");
       setError(
         e instanceof ApiError ? e.message : "无法连接服务，请检查连接后重试。",
       );
@@ -140,11 +174,20 @@ function App() {
     }
   }
   const logout = () => {
+    saveSessionCredential("");
     setCredential("");
     setInput("");
     setState(null);
     setError("");
   };
+  useEffect(() => {
+    const invalidate = (event: Event) => {
+      const rejected = (event as CustomEvent<string>).detail;
+      if (rejected === credential || rejected === readSessionCredential()) logout();
+    };
+    window.addEventListener(adminUnauthorizedEvent, invalidate);
+    return () => window.removeEventListener(adminUnauthorizedEvent, invalidate);
+  }, [credential]);
   async function refresh(onlyRuntime = false) {
     setBusy(true);
     setError("");
@@ -176,13 +219,16 @@ function App() {
             <input
               id="admin-key"
               type="password"
+              disabled={busy}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               autoComplete="off"
               spellCheck={false}
               required
             />
-            <p className="hint">仅保留在当前页面内存中，刷新后需重新输入。</p>
+            <p className="hint">
+              当前标签页刷新后保持登录；退出登录或凭证失效后需重新输入。
+            </p>
             {error && (
               <p className="error" role="alert">
                 {error}

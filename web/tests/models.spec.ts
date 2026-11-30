@@ -407,6 +407,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   await expect(page.locator(".model-channel-groups")).toContainText(
     "mc-channel-B",
   );
+  await page.getByRole("button", { name: "展开模型渠道 mc-channel-B", exact: true }).click();
   await page
     .locator(".model-channel-groups .channel-group")
     .filter({ hasText: "mc-channel-B" })
@@ -550,6 +551,7 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
     name: "路由分配预览",
     exact: true,
   });
+  await expect(preview).not.toContainText("N:M Topology Matrix");
   await expect(preview.locator(".route-channel-row")).toHaveCount(2);
   await expect(preview.locator(".route-strategy-badge").first()).toHaveText(
     "权重负载 70%",

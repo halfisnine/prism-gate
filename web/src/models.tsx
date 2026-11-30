@@ -110,7 +110,9 @@ export function ModelsWorkspace({
       live = false;
     };
   }, [credential, draft.revision]);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [expandedChannels, setExpandedChannels] = useState<Record<string, boolean>>(
+    {},
+  );
   const [channel, setChannel] = useState(""),
     [query, setQuery] = useState(""),
     [billing, setBilling] = useState("all");
@@ -245,8 +247,6 @@ export function ModelsWorkspace({
     (r) => billing === "all" || r.price.billing_type === billing,
   );
   const selectedRows = Object.values(selected);
-  const [discoveryChoice, setDiscoveryChoice] = useState(false);
-  const [choiceChannel, setChoiceChannel] = useState("");
   const [selectedChannels, setSelectedChannels] = useState<
     Record<string, boolean>
   >({});
@@ -278,14 +278,6 @@ export function ModelsWorkspace({
           <b>按权重</b>负载分流。<small>版本草稿 · 保存后统一发布</small>
         </span>
         <div>
-          <button
-            className="button"
-            disabled={!draft.config.channels.length}
-            onClick={() => guard(() => setDiscoveryChoice(true))}
-          >
-            <Compass size={14} />
-            下游模型发现
-          </button>
           <a className="model-release-link" href="#releases">
             查看草稿并发布
           </a>
@@ -645,12 +637,15 @@ export function ModelsWorkspace({
                       <button
                         className="group-toggle"
                         aria-label={`展开模型渠道 ${ch.name}`}
-                        aria-expanded={!collapsed[ch.id]}
+                        aria-expanded={!!expandedChannels[ch.id]}
                         onClick={() =>
-                          setCollapsed((v) => ({ ...v, [ch.id]: !v[ch.id] }))
+                          setExpandedChannels((v) => ({
+                            ...v,
+                            [ch.id]: !v[ch.id],
+                          }))
                         }
                       >
-                        {collapsed[ch.id] ? (
+                        {!expandedChannels[ch.id] ? (
                           <ChevronRight size={16} />
                         ) : (
                           <ChevronDown size={16} />
@@ -729,7 +724,7 @@ export function ModelsWorkspace({
                   </div>
                   <div
                     className="inspection-channel-detail"
-                    hidden={!!collapsed[ch.id]}
+                    hidden={!expandedChannels[ch.id]}
                   >
                     <div className="inspection-detail-heading">
                       <strong>
@@ -949,51 +944,6 @@ export function ModelsWorkspace({
           </div>
         </div>
       </section>
-      {discoveryChoice && (
-        <Modal
-          title="选择下游模型发现渠道"
-          onClose={() => setDiscoveryChoice(false)}
-        >
-          <div className="dialog-body">
-            <label>
-              选择渠道
-              <select
-                aria-label="发现模型的渠道"
-                value={choiceChannel || draft.config.channels[0]?.id || ""}
-                onChange={(e) => setChoiceChannel(e.target.value)}
-              >
-                {draft.config.channels.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="dialog-footer">
-            <button
-              className="button"
-              onClick={() => setDiscoveryChoice(false)}
-            >
-              取消
-            </button>
-            <button
-              className="primary"
-              onClick={() => {
-                setDiscovery(
-                  draft.config.channels.find(
-                    (c) =>
-                      c.id === (choiceChannel || draft.config.channels[0]?.id),
-                  ) ?? null,
-                );
-                setDiscoveryChoice(false);
-              }}
-            >
-              进入模型发现
-            </button>
-          </div>
-        </Modal>
-      )}
       {discovery && (
         <DiscoveryModal
           channel={discovery}
@@ -1965,7 +1915,7 @@ export function RoutePreview({
           <span className="route-preview-icon">
             <Waypoints size={26} />
           </span>
-          <span>对外模型与渠道下游模型映射矩阵 (N:M Topology Matrix)</span>
+          <span>对外模型与渠道下游模型映射矩阵</span>
         </>
       }
       subtitle="查看客户端公开请求名如何按策略分发并在各渠道中映射至真实目标模型"

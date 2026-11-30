@@ -1,5 +1,7 @@
 # 第一阶段交付：服务基础与正式后台
 
+2026-11-30当前登录行为已调整：当前标签页sessionStorage保留登录，刷新重验后恢复，退出/401清除，不写localStorage；下文PG-001原验收是历史记录，详见[本轮清单](workstreams/console-refinements-ui.md)。
+
 后续进展：本文件保留 `d4eac39` 基础交付记录；新增业务 DTO、全局设置草稿写入和事务审计见 [PG-001](evidence/PG-001.md)，不按下方历史只读能力推断最新接口。
 
 新增进展：PG-009请求日志与概览已独立验收，PG-010 Chat/Messages/Gemini JSON/SSE已独立验收；PG-011 Responses JSON/SSE及持久续接已独立验收（见对应证据）；共享PostgreSQL与同机集群已由PG-013独立验收，见文末。
