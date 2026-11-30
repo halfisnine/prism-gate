@@ -669,12 +669,13 @@ function ChannelEditorForm({
   const [errorRules, setErrorRules] = useState(row?.error_rules || []);
   const [ruleEditing, setRuleEditing] = useState(false);
   const [quotaRules, setQuotaRules] = useState(row?.quota_rules || []);
+  const initialQuotaRules = useRef(quotaRules);
   const [errorSection, setErrorSection] = useState("quota");
-  const [quotaLoading, setQuotaLoading] = useState(!row);
+  const [quotaLoading, setQuotaLoading] = useState(!row && !allKeys);
   const [quotaLoadError, setQuotaLoadError] = useState("");
   const [quotaReload, setQuotaReload] = useState(0);
   useEffect(() => {
-    if (row) return;
+    if (row || allKeys) return;
     let active = true;
     setQuotaLoading(true);
     setQuotaLoadError("");
@@ -683,6 +684,7 @@ function ChannelEditorForm({
     })
       .then((r) => {
         if (active) {
+          initialQuotaRules.current = r;
           setQuotaRules(r);
           setQuotaLoading(false);
         }
@@ -723,12 +725,13 @@ function ChannelEditorForm({
     ipText,
     rebind,
     errorRules,
-    quotaRules,
     quotaMode,
     quotaMessage,
   ]);
   const originalFields = useRef(fields);
-  const configDirty = fields !== originalFields.current;
+  const configDirty =
+    fields !== originalFields.current ||
+    JSON.stringify(quotaRules) !== JSON.stringify(initialQuotaRules.current);
   function channelSignature(channel?: Channel) {
     return JSON.stringify(
       channel && {

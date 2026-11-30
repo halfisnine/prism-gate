@@ -696,9 +696,7 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     expect(invalid.body).toContain("B参数有误");
     expect(invalid.calls).toBeLessThanOrEqual(2);
     mode = "rate";
-    await page.reload();
-    await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
-    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await page.reload(); // The authenticated session is restored in this tab.
     await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
     await row
       .getByRole("switch", { name: "启用规则 模型路由不可用", exact: true })

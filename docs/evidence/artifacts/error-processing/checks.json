@@ -1,0 +1,29 @@
+{
+  "runs": {
+    "go": {
+      "pass": 466,
+      "skip": 12
+    },
+    "pg": {
+      "pass": 14
+    }
+  },
+  "unique_final": {
+    "pass": 478
+  },
+  "date": "2026-11-30",
+  "branch": "codex/multi-channel-ui",
+  "backend_commit": "2597bba",
+  "ui_commit": "76d755d",
+  "browser_final": {
+    "pass": 46,
+    "fail": 0,
+    "skip": 0
+  },
+  "cluster_scenarios": 9,
+  "process_smoke": "pass",
+  "contracts": "pass",
+  "go_vet": "pass",
+  "preview_deployed": false,
+  "pushed": false
+}

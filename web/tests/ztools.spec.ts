@@ -115,8 +115,11 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       ["输出", "10"],
       ["缓存读", "0.2"],
       ["缓存写", "2.5"],
-    ])
+    ]) {
+      if (field === "缓存读" || field === "缓存写")
+        await editor.getByRole("switch", {name: `启用${field}报价`, exact: true}).click();
       await editor.getByLabel(`模型${field}报价`, { exact: true }).fill(value);
+    }
     await editor.getByRole("button", { name: "保存模型草稿" }).click();
     await expect(editor).not.toBeVisible();
     d = await read(request, "draft");

@@ -495,6 +495,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   page.once("dialog", dialog => dialog.accept());
   await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption("");
   await expect(drawer.locator(".dialog-heading")).toContainText("全部渠道");
+  await expect(drawer).not.toContainText("有未保存的渠道配置");
   await expect(drawer.getByRole("button", { name: "基本配置", exact: true })).toBeDisabled();
   await stable();
   await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[0]);

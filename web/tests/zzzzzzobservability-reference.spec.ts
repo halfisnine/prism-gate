@@ -89,6 +89,12 @@ test("参考图排障：真实三次尝试、模型及渠道切换、报文作�
   if (!address || typeof address === "string") throw Error("listen");
   try {
     let d = await api(request, "draft");
+    const initialRuntime = await api(request, "runtime");
+    // Earlier UI cases intentionally leave unpublished, incomplete models.
+    d = await api(request, "draft/discard", {
+      expected_draft_revision: d.revision,
+      expected_active_version: initialRuntime.active_version_id,
+    });
     const ids: string[] = [];
     for (const suffix of ["A", "B"]) {
       d = await api(request, "channels", {

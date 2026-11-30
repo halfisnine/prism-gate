@@ -45,8 +45,8 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     d = await read(request, "draft");
   }
   for (const [public_name, display_name] of [
-    ["gpt-4o", "GPT-4o 旗舰（智能聚合）"],
-    ["gpt-4o-mini", "轻量高效模型"],
+    ["reference-gpt-4o", "GPT-4o 旗舰（智能聚合）"],
+    ["reference-gpt-4o-mini", "轻量高效模型"],
   ]) {
     d = await write(request, "models", {
       draft_revision: d.revision,
@@ -55,7 +55,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
       protocols: ["openai_chat", "openai_responses"],
       channel_strategy: "weighted",
       channel_bindings: ids
-        .slice(0, public_name === "gpt-4o" ? 2 : 1)
+        .slice(0, public_name === "reference-gpt-4o" ? 2 : 1)
         .map((channel_id, i) => ({
           association_id: "",
           channel_id,
@@ -85,7 +85,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   await page.goto("/admin/#models");
   await page.getByLabel("管理员 Key").fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByLabel("搜索模型", { exact: true }).fill("gpt-4o");
+  await page.getByLabel("搜索模型", { exact: true }).fill("reference-gpt-4o");
   await expect(
     page
       .locator(".model-summary-table tbody tr")
@@ -113,7 +113,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     "70.0%",
   );
   await expect(
-    row.getByRole("button", { name: "编辑报价 gpt-4o", exact: true }),
+    row.getByRole("button", { name: "编辑报价 reference-gpt-4o", exact: true }),
   ).toContainText("$2.5");
   await capture("01-public-models-desktop");
   await row.getByRole("button", { name: "编辑", exact: true }).click();
@@ -158,7 +158,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   await keyChoice.locator(".target-probe-key").first().click();
   const probe = page.getByRole("dialog", { name: "Key 拨测", exact: true });
   await expect(probe.getByLabel("拨测下游模型", { exact: true })).toHaveValue(
-    "gpt-4o-2024-08-06",
+    "reference-gpt-4o-2024-08-06",
   );
   await probe.getByRole("button", { name: "关闭", exact: true }).click();
   await keyChoice.getByRole("button", { name: "取消", exact: true }).click();
@@ -186,7 +186,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     .click();
   await expect(editor).not.toBeVisible();
   d = await read(request, "draft");
-  const saved = d.config.models.find((m: any) => m.public_name === "gpt-4o");
+  const saved = d.config.models.find((m: any) => m.public_name === "reference-gpt-4o");
   expect(saved.display_name).toBe("GPT-4o 新别名");
   expect(saved.channel_bindings[0].weight).toBe(30);
   await page.setViewportSize({ width: 2270, height: 1136 });
@@ -210,7 +210,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     .getByRole("button", { name: "编排渠道 newapi", exact: true })
     .click();
   const picker = page.getByRole("dialog", { name: "选择要编排的对外模型" });
-  await picker.getByRole("button", { name: "gpt-4o", exact: true }).click();
+  await picker.getByRole("button", { name: "reference-gpt-4o", exact: true }).click();
   await expect(editor.getByLabel("显示友好别名")).toHaveValue("GPT-4o 新别名");
   await editor.getByRole("button", { name: "取消", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });

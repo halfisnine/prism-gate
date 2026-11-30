@@ -211,24 +211,54 @@ test("最终消息简化内置规则并保留历史高级分类", async ({
   await expect(edit.getByLabel("规则原始状态", { exact: true })).toBeVisible();
 });
 
-test("欠费预览在途修改样本后丢弃旧结果，预置加载失败阻止保存", async ({page}) => {
- await login(page);
- await page.route("**/api/admin/quota-rules/defaults", route => route.abort());
- await page.getByRole("button", {name:"新增渠道", exact:true}).click();
- const editor=page.getByRole("dialog", {name:"新增下游渠道"});
- await expect(editor.getByRole("button", {name:"重新加载预置规则", exact:true})).toBeVisible();
- await expect(editor.getByRole("button", {name:"保存渠道草稿", exact:true})).toBeDisabled();
- await page.unroute("**/api/admin/quota-rules/defaults");
- await editor.getByRole("button", {name:"重新加载预置规则", exact:true}).click();
- await editor.getByRole("button", {name:"错误处理", exact:true}).click();
- await expect(editor.locator(".quota-rule-card")).toHaveCount(7);
- await editor.getByRole("button", {name:"测试欠费识别", exact:true}).click();
- let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});
- await page.route("**/api/admin/quota-rules/preview",async route=>{const response=await route.fetch();await held;await route.fulfill({response});});
- const pending=page.waitForRequest("**/api/admin/quota-rules/preview");
- await editor.getByRole("button", {name:"执行欠费识别测试", exact:true}).click();await pending;
- await editor.getByLabel("欠费测试正文",{exact:true}).fill('{"error":{"message":"permission denied"}}');
- release();
- await expect(editor.getByRole("button", {name:"执行欠费识别测试", exact:true})).toBeEnabled();
- await expect(editor.getByLabel("欠费识别测试结果",{exact:true})).not.toBeVisible();
+test("欠费预览在途修改样本后丢弃旧结果，预置加载失败阻止保存", async ({
+  page,
+}) => {
+  await login(page);
+  await page.route("**/api/admin/quota-rules/defaults", (route) =>
+    route.abort(),
+  );
+  await page.getByRole("button", { name: "新增渠道", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "新增下游渠道" });
+  await expect(
+    editor.getByRole("button", { name: "重新加载预置规则", exact: true }),
+  ).toBeVisible();
+  await expect(
+    editor.getByRole("button", { name: "保存渠道草稿", exact: true }),
+  ).toBeDisabled();
+  await page.unroute("**/api/admin/quota-rules/defaults");
+  await editor
+    .getByRole("button", { name: "重新加载预置规则", exact: true })
+    .click();
+  await editor.getByRole("button", { name: "错误处理", exact: true }).click();
+  await expect(editor.locator(".quota-rule-card")).toHaveCount(7);
+  await editor
+    .getByRole("button", { name: "测试欠费识别", exact: true })
+    .click();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/admin/quota-rules/preview", async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  const pending = page.waitForRequest("**/api/admin/quota-rules/preview");
+  await editor
+    .getByRole("button", { name: "执行欠费识别测试", exact: true })
+    .click();
+  await pending;
+  await editor
+    .getByLabel("欠费测试正文", { exact: true })
+    .fill('{"error":{"message":"permission denied"}}');
+  release();
+  await expect(
+    editor.getByRole("button", { name: "执行欠费识别测试", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    editor.getByLabel("欠费识别测试结果", { exact: true }),
+  ).not.toBeVisible();
+  await editor.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+  await expect(editor).not.toBeVisible(); // Loading defaults and testing alone are not edits.
 });
