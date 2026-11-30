@@ -7,5 +7,44 @@
   },
   "frontend_build": "passed",
   "embedded_go_build": "passed",
-  "scope": "final error rule tester dialog; existing pure API and runtime algorithms unchanged"
+  "scope": "final error rule tester dialog; existing pure API and runtime algorithms unchanged",
+  "deployment": {
+    "code_revision": "5c60e6a",
+    "image": "prismgate:error-test-5c60e6a",
+    "previous_image": "prismgate:error-layout-9e75bb4",
+    "healthz": 200,
+    "readyz": 200,
+    "critical_tables_unchanged": 13,
+    "configuration_and_master_key_unchanged": true,
+    "backup_created": true,
+    "port": "127.0.0.1:4181",
+    "business_data_reset": false,
+    "binary_matches_container": true,
+    "served_frontend_matches_build": true,
+    "data_verified_after_browser": true,
+    "embedded_frontend_asset": "index-aUeQQpkj.js",
+    "container_health": "healthy"
+  },
+  "preview_browser": {
+    "checks": [
+      "deployed_version",
+      "global_test_dialog",
+      "pure_preview_result",
+      "desktop_and_mobile_no_overflow",
+      "escape_close_focus_and_sample_retained",
+      "channel_nested_preview_and_close",
+      "no_business_writes_or_client_errors"
+    ],
+    "passed": 7,
+    "failed": 0,
+    "business_writes": 0,
+    "draft_unchanged": true
+  },
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "rounds_for_this_increment": 1,
+    "result": "accepted",
+    "scope": "targeted incremental read-only review"
+  }
 }

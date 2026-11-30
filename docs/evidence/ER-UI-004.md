@@ -58,4 +58,8 @@
 
 主线程正式前端及内嵌Go构建通过；rules/zlogs/zzzfailover共9项真实API浏览器通过，0失败/跳过/flaky，覆盖四协议预览、暂存保存、嵌套关闭/焦点、手机布局、日志带入无副作用及关闭重开丢弃旧响应。复用现有用例做受影响增量验证，不重复后台算法及整套管理测试。
 
-源码提交、预览更新和同一低成本代理的最小增量验收待后续记录。统计见[test-modal.json](artifacts/error-handling-ui/test-modal.json)，[桌面截图](artifacts/error-handling-ui/test-modal-desktop.png)、[手机截图](artifacts/error-handling-ui/test-modal-mobile.png)。
+源码5c60e6a已本地提交，并构建更新原prismgate-preview-prismgate-1预览，镜像prismgate:error-test-5c60e6a。更新前完整备份于.dev/private/preview-error-test-modal/backup；端口、Compose及配置数据挂载保持；配置/master.key和13业务表在更新前后及实际页面检查后摘要相同。HTTP healthz/readyz200；容器内二进制及HTTP静态资源与本次构建内容一致。
+
+实际原预览7组检查通过：运行版本、全局测试弹窗及纯预览结果、桌面/390px无溢出、Esc和关闭后恢复焦点/样本保留、渠道嵌套测试与关闭、草稿不变且无业务写入/浏览器异常。实际截图及原始校验值仅私有保存，不提交业务页面。原Codex映射入口沿用，用户刷新原标签页即可。
+
+沿用原gpt-6-luna/medium代理完成1次本测试弹窗增量的定点独立复验，结论接受、无阻塞项；仅核对指定diff和证据，未重跑测试/部署、未读私有凭证数据库、未重审后台算法。容器running/healthy。源码5c60e6a已本地提交，未推送；收尾只更新验证证据，不改变已部署功能代码。统计见[test-modal.json](artifacts/error-handling-ui/test-modal.json)，[桌面截图](artifacts/error-handling-ui/test-modal-desktop.png)、[手机截图](artifacts/error-handling-ui/test-modal-mobile.png)。
