@@ -161,7 +161,9 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       "previous_response_id",
     );
     await expect(editor.getByRole("note")).toContainText("原目标模型和原 Key");
-    await editor.getByRole("button", { name: "上游支持协议（可多选）", exact: true }).click();
+    await editor
+      .getByRole("button", { name: "上游支持协议（可多选）", exact: true })
+      .click();
     await editor
       .getByRole("checkbox", { name: "Responses", exact: true })
       .uncheck();
@@ -170,7 +172,9 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       .getByRole("checkbox", { name: "Responses", exact: true })
       .check();
     await expect(editor.getByRole("note")).toBeVisible();
-    await editor.getByRole("button", { name: "上游支持协议（可多选）", exact: true }).press("Escape");
+    await editor
+      .getByRole("button", { name: "上游支持协议（可多选）", exact: true })
+      .press("Escape");
     await editor.getByLabel("最多渠道", { exact: true }).fill("1");
     await editor.getByLabel("整次最多调用", { exact: true }).fill("1");
     await editor.locator("summary").filter({ hasText: "高级" }).click();
@@ -237,7 +241,9 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     ).toHaveValue("4");
     await editor.getByRole("button", { name: "取消", exact: true }).click();
     await page.reload();
-    await expect(page.getByRole("button", { name: "新增模型", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "新增模型", exact: true }),
+    ).toBeVisible();
     editor = await edit(page, "fo-one");
     await editor.getByLabel("模型整次总时长", { exact: true }).fill("3601");
     await editor
@@ -438,7 +444,9 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   });
   await page.goto("/admin/#channels");
   await page.reload();
-  await expect(page.getByRole("button", { name: "新增渠道", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "新增渠道", exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("管理员 Key", { exact: true })).toHaveCount(0);
   await page.getByPlaceholder("搜索渠道名称或地址").fill("impact-A");
   const group = page.locator(".channel-group").filter({ hasText: "impact-A" });
@@ -616,7 +624,9 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     expect(original.body).toContain("当前模型暂时不可用");
     await login(page);
     await page.goto("/admin/#settings");
-    await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
+    await page.getByRole("button", { name: "错误处理", exact: true }).click();
+    await page.getByRole("tab", { name: "最终错误消息", exact: true }).click();
+    await page.getByLabel("错误处理配置范围", { exact: true }).selectOption("");
     const row = page
       .locator(".error-rule-row")
       .filter({ hasText: "模型路由不可用" });
@@ -697,7 +707,9 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     expect(invalid.calls).toBeLessThanOrEqual(2);
     mode = "rate";
     await page.reload(); // The authenticated session is restored in this tab.
-    await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
+    await page.getByRole("button", { name: "错误处理", exact: true }).click();
+    await page.getByRole("tab", { name: "最终错误消息", exact: true }).click();
+    await page.getByLabel("错误处理配置范围", { exact: true }).selectOption("");
     await row
       .getByRole("switch", { name: "启用规则 模型路由不可用", exact: true })
       .click();

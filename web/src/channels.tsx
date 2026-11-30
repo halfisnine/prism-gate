@@ -1343,6 +1343,7 @@ function ChannelEditorForm({
                   adapter={adapter}
                   value={quotaRules}
                   onChange={setQuotaRules}
+                  onEditingChange={setRuleEditing}
                 />
               )
             ) : (

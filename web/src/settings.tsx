@@ -1,9 +1,10 @@
 import { responsesRestriction } from "./routing-policy";
 import { useEffect, useState } from "react";
 import { CheckCheck } from "lucide-react";
+import { QuotaRulesEditor } from "./quota-rules";
 import { ErrorRulesEditor } from "./error-rules";
 import { ApiError, get, send } from "./api";
-import type { Draft, Settings, Timeouts } from "./contracts";
+import type { Channel, Draft, Settings, Timeouts } from "./contracts";
 import { managementError, type ManagementProps } from "./channels";
 const timeoutNames: Record<keyof Timeouts, string> = {
   connect_seconds: "连接超时",
@@ -29,19 +30,69 @@ export function SettingsWorkspace({
     [busy, setBusy] = useState(false);
   const [ruleEditing, setRuleEditing] = useState(false);
   const dirty = JSON.stringify(form) !== baseline;
+  const [errorSection, setErrorSection] = useState<"quota" | "messages">(
+    "quota",
+  );
+  const [channelID, setChannelID] = useState(
+    draft.config.channels[0]?.id || "",
+  );
+  const [channelForm, setChannelForm] = useState<Channel | null>(() =>
+    structuredClone(draft.config.channels[0] || null),
+  );
+  const [channelBaseline, setChannelBaseline] = useState(
+    JSON.stringify(draft.config.channels[0] || null),
+  );
+  const channelDirty = JSON.stringify(channelForm) !== channelBaseline;
+  const channelScope = tab === "errors" && !!channelForm;
+  const activeDirty = channelScope ? channelDirty : dirty;
+  function reset() {
+    const channel =
+      draft.config.channels.find((c) => c.id === channelID) || null;
+    setChannelForm(structuredClone(channel));
+    setChannelBaseline(JSON.stringify(channel));
+    setForm(structuredClone(draft.config.settings));
+    setBaseline(JSON.stringify(draft.config.settings));
+    setRevision(draft.revision);
+    setError("");
+  }
+  function changeContext(section: "quota" | "messages", id: string) {
+    if (ruleEditing || busy) return;
+    if (id !== channelID && (dirty || channelDirty)) {
+      if (!window.confirm("当前有未保存的修改，放弃修改并切换配置范围？"))
+        return;
+      reset();
+    }
+    const channel = draft.config.channels.find((c) => c.id === id) || null;
+    if (id !== channelID) {
+      setChannelForm(structuredClone(channel));
+      setChannelBaseline(JSON.stringify(channel));
+    }
+    setChannelID(id);
+    setErrorSection(section);
+    setError("");
+  }
+  function changeTab(id: string) {
+    if (busy || ruleEditing) return;
+    if (
+      (channelDirty || (dirty && id === "errors" && channelForm)) &&
+      id !== tab
+    ) {
+      if (!window.confirm("当前渠道有未保存的修改，放弃修改并切换？")) return;
+      reset();
+    }
+    setTab(id);
+  }
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
   }
   useEffect(() => {
-    onDirtyChange(dirty || ruleEditing);
+    onDirtyChange(dirty || channelDirty || ruleEditing);
     return () => onDirtyChange(false);
-  }, [dirty, ruleEditing, onDirtyChange]);
+  }, [dirty, channelDirty, ruleEditing, onDirtyChange]);
   useEffect(() => {
-    if (dirty) return;
-    setForm(structuredClone(draft.config.settings));
-    setBaseline(JSON.stringify(draft.config.settings));
-    setRevision(draft.revision);
+    if (dirty || channelDirty || ruleEditing) return;
+    reset();
   }, [draft.revision]);
   useEffect(() => {
     let active = true;
@@ -61,10 +112,28 @@ export function SettingsWorkspace({
     setBusy(true);
     setError("");
     try {
-      const d = await send<Draft>("draft", credential, "PATCH", {
-        draft_revision: revision,
-        settings: form,
-      });
+      let d: Draft;
+      if (channelScope && channelForm) {
+        // Network/IP fields are preserved by omission; no address rebind is requested here.
+        const {
+          id,
+          route_identity_id: _identity,
+          ip_rewrite: _ip,
+          ...body
+        } = channelForm;
+        d = await send<Draft>(`channels/${id}`, credential, "PATCH", {
+          ...body,
+          draft_revision: revision,
+        });
+        const channel = d.config.channels.find((c) => c.id === id) || null;
+        setChannelForm(structuredClone(channel));
+        setChannelBaseline(JSON.stringify(channel));
+      } else {
+        d = await send<Draft>("draft", credential, "PATCH", {
+          draft_revision: revision,
+          settings: form,
+        });
+      }
       setRevision(d.revision);
       setForm(structuredClone(d.config.settings));
       setBaseline(JSON.stringify(d.config.settings));
@@ -85,16 +154,16 @@ export function SettingsWorkspace({
       <div className="settings-layout">
         <aside className="settings-nav">
           {[
-            ["errors", "最终错误消息"],
+            ["errors", "错误处理"],
             ["routing", "调度与超时"],
             ["logs", "日志与保留"],
             ["access", "接入与数据库"],
           ].map(([id, label]) => (
             <button
               key={id}
-              disabled={ruleEditing}
+              disabled={ruleEditing || busy}
               className={tab === id ? "active" : ""}
-              onClick={() => setTab(id)}
+              onClick={() => changeTab(id)}
             >
               {label}
             </button>
@@ -191,16 +260,164 @@ export function SettingsWorkspace({
           )}
           {tab === "errors" && (
             <>
-              <h2>全局最终错误消息</h2>
-              <ErrorRulesEditor
-                credential={credential}
-                rules={form.error_rules}
-                globalRules={form.error_rules}
-                channels={draft.config.channels}
-                scope="global"
-                onChange={(error_rules) => setForm({ ...form, error_rules })}
-                onEditingChange={setRuleEditing}
-              />
+              <h2>错误处理</h2>
+              <p className="hint">
+                先识别是否明确欠费，再按请求最终失败原因选择返回消息。两类规则独立配置。
+              </p>
+              <div
+                className="tabs error-processing-tabs"
+                role="tablist"
+                aria-label="错误处理类型"
+              >
+                <button
+                  role="tab"
+                  aria-selected={errorSection === "quota"}
+                  className={errorSection === "quota" ? "selected" : ""}
+                  disabled={busy || ruleEditing}
+                  onClick={() =>
+                    changeContext(
+                      "quota",
+                      channelID || draft.config.channels[0]?.id || "",
+                    )
+                  }
+                >
+                  欠费识别
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={errorSection === "messages"}
+                  className={errorSection === "messages" ? "selected" : ""}
+                  disabled={busy || ruleEditing}
+                  onClick={() => changeContext("messages", channelID)}
+                >
+                  最终错误消息
+                </button>
+              </div>
+              <label className="error-scope-picker">
+                {errorSection === "quota" ? "选择渠道" : "配置范围"}
+                <select
+                  aria-label="错误处理配置范围"
+                  value={channelID}
+                  disabled={busy || ruleEditing}
+                  onChange={(e) => changeContext(errorSection, e.target.value)}
+                >
+                  {errorSection === "messages" && (
+                    <option value="">全局默认</option>
+                  )}
+                  {!draft.config.channels.length &&
+                    errorSection === "quota" && (
+                      <option value="">暂无渠道</option>
+                    )}
+                  {draft.config.channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} · {c.adapter}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {errorSection === "quota" ? (
+                channelForm ? (
+                  <QuotaRulesEditor
+                    key={`quota-${channelID}`}
+                    credential={credential}
+                    adapter={channelForm.adapter}
+                    value={channelForm.quota_rules}
+                    onChange={(quota_rules) =>
+                      setChannelForm({ ...channelForm, quota_rules })
+                    }
+                    onEditingChange={setRuleEditing}
+                  />
+                ) : (
+                  <p className="hint">
+                    请先在渠道管理中新增渠道，再配置欠费识别。
+                  </p>
+                )
+              ) : channelForm ? (
+                <div key={`messages-${channelID}`}>
+                  <h3>渠道最终错误消息</h3>
+                  <p className="hint">
+                    优先匹配本渠道规则，未命中时使用全局规则。模型路由不可用只使用全局规则。
+                  </p>
+                  <label>
+                    欠费最终失败消息
+                    <select
+                      aria-label="渠道欠费响应方式"
+                      value={
+                        channelForm.quota_error_response
+                          ? channelForm.quota_error_response.enabled
+                            ? "custom"
+                            : "disabled"
+                          : "inherit"
+                      }
+                      onChange={(e) =>
+                        setChannelForm({
+                          ...channelForm,
+                          quota_error_response:
+                            e.target.value === "inherit"
+                              ? null
+                              : {
+                                  enabled: e.target.value === "custom",
+                                  message:
+                                    channelForm.quota_error_response?.message ||
+                                    "",
+                                },
+                        })
+                      }
+                    >
+                      <option value="inherit">继承全局</option>
+                      <option value="custom">使用本渠道消息</option>
+                      <option value="disabled">关闭本渠道欠费覆盖</option>
+                    </select>
+                  </label>
+                  {channelForm.quota_error_response?.enabled && (
+                    <label>
+                      自定义消息
+                      <textarea
+                        aria-label="渠道欠费消息"
+                        rows={3}
+                        value={channelForm.quota_error_response.message}
+                        onChange={(e) =>
+                          setChannelForm({
+                            ...channelForm,
+                            quota_error_response: {
+                              enabled: true,
+                              message: e.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                  <ErrorRulesEditor
+                    credential={credential}
+                    rules={channelForm.error_rules}
+                    globalRules={form.error_rules}
+                    channels={draft.config.channels}
+                    scope="channel"
+                    quotaOverride={channelForm.quota_error_response}
+                    onChange={(error_rules) =>
+                      setChannelForm({ ...channelForm, error_rules })
+                    }
+                    onEditingChange={setRuleEditing}
+                  />
+                </div>
+              ) : (
+                <>
+                  <h3>全局最终错误消息</h3>
+                  <ErrorRulesEditor
+                    key="global"
+                    credential={credential}
+                    rules={form.error_rules}
+                    globalRules={form.error_rules}
+                    channels={draft.config.channels}
+                    scope="global"
+                    onChange={(error_rules) =>
+                      setForm({ ...form, error_rules })
+                    }
+                    onEditingChange={setRuleEditing}
+                  />
+                </>
+              )}
             </>
           )}
           {tab === "logs" && (
@@ -261,27 +478,24 @@ export function SettingsWorkspace({
           )}
           <div className="settings-save-bar">
             <span className="hint">
-              草稿 revision {revision} · {dirty ? "有未保存修改" : "已保存"}
+              草稿 revision {revision} ·{" "}
+              {activeDirty ? "有未保存修改" : "已保存"}
             </span>
             <div className="row-actions">
               <button
                 className="button"
-                disabled={!dirty || busy}
-                onClick={() => {
-                  setForm(structuredClone(draft.config.settings));
-                  setRevision(draft.revision);
-                  setError("");
-                }}
+                disabled={!activeDirty || busy || ruleEditing}
+                onClick={reset}
               >
                 放弃修改
               </button>
               <button
                 className="primary"
-                disabled={!dirty || busy || max === null || ruleEditing}
+                disabled={!activeDirty || busy || max === null || ruleEditing}
                 onClick={() => void save()}
               >
                 <CheckCheck size={14} />
-                保存设置草稿
+                {channelScope ? "保存渠道错误处理草稿" : "保存设置草稿"}
               </button>
             </div>
           </div>

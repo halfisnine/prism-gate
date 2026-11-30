@@ -1,0 +1,21 @@
+{
+  "full_browser_regression": {
+    "expected": 49,
+    "unexpected": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "duration": 119389.794
+  },
+  "incremental_browser_regression": {
+    "expected": 4,
+    "unexpected": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "duration": 4803.999000000001
+  },
+  "unique_test_cases": 50,
+  "frontend_build": "passed",
+  "contracts_check": "passed",
+  "embedded_go_build": "passed",
+  "scope": "UI only; no new backend algorithm/PG/race run; previous ER evidence remains historical"
+}

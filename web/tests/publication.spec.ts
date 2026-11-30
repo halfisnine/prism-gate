@@ -320,7 +320,9 @@ test("全局设置草稿、四分区、409保护与390px操作", async ({
   );
   await page.getByRole("button", { name: "放弃修改", exact: true }).click();
   await page.getByRole("button", { name: "刷新", exact: true }).click();
-  await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
+  await page.getByRole("button", { name: "错误处理", exact: true }).click();
+  await page.getByRole("tab", { name: "最终错误消息", exact: true }).click();
+  await page.getByLabel("错误处理配置范围", { exact: true }).selectOption("");
   await expect(
     page.getByRole("heading", { name: "全局最终错误消息", exact: true }),
   ).toBeVisible();

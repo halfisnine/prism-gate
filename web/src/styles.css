@@ -1888,3 +1888,30 @@ input[type="radio"] {
     gap: 4px;
   }
 }
+
+/* Rule editing uses a focused dialog in settings and inside the channel drawer. */
+.error-rule-modal { width: 760px; font-size: 13px; }
+.error-rule-modal .dialog-heading { padding: 16px 20px; }
+.error-rule-modal .dialog-heading h2 { font-size: 16px; }
+.error-rule-modal .rule-editor { border: 0; margin: 0; padding: 18px 20px; box-shadow: none; }
+.error-rule-modal fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.error-rule-modal label { margin: 10px 0; }
+.error-rule-modal input, .error-rule-modal select, .error-rule-modal textarea { min-width: 0; max-width: 100%; }
+.quota-rule-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; }
+.quota-rule-summary > div:first-child { min-width: 0; }
+.quota-rule-summary strong { font-size: 13px; }
+.quota-rule-summary small { display: block; color: var(--muted); margin: 4px 0; }
+.quota-rule-summary p { margin: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
+.quota-rule-summary .inline-actions { flex-shrink: 0; flex-wrap: wrap; gap: 6px; }
+.quota-rule-summary input[type=checkbox] { width: auto; }
+.error-scope-picker { max-width: 440px; margin-bottom: 18px; }
+@media (max-width: 800px) {
+  .quota-rule-summary { flex-direction: column; align-items: stretch; }
+  .quota-rule-summary .inline-actions { justify-content: flex-start; }
+}
+
+.error-rule-modal .checkbox-label input { width: 14px; flex: 0 0 14px; margin: 0; }
+.error-rule-modal .hint { overflow-wrap: anywhere; }
+.error-processing-tabs { gap: 8px; }
+.error-processing-tabs button { padding: 10px 16px; font-size: 13px; border-radius: 6px 6px 0 0; }
+.error-processing-tabs button.selected { color: var(--green); background: #e8f3ed; border-bottom: 2px solid var(--green); font-weight: 600; }

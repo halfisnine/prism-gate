@@ -8,6 +8,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { send } from "./api";
+import { Modal } from "./ui";
 import type {
   ErrorRule,
   Error as FinalError,
@@ -189,7 +190,12 @@ export function ErrorRulesEditor(p: Props) {
           : chosen?.quota_error_response || null,
     };
   }
+  const opener = useRef<HTMLElement | null>(null);
   async function open(r?: ErrorRule) {
+    opener.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     setError("");
     if (editing) {
       setError("请先暂存或取消当前规则。");
@@ -326,7 +332,7 @@ export function ErrorRulesEditor(p: Props) {
       <p className="rules-boundary-note">
         仅改写最终失败，不决定欠费识别、Key停用或重试；匹配原始状态、错误码与正文前32KiB。
       </p>
-      {error && (
+      {error && !editing && (
         <div role="alert" className="error">
           {error}
         </div>
@@ -414,182 +420,201 @@ export function ErrorRulesEditor(p: Props) {
         <p className="hint">尚未添加渠道优先规则，默认使用全局规则。</p>
       )}
       {editing && (
-        <section className="rule-editor" aria-label="编辑错误规则">
-          <fieldset className="rule-edit-fields" disabled={busy}>
-            <h3>{adding ? "新增错误规则" : `编辑：${editing.name}`}</h3>
-            <small className="rule-id">
-              规则 ID：{editing.id} · 服务端生成
-              {editing.legacy_id && ` · 旧ID：${editing.legacy_id}`}
-            </small>
-            <div className="form-grid">
-              <label>
-                规则名称
-                <input
-                  aria-label="规则名称"
-                  maxLength={80}
-                  value={editing.name}
-                  onChange={(e) => patch({ name: e.target.value })}
-                />
-              </label>
-              <label>
-                错误来源
-                <select
-                  aria-label="规则错误来源"
-                  disabled={!!editing.builtin}
-                  value={editing.source}
-                  onChange={(e) => {
-                    patch({ source: e.target.value, match: {} });
-                    setStatuses("");
-                    setCodes("");
-                    setContains("");
-                  }}
-                >
-                  <option value="downstream">服务商返回的错误</option>
-                  <option value="local">网关自身的失败</option>
-                </select>
-              </label>
-            </div>
-            {editing.builtin === "quota" ? (
-              <p className="hint">
-                适用条件：本次请求最终以“已确认欠费”结束。此处只替换最终提示，不负责识别欠费、停用
-                Key 或决定重试。
-              </p>
-            ) : editing.source === "downstream" ? (
-              <>
-                <details
-                  className="rule-advanced"
-                  open={editing.match.category ? true : undefined}
-                >
-                  <summary>
-                    高级条件
-                    {editing.match.category
-                      ? ` · 已识别类型：${categoryNames[editing.match.category]}`
-                      : "（可选）"}
-                  </summary>
-                  <label>
-                    已识别的错误类型
-                    <select
-                      aria-label="规则分类"
-                      disabled={!!editing.builtin}
-                      value={editing.match.category || ""}
-                      onChange={(e) =>
-                        patch({
-                          match: {
-                            ...editing.match,
-                            category: e.target.value || undefined,
-                          },
-                        })
-                      }
-                    >
-                      <option value="">不限分类</option>
-                      {Object.entries(categoryNames).map(([v, s]) => (
-                        <option key={v} value={v}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p className="hint">
-                    匹配系统已经识别的结果；选择类型不会改变识别、停用或重试。与下方填写的条件必须同时满足。
-                  </p>
-                </details>
-                <div className="form-grid">
-                  <label>
-                    HTTP 状态码
-                    <input
-                      aria-label="规则原始状态"
-                      disabled={!!editing.builtin}
-                      value={statuses}
-                      placeholder="如 401, 403"
-                      onChange={(e) => setStatuses(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    业务错误码
-                    <input
-                      aria-label="规则错误码"
-                      disabled={!!editing.builtin}
-                      value={codes}
-                      placeholder="逗号或换行分隔"
-                      onChange={(e) => setCodes(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <label>
-                  错误内容关键词（不区分大小写）
-                  <input
-                    aria-label="规则关键词"
-                    disabled={!!editing.builtin}
-                    value={contains}
-                    onChange={(e) => setContains(e.target.value)}
-                  />
-                </label>
-              </>
-            ) : (
-              <div className="rule-reason-checks">
-                <p className="hint">
-                  按最终网关原因匹配。模型路由不可用包含候选/渠道数/调用次数耗尽，只使用全局规则；具体停止原因见日志。总超时单独匹配。
-                </p>
-                {Object.entries(localNames).map(([v, s]) => (
-                  <label key={v}>
-                    <input
-                      type="checkbox"
-                      checked={
-                        editing.match.local_reasons?.includes(v) || false
-                      }
-                      onChange={(e) =>
-                        patch({
-                          match: {
-                            local_reasons: e.target.checked
-                              ? [...(editing.match.local_reasons || []), v]
-                              : (editing.match.local_reasons || []).filter(
-                                  (x) => x !== v,
-                                ),
-                          },
-                        })
-                      }
-                    />
-                    {s}
-                  </label>
-                ))}
+        <Modal
+          title={adding ? "新增最终错误消息规则" : "编辑最终错误消息规则"}
+          className="error-rule-modal"
+          restoreFocus={opener.current}
+          onClose={() => {
+            if (!busy) {
+              setEditing(null);
+              setError("");
+            }
+          }}
+        >
+          <section className="rule-editor" aria-label="编辑错误规则">
+            {error && (
+              <div role="alert" className="error">
+                {error}
               </div>
             )}
-            <label>
-              返回消息
-              <textarea
-                aria-label="规则返回消息"
-                rows={3}
-                value={editing.response.message}
-                onChange={(e) =>
-                  patch({ response: { message: e.target.value } })
-                }
-              />
-            </label>
-            <p className="hint">
-              HTTP固定503；消息为静态文字，最多1024
-              UTF-8字节。内置欠费规则不可删除或改条件。
-            </p>
-            <div className="rule-editor-footer">
-              <span className="hint">先暂存规则，再保存父页面草稿并发布。</span>
-              <button
-                className="button"
-                onClick={() => {
-                  setEditing(null);
-                  setError("");
-                }}
-              >
-                取消编辑规则
-              </button>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => void stage()}
-              >
-                暂存规则
-              </button>
-            </div>
-          </fieldset>
-        </section>
+            <fieldset className="rule-edit-fields" disabled={busy}>
+              <h3>{adding ? "新增错误规则" : `编辑：${editing.name}`}</h3>
+              <small className="rule-id">
+                规则 ID：{editing.id} · 服务端生成
+                {editing.legacy_id && ` · 旧ID：${editing.legacy_id}`}
+              </small>
+              <div className="form-grid">
+                <label>
+                  规则名称
+                  <input
+                    aria-label="规则名称"
+                    maxLength={80}
+                    value={editing.name}
+                    onChange={(e) => patch({ name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  错误来源
+                  <select
+                    aria-label="规则错误来源"
+                    disabled={!!editing.builtin}
+                    value={editing.source}
+                    onChange={(e) => {
+                      patch({ source: e.target.value, match: {} });
+                      setStatuses("");
+                      setCodes("");
+                      setContains("");
+                    }}
+                  >
+                    <option value="downstream">服务商返回的错误</option>
+                    <option value="local">网关自身的失败</option>
+                  </select>
+                </label>
+              </div>
+              {editing.builtin === "quota" ? (
+                <p className="hint">
+                  适用条件：本次请求最终以“已确认欠费”结束。此处只替换最终提示，不负责识别欠费、停用
+                  Key 或决定重试。
+                </p>
+              ) : editing.source === "downstream" ? (
+                <>
+                  <details
+                    className="rule-advanced"
+                    open={editing.match.category ? true : undefined}
+                  >
+                    <summary>
+                      高级条件
+                      {editing.match.category
+                        ? ` · 已识别类型：${categoryNames[editing.match.category]}`
+                        : "（可选）"}
+                    </summary>
+                    <label>
+                      已识别的错误类型
+                      <select
+                        aria-label="规则分类"
+                        disabled={!!editing.builtin}
+                        value={editing.match.category || ""}
+                        onChange={(e) =>
+                          patch({
+                            match: {
+                              ...editing.match,
+                              category: e.target.value || undefined,
+                            },
+                          })
+                        }
+                      >
+                        <option value="">不限分类</option>
+                        {Object.entries(categoryNames).map(([v, s]) => (
+                          <option key={v} value={v}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="hint">
+                      匹配系统已经识别的结果；选择类型不会改变识别、停用或重试。与下方填写的条件必须同时满足。
+                    </p>
+                  </details>
+                  <div className="form-grid">
+                    <label>
+                      HTTP 状态码
+                      <input
+                        aria-label="规则原始状态"
+                        disabled={!!editing.builtin}
+                        value={statuses}
+                        placeholder="如 401, 403"
+                        onChange={(e) => setStatuses(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      业务错误码
+                      <input
+                        aria-label="规则错误码"
+                        disabled={!!editing.builtin}
+                        value={codes}
+                        placeholder="逗号或换行分隔"
+                        onChange={(e) => setCodes(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    错误内容关键词（不区分大小写）
+                    <input
+                      aria-label="规则关键词"
+                      disabled={!!editing.builtin}
+                      value={contains}
+                      onChange={(e) => setContains(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : (
+                <div className="rule-reason-checks">
+                  <p className="hint">
+                    按最终网关原因匹配。模型路由不可用包含候选/渠道数/调用次数耗尽，只使用全局规则；具体停止原因见日志。总超时单独匹配。
+                  </p>
+                  {Object.entries(localNames).map(([v, s]) => (
+                    <label key={v}>
+                      <input
+                        type="checkbox"
+                        checked={
+                          editing.match.local_reasons?.includes(v) || false
+                        }
+                        onChange={(e) =>
+                          patch({
+                            match: {
+                              local_reasons: e.target.checked
+                                ? [...(editing.match.local_reasons || []), v]
+                                : (editing.match.local_reasons || []).filter(
+                                    (x) => x !== v,
+                                  ),
+                            },
+                          })
+                        }
+                      />
+                      {s}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <label>
+                返回消息
+                <textarea
+                  aria-label="规则返回消息"
+                  rows={3}
+                  value={editing.response.message}
+                  onChange={(e) =>
+                    patch({ response: { message: e.target.value } })
+                  }
+                />
+              </label>
+              <p className="hint">
+                HTTP固定503；消息为静态文字，最多1024
+                UTF-8字节。内置欠费规则不可删除或改条件。
+              </p>
+              <div className="rule-editor-footer">
+                <span className="hint">
+                  先暂存规则，再保存父页面草稿并发布。
+                </span>
+                <button
+                  className="button"
+                  onClick={() => {
+                    setEditing(null);
+                    setError("");
+                  }}
+                >
+                  取消编辑规则
+                </button>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => void stage()}
+                >
+                  暂存规则
+                </button>
+              </div>
+            </fieldset>
+          </section>
+        </Modal>
       )}
       {testOpen && (
         <section className="rule-tester" aria-label="规则测试">

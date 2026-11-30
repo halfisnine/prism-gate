@@ -32,7 +32,6 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
     await (await request.get("/api/admin/draft", { headers })).json()
   ).data;
   const wallet = editor.locator(".quota-rule-card").nth(5);
-  await wallet.locator("summary").click();
   await wallet
     .getByLabel("启用欠费规则 账户余额不足", { exact: true })
     .uncheck();
@@ -72,7 +71,6 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
     .click();
   const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await edit.getByRole("button", { name: "错误处理", exact: true }).click();
-  await edit.locator(".quota-rule-card").nth(5).locator("summary").click();
   await expect(
     edit.getByLabel("启用欠费规则 账户余额不足", { exact: true }),
   ).not.toBeChecked();
@@ -98,16 +96,20 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
   await editor
     .getByRole("button", { name: "添加欠费识别规则", exact: true })
     .click();
-  await editor.locator(".quota-rule-card summary").click();
+  const modal = page.getByRole("dialog", {
+    name: "新增欠费识别规则",
+    exact: true,
+  });
   await editor.getByLabel("规则1名称", { exact: true }).fill("测试余额不足");
   await editor.getByLabel("规则1消息", { exact: true }).fill("^quota.*");
   await editor
     .getByLabel("规则1匹配方式", { exact: true })
     .selectOption("regex");
-  await editor
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
-    .click();
-  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(
+    editor.getByRole("button", { name: "保存渠道草稿", exact: true }),
+  ).toBeDisabled();
+  await modal.getByRole("button", { name: "暂存规则", exact: true }).click();
+  await expect(modal.getByRole("alert")).toBeVisible();
   await expect(editor.getByLabel("规则1消息", { exact: true })).toHaveValue(
     "^quota.*",
   );
@@ -116,14 +118,16 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
     .fill("^Account funds exhausted: [0-9.]+$");
   await editor.getByLabel("规则1状态", { exact: true }).fill("403, 429");
   await editor.getByLabel("规则1错误码", { exact: true }).fill("wallet_empty");
+  await modal.getByRole("button", { name: "暂存规则", exact: true }).click();
+  await expect(modal).not.toBeVisible();
   await editor
     .getByRole("button", { name: "添加欠费识别规则", exact: true })
     .click();
-  await editor.locator(".quota-rule-card").nth(1).locator("summary").click();
   await editor
     .getByLabel("规则2消息", { exact: true })
     .fill("Account funds exhausted");
   await editor.getByLabel("规则2名称", { exact: true }).fill("另一条规则");
+  await modal.getByRole("button", { name: "暂存规则", exact: true }).click();
   await editor.getByLabel("上移欠费规则2", { exact: true }).click();
   await editor
     .locator(".quota-rule-card")
@@ -141,7 +145,7 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
     .getByRole("button", { name: "保存渠道草稿", exact: true })
     .click();
   await expect(editor.getByRole("alert")).toContainText("输入已保留");
-  await expect(editor.getByLabel("规则1名称", { exact: true })).toHaveValue(
+  await expect(editor.locator(".quota-rule-card")).toContainText(
     "测试余额不足",
   );
   await editor
@@ -181,7 +185,9 @@ test("最终消息简化内置规则并保留历史高级分类", async ({
     ).status(),
   ).toBe(200);
   await login(page, "settings");
-  await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
+  await page.getByRole("button", { name: "错误处理", exact: true }).click();
+  await page.getByRole("tab", { name: "最终错误消息", exact: true }).click();
+  await page.getByLabel("错误处理配置范围", { exact: true }).selectOption("");
   await page
     .getByRole("button", { name: "编辑规则 欠费最终失败", exact: true })
     .click();

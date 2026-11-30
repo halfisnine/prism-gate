@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { send } from "./api";
+import { Modal } from "./ui";
 import type { Adapter, QuotaRule, QuotaPreviewResult } from "./contracts";
 
 export type QuotaSample = {
@@ -149,16 +150,82 @@ export function QuotaRulesEditor({
   adapter,
   value,
   onChange,
+  onEditingChange,
 }: {
   credential: string;
   adapter: Adapter;
   value: QuotaRule[];
   onChange: (rules: QuotaRule[]) => void;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const [testOpen, setTestOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<QuotaRule | null>(null);
+  const [statuses, setStatuses] = useState("");
+  const [codes, setCodes] = useState("");
+  useEffect(() => {
+    onEditingChange?.(!!editing);
+    return () => onEditingChange?.(false);
+  }, [!!editing, onEditingChange]);
+  function open(rule?: QuotaRule) {
+    setError("");
+    setStatuses((rule?.statuses || []).join(", "));
+    setCodes((rule?.codes || []).join(", "));
+    setEditing(
+      rule
+        ? structuredClone(rule)
+        : {
+            id: `cq_${crypto.randomUUID()}`,
+            name: "新欠费规则",
+            enabled: true,
+            message: "",
+            regex: false,
+            reason: "balance",
+          },
+    );
+  }
+  async function stage() {
+    if (!editing) return;
+    setBusy(true);
+    setError("");
+    try {
+      const rule = {
+        ...editing,
+        statuses: values(statuses).map(Number),
+        codes: values(codes),
+      };
+      const next = value.some((r) => r.id === rule.id)
+        ? value.map((r) => (r.id === rule.id ? rule : r))
+        : [...value, rule];
+      await send<QuotaPreviewResult>(
+        "quota-rules/preview",
+        credential,
+        "POST",
+        {
+          adapter,
+          rules: next,
+          status: 403,
+          body: "{}",
+          incomplete: false,
+        },
+      );
+      onChange(next);
+      setEditing(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "规则校验失败。");
+    } finally {
+      setBusy(false);
+    }
+  }
   const current = useRef("");
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   current.current = JSON.stringify([adapter, value]);
   const update = (i: number, patch: Partial<QuotaRule>) =>
     onChange(value.map((r, n) => (n === i ? { ...r, ...patch } : r)));
@@ -178,7 +245,7 @@ export function QuotaRulesEditor({
         "POST",
         { adapter },
       );
-      if (current.current !== requested) return;
+      if (!active.current || current.current !== requested) return;
       const extra = defaults.filter((r) => !value.some((v) => v.id === r.id));
       if (value.length + extra.length > 32)
         throw Error("采用预置规则后超过32条，请先整理现有规则。");
@@ -192,7 +259,7 @@ export function QuotaRulesEditor({
       }
       onChange([...value, ...extra]);
     } catch (e) {
-      if (current.current === requested) setError(String(e));
+      if (active.current && current.current === requested) setError(String(e));
     } finally {
       setBusy(false);
     }
@@ -212,7 +279,7 @@ export function QuotaRulesEditor({
         仅明确欠费才停用当前
         Key；是否继续尝试由模型策略和请求状态决定。关闭或删除规则后不再按该规则识别。所有修改需保存草稿并发布。
       </p>
-      {error && (
+      {error && !editing && (
         <p className="error" role="alert">
           {error}
         </p>
@@ -223,140 +290,41 @@ export function QuotaRulesEditor({
         </p>
       )}
       {value.map((r, i) => (
-        <details key={r.id} className="quota-rule-card">
-          <summary>
-            <span>
-              {i + 1}. {r.name || r.id}
-            </span>
-            <small>
-              {r.preset ? "系统预置 · " : ""}
-              {r.enabled ? "已开启" : "已关闭"}
-            </small>
-          </summary>
-          <fieldset aria-label={`欠费规则${i + 1}`}>
-            <label>
-              规则名称
-              <input
-                aria-label={`规则${i + 1}名称`}
-                value={r.name || ""}
-                maxLength={80}
-                onChange={(e) => update(i, { name: e.target.value })}
-              />
-            </label>
-            <div className="form-grid">
-              <label>
-                欠费原因
-                <select
-                  aria-label={`规则${i + 1}欠费原因`}
-                  value={r.reason}
-                  onChange={(e) => update(i, { reason: e.target.value })}
-                >
-                  {Object.entries(names).map(([v, n]) => (
-                    <option key={v} value={v}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                HTTP 状态码（空为不限）
-                <input
-                  aria-label={`规则${i + 1}状态`}
-                  defaultValue={(r.statuses || []).join(", ")}
-                  onChange={(e) =>
-                    update(i, { statuses: values(e.target.value).map(Number) })
-                  }
-                />
-              </label>
+        <article key={r.id} className="quota-rule-card">
+          <div className="quota-rule-summary">
+            <div>
+              <strong>
+                {i + 1}. {r.name || r.id}
+              </strong>
+              <small>
+                {r.preset ? "系统预置 · " : ""}
+                {names[r.reason]}
+              </small>
+              <p>
+                匹配条件：HTTP {(r.statuses || []).join(" / ") || "不限"} ·
+                业务码 {(r.codes || []).join(" / ") || "不限"}
+              </p>
+              <p className="quota-message">
+                {r.regex ? "正则" : "完整匹配"}：{r.message}
+              </p>
             </div>
-            <label>
-              业务错误码（逗号或换行分隔，空为不限）
-              <textarea
-                aria-label={`规则${i + 1}错误码`}
-                rows={2}
-                defaultValue={(r.codes || []).join(", ")}
-                onChange={(e) => update(i, { codes: values(e.target.value) })}
-              />
-            </label>
-            <label>
-              明确欠费信息
-              <input
-                aria-label={`规则${i + 1}消息`}
-                value={r.message}
-                maxLength={256}
-                onChange={(e) => update(i, { message: e.target.value })}
-              />
-            </label>
-            <div className="form-grid">
-              <label>
-                匹配方式
-                <select
-                  aria-label={`规则${i + 1}匹配方式`}
-                  value={r.regex ? "regex" : "exact"}
-                  onChange={(e) =>
-                    update(i, {
-                      regex: e.target.value === "regex",
-                      positive_capture:
-                        e.target.value === "regex"
-                          ? r.positive_capture
-                          : undefined,
-                    })
-                  }
-                >
-                  <option value="exact">完整匹配</option>
-                  <option value="regex">受限正则（高级）</option>
-                </select>
-              </label>
-              <label className="checkbox-label">
-                <input
-                  aria-label={`规则${i + 1}忽略大小写`}
-                  type="checkbox"
-                  checked={r.ignore_case || false}
-                  onChange={(e) => update(i, { ignore_case: e.target.checked })}
-                />
-                忽略错误信息大小写
-              </label>
-            </div>
-            {r.regex && (
-              <>
-                <p className="hint">
-                  正则以 ^
-                  开头，包含至少12字节必需固定文本。只使用明确欠费特征，不以普通403、429或
-                  quota/balance 单词判断欠费。
-                </p>
-                <label>
-                  正整数捕获组（可选，高级）
-                  <input
-                    aria-label={`规则${i + 1}正整数捕获组`}
-                    value={r.positive_capture || ""}
-                    onChange={(e) =>
-                      update(i, {
-                        positive_capture: e.target.value || undefined,
-                      })
-                    }
-                  />
-                </label>
-                <p className="hint">
-                  填写正则中的命名组，例如
-                  need；该组必须是大于0的64位整数，零、负数和溢出不会命中。
-                </p>
-              </>
-            )}
-            <p className="hint">
-              命中后的固定动作：确认欠费并按状态版本保护停用当前
-              Key。HTTP、业务错误码及信息同时满足；同字段多值任一满足。规则 ID：
-              {r.id}
-            </p>
             <div className="inline-actions">
               <label className="checkbox-label">
                 <input
-                  aria-label={`启用欠费规则 ${r.name || r.id}`}
                   type="checkbox"
+                  aria-label={`启用欠费规则 ${r.name || r.id}`}
                   checked={r.enabled}
                   onChange={(e) => update(i, { enabled: e.target.checked })}
                 />
-                启用识别
+                启用
               </label>
+              <button
+                className="button"
+                aria-label={`编辑欠费规则 ${r.name || r.id}`}
+                onClick={() => open(r)}
+              >
+                编辑
+              </button>
               <button
                 className="button"
                 aria-label={`上移欠费规则${i + 1}`}
@@ -380,28 +348,200 @@ export function QuotaRulesEditor({
                 删除欠费规则
               </button>
             </div>
-          </fieldset>
-        </details>
+          </div>
+        </article>
       ))}
       <button
         className="button"
-        disabled={value.length >= 32}
-        onClick={() =>
-          onChange([
-            ...value,
-            {
-              id: `cq_${crypto.randomUUID()}`,
-              name: "新欠费规则",
-              enabled: true,
-              message: "",
-              regex: false,
-              reason: "balance",
-            },
-          ])
-        }
+        disabled={value.length >= 32 || busy}
+        onClick={() => open()}
       >
         添加欠费识别规则
       </button>
+      {editing &&
+        (() => {
+          const r = editing,
+            i = Math.max(
+              0,
+              value.findIndex((v) => v.id === r.id) < 0
+                ? value.length
+                : value.findIndex((v) => v.id === r.id),
+            );
+          const patch = (change: Partial<QuotaRule>) => {
+            setEditing({ ...r, ...change });
+            setError("");
+          };
+          return (
+            <Modal
+              title={
+                value.some((v) => v.id === r.id)
+                  ? "编辑欠费识别规则"
+                  : "新增欠费识别规则"
+              }
+              className="error-rule-modal"
+              onClose={() => {
+                if (!busy) {
+                  setEditing(null);
+                  setError("");
+                }
+              }}
+            >
+              <section className="rule-editor" aria-label="编辑欠费规则">
+                {error && (
+                  <div role="alert" className="error">
+                    {error}
+                  </div>
+                )}
+                <fieldset
+                  className="rule-edit-fields"
+                  disabled={busy}
+                  aria-label={`欠费规则${i + 1}`}
+                >
+                  <label>
+                    规则名称
+                    <input
+                      aria-label={`规则${i + 1}名称`}
+                      value={r.name || ""}
+                      maxLength={80}
+                      onChange={(e) => patch({ name: e.target.value })}
+                    />
+                  </label>
+                  <div className="form-grid">
+                    <label>
+                      欠费原因
+                      <select
+                        aria-label={`规则${i + 1}欠费原因`}
+                        value={r.reason}
+                        onChange={(e) => patch({ reason: e.target.value })}
+                      >
+                        {Object.entries(names).map(([v, n]) => (
+                          <option key={v} value={v}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      HTTP 状态码（空为不限）
+                      <input
+                        aria-label={`规则${i + 1}状态`}
+                        value={statuses}
+                        onChange={(e) => setStatuses(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    业务错误码（逗号或换行分隔，空为不限）
+                    <textarea
+                      aria-label={`规则${i + 1}错误码`}
+                      rows={2}
+                      value={codes}
+                      onChange={(e) => setCodes(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    明确欠费信息
+                    <input
+                      aria-label={`规则${i + 1}消息`}
+                      value={r.message}
+                      maxLength={256}
+                      onChange={(e) => patch({ message: e.target.value })}
+                    />
+                  </label>
+                  <div className="form-grid">
+                    <label>
+                      匹配方式
+                      <select
+                        aria-label={`规则${i + 1}匹配方式`}
+                        value={r.regex ? "regex" : "exact"}
+                        onChange={(e) =>
+                          patch({
+                            regex: e.target.value === "regex",
+                            positive_capture:
+                              e.target.value === "regex"
+                                ? r.positive_capture
+                                : undefined,
+                          })
+                        }
+                      >
+                        <option value="exact">完整匹配</option>
+                        <option value="regex">受限正则（高级）</option>
+                      </select>
+                    </label>
+                    <label className="checkbox-label">
+                      <input
+                        aria-label={`规则${i + 1}忽略大小写`}
+                        type="checkbox"
+                        checked={r.ignore_case || false}
+                        onChange={(e) =>
+                          patch({ ignore_case: e.target.checked })
+                        }
+                      />
+                      忽略错误信息大小写
+                    </label>
+                  </div>
+                  {r.regex && (
+                    <>
+                      <p className="hint">
+                        正则以 ^
+                        开头，包含至少12字节必需固定文本。只使用明确欠费特征，不以普通403、429或
+                        quota/balance 单词判断欠费。
+                      </p>
+                      <label>
+                        正整数捕获组（可选，高级）
+                        <input
+                          aria-label={`规则${i + 1}正整数捕获组`}
+                          value={r.positive_capture || ""}
+                          onChange={(e) =>
+                            patch({
+                              positive_capture: e.target.value || undefined,
+                            })
+                          }
+                        />
+                      </label>
+                      <p className="hint">
+                        填写正则中的命名组，例如
+                        need；该组必须是大于0的64位整数，零、负数和溢出不会命中。
+                      </p>
+                    </>
+                  )}
+                  <p className="hint">
+                    命中后的固定动作：确认欠费并按状态版本保护停用当前
+                    Key。HTTP、业务错误码及信息同时满足；同字段多值任一满足。规则
+                    ID：
+                    {r.id}
+                  </p>
+                  <div className="inline-actions">
+                    <label className="checkbox-label">
+                      <input
+                        aria-label={`启用欠费规则 ${r.name || r.id}`}
+                        type="checkbox"
+                        checked={r.enabled}
+                        onChange={(e) => patch({ enabled: e.target.checked })}
+                      />
+                      启用识别
+                    </label>
+                  </div>
+                  <div className="rule-editor-footer">
+                    <span className="hint">先暂存规则，再保存草稿并发布。</span>
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setEditing(null);
+                        setError("");
+                      }}
+                    >
+                      取消编辑规则
+                    </button>
+                    <button className="primary" onClick={() => void stage()}>
+                      暂存规则
+                    </button>
+                  </div>
+                </fieldset>
+              </section>
+            </Modal>
+          );
+        })()}
       {testOpen && (
         <QuotaRuleTester
           credential={credential}

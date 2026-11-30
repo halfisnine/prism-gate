@@ -25,6 +25,7 @@ export function Modal({
   onClose,
   drawer = false,
   className = "",
+  restoreFocus,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -33,12 +34,23 @@ export function Modal({
   onClose: () => void;
   drawer?: boolean;
   className?: string;
+  restoreFocus?: HTMLElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
+    const previous =
+      restoreFocus ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      queueMicrotask(() => {
+        if (previous?.isConnected) previous.focus();
+      });
+    };
   }, []);
   return (
     <dialog
@@ -59,6 +71,7 @@ export function Modal({
       }}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
     >

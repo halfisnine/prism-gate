@@ -14,7 +14,9 @@ async function login(page: Page) {
   await page.goto("/admin/#settings");
   await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByRole("button", { name: "最终错误消息", exact: true }).click();
+  await page.getByRole("button", { name: "错误处理", exact: true }).click();
+  await page.getByRole("tab", { name: "最终错误消息", exact: true }).click();
+  await page.getByLabel("错误处理配置范围", { exact: true }).selectOption("");
 }
 test("正式错误编辑器暂存保护、排序启停删除、真实保存及四协议预览", async ({
   page,
