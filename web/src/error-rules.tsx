@@ -548,32 +548,41 @@ export function ErrorRulesEditor(p: Props) {
                   </label>
                 </>
               ) : (
-                <div className="rule-reason-checks">
+                <div className="rule-reason-group">
                   <p className="hint">
                     按最终网关原因匹配。模型路由不可用包含候选/渠道数/调用次数耗尽，只使用全局规则；具体停止原因见日志。总超时单独匹配。
                   </p>
-                  {Object.entries(localNames).map(([v, s]) => (
-                    <label key={v}>
-                      <input
-                        type="checkbox"
-                        checked={
-                          editing.match.local_reasons?.includes(v) || false
-                        }
-                        onChange={(e) =>
-                          patch({
-                            match: {
-                              local_reasons: e.target.checked
-                                ? [...(editing.match.local_reasons || []), v]
-                                : (editing.match.local_reasons || []).filter(
-                                    (x) => x !== v,
-                                  ),
-                            },
-                          })
-                        }
-                      />
-                      {s}
-                    </label>
-                  ))}
+                  <p className="rule-reason-label">
+                    最终失败原因（可多选，命中任一项）
+                  </p>
+                  <div
+                    className="rule-reason-checks"
+                    role="group"
+                    aria-label="最终失败原因"
+                  >
+                    {Object.entries(localNames).map(([v, s]) => (
+                      <label key={v}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            editing.match.local_reasons?.includes(v) || false
+                          }
+                          onChange={(e) =>
+                            patch({
+                              match: {
+                                local_reasons: e.target.checked
+                                  ? [...(editing.match.local_reasons || []), v]
+                                  : (editing.match.local_reasons || []).filter(
+                                      (x) => x !== v,
+                                    ),
+                              },
+                            })
+                          }
+                        />
+                        {s}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               )}
               <label>

@@ -1425,13 +1425,19 @@ input[type="radio"] {
   color: #9aae9e;
   margin: -4px 0 16px;
 }
+.rule-reason-label {
+  margin: 12px 0 8px;
+  font-size: 12px;
+}
 .rule-reason-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 8px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  padding: 4px 0 12px;
 }
 .rule-reason-checks > label {
+  margin: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1439,6 +1445,10 @@ input[type="radio"] {
 }
 .rule-reason-checks input {
   width: 14px;
+  flex: 0 0 14px;
+}
+@media (max-width: 600px) {
+  .rule-reason-checks { grid-template-columns: 1fr; }
 }
 .rule-response-fixed {
   display: flex;

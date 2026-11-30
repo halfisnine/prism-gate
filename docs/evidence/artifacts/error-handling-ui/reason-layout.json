@@ -1,0 +1,11 @@
+{
+  "browser_regression": {
+    "expected": 7,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "frontend_build": "passed",
+  "embedded_go_build": "passed",
+  "scope": "layout only; matching and configuration contracts unchanged"
+}
