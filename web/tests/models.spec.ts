@@ -10,7 +10,7 @@ async function draft(request: APIRequestContext) {
   return (await (await request.get("/api/admin/draft", { headers })).json())
     .data;
 }
-async function channel(request: APIRequestContext, name: string) {
+async function channel(request: APIRequestContext, name: string, protocols = ["openai_chat", "anthropic_messages"]) {
   const d = await draft(request);
   const response = await request.post("/api/admin/channels", {
     headers,
@@ -20,7 +20,7 @@ async function channel(request: APIRequestContext, name: string) {
       adapter: "newapi",
       base_url: "https://example.test",
       enabled: true,
-      protocols: ["openai_chat", "anthropic_messages"],
+      protocols,
       timeouts: {},
       error_rules: [],
     },
@@ -623,4 +623,72 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
     fullPage: true,
     animations: "disabled",
   });
+});
+
+test("模型协议多选下拉：两项摘要、加N、键盘收起和真实草稿保存", async ({page, request}, info) => {
+  const ch = await channel(request, "protocol-select-channel", ["openai_chat", "openai_responses", "anthropic_messages", "gemini"]);
+  const id = await model(request, ch, "protocol-select-model");
+  await login(page);
+  await page.getByLabel("搜索模型", {exact: true}).fill("protocol-select-model");
+  const row = page.locator(".model-summary-table tbody tr").filter({hasText: "protocol-select-model"});
+  await row.getByRole("button", {name: "编辑", exact: true}).click();
+  const editor = page.getByRole("dialog", {name: "编辑模型与报价"});
+  const trigger = editor.getByRole("button", {name: "上游支持协议（可多选）", exact: true});
+  const menu = editor.getByRole("group", {name: "上游支持协议（可多选）", exact: true});
+  const selected = editor.locator(".model-protocol-chip");
+  const revision = (await draft(request)).revision;
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(selected).toHaveText(["OpenAI Chat"]);
+  await trigger.focus();
+  await trigger.press("Enter");
+  await expect(menu.getByRole("checkbox")).toHaveCount(4);
+  await menu.getByLabel("Responses", {exact: true}).check();
+  await expect(selected).toHaveText(["OpenAI Chat", "Responses"]);
+  await expect(editor.locator(".model-protocol-count")).toHaveCount(0);
+  await menu.getByLabel("Claude Messages", {exact: true}).check();
+  await expect(editor.locator(".model-protocol-count")).toHaveText("+1");
+  await menu.getByLabel("Gemini", {exact: true}).check();
+  await expect(selected).toHaveCount(2);
+  await expect(editor.locator(".model-protocol-count")).toHaveText("+2");
+  await menu.getByLabel("Gemini", {exact: true}).press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(menu).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await page.screenshot({path: info.outputPath("protocol-select-desktop.png")});
+  await trigger.click();
+  await expect(menu.getByLabel("Gemini", {exact: true})).toBeChecked();
+  await editor.getByLabel("显示友好别名").click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await menu.getByLabel("Gemini", {exact:true}).focus();
+  await menu.getByLabel("Gemini", {exact:true}).press("Tab");
+  await expect(menu).toHaveCount(0);
+  await trigger.click();
+  await page.setViewportSize({width:390, height:844});
+  await expect(menu).toBeVisible();
+  expect(await editor.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await trigger.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await page.screenshot({path: info.outputPath("protocol-select-mobile.png")});
+  // Empty selection can be edited; the server continues to enforce save validation.
+  for (const label of ["OpenAI Chat", "Responses", "Claude Messages", "Gemini"]) await menu.getByLabel(label, {exact:true}).uncheck();
+  await expect(trigger).toContainText("请选择协议");
+  await expect(editor.locator(".model-protocol-count")).toHaveCount(0);
+  for (const label of ["OpenAI Chat", "Responses", "Claude Messages", "Gemini"]) await menu.getByLabel(label, {exact:true}).check();
+  await trigger.press("Escape");
+  expect((await draft(request)).revision).toBe(revision);
+  await editor.getByRole("button", {name: "保存模型草稿", exact: true}).click();
+  await expect(editor).not.toBeVisible();
+  expect((await draft(request)).config.models.find((m: any) => m.id === id).protocols).toEqual(["openai_chat", "openai_responses", "anthropic_messages", "gemini"]);
+  await row.getByRole("button", {name: "编辑", exact: true}).click();
+  await expect(editor.locator(".model-protocol-count")).toHaveText("+2");
+  await trigger.click();
+  for (const label of ["OpenAI Chat", "Responses", "Claude Messages", "Gemini"]) await expect(menu.getByLabel(label, {exact:true})).toBeChecked();
+  await menu.getByLabel("Gemini", {exact:true}).uncheck();
+  await trigger.press("Escape");
+  page.once("dialog", d => d.accept());
+  await editor.getByRole("button", {name: "取消", exact: true}).click();
+  expect((await draft(request)).config.models.find((m:any) => m.id === id).protocols).toHaveLength(4);
 });

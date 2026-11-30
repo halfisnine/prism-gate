@@ -1,3 +1,4 @@
+import { ProtocolSelect } from "./protocol-select";
 import { useEffect, useRef, useState } from "react";
 import {
   ModelRoutingPolicy,
@@ -1295,25 +1296,7 @@ export function ModelEditor({
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </label>
-          <div className="protocol-checks">
-            <span className="protocol-label">上游支持协议（可多选）</span>
-            {(Object.keys(protocolNames) as Protocol[]).map((p) => (
-              <label key={p}>
-                <input
-                  type="checkbox"
-                  checked={protocols.includes(p)}
-                  onChange={(e) =>
-                    setProtocols(
-                      e.target.checked
-                        ? [...protocols, p]
-                        : protocols.filter((v) => v !== p),
-                    )
-                  }
-                />
-                {protocolNames[p]}
-              </label>
-            ))}
-          </div>
+          <ProtocolSelect value={protocols} options={protocolNames} onChange={setProtocols} />
         </div>
         {protocols.includes("openai_responses") && (
           <p

@@ -161,6 +161,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       "previous_response_id",
     );
     await expect(editor.getByRole("note")).toContainText("原目标模型和原 Key");
+    await editor.getByRole("button", { name: "上游支持协议（可多选）", exact: true }).click();
     await editor
       .getByRole("checkbox", { name: "Responses", exact: true })
       .uncheck();
@@ -169,6 +170,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       .getByRole("checkbox", { name: "Responses", exact: true })
       .check();
     await expect(editor.getByRole("note")).toBeVisible();
+    await editor.getByRole("button", { name: "上游支持协议（可多选）", exact: true }).press("Escape");
     await editor.getByLabel("最多渠道", { exact: true }).fill("1");
     await editor.getByLabel("整次最多调用", { exact: true }).fill("1");
     await editor.locator("summary").filter({ hasText: "高级" }).click();
@@ -235,7 +237,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     ).toHaveValue("4");
     await editor.getByRole("button", { name: "取消", exact: true }).click();
     await page.reload();
-    await login(page);
+    await expect(page.getByRole("button", { name: "新增模型", exact: true })).toBeVisible();
     editor = await edit(page, "fo-one");
     await editor.getByLabel("模型整次总时长", { exact: true }).fill("3601");
     await editor

@@ -2052,3 +2052,87 @@ dialog.management-dialog.model-composer-dialog {
     padding: 10px 16px;
   }
 }
+
+/* Compact model protocol multiselect; the trigger previews at most two items. */
+.model-protocol-select {
+  position: relative;
+  min-width: 0;
+}
+.model-protocol-select > .protocol-label {
+  display: block;
+  font-size: 12px;
+  color: #3f4944;
+  line-height: 18px;
+  margin-bottom: 6px;
+}
+.model-composer-dialog .model-protocol-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #e5e9e6;
+  border-radius: 5px;
+  background: #fff;
+  text-align: left;
+  color: #3f4944;
+  font-size: 12px;
+  font-weight: 400;
+}
+.model-protocol-trigger > svg { flex: none; }
+.model-protocol-values {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.model-protocol-chip, .model-protocol-count {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #eff4ff;
+  color: #3f4944;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.model-protocol-chip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-protocol-count { flex: none; }
+.model-protocol-placeholder { color: #6f7974; }
+.model-protocol-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: 4px;
+  border: 1px solid #e5e9e6;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 5px 16px #0b1c301a;
+}
+.composer-identity .model-protocol-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.model-protocol-options label:hover, .model-protocol-options label:focus-within { background: #eff4ff; }
+.model-composer-dialog .model-protocol-options input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  flex: none;
+}
