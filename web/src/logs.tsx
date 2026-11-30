@@ -819,7 +819,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   "最终渠道 ID": r.channel_id,
                   上游槽位: r.upstream_slot,
                   配置版本:
-                    r.config_version === null ? "未知" : `v${r.config_version}`,
+                    r.draft_revision ? `草稿修订 ${r.draft_revision}` : r.config_version === null ? "未知" : `v${r.config_version}`,
                   "实际下游模型（最终）": r.target_name,
                   "SSE 流式已提交": !r.stream
                     ? "非流式"

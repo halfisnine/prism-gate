@@ -45,6 +45,7 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         await probe.getByRole("button", { name: "查看请求详情", exact: true }).click();
         const detail = page.getByRole("dialog", { name: "请求详情", exact: true });
         await expect(detail).toContainText("请求来源：渠道测试");
+        await expect(detail).not.toContainText("配置 v0");
         await expect(detail).toContainText("测试原始报文");
         await expect(detail.locator(".log-code").last()).toContainText("真实测试回答");
         await detail.getByRole("button", { name: "关闭弹窗", exact: true }).click();

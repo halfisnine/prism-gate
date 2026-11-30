@@ -277,6 +277,7 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  draft_revision?: DraftRevision | null;
   source?: string;
   classification_evidence?: Record<string, string>;
   routing_action?: string;
@@ -292,7 +293,7 @@ export type LogAttempt = {
   target_id: string;
   target_name: string;
   key_id: string;
-  config_version: VersionID;
+  config_version?: VersionID;
   state_revision: StateRevision;
   status: number;
   category: string;

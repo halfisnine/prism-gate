@@ -55,6 +55,7 @@ type LogRequest struct {
 	CaptureState      string         `json:"capture_state"`
 }
 type LogAttempt struct {
+	DraftRevision          *DraftRevision    `json:"draft_revision,omitempty"`
 	Source                 string            `json:"source,omitempty"`
 	ClassificationEvidence map[string]string `json:"classification_evidence,omitempty"`
 	RoutingAction          string            `json:"routing_action,omitempty"`
@@ -70,7 +71,7 @@ type LogAttempt struct {
 	TargetID               string            `json:"target_id"`
 	TargetName             string            `json:"target_name"`
 	KeyID                  string            `json:"key_id"`
-	Version                VersionID         `json:"config_version"`
+	Version                VersionID         `json:"config_version,omitempty"`
 	StateRevision          StateRevision     `json:"state_revision"`
 	Status                 int               `json:"status"`
 	Category               string            `json:"category"`

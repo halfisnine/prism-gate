@@ -1355,6 +1355,16 @@
         "config_version": {
           "$ref": "#/$defs/VersionID"
         },
+        "draft_revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRevision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "duration_ms": {
           "type": "integer"
         },
@@ -1433,7 +1443,6 @@
         "target_id",
         "target_name",
         "key_id",
-        "config_version",
         "state_revision",
         "status",
         "category",

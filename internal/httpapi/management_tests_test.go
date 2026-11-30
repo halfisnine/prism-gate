@@ -84,8 +84,12 @@ func TestManagementProbesFourProtocolsAndHistoricalSnapshots(t *testing.T) {
 				t.Fatal("channel test changed disabled key")
 			}
 			channelLog := waitManagementLog(t, f, channelResult.RequestID)
-			if channelLog.Request.Source != "channel_test" || channelLog.Request.Version != nil || channelLog.Request.DraftRevision == nil || len(channelLog.Attempts) != 1 || channelLog.Attempts[0].SnapshotID == "" {
+			if channelLog.Request.Source != "channel_test" || channelLog.Request.Version != nil || channelLog.Request.DraftRevision == nil || len(channelLog.Attempts) != 1 || channelLog.Attempts[0].SnapshotID == "" || channelLog.Attempts[0].DraftRevision == nil || *channelLog.Attempts[0].DraftRevision != before.Revision || channelLog.Attempts[0].Version != 0 {
 				t.Fatal(channelLog)
+			}
+			rawChannelLog := f.call("GET", "logs/"+channelResult.RequestID, nil, 200, nil)
+			if strings.Contains(rawChannelLog, `"config_version":0`) {
+				t.Fatal("draft attempt exposed fictitious published version")
 			}
 			var config domain.ModelProbeConfig
 			f.call("GET", "models/"+m.ID+"/test-config", nil, 200, &config)

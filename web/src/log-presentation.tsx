@@ -139,7 +139,7 @@ export function RequestTimeline({
               </small>
               <small>
                 关联 {a.association_id || "未记录"} · revision{" "}
-                {a.state_revision} · 配置 v{a.config_version}
+                {a.state_revision} · {a.draft_revision ? `草稿修订 ${a.draft_revision}` : a.config_version ? `配置 v${a.config_version}` : "配置未知"}
               </small>
               <small>
                 {categories[a.category] || a.category} · 动作：
