@@ -309,9 +309,13 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
     .click();
   await expect(detail).toContainText("已退役；活动引用：无");
   await detail.getByRole("button", { name: "关闭", exact: true }).click();
-  await expect(first).toContainText("草稿已退役");
+  await expect(first.getByRole("button", { name: /拨测/ })).toBeDisabled();
   await page.getByRole("button", { name: "刷新", exact: true }).click();
-  await expect(first).toContainText("草稿已退役");
+  await expect(first.getByRole("button", { name: /拨测/ })).toBeDisabled();
+  await first.getByRole("button", { name: "详情", exact: true }).click();
+  await expect(detail).toContainText("草稿已退役");
+  expect((await keyRows(request, ch)).find((k: any) => k.id === rows[0].id).draft_member).toBe(false);
+  await detail.getByRole("button", { name: "关闭", exact: true }).click();
 });
 
 test("手机IP文件、首次分配与单批换绑、移除及取消", async ({

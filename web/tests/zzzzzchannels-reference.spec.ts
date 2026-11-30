@@ -79,6 +79,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await page.getByLabel("搜索渠道", { exact: true }).fill("渠道样式");
   const groups = page.locator(".channel-groups > .channel-group");
   await expect(groups).toHaveCount(4);
+  await expect(page.locator(".page-actions").getByRole("button", { name: "全部 Key", exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /发现新模型|模型发现|紧凑列表模式/ }),
   ).toHaveCount(0);
@@ -186,6 +187,14 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     "渠道样式 · newapi",
   );
   const first = keys.locator(".key-card").first();
+  await expect(first.locator(".key-card-meta")).toHaveCount(0);
+  await expect(first).not.toContainText(/已发布成员|固定 IP：|rev /);
+  await first.getByRole("button", { name: "详情", exact: true }).click();
+  const detail = page.getByRole("dialog", { name: "Key 详情", exact: true });
+  await expect(detail).toContainText("成员状态");
+  await expect(detail).toContainText("固定IP");
+  await expect(detail).toContainText("revision");
+  await detail.getByRole("button", { name: "关闭", exact: true }).click();
   const id = (await read(request, `keys?channel_id=${ids[0]}`)).items[0].id;
   page.once("dialog", (dialog) => dialog.accept());
   await first.getByRole("button", { name: "停用", exact: true }).click();
@@ -352,6 +361,8 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   });
   await drawer.evaluate((el) => {
     (window as any).__channelDrawer = el;
+    (window as any).__channelDrawerClosed = 0;
+    el.addEventListener("close", () => (window as any).__channelDrawerClosed++);
   });
   for (const tab of [
     "基本配置",
@@ -436,6 +447,11 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   await group
     .getByRole("button", { name: "配置与 Key 池", exact: true })
     .click();
+  await drawer.evaluate((el) => {
+    (window as any).__channelDrawer = el;
+    (window as any).__channelDrawerClosed = 0;
+    el.addEventListener("close", () => (window as any).__channelDrawerClosed++);
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await drawer.getByRole("button", { name: "错误响应", exact: true }).click();
   await drawer
@@ -456,6 +472,33 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(
     "unified-tabs-B",
   );
+  const stable = async () => {
+    expect(await drawer.evaluate(el => el === (window as any).__channelDrawer && (el as HTMLDialogElement).open)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__channelDrawerClosed)).toBe(0);
+  };
+  await stable();
+  await drawer.getByLabel("渠道名称", { exact: true }).fill("B-unsaved-must-not-leak");
+  await drawer.getByRole("button", { name: "凭据与 Key 池", exact: true }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption("");
+  await expect(drawer.locator(".dialog-heading")).toContainText("全部渠道");
+  await expect(drawer.getByRole("button", { name: "基本配置", exact: true })).toBeDisabled();
+  await stable();
+  await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[0]);
+  await stable();
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue("unified-tabs-A-saved");
+  await drawer.getByRole("button", { name: "凭据与 Key 池", exact: true }).click();
+  await drawer.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
+  await stable();
+  await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
+  await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue("unified-tabs-B");
+  await drawer.getByLabel("渠道名称", { exact: true }).fill("unified-tabs-B-saved");
+  await drawer.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await expect(drawer).not.toBeVisible();
+  const latest = await read(request);
+  expect(latest.config.channels.find((c: any) => c.id === ids[0]).name).toBe("unified-tabs-A-saved");
+  expect(latest.config.channels.find((c: any) => c.id === ids[1]).name).toBe("unified-tabs-B-saved");
 });
 
 test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async ({

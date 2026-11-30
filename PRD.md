@@ -1,5 +1,7 @@
 # PrismGate 产品需求文档
 
+2026-11-30渠道抽屉切换补充：删除首页“全部 Key”按钮和Key卡片的成员/revision/固定IP说明；切换具体渠道或全部渠道保留同一抽屉，仅重置对应表单和列表，未保存保护继续生效，详情保留完整信息，见[专项清单](docs/workstreams/channel-switch-ui.md)。
+
 2026-11-30抽屉内容密度补充：渠道配置与凭据池继续压缩Key卡片、基本配置字段/协议选项及固定底栏；输入框34px、底栏按钮32px，保留全部字段和操作，见[专项清单](docs/workstreams/channel-drawer-density-ui.md)。
 
 2026-11-30后台交互补充：渠道聚合巡检默认收起；登录在当前标签页sessionStorage保留，刷新重验后恢复，退出/401清除，不写localStorage；渠道/Key抽屉页签统一13px；删除小眼睛弹窗英文括注及模型页顶部模型发现按钮，保留渠道/编辑内发现入口，见[专项清单](docs/workstreams/console-refinements-ui.md)。

@@ -668,7 +668,7 @@
 .key-state-toggle.on span {
   transform: translateX(18px);
 }
-.key-card-meta {
+.key-card-channel {
   display: flex;
   gap: 4px 12px;
   flex-wrap: wrap;
@@ -976,7 +976,7 @@
   .key-card-top .badge {
     margin-left: 0;
   }
-  .key-card-meta,
+  .key-card-channel,
   .key-card-note,
   .key-card-reason {
     margin-left: 0;
@@ -1267,7 +1267,7 @@ input.channel-toggle-input {
     font-size: 12px;
     line-height: 18px;
   }
-  .key-card-meta {
+  .key-card-channel {
     font-size: 12px;
     line-height: 20px;
   }

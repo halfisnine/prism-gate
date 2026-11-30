@@ -1,5 +1,5 @@
 import { draftConversationImpact } from "./routing-policy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Plus,
   Upload,
@@ -55,10 +55,6 @@ export function ChannelsWorkspace(
   props: ManagementProps & { initialKeyPool?: boolean },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
-  const [keyChannel, setKeyChannel] = useState<string | null>(
-    props.initialKeyPool ? "" : null,
-  );
-  const [keyDirty, setKeyDirty] = useState(false);
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
@@ -79,7 +75,7 @@ export function ChannelsWorkspace(
     return () => {
       active = false;
     };
-  }, [credential, draft.revision, keyChannel, reload]);
+  }, [credential, draft.revision, reload]);
   function rowFor(modelID: string): EditableModel {
     const model = draft.config.models.find((m) => m.id === modelID);
     const price = draft.config.prices.find((p) => p.model_id === modelID);
@@ -95,22 +91,26 @@ export function ChannelsWorkspace(
     }
   }
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [editorTab, setEditorTab] = useState("basic");
+  const [editorTab, setEditorTab] = useState(
+    props.initialKeyPool ? "keys" : "basic",
+  );
   const [page, setPage] = useState<ChannelPage | null>(null),
     [cursor, setCursor] = useState(""),
     [previous, setPrevious] = useState<string[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [editor, setEditor] = useState<Channel | "new" | null>(null),
+    [editor, setEditor] = useState<Channel | "new" | "all" | null>(
+      props.initialKeyPool ? "all" : null,
+    ),
     [query, setQuery] = useState("");
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(managementError(e));
   }
   useEffect(() => {
-    onDirtyChange(!!editor || keyDirty || !!modelEdit);
+    onDirtyChange(!!editor || !!modelEdit);
     return () => onDirtyChange(false);
-  }, [!!editor, keyDirty, !!modelEdit, onDirtyChange]);
+  }, [!!editor, !!modelEdit, onDirtyChange]);
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
@@ -163,74 +163,9 @@ export function ChannelsWorkspace(
     setEditorTab(tab);
     setEditor(channel);
   }
-  const keyPool =
-    keyChannel !== null ? (
-      <Modal
-        drawer
-        className="channel-key-drawer"
-        title="渠道凭据与 Key 池"
-        heading={
-          <>
-            <Layers3 size={20} />
-            渠道配置与凭证池 <span className="badge">全部渠道</span>
-          </>
-        }
-        subtitle={
-          <>
-            全部渠道凭据 · <strong>Key 启停即时生效</strong>，成员变更需发布
-          </>
-        }
-        onClose={() => {
-          if (!keyDirty) setKeyChannel(null);
-        }}
-      >
-        <div className="tabs channel-tabs key-workspace-tabs">
-          <button className="active">
-            <KeyRound size={15} />
-            凭据与 Key 池
-          </button>
-        </div>
-        <div className="dialog-body key-workspace-body">
-          <div className="key-policy-note">
-            <ShieldCheck size={19} />
-            <div>
-              <strong>凭据生效规则：</strong>
-              <strong>Key 启停即时生效</strong>
-              ；录入、退役和备注等配置需保存草稿并<strong>统一发布</strong>
-              。仅明确欠费自动停用；已有 Responses 会话固定原渠道、原目标、原
-              Key。
-            </div>
-          </div>
-          <KeysWorkspace
-            {...props}
-            initialChannel={keyChannel}
-            onChannelChange={(id) => {
-              const channel = draft.config.channels.find((c) => c.id === id);
-              if (channel) {
-                setKeyChannel(null);
-                openEditor(channel, "keys");
-              }
-            }}
-            onDirtyChange={setKeyDirty}
-          />
-        </div>
-        <div className="dialog-footer">
-          <span className="hint">Key 启停即时生效 · 配置及成员变更需发布</span>
-          <button
-            className="button"
-            disabled={keyDirty}
-            title={keyDirty ? "请先保存或取消 Key 编辑" : "返回渠道列表"}
-            onClick={() => setKeyChannel(null)}
-          >
-            返回渠道列表
-          </button>
-        </div>
-      </Modal>
-    ) : null;
 
   return (
     <>
-      {keyPool}
       <PageActions>
         <button
           className="button"
@@ -246,10 +181,6 @@ export function ChannelsWorkspace(
         >
           <RefreshCw size={14} />
           刷新渠道
-        </button>
-        <button className="button" onClick={() => setKeyChannel("")}>
-          <KeyRound size={14} />
-          全部 Key
         </button>
         <button
           className="primary"
@@ -605,15 +536,14 @@ export function ChannelsWorkspace(
       {editor && (
         <ChannelEditor
           {...props}
-          key={editor === "new" ? "new" : editor.id}
-          row={editor === "new" ? undefined : editor}
+          row={typeof editor === "object" ? editor : undefined}
+          allKeys={editor === "all"}
           revision={page?.draft_revision ?? draft.revision}
           initialTab={editorTab}
           onSelectChannel={(id) => {
             const channel = draft.config.channels.find((c) => c.id === id);
-            setEditor(null);
-            if (channel) openEditor(channel, "keys");
-            else setKeyChannel("");
+            setEditorTab("keys");
+            setEditor(channel ?? "all");
           }}
           onSave={saved}
           onClose={() => {
@@ -632,8 +562,64 @@ const timeoutNames: Record<keyof Timeouts, string> = {
   stream_idle_seconds: "流式无数据",
   total_seconds: "请求总时长",
 };
-function ChannelEditor({
+type ChannelEditorProps = ManagementProps & {
+  row?: Channel;
+  allKeys?: boolean;
+  initialTab?: string;
+  onSelectChannel: (id: string) => void;
+  revision: number;
+  onSave: (d: Draft) => Promise<void>;
+  onClose: () => void;
+  onError: (e: unknown) => void;
+};
+function ChannelEditor(props: ChannelEditorProps) {
+  const { row, allKeys } = props;
+  const [tab, setTab] = useState(props.initialTab ?? "basic");
+  const closeGuard = useRef<(() => void) | null>(null);
+  return (
+    <Modal
+      drawer
+      className={`channel-config-drawer${tab === "keys" ? " channel-key-drawer" : ""}`}
+      title={row || allKeys ? "渠道配置与凭据池" : "新增下游渠道"}
+      heading={
+        <>
+          <Layers3 size={21} />
+          {row || allKeys ? (
+            <>
+              渠道配置与凭据池{" "}
+              <span className="badge">{row?.name ?? "全部渠道"}</span>
+            </>
+          ) : (
+            "新增下游渠道"
+          )}
+        </>
+      }
+      subtitle={
+        row || allKeys ? (
+          <>
+            {row?.base_url ?? "全部渠道凭据"} · <strong>Key 启停即时生效</strong>
+            ，配置及成员变更需发布
+          </>
+        ) : (
+          "先保存渠道草稿，再管理凭据与 Key 池。"
+        )
+      }
+      onClose={() => closeGuard.current?.()}
+    >
+      <ChannelEditorForm
+        key={row?.id ?? (allKeys ? "all" : "new")}
+        {...props}
+        closeGuard={closeGuard}
+        onTabChange={setTab}
+      />
+    </Modal>
+  );
+}
+function ChannelEditorForm({
   row,
+  allKeys = false,
+  closeGuard,
+  onTabChange,
   revision: initialRevision,
   credential,
   draft,
@@ -644,14 +630,9 @@ function ChannelEditor({
   onClose,
   onError,
   initialTab = "basic",
-}: ManagementProps & {
-  row?: Channel;
-  initialTab?: string;
-  onSelectChannel: (id: string) => void;
-  revision: number;
-  onSave: (d: Draft) => Promise<void>;
-  onClose: () => void;
-  onError: (e: unknown) => void;
+}: ChannelEditorProps & {
+  closeGuard: RefObject<(() => void) | null>;
+  onTabChange: (tab: string) => void;
 }) {
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
@@ -896,35 +877,15 @@ function ChannelEditor({
       setBusy(false);
     }
   }
+  useEffect(() => {
+    closeGuard.current = closeEditor;
+    return () => {
+      closeGuard.current = null;
+    };
+  });
+  useEffect(() => onTabChange(tab), [tab, onTabChange]);
   return (
-    <Modal
-      drawer
-      className={`channel-config-drawer${tab === "keys" ? " channel-key-drawer" : ""}`}
-      title={row ? "渠道配置与凭据池" : "新增下游渠道"}
-      heading={
-        <>
-          <Layers3 size={21} />
-          {row ? (
-            <>
-              渠道配置与凭据池 <span className="badge">{row.name}</span>
-            </>
-          ) : (
-            "新增下游渠道"
-          )}
-        </>
-      }
-      subtitle={
-        row ? (
-          <>
-            {row.base_url} · <strong>Key 启停即时生效</strong>
-            ，配置及成员变更需发布
-          </>
-        ) : (
-          "先保存渠道草稿，再管理凭据与 Key 池。"
-        )
-      }
-      onClose={closeEditor}
-    >
+    <>
       <div className="tabs channel-tabs">
         {[
           ["keys", "凭据与 Key 池"],
@@ -936,9 +897,17 @@ function ChannelEditor({
           <button
             key={id}
             disabled={
-              busy || keyDirty || ruleEditing || (id === "keys" && !row)
+              busy || keyDirty || ruleEditing ||
+              (id === "keys" && !row && !allKeys) ||
+              (allKeys && id !== "keys")
             }
-            title={id === "keys" && !row ? "请先保存渠道" : undefined}
+            title={
+              allKeys && id !== "keys"
+                ? "请选择具体渠道后编辑配置"
+                : id === "keys" && !row && !allKeys
+                  ? "请先保存渠道"
+                  : undefined
+            }
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
           >
@@ -949,7 +918,7 @@ function ChannelEditor({
       <div
         className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
       >
-        {row && (
+        {(row || allKeys) && (
           <div hidden={tab !== "keys"}>
             <div className="key-policy-note">
               <ShieldCheck size={19} />
@@ -966,7 +935,7 @@ function ChannelEditor({
               onDraft={keysChanged}
               onUnauthorized={onUnauthorized}
               onDirtyChange={setKeyDirty}
-              initialChannel={row.id}
+              initialChannel={row?.id ?? ""}
               onChannelChange={selectChannel}
             />
           </div>
@@ -1385,6 +1354,6 @@ function ChannelEditor({
           </>
         )}
       </div>
-    </Modal>
+    </>
   );
 }

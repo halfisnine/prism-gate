@@ -315,28 +315,13 @@ export function KeysWorkspace(
                   <span />
                 </button>
               </div>
-              <div className="key-card-meta">
-                {!channel && (
-                  <span>
-                    渠道：
-                    {draft.config.channels.find((ch) => ch.id === k.channel_id)
-                      ?.name || k.channel_id}
-                  </span>
-                )}
-                <span>
-                  {!k.draft_member
-                    ? "草稿已退役"
-                    : !k.published_member
-                      ? "草稿 · 尚未发布"
-                      : "已发布成员"}{" "}
-                  · rev {k.state_revision}
-                </span>
-                <span>
-                  固定 IP：
-                  {k.bound_ip ||
-                    (k.ip_rewrite_enabled ? "未绑定" : "未开启替换")}
-                </span>
-              </div>
+              {!channel && (
+                <div className="key-card-channel">
+                  渠道：
+                  {draft.config.channels.find((ch) => ch.id === k.channel_id)
+                    ?.name || k.channel_id}
+                </div>
+              )}
               {k.note && <p className="key-card-note">{k.note}</p>}
               {!k.enabled && (
                 <p className="key-card-reason">
