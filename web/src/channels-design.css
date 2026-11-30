@@ -17,52 +17,54 @@
 }
 /* UI-CHANNEL-003: scoped channel workspace and credential drawers. */
 .page-channels {
+  font-size: 13px;
+  line-height: 20px;
   background: #f8f9ff;
   color: var(--channel-ink);
-  padding: 0 30px 30px;
+  padding: 16px 20px 24px;
 }
 .page-channels .notice {
   background: #fcebdd;
   border: 0;
   color: var(--channel-ink);
   border-radius: 8px;
-  min-height: 58px;
-  font-size: 16.25px;
-  line-height: 25px;
-  padding: 15px 20px;
+  min-height: 44px;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 10px 12px;
 }
 .page-channels .page-head {
-  margin: 20px 0;
-  gap: 16px;
+  margin: 14px 0;
+  gap: 10px;
 }
 .page-channels .page-head h1 {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 30px;
-  line-height: 40px;
+  font-size: 22px;
+  line-height: 30px;
   letter-spacing: -0.6px;
   font-weight: 600;
   color: var(--channel-ink);
 }
 .page-channels .page-head p {
-  font-size: 16.25px;
+  font-size: 13px;
   color: var(--channel-secondary);
-  margin-top: 6px;
+  margin-top: 3px;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
 }
 .channel-title-badges {
   display: flex;
   gap: 8px;
   letter-spacing: 0;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
 }
 .channel-title-badges > span {
   border-radius: 20px;
-  padding: 4px 10px;
+  padding: 2px 8px;
   background: #dce9ff;
   color: var(--channel-muted);
 }
@@ -84,34 +86,34 @@
   margin-bottom: 18px;
 }
 .page-channels .channel-metrics > .card {
-  min-height: 82px;
-  padding: 15px;
+  min-height: 68px;
+  padding: 10px 12px;
   border: 0;
   border-radius: 9px;
   box-shadow: 0 1px 2px #182e4010;
 }
 .page-channels .channel-metrics span {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 17.5px;
+  line-height: 18px;
   color: var(--channel-secondary);
 }
 .page-channels .channel-metrics p {
   margin: 4px 0 0;
-  font-size: 13.75px;
+  font-size: 12px;
   color: var(--channel-secondary);
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
 }
 .page-channels .channel-metrics strong {
-  font-size: 22.5px;
+  font-size: 20px;
   color: var(--channel-ink);
   font-weight: 600;
-  line-height: 32.5px;
+  line-height: 26px;
 }
 .page-channels .channel-metric-icon {
-  width: 45px;
-  height: 45px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -124,8 +126,8 @@
   background: transparent;
   box-sizing: border-box;
   border-radius: 0;
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
 }
 .page-channels .channel-metric-icon.metric-1 {
   background: #dce9ff;
@@ -137,29 +139,29 @@
   background: #ffdcc3;
 }
 .page-channels .channel-toolbar {
-  min-height: 64px;
+  min-height: 52px;
   border: 0;
   border-radius: 9px;
   background: white;
-  padding: 12px 14px;
+  padding: 8px 12px;
   gap: 14px;
   margin-bottom: 14px;
 }
 .page-channels .channel-toolbar > input {
-  width: 500px;
+  width: 360px;
   max-width: 45%;
-  height: 42px;
+  height: 34px;
   background: var(--channel-panel);
   border: 1px solid #a3afbc;
-  font-size: 16.25px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
   color: var(--channel-ink);
 }
 .page-channels .adapter-tabs {
   margin: 0;
   gap: 2px;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: var(--channel-secondary);
@@ -169,7 +171,7 @@
   border-radius: 3px;
   padding: 6px 12px;
   color: var(--channel-secondary);
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
 }
@@ -179,7 +181,7 @@
   color: var(--channel-ink);
 }
 .page-channels .channel-groups {
-  gap: 16px;
+  gap: 10px;
 }
 .page-channels .channel-group {
   border: 1px solid #dce5e9;
@@ -192,8 +194,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 100px;
-  padding: 20px;
+  min-height: 72px;
+  padding: 10px 14px;
   flex-wrap: nowrap;
   background: #f4f7ff;
 }
@@ -211,8 +213,8 @@
   transform: rotate(0);
 }
 .channel-provider-icon {
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border-radius: 4px;
@@ -238,45 +240,46 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .page-channels .channel-name-line > strong {
-  font-size: 18.75px;
+  font-size: 15px;
   color: var(--channel-ink);
-  line-height: 27.5px;
+  line-height: 22px;
   font-weight: 600;
 }
 .page-channels .channel-name-line .badge {
-  font-size: 12.5px;
+  font-size: 11px;
   border-radius: 3px;
-  padding: 3px 6px;
+  padding: 2px 5px;
   font-weight: 500;
-  line-height: 17.5px;
+  line-height: 18px;
 }
 .channel-protocols {
   background: #dce9ff;
   border-radius: 3px;
-  padding: 3px 6px;
-  font-size: 15px;
+  padding: 2px 5px;
+  font-size: 12px;
   color: var(--channel-ink);
   font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
   font-weight: 400;
-  line-height: 22.5px;
+  line-height: 18px;
 }
 .page-channels .channel-identity small {
   display: flex;
   flex-wrap: wrap;
   gap: 0;
   color: var(--channel-muted);
-  margin-top: 6px;
-  line-height: 22.5px;
+  margin-top: 3px;
+  line-height: 18px;
   overflow-wrap: anywhere;
   font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 400;
 }
 .channel-identity small > span + span:before {
   content: "·";
-  margin: 0 12px;
+  margin: 0 8px;
   color: #91a1ac;
 }
 .page-channels .channel-group-head .row-actions {
@@ -289,13 +292,13 @@
   border: 0;
   background: #dce9ff;
   color: var(--channel-ink);
-  min-height: 35px;
-  padding: 6px 10px;
-  font-size: 13.75px;
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 12px;
   border-radius: 4px;
   white-space: nowrap;
   font-weight: 500;
-  line-height: 17.5px;
+  line-height: 18px;
 }
 .page-channels .channel-group-head .row-actions > .channel-key-pill {
   border-radius: 30px;
@@ -307,26 +310,26 @@
   border: 0;
   background: transparent;
   color: var(--channel-secondary);
-  font-size: 13.75px;
+  font-size: 12px;
   padding: 5px 0;
   font-weight: 400;
 }
 .page-channels .key-pool-summary {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 17.5px;
+  line-height: 18px;
 }
 .page-channels .channel-table-caption {
   background: #edf3ff;
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: var(--channel-secondary);
 }
 .page-channels .channel-mapping-table {
-  font-size: 16.25px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
   color: var(--channel-ink);
 }
 .page-channels > .management-table-card {
@@ -337,10 +340,10 @@
   border-radius: 8px;
 }
 .page-channels > .management-table-card .table-pagination {
-  padding: 13px;
-  font-size: 15px;
+  padding: 10px 12px;
+  font-size: 12px;
   font-weight: 400;
-  line-height: 22.5px;
+  line-height: 18px;
   color: var(--channel-secondary);
 }
 .management-dialog.channel-key-drawer,
@@ -850,10 +853,10 @@
   outline: 2px solid #238e78;
   outline-offset: 3px;
 }
-@media (max-width: 1500px) {
+@media (max-width: 1200px) {
   .page-channels .channel-group-head {
     gap: 10px;
-    padding: 16px 14px;
+    padding: 10px 14px;
     flex-wrap: wrap;
   }
   .page-channels .channel-group-head .row-actions {
@@ -992,7 +995,7 @@
 }
 /* Reset inherited generic control sizing for compact switches and filters. */
 .page-channels .channel-toolbar > input {
-  flex: 0 1 500px;
+  flex: 0 1 360px;
 }
 .channel-key-drawer .mini-stats {
   display: flex;
@@ -1064,7 +1067,9 @@ input.channel-toggle-input {
 }
 
 .page-channels .page-actions > button {
-  font-size: 15px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
 }
@@ -1073,13 +1078,13 @@ input.channel-toggle-input {
   color: #904d00;
 }
 .page-channels .notice > a {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: #904d00;
 }
 .page-channels .instant-chip {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 20px;
   color: #00513d;
@@ -1101,29 +1106,29 @@ input.channel-toggle-input {
   color: var(--channel-ink);
 }
 .page-channels .channel-mapping-table th {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: var(--channel-secondary);
 }
 .page-channels .channel-mapping-table td strong {
-  font-size: 18.75px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 27.5px;
+  line-height: 22px;
 }
 .page-channels .channel-mapping-table .cell-small {
-  font-size: 13.75px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 20px;
   color: var(--channel-muted);
 }
 .page-channels .channel-mapping-table code {
   font-family: PrismMono, monospace;
-  font-size: 15px;
-  line-height: 22.5px;
+  font-size: 12px;
+  line-height: 18px;
 }
 .page-channels .channel-mapping-table .text-link {
-  font-size: 15px;
+  font-size: 12px;
   line-height: 20px;
   font-weight: 500;
 }
@@ -1157,34 +1162,10 @@ input.channel-toggle-input {
 .channel-config-drawer .dialog-footer .danger {
   color: #ba1a1a;
 }
-@media (min-width: 761px) {
-  .main-shell:has(> .page-channels) > header {
-    font-family: PrismInter, "Microsoft YaHei", "PingFang SC", sans-serif;
-    font-synthesis: weight;
-    font-size: 16.25px;
-    line-height: 25px;
-    height: 70px;
-  }
-  .main-shell:has(> .page-channels) > header strong {
-    font-weight: 500;
-    color: #0b1c30;
-  }
-  .main-shell:has(> .page-channels) .header-actions .text-link {
-    font-size: 15px;
-    font-weight: 500;
-    color: #3f4944;
-  }
-  .main-shell:has(> .page-channels) .version-chip {
-    font-family: PrismMono, monospace;
-    font-size: 15px;
-    line-height: 22.5px;
-    color: #0b1c30;
-  }
-}
 @media (max-width: 760px) {
   .page-channels {
     padding: 12px;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 22px;
   }
   .page-channels .notice {
@@ -1198,7 +1179,7 @@ input.channel-toggle-input {
     line-height: 30px;
   }
   .page-channels .page-head p {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 22px;
   }
   .channel-title-badges {
@@ -1218,8 +1199,8 @@ input.channel-toggle-input {
     line-height: 28px;
   }
   .page-channels .channel-name-line > strong {
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 15px;
+    line-height: 22px;
   }
   .channel-protocols {
     font-size: 12px;

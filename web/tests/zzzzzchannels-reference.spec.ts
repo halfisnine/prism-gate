@@ -98,7 +98,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   };
   await expect(page.locator(".page-channels h1")).toHaveCSS(
     "font-size",
-    "30px",
+    "22px",
   );
   await expect(page.locator(".page-channels h1")).toHaveCSS(
     "font-weight",
@@ -106,13 +106,29 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   );
   await expect(page.locator(".channel-name-line > strong").first()).toHaveCSS(
     "font-size",
-    "18.75px",
+    "15px",
   );
   await expect(page.locator(".channel-name-line > strong").first()).toHaveCSS(
     "color",
     "rgb(11, 28, 48)",
   );
   await capture("01-channels-desktop");
+  await page.setViewportSize({ width: 1680, height: 1000 });
+  const row = groups.first().locator(".channel-group-head");
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
+  await expect(page.locator(".page-channels")).toHaveCSS("font-size", "13px");
+  await expect(page.locator(".channel-identity small").first()).toHaveCSS("font-size", "12px");
+  await capture("01b-channels-compact-desktop");
+  const channelNavigationSize = await page.locator(".main-shell > header").evaluate(e => getComputedStyle(e).fontSize);
+  await page.getByRole("link", { name: /^模型与报价/ }).click();
+  expect(await page.locator(".main-shell > header").evaluate(e => getComputedStyle(e).fontSize)).toBe(channelNavigationSize);
+  await page.getByRole("link", { name: /^渠道管理/ }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(90);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  await capture("01c-channels-compact-laptop");
+
+  await page.getByLabel("搜索渠道", { exact: true }).fill("渠道样式");
   const group = groups.filter({ hasText: "渠道样式 · newapi" });
   await group
     .getByRole("button", { name: "展开渠道 渠道样式 · newapi", exact: true })
