@@ -29,7 +29,49 @@
     "agent_did_not_rerun_tests": true,
     "preview_reviewed": false
   },
-  "preview": "pending",
+  "preview": {
+    "deployment": {
+      "code_revision": "27c8bd4",
+      "image": "prismgate:draft-model-tests-27c8bd4",
+      "previous_image": "prismgate:log-filters-fc64ec3",
+      "healthz": 200,
+      "readyz": 200,
+      "critical_tables_unchanged": 13,
+      "configuration_and_master_key_unchanged": true,
+      "backup_created": true,
+      "port": "127.0.0.1:4181",
+      "business_data_reset": false
+    },
+    "browser": {
+      "runtime_version": "draft-model-tests-27c8bd4",
+      "channel_draft_revision_visible": true,
+      "default_model_config": "draft",
+      "draft_revision": 27,
+      "published_version": 6,
+      "both_config_modes_read": true,
+      "source_switch": true,
+      "desktop_mobile_no_overflow": [
+        1440,
+        390
+      ],
+      "logs_default_all": true,
+      "draft_and_active_version_unchanged": true,
+      "business_writes": 0,
+      "paid_calls": 0,
+      "client_errors": 0
+    },
+    "preservation_and_assets": {
+      "business_tables_unchanged": 13,
+      "config_and_master_key_unchanged": true,
+      "container_binary_matches_build": true,
+      "served_js_matches_build": true,
+      "served_asset": "/admin/assets/index-DIiieiyX.js",
+      "container_health": "running/healthy"
+    },
+    "entry": "refresh original Codex mapped preview tab",
+    "source_commit": "27c8bd4",
+    "pushed": false
+  },
   "final_browser_tests": {
     "startTime": "2026-11-30T16:00:14.730Z",
     "duration": 17328.345999999998,
