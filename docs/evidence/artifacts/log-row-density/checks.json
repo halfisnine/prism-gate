@@ -40,5 +40,63 @@
   },
   "frontend_build": "passed",
   "embedded_go_build": "passed",
-  "scope": "request log table CSS only; no backend or configuration changes"
+  "scope": "request log table CSS only; no backend or configuration changes",
+  "deployment": {
+    "code_revision": "9fd839f",
+    "image": "prismgate:log-density-9fd839f",
+    "previous_image": "prismgate:error-test-5c60e6a",
+    "healthz": 200,
+    "readyz": 200,
+    "critical_tables_unchanged": 13,
+    "configuration_and_master_key_unchanged": true,
+    "backup_created": true,
+    "port": "127.0.0.1:4181",
+    "business_data_reset": false,
+    "binary_matches_container": true,
+    "served_frontend_matches_build": true,
+    "data_verified_after_browser": true,
+    "embedded_frontend_asset": "index-BXZvfQd6.js",
+    "container_health": "healthy"
+  },
+  "after_measurement": {
+    "phase": "after",
+    "version": "log-density-9fd839f",
+    "measurements": [
+      {
+        "width": 1440,
+        "sampled_rows": 20,
+        "min_height": 51.5,
+        "median_height": 52,
+        "max_height": 52
+      },
+      {
+        "width": 1920,
+        "sampled_rows": 20,
+        "min_height": 51.5,
+        "median_height": 52,
+        "max_height": 52
+      },
+      {
+        "width": 390,
+        "sampled_rows": 20,
+        "min_height": 51.5,
+        "median_height": 52,
+        "max_height": 52
+      }
+    ],
+    "details_accessible": true,
+    "column_count": 9,
+    "document_no_horizontal_overflow": true,
+    "business_writes": 0,
+    "draft_unchanged": true,
+    "client_errors": 0,
+    "median_height_reduction_percent": 37
+  },
+  "acceptance": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "rounds": 1,
+    "result": "accepted",
+    "scope": "request log row density only; read-only review"
+  }
 }
