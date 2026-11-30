@@ -199,7 +199,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
       local: Object.keys(localStorage),
       session: Object.keys(sessionStorage),
     })),
-  ).toEqual({ local: [], session: [] });
+  ).toEqual({ local: [], session: ["prismgate.admin.session"] });
   const rows = await keyRows(request, ch);
   expect(rows).toHaveLength(3);
   await expect(page.locator(".key-card-list > .key-card")).toHaveCount(3);

@@ -440,7 +440,7 @@
 }
 .management-dialog.channel-key-drawer > .dialog-body,
 .management-dialog.channel-config-drawer > .dialog-body {
-  padding: 18px;
+  padding: 12px;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -448,7 +448,7 @@
 .management-dialog.channel-key-drawer > .dialog-footer,
 .management-dialog.channel-config-drawer > .dialog-footer {
   margin: 0;
-  padding: 17px 18px;
+  padding: 8px 12px;
   background: #eff4ff;
   border: 0;
   display: flex;
@@ -583,13 +583,13 @@
 .key-card-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .key-card {
   background: #eff4ff;
   border: 1px solid transparent;
   border-radius: 9px;
-  padding: 16px 14px;
+  padding: 10px 12px;
 }
 .key-card.is-disabled {
   background: #fff7ee;
@@ -607,8 +607,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   background: white;
   color: #006451;
   border-radius: 5px;
@@ -622,24 +622,24 @@
   overflow-wrap: anywhere;
   color: var(--channel-ink);
   font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 22.5px;
+  line-height: 20px;
 }
 .key-card-identity small {
   display: block;
   color: var(--channel-muted);
-  margin-top: 5px;
+  margin-top: 2px;
   overflow-wrap: anywhere;
   font-family: PrismMono, monospace;
-  font-size: 13.75px;
+  font-size: 11px;
   font-weight: 400;
-  line-height: 20px;
+  line-height: 16px;
 }
 .key-card-top .badge {
   border-radius: 20px;
-  font-size: 13.75px;
-  padding: 4px 8px;
+  font-size: 11px;
+  padding: 2px 6px;
   white-space: nowrap;
   font-weight: 500;
   line-height: 17.5px;
@@ -670,20 +670,20 @@
 }
 .key-card-meta {
   display: flex;
-  gap: 6px 16px;
+  gap: 4px 12px;
   flex-wrap: wrap;
-  font-size: 15px;
+  font-size: 12px;
   color: var(--channel-secondary);
-  margin: 10px 0 0 61px;
-  line-height: 22.5px;
+  margin: 5px 0 0 58px;
+  line-height: 18px;
   overflow-wrap: anywhere;
   font-weight: 400;
 }
 .key-card-note,
 .key-card-reason {
-  font-size: 13.75px;
+  font-size: 12px;
   color: #904d00;
-  margin: 8px 0 0 61px;
+  margin: 4px 0 0 58px;
   overflow-wrap: anywhere;
   font-weight: 400;
   line-height: 20px;
@@ -692,11 +692,13 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 4px;
 }
 .key-card-actions button {
-  font-size: 13.75px;
+  min-height: 26px;
+  padding: 3px 4px;
+  font-size: 12px;
   color: var(--channel-secondary);
   font-weight: 400;
   line-height: 20px;
@@ -706,28 +708,28 @@
   font-weight: 500;
 }
 .channel-key-drawer .table-pagination {
-  padding: 14px 0;
-  font-size: 13.75px;
+  padding: 8px 0;
+  font-size: 12px;
   font-weight: 400;
   line-height: 20px;
   color: var(--channel-secondary);
 }
 .channel-key-drawer .hint {
-  font-size: 13.75px;
-  line-height: 22.5px;
+  font-size: 12px;
+  line-height: 18px;
   font-weight: 400;
   color: var(--channel-muted);
 }
 .channel-basic-fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .channel-basic-fields label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 15px;
+  gap: 4px;
+  font-size: 12px;
   margin: 0;
   font-weight: 500;
   line-height: 20px;
@@ -736,38 +738,38 @@
 .channel-basic-fields .channel-connection-fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .channel-basic-fields input:not([type="checkbox"]),
 .channel-basic-fields select {
   width: 100%;
-  height: 52.5px;
+  height: 34px;
   background: #eff4ff;
   border: 1px solid #a0acb5;
   border-radius: 4px;
   box-shadow: 0 1px 2px #17344412;
-  padding: 10px 13px;
-  font-size: 20px;
+  padding: 6px 10px;
+  font-size: 14px;
   color: var(--channel-ink);
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
   border-color: #6f7974;
 }
 .channel-basic-fields input[aria-label="Base URL"] {
   font-family: PrismMono, monospace;
-  font-size: 20px;
+  font-size: 14px;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
 }
 .channel-basic-fields > .hint {
-  font-size: 13.75px;
+  font-size: 12px;
   margin: 0;
   line-height: 20px;
   font-weight: 400;
   color: var(--channel-muted);
 }
 .channel-basic-fields .channel-field-label {
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: var(--channel-ink);
@@ -784,18 +786,18 @@
   align-items: center;
   background: #eff4ff;
   border: 0;
-  padding: 10px;
+  padding: 6px 10px;
   border-radius: 4px;
-  font-size: 16.25px;
+  font-size: 13px;
   gap: 8px;
   min-width: 0;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
   color: var(--channel-ink);
 }
 .channel-basic-fields .protocol-checks input {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   accent-color: #2563eb;
 }
 .channel-basic-fields label.channel-enabled-row {
@@ -803,20 +805,20 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px;
+  gap: 10px;
+  padding: 10px;
   background: #eff4ff;
   border-radius: 8px;
   margin-top: 2px;
-  font-size: 16.25px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 25px;
+  line-height: 20px;
 }
 .channel-enabled-row small {
   display: block;
-  font-size: 13.75px;
+  font-size: 12px;
   color: var(--channel-muted);
-  margin-top: 4px;
+  margin-top: 2px;
   font-weight: 400;
   line-height: 20px;
 }
@@ -962,7 +964,7 @@
     width: 120px;
   }
   .key-card {
-    padding: 12px 10px;
+    padding: 10px;
   }
   .key-card-top {
     gap: 6px;
@@ -972,7 +974,7 @@
     min-width: 140px;
   }
   .key-card-top .badge {
-    margin-left: 61px;
+    margin-left: 0;
   }
   .key-card-meta,
   .key-card-note,
@@ -1154,9 +1156,20 @@ input.channel-toggle-input {
 }
 .channel-key-drawer .dialog-footer button,
 .channel-config-drawer .dialog-footer button {
-  font-size: 15px;
+  height: 32px;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 20px;
+}
+.channel-key-drawer > .dialog-footer .hint,
+.channel-config-drawer > .dialog-footer .hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 .channel-key-drawer .dialog-footer .danger,
 .channel-config-drawer .dialog-footer .danger {
@@ -1220,8 +1233,8 @@ input.channel-toggle-input {
   }
   .management-dialog.channel-key-drawer,
   .management-dialog.channel-config-drawer {
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 13px;
+    line-height: 20px;
   }
   .channel-key-drawer .dialog-heading h2,
   .channel-config-drawer .dialog-heading h2 {
@@ -1247,15 +1260,15 @@ input.channel-toggle-input {
     line-height: 23px;
   }
   .key-card-identity strong {
-    font-size: 14px;
-    line-height: 21px;
+    font-size: 13px;
+    line-height: 20px;
   }
   .key-card-identity small {
     font-size: 12px;
     line-height: 18px;
   }
   .key-card-meta {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 20px;
   }
   .key-card-top .badge {
@@ -1276,16 +1289,16 @@ input.channel-toggle-input {
   }
   .channel-basic-fields input:not([type="checkbox"]),
   .channel-basic-fields select {
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 14px;
+    line-height: 20px;
   }
   .channel-basic-fields input[aria-label="Base URL"] {
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 13px;
+    line-height: 20px;
   }
   .channel-basic-fields .protocol-checks label {
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 13px;
+    line-height: 20px;
   }
   .channel-enabled-row small,
   .channel-basic-fields > .hint {

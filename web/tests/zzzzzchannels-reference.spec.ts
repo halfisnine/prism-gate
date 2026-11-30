@@ -168,12 +168,14 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   );
   await expect(keys.locator(".key-card-identity strong").first()).toHaveCSS(
     "font-size",
-    "15px",
+    "13px",
   );
   await expect(keys.locator(".key-policy-note")).toHaveCSS(
     "background-color",
     "rgb(228, 252, 242)",
   );
+  expect((await keys.locator(".key-card").first().boundingBox())!.height).toBeLessThanOrEqual(120);
+  expect((await keys.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
   await capture("02-key-drawer-desktop");
   await keys.getByLabel("Key所属渠道", { exact: true }).selectOption(ids[1]);
   await expect(keys.locator(".dialog-heading")).toContainText(
@@ -220,11 +222,11 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await expect(enabledSwitch).toHaveCSS("height", "22px");
   await expect(basic.getByLabel("渠道名称", { exact: true })).toHaveCSS(
     "font-size",
-    "20px",
+    "14px",
   );
   await expect(basic.getByLabel("Base URL", { exact: true })).toHaveCSS(
     "font-size",
-    "20px",
+    "14px",
   );
   await expect(basic.getByLabel("Base URL", { exact: true })).toHaveCSS(
     "font-weight",
@@ -232,7 +234,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   );
   await expect(
     basic.locator(".channel-basic-fields > label").first(),
-  ).toHaveCSS("font-size", "15px");
+  ).toHaveCSS("font-size", "12px");
   await expect(
     basic.locator(".channel-basic-fields > label").first(),
   ).toHaveCSS("font-weight", "500");
@@ -268,6 +270,11 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     body: JSON.stringify(typography, null, 2),
     contentType: "application/json",
   });
+  for (const label of ["渠道名称", "下游适配器", "Base URL"])
+    await expect(basic.getByLabel(label, { exact: true })).toHaveCSS("height", "34px");
+  expect((await basic.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
+  for (const button of await basic.locator(":scope > .dialog-footer button").all())
+    await expect(button).toHaveCSS("height", "32px");
   await capture("03-basic-drawer-desktop");
   await basic.getByLabel("渠道名称", { exact: true }).fill("未保存的渠道名称");
   const before = (await read(request)).revision;
