@@ -1,5 +1,8 @@
 # PrismGate 首期详细设计
 
+2026-11-30请求详情密度补充：“耗时与TOKEN核算”改为紧凑指标行，缩小区块/卡片间距及数值字号，保留全部耗时与Token信息，见[专项增量](docs/workstreams/log-row-density-ui.md#请求详情耗时与token区块增量)。
+
+
 2026-11-30请求日志密度补充：缩小日志表记录行的上下留白及双行间距，保留现有字段、字号、详情和手机横向浏览，见[日志紧凑布局](docs/workstreams/log-row-density-ui.md)。
 
 

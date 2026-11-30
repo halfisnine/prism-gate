@@ -1,0 +1,38 @@
+{
+  "browser_regression": {
+    "expected": 3,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "before_measurement": {
+    "phase": "before",
+    "version": "log-density-9fd839f",
+    "measurements": [
+      {
+        "width": 1440,
+        "height": 161,
+        "overflow": false,
+        "metric_cards": 2,
+        "value_font": "21px",
+        "columns": 2
+      },
+      {
+        "width": 390,
+        "height": 155,
+        "overflow": false,
+        "metric_cards": 2,
+        "value_font": "18px",
+        "columns": 2
+      }
+    ],
+    "fields_retained": true,
+    "details_accessible": true,
+    "business_writes": 0,
+    "draft_unchanged": true,
+    "client_errors": 0
+  },
+  "frontend_build": "passed",
+  "embedded_go_build": "passed",
+  "scope": "timing/token section CSS only; unchanged data/markup/runtime"
+}

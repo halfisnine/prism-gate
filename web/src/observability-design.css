@@ -870,15 +870,22 @@
 .log-usage-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  gap: 8px;
 }
 .log-usage-grid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
   background: #fff;
-  padding: 10px;
+  padding: 6px 8px;
   border-radius: 4px;
   box-shadow: 0 1px 2px #0b1c3008;
 }
 .log-usage-grid span {
+  line-height: 18px;
   font-size: 12px;
   color: #6f7974;
 }
@@ -886,10 +893,10 @@
   display: block;
   font-family: PrismMono, "Microsoft YaHei", monospace;
   color: #0b1c30;
-  font-size: 21px;
-  line-height: 28px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
-  margin-top: 3px;
+  margin-top: 0;
   overflow-wrap: anywhere;
 }
 .request-log-drawer .is-error {
@@ -902,7 +909,8 @@
   flex-wrap: wrap;
   font-size: 12px;
   color: #6f7974;
-  margin: 9px 0 0;
+  margin: 6px 0 0;
+  line-height: 18px;
 }
 .usage-cache code {
   font-family: PrismMono, monospace;
@@ -1386,9 +1394,9 @@
   .request-log-drawer .log-meta dd {
     font-size: 13px;
   }
-  .log-usage-grid strong {
-    font-size: 18px;
-    line-height: 26px;
+  .log-usage-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .request-log-drawer .dialog-footer > span {
     display: none;
@@ -1411,3 +1419,7 @@
   font-family: PrismMono, "Microsoft YaHei", monospace;
   font-weight: 400;
 }
+
+/* Keep the timing/token summary compact without changing other detail sections. */
+.request-log-drawer .log-usage-section { padding: 10px 12px; }
+.log-usage-section .diagnostic-section-heading { margin-bottom: 6px; }
