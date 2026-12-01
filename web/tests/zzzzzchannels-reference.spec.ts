@@ -178,7 +178,12 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   expect((await keys.locator(".key-card").first().boundingBox())!.height).toBeLessThanOrEqual(120);
   expect((await keys.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
   const keyCard = keys.locator(".key-card").first();
-  const columns = await Promise.all([".key-card-top", ".key-card-state", ".key-card-actions"].map(s => keyCard.locator(s).boundingBox()));
+  // Read all rectangles in one animation frame; separate browser calls can
+  // sample the drawer at different positions during its entrance transition.
+  const columns = await keyCard.evaluate(el => [".key-card-top", ".key-card-state", ".key-card-actions"].map(s => {
+    const r = el.querySelector(s)!.getBoundingClientRect();
+    return {x:r.x, y:r.y, width:r.width, height:r.height};
+  }));
   for (let i = 1; i < columns.length; i++) {
     expect(columns[i]!.x).toBeGreaterThan(columns[i - 1]!.x + columns[i - 1]!.width);
     expect(Math.abs(columns[i]!.y + columns[i]!.height / 2 - columns[0]!.y - columns[0]!.height / 2)).toBeLessThanOrEqual(1);
