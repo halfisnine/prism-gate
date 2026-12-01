@@ -477,6 +477,8 @@ export type ModelProbeConfig = {
   config_version?: VersionID;
 };
 export type ModelProbeRequest = {
+  stream?: boolean;
+  messages?: Array<ProbeMessage>;
   candidate?: ModelWrite | null;
   config_source?: string;
   expected_draft_revision?: DraftRevision;
@@ -599,7 +601,13 @@ export type PricesWrite = {
   draft_revision: DraftRevision;
   items: Array<PricePatch>;
 };
+export type ProbeMessage = {
+  role: string;
+  content: string;
+};
 export type ProbeRequest = {
+  stream?: boolean;
+  messages?: Array<ProbeMessage>;
   candidate?: ChannelWrite | null;
   prompt?: string;
   max_output_tokens?: number;
@@ -608,6 +616,9 @@ export type ProbeRequest = {
   model: string;
 };
 export type ProbeResult = {
+  stream: boolean;
+  reasoning: string;
+  first_content_ms?: number | null;
   test_config_source?: string;
   test_base_version?: VersionID | null;
   request_id: string;

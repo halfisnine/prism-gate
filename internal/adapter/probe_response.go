@@ -48,8 +48,9 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		out.ErrorBody = string(raw)
 		return out
 	}
-	var text []string
+	var text, reasoning []string
 	var reasons []string
+	incomplete := false
 	hasArray := func(name string) bool { v := strings.TrimSpace(string(root[name])); return strings.HasPrefix(v, "[") }
 	partText := func(parts []struct {
 		Type string `json:"type"`
@@ -66,8 +67,10 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		out.ResponseValid = hasArray("choices")
 		var choices []struct {
 			Message struct {
-				Content json.RawMessage `json:"content"`
-				Refusal string          `json:"refusal"`
+				Content          json.RawMessage `json:"content"`
+				Refusal          string          `json:"refusal"`
+				ReasoningContent string          `json:"reasoning_content"`
+				Reasoning        string          `json:"reasoning"`
 			} `json:"message"`
 			Finish string `json:"finish_reason"`
 		}
@@ -75,6 +78,11 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 			out.ResponseValid = false
 		}
 		for _, c := range choices {
+			if c.Message.ReasoningContent != "" {
+				reasoning = append(reasoning, c.Message.ReasoningContent)
+			} else if c.Message.Reasoning != "" {
+				reasoning = append(reasoning, c.Message.Reasoning)
+			}
 			var s string
 			if json.Unmarshal(c.Message.Content, &s) == nil && s != "" {
 				text = append(text, s)
@@ -90,12 +98,16 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 				reasons = append(reasons, "拒绝："+c.Message.Refusal)
 			}
 			if c.Finish == "length" {
+				incomplete = true
 				reasons = append(reasons, "输出已达到上限，回答可能不完整。")
 			}
 		}
 	case domain.Responses:
 		out.ResponseValid = hasArray("output")
 		var output []struct {
+			Summary []struct {
+				Text string `json:"text"`
+			} `json:"summary"`
 			Content []struct {
 				Type    string `json:"type"`
 				Text    string `json:"text"`
@@ -106,6 +118,11 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 			out.ResponseValid = false
 		}
 		for _, o := range output {
+			for _, v := range o.Summary {
+				if v.Text != "" {
+					reasoning = append(reasoning, v.Text)
+				}
+			}
 			for _, v := range o.Content {
 				if v.Text != "" {
 					text = append(text, v.Text)
@@ -118,21 +135,31 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		var state string
 		_ = json.Unmarshal(root["status"], &state)
 		if state != "" && state != "completed" {
+			incomplete = true
 			reasons = append(reasons, "响应状态："+state+"，请查看原始响应。")
 		}
 	case domain.Messages:
 		out.ResponseValid = hasArray("content")
 		var parts []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+			Type     string `json:"type"`
+			Text     string `json:"text"`
+			Thinking string `json:"thinking"`
 		}
 		if json.Unmarshal(root["content"], &parts) != nil {
 			out.ResponseValid = false
 		}
-		partText(parts)
+		for _, part := range parts {
+			if part.Text != "" {
+				text = append(text, part.Text)
+			}
+			if part.Thinking != "" {
+				reasoning = append(reasoning, part.Thinking)
+			}
+		}
 		var stop string
 		_ = json.Unmarshal(root["stop_reason"], &stop)
 		if stop == "max_tokens" {
+			incomplete = true
 			reasons = append(reasons, "输出已达到上限，回答可能不完整。")
 		}
 	case domain.Gemini:
@@ -151,11 +178,16 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		}
 		for _, c := range candidates {
 			for _, v := range c.Content.Parts {
-				if v.Text != "" && !v.Thought {
-					text = append(text, v.Text)
+				if v.Text != "" {
+					if v.Thought {
+						reasoning = append(reasoning, v.Text)
+					} else {
+						text = append(text, v.Text)
+					}
 				}
 			}
 			if c.Finish != "" && c.Finish != "STOP" {
+				incomplete = true
 				reasons = append(reasons, "结束原因："+c.Finish)
 			}
 		}
@@ -188,6 +220,7 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		}
 	}
 	out.Text = strings.Join(text, "\n")
+	out.Reasoning = strings.Join(reasoning, "\n")
 	if truncated {
 		reasons = append(reasons, "响应超过32 KiB展示上限，已截断。")
 	}
@@ -196,7 +229,11 @@ func DescribeProbe(p domain.Protocol, status int, raw []byte, truncated bool) do
 		reasons = append(reasons, fmt.Sprintf("响应不符合所选协议 %s，请检查原始响应。", p))
 	} else {
 		out.Category = "success"
-		out.Success = !truncated
+		out.Success = !truncated && !incomplete
+		if incomplete {
+			out.Category = "incomplete_response"
+			out.ErrorBody = string(raw)
+		}
 		if strings.TrimSpace(out.Text) == "" {
 			reasons = append(reasons, "服务商已响应，但没有可展示的文本；请查看原始响应（可能为空回答、拒绝或仅推理内容）。")
 		}

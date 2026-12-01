@@ -9,6 +9,7 @@ import (
 
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/store"
 )
 
@@ -39,6 +40,8 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 	var keyID, model, channelID string
 	var prompt string
 	var maximum int
+	var messages []domain.ProbeMessage
+	var stream bool
 	var candidate *domain.ChannelWrite
 	if discovery {
 		var req domain.DiscoveryRequest
@@ -54,7 +57,9 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		candidate = req.Candidate
 		revision, protocol, model, keyID = req.DraftRevision, req.Protocol, req.Model, parts[1]
 		var inputErr error
-		prompt, maximum, inputErr = adapter.TestInput(req.Prompt, req.MaxOutputTokens)
+		prompt = req.Prompt
+		stream = req.Stream
+		messages, maximum, inputErr = adapter.ConversationInput(prompt, req.MaxOutputTokens, req.Messages)
 		if inputErr != nil {
 			s.managementError(w, inputErr)
 			return true
@@ -144,7 +149,14 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 			data(w, domain.DiscoveryResult{DraftRevision: d.Revision, Items: items, Truncated: truncated, DurationMS: time.Since(started).Milliseconds()})
 		}
 	} else {
-		result, trace, err := s.toolClient.ProbeDetailed(ctx, channel, protocol, keyID, secret, model, prompt, maximum)
+		events := &probeEvents{w: w, ctx: ctx, id: gateway.NewManagementRequestID()}
+		if stream {
+			ctx = adapter.WithProbeDelta(ctx, events.delta)
+		}
+		result, trace, err := s.toolClient.ProbeConversation(ctx, channel, protocol, keyID, secret, model, messages, maximum, stream)
+		if stream {
+			result.RequestID = events.id
+		}
 		if !errors.Is(err, adapter.ErrToolAuthorization) {
 			s.recordChannelTest(r, started, d.Revision, channel, keyID, protocol, model, &result, trace)
 		}
@@ -154,6 +166,8 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 			writeError(w, 501, "probe_unsupported", "适配器不支持此协议拨测，请使用已支持协议。")
 		} else if err != nil {
 			s.storageError(w)
+		} else if stream {
+			_ = events.send("result", result)
 		} else {
 			data(w, result)
 		}

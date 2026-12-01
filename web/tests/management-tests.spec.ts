@@ -33,7 +33,8 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         const choice = page.getByRole("dialog", { name: "选择拨测 Key", exact: true });
         await choice.locator(".target-probe-key").first().click();
         const probe = page.getByRole("dialog", { name: "Key 拨测", exact: true });
-        await probe.getByLabel("拨测下游模型", { exact: true }).fill("manual-target");
+    await probe.getByLabel("响应方式", { exact: true }).selectOption("json");
+        await probe.getByLabel("拨测下游模型", { exact: true }).fill("manual-target"); await probe.getByLabel("响应方式", {exact:true}).selectOption("json");
         await probe.getByLabel("测试内容", { exact: true }).fill("渠道测试输入");
         await probe.getByLabel("最大输出 Token", { exact: true }).fill("24");
         expect(seen.length).toBe(0);
@@ -57,6 +58,7 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         await page.getByLabel("搜索模型", { exact: true }).fill(model.public_name);
         await page.getByRole("button", { name: `测试模型 ${model.public_name}`, exact: true }).click();
         const modelTest = page.getByRole("dialog", { name: "对外模型测试", exact: true });
+    await modelTest.getByLabel("响应方式", { exact: true }).selectOption("json");
         await expect(modelTest).toContainText("当前生效配置");
         await modelTest.getByLabel("测试内容", { exact: true }).fill("模型测试输入");
         await modelTest.getByRole("button", { name: "开始测试", exact: true }).click();
@@ -135,12 +137,13 @@ test("当前生效模型测试、版本冲突与历史隔离", async ({page,requ
         await page.goto("/admin/#models");await page.getByLabel("管理员 Key",{exact:true}).fill(admin);await page.getByRole("button",{name:"登录",exact:true}).click();
         await page.getByLabel("搜索模型",{exact:true}).fill(m.public_name);
         const open=()=>page.getByRole("button",{name:`测试模型 ${m.public_name}`,exact:true}).click();await open();
-        const modal=page.getByRole("dialog",{name:"对外模型测试",exact:true});await expect(modal).toContainText(`当前生效配置 v${d.revision}`);
+        const modal=page.getByRole("dialog",{name:"对外模型测试",exact:true});
+    await modal.getByLabel("响应方式", { exact: true }).selectOption("json");await expect(modal).toContainText(`当前生效配置 v${d.revision}`);
         // Simulate another administrator saving after this modal loaded.
         d=await write(request,"draft",{draft_revision:d.revision,settings:{...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}}},"PATCH");
         await modal.getByRole("button",{name:"开始测试",exact:true}).click();await expect(modal).toContainText("所选配置已变化");expect(calls).toBe(0);
         await modal.getByRole("button",{name:"关闭",exact:true}).click();await open();await expect(modal).toContainText(`当前生效配置 v${d.revision}`);
-        await modal.getByRole("button",{name:"开始测试",exact:true}).click();await expect(modal.locator(".test-answer")).toContainText("草稿实际回答");expect(lastModel).toBe("saved-draft-target");expect(calls).toBe(1);
+        await modal.getByLabel("响应方式",{exact:true}).selectOption("json");await modal.getByRole("button",{name:"开始测试",exact:true}).click();await expect(modal.locator(".test-answer")).toContainText("草稿实际回答");expect(lastModel).toBe("saved-draft-target");expect(calls).toBe(1);
         await expect(modal.getByLabel("拨测结果")).toContainText(`生效配置 v${d.revision}`);await expect(modal).toContainText("明确欠费会停用");
         await modal.getByRole("button",{name:"查看请求详情",exact:true}).click();const detail=page.getByRole("dialog",{name:"请求详情",exact:true});await expect(detail).toContainText(`生效配置 v${d.revision}`);await expect(detail).not.toContainText("配置 v0");await detail.getByRole("button",{name:"关闭弹窗",exact:true}).click();
         for(const width of [1440,390]){await page.setViewportSize({width,height:width===390?844:1000});expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath(`draft-model-${width}.png`)});}

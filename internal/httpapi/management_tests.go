@@ -18,7 +18,9 @@ import (
 )
 
 func (s *Server) recordChannelTest(r *http.Request, started time.Time, revision domain.DraftRevision, ch domain.Channel, key string, p domain.Protocol, model string, result *domain.ProbeResult, trace adapter.ProbeTrace) {
-	result.RequestID = gateway.NewManagementRequestID()
+	if result.RequestID == "" {
+		result.RequestID = gateway.NewManagementRequestID()
+	}
 	result.Source = "channel_test"
 	result.DraftRevision = &revision
 	if store.Immediate(r.Context()) {
@@ -43,7 +45,7 @@ func (s *Server) recordChannelTest(r *http.Request, started time.Time, revision 
 			reason = "unsupported"
 		}
 	}
-	m := gateway.Metadata{Source: "channel_test", DraftRevision: &revision, RequestID: result.RequestID, StartedAt: started, Protocol: p, Accepted: trace.Sent, Model: model, Channel: ch.ID, TargetName: model, KeyID: key, UpstreamSlot: "management", Attempts: result.Attempts, Status: result.Status, Reason: reason, Duration: time.Since(started), Usage: result.Usage, InboundURL: requestlog.URL(r), OutboundURL: trace.URL}
+	m := gateway.Metadata{Source: "channel_test", DraftRevision: &revision, RequestID: result.RequestID, StartedAt: started, Protocol: p, Accepted: trace.Sent, Model: model, Channel: ch.ID, TargetName: model, KeyID: key, UpstreamSlot: "management", Attempts: result.Attempts, Status: result.Status, Reason: reason, Duration: time.Since(started), Usage: result.Usage, Stream: result.Stream, FirstResponseMS: result.FirstContentMS, InboundURL: requestlog.URL(r), OutboundURL: trace.URL}
 	m.TestConfigSource = result.TestConfigSource
 	m.TestBaseVersion = result.TestBaseVersion
 	m.DraftRevision = result.DraftRevision
@@ -57,7 +59,7 @@ func (s *Server) recordChannelTest(r *http.Request, started time.Time, revision 
 	}
 	if trace.Sent {
 		classification := trace.Classification
-		if classification.Category == "" || result.Category == "invalid_response" || result.Category == "read_error" || result.Category == "response_limit" {
+		if classification.Category == "" || result.Category == "invalid_response" || result.Category == "read_error" || result.Category == "response_limit" || result.Category == "incomplete_response" {
 			classification.Category = result.Category
 		}
 		state, _ := s.repo.ReadState(r.Context(), key)
@@ -199,7 +201,7 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		data(w, out)
 		return true
 	}
-	prompt, maximum, err := adapter.TestInput(input.Prompt, input.MaxOutputTokens)
+	messages, maximum, err := adapter.ConversationInput(input.Prompt, input.MaxOutputTokens, input.Messages)
 	if err != nil {
 		s.managementError(w, err)
 		return true
@@ -214,7 +216,7 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		writeError(w, 422, "protocol_mismatch", "所选配置中的模型未配置此协议。")
 		return true
 	}
-	body, err := adapter.TestBody(input.Protocol, model.PublicName, prompt, maximum)
+	body, err := adapter.ConversationBody(input.Protocol, model.PublicName, messages, maximum, input.Stream)
 	if err != nil {
 		s.managementError(w, domain.Invalid("protocol", "unsupported"))
 		return true
@@ -227,6 +229,9 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		path = "/v1/messages"
 	case domain.Gemini:
 		path = "/v1beta/models/" + url.PathEscape(model.PublicName) + ":generateContent"
+		if input.Stream {
+			path = "/v1beta/models/" + url.PathEscape(model.PublicName) + ":streamGenerateContent?alt=sse"
+		}
 	}
 	inference, err := http.NewRequestWithContext(ctx, "POST", path, bytes.NewReader(body))
 	if err != nil {
@@ -235,6 +240,10 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	}
 	inference.Host = r.Host
 	inference.Header.Set("Content-Type", "application/json")
+	events := &probeEvents{w: w, ctx: ctx, id: gateway.NewManagementRequestID()}
+	if input.Stream {
+		inference = inference.WithContext(adapter.WithProbeIdentity(adapter.WithProbeDelta(inference.Context(), events.delta), events.id))
+	}
 	if input.Protocol == domain.Messages {
 		inference.Header.Set("Anthropic-Version", "2023-06-01")
 	}
@@ -256,6 +265,10 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	if store.Immediate(ctx) && source == "published" {
 		result.TestConfigSource = "current"
 	}
-	data(w, result)
+	if input.Stream {
+		_ = events.send("result", result)
+	} else {
+		data(w, result)
+	}
 	return true
 }

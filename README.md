@@ -1,5 +1,7 @@
 # PrismGate · 棱镜网关
 
+2026-12-02用户确认对话式拨测：渠道/Key与对外模型支持真实流式、多轮文本追问、停止及每轮诊断；关闭窗口清空会话，每轮日志继续保留。保留非流式与本次编辑/当前生效区别，执行与验收见[MT-003](docs/workstreams/streaming-probe-chat.md)。本条优先于历史单轮/非流式拨测描述。
+
 2026-12-01用户确认Docker Hub发布：目标`vidbin/prism-gate`，全部检查及镜像验证成功后发布当次工件；main、版本标签、手动候选的规则与Secrets准备见[DP-001](docs/workstreams/dockerhub-publishing.md)。工作流实现不等于实际推送成功，真实结果以该项证据为准。
 
 2026-12-01用户确认保存即生效：正式管理页面取消全局草稿/二次发布，保留内部版本与恢复；旧待发布内容单独保留，测试区分本次编辑与当前生效配置。当前执行见[IC-001](docs/workstreams/immediate-config.md)，优先于下文历史草稿/发布说明。

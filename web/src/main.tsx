@@ -33,6 +33,7 @@ import "./next-ui.css";
 import "./fidelity.css";
 import "./models-design.css";
 import "./channels-design.css";
+import "./probe-chat.css";
 import "./observability-design.css";
 import { Modal } from "./ui";
 

@@ -5,6 +5,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/snapshot"
+	"mime"
 	"net/http"
 	"strings"
 )
@@ -19,6 +20,7 @@ type managementTestCall struct {
 	writer      *testResponseWriter
 }
 type testResponseWriter struct {
+	stream *adapter.ProbeStream
 	header http.Header
 	status int
 	body   []byte
@@ -41,7 +43,23 @@ func (w *testResponseWriter) Write(p []byte) (int, error) {
 		n = len(p)
 	}
 	w.body = append(w.body, p[:n]...)
+	if w.stream != nil {
+		media, _, _ := mime.ParseMediaType(w.header.Get("Content-Type"))
+		if media == "text/event-stream" {
+			return w.stream.Write(p)
+		}
+	}
 	return len(p), nil
+}
+
+func (w *testResponseWriter) FlushError() error { return nil }
+func (w *testResponseWriter) describe(p domain.Protocol) domain.ProbeResult {
+	if w.stream != nil && strings.HasPrefix(w.header.Get("Content-Type"), "text/event-stream") {
+		return w.stream.Result(w.status)
+	}
+	out := adapter.DescribeProbe(p, w.status, w.body, w.size > int64(len(w.body)))
+	out.Stream = w.stream != nil
+	return out
 }
 
 // TestInference is reachable only after management authentication. It uses the
@@ -64,10 +82,13 @@ func (e *Engine) TestCandidateInference(r *http.Request, p domain.Protocol, cand
 
 func (e *Engine) testInference(r *http.Request, p domain.Protocol, call *managementTestCall) domain.ProbeResult {
 	writer := &testResponseWriter{header: http.Header{}}
+	if sink := adapter.ProbeDeltaSink(r.Context()); sink != nil {
+		writer.stream = adapter.NewProbeStream(p, sink)
+	}
 	call.writer = writer
 	e.Inference(writer, r.WithContext(context.WithValue(r.Context(), managementTestKey{}, call)), "management", p)
 	m := call.metadata
-	out := adapter.DescribeProbe(p, writer.status, writer.body, writer.size > int64(len(writer.body)))
+	out := writer.describe(p)
 	out.RequestID, out.Source, out.DurationMS, out.ChannelID, out.TargetName, out.KeyID, out.Attempts = m.RequestID, "model_test", m.Duration.Milliseconds(), m.Channel, m.TargetName, m.KeyID, m.Attempts
 	out.Usage = m.Usage
 	out.DraftRevision = call.revision

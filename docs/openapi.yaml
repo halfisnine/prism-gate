@@ -159,7 +159,7 @@ paths:
     post:
       operationId: probeDownstreamKey
       summary: Probe downstream key
-      description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；输入prompt最多4096字节、max_output_tokens默认64且16–512；返回实际文本、原始响应、用量、状态及有界错误。成功和失败都不改变Key状态，记录channel_test日志及草稿修订，不计业务统计。
+      description: 管理员显式真实拨测草稿Key，可拨测停用Key。总限60秒，共享管理并发2，小输出且读取32KiB，无重试或重定向；输入prompt最多4096字节、max_output_tokens默认64且16–512；返回实际文本、原始响应、用量、状态及有界错误。成功和失败都不改变Key状态，记录channel_test日志及草稿修订，不计业务统计。 stream=true使用原生流式请求并增量推送管理事件begin（request_id）、delta（text/reasoning），最终result为完整ProbeResult；无最终result视为中断。messages可携带交替user/assistant文本、必须以user开始/结束，最多31条/32KiB，单个user最多4096字节、assistant最多16KiB；未提供messages沿用prompt。无持久对话；Responses使用store=false，不写测试会话关联。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -169,8 +169,11 @@ paths:
             schema: { $ref: './business.schema.json#/$defs/ProbeRequest' }
       responses:
         '200':
-          description: 实际下游调用结果
+          description: 实际下游调用结果；stream=true时返回delta/result SSE事件
           content:
+            text/event-stream:
+              schema: { type: string }
+              example: "event: delta\ndata: {\"text\":\"你好\"}\n\nevent: result\ndata: {\"success\":true}\n\n"
             application/json:
               schema:
                 type: object
@@ -228,7 +231,7 @@ paths:
     post:
       operationId: probePublishedModel
       summary: Test saved draft or published model through actual routing
-      description: 管理员显式单轮非流式文本测试，输入最多4096字节，输出默认64且16–512 Token。config_source缺省published，校验expected_active_version并在执行快照再次检查，沿用正式Key授权/欠费停用和有限切换。draft使用expected_draft_revision、独立且计入内存预算的未发布快照、请求内选择器；每次发送事务检查草稿修订/成员/维护/当前Key状态并保留凭证，不实际改变Key状态、不发布、不写Responses会话关联，仍验证本次有限换Key/切换流程。两种模式禁止混传版本字段。无需网关接入Key；source由后端固定model_test。正文最多32KiB，成败及成功报文写有界异步日志并固定草稿修订或发布版本，不计业务统计，可能产生调用费用。
+      description: 管理员显式文本对话测试，支持非流式JSON与流式SSE，单次输入最多4096字节，输出默认64且16–512 Token。config_source缺省published，校验expected_active_version并在执行快照再次检查，沿用正式Key授权/欠费停用和有限切换。draft使用expected_draft_revision、独立且计入内存预算的未发布快照、请求内选择器；每次发送事务检查草稿修订/成员/维护/当前Key状态并保留凭证，不实际改变Key状态、不发布、不写Responses会话关联，仍验证本次有限换Key/切换流程。两种模式禁止混传版本字段。无需网关接入Key；source由后端固定model_test。正文最多32KiB，成败及成功报文写有界异步日志并固定草稿修订或发布版本，不计业务统计，可能产生调用费用。 stream=true使用原生流式请求并增量推送管理事件begin（request_id）、delta（text/reasoning），最终result为完整ProbeResult；无最终result视为中断。messages可携带交替user/assistant文本、必须以user开始/结束，最多31条/32KiB，单个user最多4096字节、assistant最多16KiB；未提供messages沿用prompt。无持久对话；Responses使用store=false，不写测试会话关联。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -240,6 +243,9 @@ paths:
         '200':
           description: 实际执行结果，success区分测试结果，status为推理响应状态
           content:
+            text/event-stream:
+              schema: { type: string }
+              example: "event: delta\ndata: {\"text\":\"你好\"}\n\nevent: result\ndata: {\"success\":true}\n\n"
             application/json:
               schema:
                 type: object
@@ -1536,7 +1542,7 @@ paths:
     post:
       operationId: liveProbeDownstreamKey
       summary: Probe downstream key
-      description: 固定Key测试当前生效渠道；可选candidate完整ChannelWrite测试未保存渠道表单，draft_revision必须为基准活动版本。现有基准Key身份必须仍有效；候选渠道地址/头/IP/规则仅作用于本次测试。两种均不改变Key状态、记录测试日志、排除业务统计。
+      description: 固定Key测试当前生效渠道；可选candidate完整ChannelWrite测试未保存渠道表单，draft_revision必须为基准活动版本。现有基准Key身份必须仍有效；候选渠道地址/头/IP/规则仅作用于本次测试。两种均不改变Key状态、记录测试日志、排除业务统计。 stream=true使用原生流式请求并增量推送管理事件begin（request_id）、delta（text/reasoning），最终result为完整ProbeResult；无最终result视为中断。messages可携带交替user/assistant文本、必须以user开始/结束，最多31条/32KiB，单个user最多4096字节、assistant最多16KiB；未提供messages沿用prompt。无持久对话；Responses使用store=false，不写测试会话关联。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1546,8 +1552,11 @@ paths:
             schema: { $ref: './business.schema.json#/$defs/ProbeRequest' }
       responses:
         '200':
-          description: 实际下游调用结果
+          description: 实际下游调用结果；stream=true时返回delta/result SSE事件
           content:
+            text/event-stream:
+              schema: { type: string }
+              example: "event: delta\ndata: {\"text\":\"你好\"}\n\nevent: result\ndata: {\"success\":true}\n\n"
             application/json:
               schema:
                 type: object
@@ -1584,7 +1593,7 @@ paths:
     post:
       operationId: liveProbePublishedModel
       summary: Test saved draft or published model through actual routing
-      description: 当前配置测试用config_source=published及expected_active_version，沿用正式路由及Key状态。未保存表单测试用config_source=editing、expected_active_version和candidate完整ModelWrite（draft_revision同基准活动版本）；新增模型ID用new。候选逐次校验活动版本/成员/状态，不保存、不停用真实Key、不写Responses会话。两种均真实调用、计入测试日志，排除业务统计。
+      description: 当前配置测试用config_source=published及expected_active_version，沿用正式路由及Key状态。未保存表单测试用config_source=editing、expected_active_version和candidate完整ModelWrite（draft_revision同基准活动版本）；新增模型ID用new。候选逐次校验活动版本/成员/状态，不保存、不停用真实Key、不写Responses会话。两种均真实调用、计入测试日志，排除业务统计。 stream=true使用原生流式请求并增量推送管理事件begin（request_id）、delta（text/reasoning），最终result为完整ProbeResult；无最终result视为中断。messages可携带交替user/assistant文本、必须以user开始/结束，最多31条/32KiB，单个user最多4096字节、assistant最多16KiB；未提供messages沿用prompt。无持久对话；Responses使用store=false，不写测试会话关联。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1596,6 +1605,9 @@ paths:
         '200':
           description: 实际执行结果，success区分测试结果，status为推理响应状态
           content:
+            text/event-stream:
+              schema: { type: string }
+              example: "event: delta\ndata: {\"text\":\"你好\"}\n\nevent: result\ndata: {\"success\":true}\n\n"
             application/json:
               schema:
                 type: object
