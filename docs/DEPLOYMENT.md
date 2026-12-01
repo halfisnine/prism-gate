@@ -24,7 +24,7 @@ docker compose ps
 
 默认每容器0.75CPU/160MiB、GOMEMLIMIT96MiB、16并发8排队；这是一组已测受限容器起点，不代表16路任意大小正文可同时执行，也不保证任意共享512MiB机器容量，见[资源证据](evidence/PG-014.md)。Docker自身日志有界轮转；日志库保留/预算另见[OPERATIONS.md](OPERATIONS.md)。
 
-没有预设公共镜像发布目标。可用`PRISMGATE_IMAGE`指定明确构建/验证的本地镜像或已授权仓库摘要；普通构建不会自动推送镜像或部署生产。开发网络可显式覆盖Dockerfile的NODE_IMAGE/GO_IMAGE/GOPROXY，保持相同摘要；不要关闭TLS/模块校验。
+已配置Docker Hub发布目标`vidbin/prism-gate`，准备步骤和验收边界见[DP-001](workstreams/dockerhub-publishing.md)。可用`PRISMGATE_IMAGE`指定明确构建/验证的本地镜像或仓库摘要。服务器本地`docker build`不会自动推送镜像或部署生产。开发网络可显式覆盖Dockerfile的NODE_IMAGE/GO_IMAGE/GOPROXY，保持相同摘要；不要关闭TLS/模块校验。
 
 ## 多实例与前置Nginx
 
@@ -84,7 +84,19 @@ docker run --rm --user 10001:10001 \
 
 ## 构建产物与GitHub
 
-Service工作流执行真实PG仓储/双进程故障、全部正式UI、干净镜像、Compose/Nginx/排空测试，上传二进制、镜像tar、镜像ID及SHA256SUMS。它不推送公共镜像、不部署生产。源码SHA、GitHub run URL和job结论必须来自实际运行；只配置workflow不能称GitHub已成功。缺少远程执行权限、网络或外部客户端时在PG-015保留blocked_external。
+Service工作流执行真实PG仓储/双进程故障、全部正式UI、干净镜像、Compose/Nginx/排空测试，上传二进制、镜像tar、镜像ID及SHA256SUMS。独立publish job仅在全部检查成功及发布条件满足时，下载并复核当次工件，向Docker Hub推送同一镜像，不自动部署服务器。
+
+| 触发 | Docker Hub标签 |
+| --- | --- |
+| push main | `sha-完整提交号`；仍是当前main时更新`latest` |
+| push合法`v1.2.3`等版本标签 | 版本标签及`sha-完整提交号`，不更改latest |
+| 手动运行main，勾选publish | 同main推送 |
+| 手动运行codex分支，勾选publish | 仅`candidate-完整提交号` |
+| PR、fork、普通开发分支推送或未勾选的手动运行 | 只验证，不发布 |
+
+在本GitHub仓库Actions Secrets配置`DOCKERHUB_USERNAME`和`DOCKERHUB_TOKEN`。目标仓库`vidbin/prism-gate`由用户创建并选择公开/私有。镜像公开时可直接`docker pull vidbin/prism-gate:latest`；私有时需先在部署机登录。正式部署优先使用Actions摘要中登记的`vidbin/prism-gate@sha256:...`精确引用。发布凭证仅作用于publish步骤，使用临时Docker认证目录，任务结束清理。
+
+源码SHA、GitHub run URL、job结论及registry digest必须来自实际运行；只配置workflow、本地模拟push通过，均不能称GitHub或Docker Hub已发布成功。当前实际发布状态见[DP-001](workstreams/dockerhub-publishing.md)。缺少外部客户端等既有门槛仍在PG-015保留blocked_external。
 
 ## 模型故障切换版本升级
 
