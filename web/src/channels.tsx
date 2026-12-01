@@ -1,3 +1,4 @@
+import { ConfigDeleteModal } from "./config-delete";
 import { TargetProbeModal } from "./tools";
 import { draftConversationImpact } from "./routing-policy";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -56,6 +57,7 @@ export function ChannelsWorkspace(
   props: ManagementProps & { initialKeyPool?: boolean },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
+  const [deleting, setDeleting] = useState<Channel | null>(null);
   const [testChannel,setTestChannel]=useState<Channel|null>(null);
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
@@ -351,6 +353,7 @@ export function ChannelsWorkspace(
                     >
                       {ch.enabled ? "关闭" : "开启"}
                     </button>
+                    <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
                   </div>
                 </div>
                 {!!expanded[ch.id] && (
@@ -513,6 +516,7 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
+      {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (
         <ModelEditor
@@ -639,6 +643,7 @@ function ChannelEditorForm({
   closeGuard: RefObject<(() => void) | null>;
   onTabChange: (tab: string) => void;
 }) {
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [testCandidate,setTestCandidate]=useState<ChannelWrite|null>(null);
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
@@ -882,28 +887,6 @@ function ChannelEditorForm({
           row ? "PATCH" : "POST",
           body,
         ),
-      );
-    } catch (e) {
-      setError(managementError(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove() {
-    if (
-      !row ||
-      !window.confirm(
-        `删除渠道“${row.name}”？已有模型或Key引用时不能删除。${draftConversationImpact}`,
-      )
-    )
-      return;
-    setBusy(true);
-    try {
-      await onSave(
-        await send<Draft>(`channels/${row.id}`, credential, "DELETE", {
-          draft_revision: revision,
-        }),
       );
     } catch (e) {
       setError(managementError(e));
@@ -1406,6 +1389,7 @@ function ChannelEditorForm({
         )}
       </div>
       <div className="dialog-footer">
+        {row && <button className="text-link danger" disabled={busy || keyDirty} onClick={() => setDeleteOpen(true)}><Trash2 size={14}/>删除渠道</button>}
         {tab === "keys" ? (
           <>
             <span className="hint">
@@ -1422,16 +1406,6 @@ function ChannelEditorForm({
           </>
         ) : (
           <>
-            {row && (
-              <button
-                className="text-link danger"
-                disabled={busy}
-                onClick={() => void remove()}
-              >
-                <Trash2 size={14} />
-                删除渠道
-              </button>
-            )}
             <button className="button" disabled={busy} onClick={onClose}>
               取消
             </button>
@@ -1448,6 +1422,7 @@ function ChannelEditorForm({
           </>
         )}
       </div>
+      {deleteOpen && row && <ConfigDeleteModal entity={{kind:"channel",id:row.id,name:row.name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={onSave} onError={onError}/>}
       {testCandidate && row && <TargetProbeModal channel={{...row,protocols:testCandidate.protocols}} model="" candidate={testCandidate} credential={credential} draft={{...draft,revision}} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>
   );

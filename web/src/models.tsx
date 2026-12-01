@@ -1,3 +1,4 @@
+import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
 import { ProtocolSelect } from "./protocol-select";
 import { useEffect, useId, useRef, useState } from "react";
@@ -90,6 +91,7 @@ export function ModelsWorkspace({
   onUnauthorized,
   onDirtyChange,
 }: Props) {
+  const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -588,6 +590,7 @@ export function ModelsWorkspace({
                           >
                             <Pencil size={16} />
                           </button>
+                          <button className="model-icon-action danger" disabled={busy} aria-label={`删除模型 ${row.public_name}`} title="删除模型与报价" onClick={() => guard(() => setDeleting(row))}><Trash2 size={16}/></button>
                         </div>
                       </td>
                     </tr>
@@ -948,6 +951,7 @@ export function ModelsWorkspace({
           </div>
         </div>
       </section>
+      {deleting && <ConfigDeleteModal entity={{kind:"model",id:deleting.id,name:deleting.public_name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {discovery && (
         <DiscoveryModal
           channel={discovery}
@@ -1071,6 +1075,7 @@ export function ModelEditor({
   onSave: (d: Draft) => Promise<void>;
   onError: (e: unknown) => void;
 }) {
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [testCandidate,setTestCandidate]=useState<ModelWrite|null>(null);
   const [routingPolicy, setRoutingPolicy] = useState(() =>
     row?.routing_policy
@@ -1225,28 +1230,6 @@ export function ModelEditor({
         body,
       );
       await onSave(d);
-    } catch (e) {
-      setError(errorText(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove() {
-    if (
-      !row ||
-      !window.confirm(
-        `删除模型“${row.public_name}”及其报价？${draftConversationImpact}`,
-      )
-    )
-      return;
-    setBusy(true);
-    try {
-      await onSave(
-        await send<Draft>(`models/${row.id}`, credential, "DELETE", {
-          draft_revision: revision,
-        }),
-      );
     } catch (e) {
       setError(errorText(e));
       onError(e);
@@ -1874,7 +1857,7 @@ export function ModelEditor({
           <button
             className="text-link danger"
             disabled={busy}
-            onClick={() => void remove()}
+            onClick={() => setDeleteOpen(true)}
           >
             <Trash2 size={14} />
             删除模型
@@ -1889,6 +1872,7 @@ export function ModelEditor({
         </button>
       </div>
     </Modal>
+    {deleteOpen && row && <ConfigDeleteModal entity={{kind:"model",id:row.id,name:row.public_name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={onSave} onError={onError}/>}
     {testCandidate && <ModelTestModal modelID={row?.id || "new"} credential={credential} draft={draft} candidate={testCandidate} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>
   );
