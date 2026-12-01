@@ -277,6 +277,8 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  test_config_source?: string;
+  test_base_version?: VersionID | null;
   draft_revision?: DraftRevision | null;
   source?: string;
   classification_evidence?: Record<string, string>;
@@ -376,6 +378,8 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  test_config_source?: string;
+  test_base_version?: VersionID | null;
   source?: string;
   draft_revision?: DraftRevision | null;
   routing_policy?: RoutingPolicy;
@@ -473,6 +477,7 @@ export type ModelProbeConfig = {
   config_version?: VersionID;
 };
 export type ModelProbeRequest = {
+  candidate?: ModelWrite | null;
   config_source?: string;
   expected_draft_revision?: DraftRevision;
   protocol: Protocol;
@@ -595,6 +600,7 @@ export type PricesWrite = {
   items: Array<PricePatch>;
 };
 export type ProbeRequest = {
+  candidate?: ChannelWrite | null;
   prompt?: string;
   max_output_tokens?: number;
   draft_revision: DraftRevision;
@@ -602,6 +608,8 @@ export type ProbeRequest = {
   model: string;
 };
 export type ProbeResult = {
+  test_config_source?: string;
+  test_base_version?: VersionID | null;
   request_id: string;
   source: string;
   response_body: string;

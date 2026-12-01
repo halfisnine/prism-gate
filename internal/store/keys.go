@@ -162,6 +162,9 @@ func (s *SQLStore) RetireKey(ctx context.Context, id string, rev domain.DraftRev
 		return domain.RetirementResult{}, err
 	}
 	result.DraftRevision = d.Revision
+	if Immediate(ctx) {
+		result.ActiveReference = false
+	}
 	return result, nil
 }
 func (s *SQLStore) ReplaceKey(ctx context.Context, id string, req domain.KeyReplace) (domain.ReplacementResult, error) {
@@ -200,6 +203,9 @@ func (s *SQLStore) ReplaceKey(ctx context.Context, id string, req domain.KeyRepl
 	}
 	result.DraftRevision = d.Revision
 	result.Retired.DraftRevision = d.Revision
+	if Immediate(ctx) {
+		result.Retired.ActiveReference = false
+	}
 	return result, nil
 }
 func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q domain.PageQuery) (domain.KeyPage, error) {
@@ -216,8 +222,13 @@ func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q do
 	}
 	defer tx.Rollback()
 	var draftRaw, activeRaw string
-	if err = tx.QueryRowContext(ctx, `SELECT d.revision,d.config_json,v.config_json FROM config_drafts d JOIN app_meta a ON a.id=1 JOIN config_versions v ON v.id=a.active_version_id WHERE d.id=1`).Scan(&page.DraftRevision, &draftRaw, &activeRaw); err != nil {
+	var activeVersion domain.VersionID
+	if err = tx.QueryRowContext(ctx, `SELECT d.revision,d.config_json,v.config_json,v.id FROM config_drafts d JOIN app_meta a ON a.id=1 JOIN config_versions v ON v.id=a.active_version_id WHERE d.id=1`).Scan(&page.DraftRevision, &draftRaw, &activeRaw, &activeVersion); err != nil {
 		return page, err
+	}
+	if Immediate(ctx) {
+		page.DraftRevision = domain.DraftRevision(activeVersion)
+		draftRaw = activeRaw
 	}
 	draft, err := domain.DecodeConfig([]byte(draftRaw))
 	if err != nil {
@@ -238,7 +249,17 @@ func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q do
 	if tx.pg {
 		querySQL = `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id AND c->'ip_rewrite'->>'enabled'='true' AND COALESCE(c->'ip_rewrite'->'bindings'->>k.id,'')='')) AND strpos(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT c->'ip_rewrite'->'bindings'->>k.id FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
 	}
-	rows, err := tx.QueryContext(ctx, querySQL, q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query, q.Limit+1)
+	args := []any{q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query}
+	if Immediate(ctx) {
+		membership := ` AND EXISTS(SELECT 1 FROM json_each(?,'$.keys') member WHERE json_extract(member.value,'$.id')=k.id)`
+		if tx.pg {
+			membership = ` AND EXISTS(SELECT 1 FROM jsonb_array_elements(?::jsonb->'keys') member WHERE member->>'id'=k.id)`
+		}
+		querySQL = strings.Replace(querySQL, " ORDER BY k.seq LIMIT ?", membership+" ORDER BY k.seq LIMIT ?", 1)
+		args = append(args, activeRaw)
+	}
+	args = append(args, q.Limit+1)
+	rows, err := tx.QueryContext(ctx, querySQL, args...)
 	if err != nil {
 		return page, err
 	}
@@ -255,6 +276,7 @@ func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q do
 			page.NextCursor = &cursor
 			break
 		}
+
 		dk, dok := dm[v.ID]
 		ak, aok := am[v.ID]
 		v.DraftMember = dok

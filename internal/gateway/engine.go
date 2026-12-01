@@ -25,6 +25,8 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
+	TestConfigSource             string
+	TestBaseVersion              *domain.VersionID
 	Source                       string
 	DraftRevision                *domain.DraftRevision
 	TestCapture                  *FinalRecord
@@ -116,8 +118,16 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		routeSelectors = &selectors{routes: map[string]selectorEntry{}, keys: map[string]*keyCursor{}}
 	}
 	meta := Metadata{UpstreamSlot: slot, RequestID: newRequestID(), StartedAt: started, Protocol: protocol, InboundURL: inboundURL(r)}
+	if test != nil && !draftTest {
+		meta.TestConfigSource = "current"
+	}
 	if draftTest {
 		meta.DraftRevision = test.revision
+		if test.baseVersion > 0 {
+			meta.DraftRevision = nil
+			meta.TestConfigSource = "editing"
+			meta.TestBaseVersion = &test.baseVersion
+		}
 	}
 	var pinned *snapshot.Snapshot
 	var original []byte
@@ -351,7 +361,12 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			return
 		}
 		if affinity == nil {
-			plan, err = e.planRouting(ctx, requestSnapshot, m, protocol, meta.DraftRevision)
+			plan, err = e.planRouting(ctx, requestSnapshot, m, protocol, func() *domain.DraftRevision {
+				if draftTest {
+					return test.revision
+				}
+				return nil
+			}())
 			if err != nil {
 				if errors.Is(err, domain.ErrConflict) {
 					fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")

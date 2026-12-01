@@ -130,7 +130,7 @@ func run(args []string) error {
 			}
 			return json.NewEncoder(os.Stdout).Encode(v)
 		case "resources-collect":
-			v, e := repo.CollectResources(ctx, 0, nil)
+			v, e := repo.CollectResources(store.WithImmediate(ctx, 0, nil), 0, nil)
 			if e != nil {
 				return e
 			}

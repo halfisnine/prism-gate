@@ -31,19 +31,16 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
   const a = server.address();
   if (!a || typeof a === "string") throw Error("listen failed");
   const read = async (path: string) =>
-    (await (await request.get(`/api/admin/${path}`, { headers })).json()).data;
+    (await (await request.get(`/api/admin/live/${path}`, { headers })).json()).data;
   const post = async (path: string, data: unknown) => {
-    const r = await request.post(`/api/admin/${path}`, { headers, data });
+    const r = await request.post(`/api/admin/live/${path}`, { headers, data });
     expect(r.status()).toBe(200);
     return (await r.json()).data;
   };
   try {
     let d = await read("draft");
     const runtime = await read("runtime");
-    d = await post("draft/discard", {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-    });
+
     const protocols = [
       "openai_chat",
       "anthropic_messages",
@@ -92,11 +89,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
         free_confirmed: false,
       },
     });
-    await post("draft/publish", {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-      note: "stream browser fixture",
-    });
+
     for (const p of ["messages", "gemini", "responses"]) {
       const path =
         p === "responses"
@@ -118,7 +111,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
     d = await read("draft");
     const current = d.config.channels.find((c: { id: string }) => c.id === ch);
     d = await (
-      await request.patch(`/api/admin/channels/${ch}`, {
+      await request.patch(`/api/admin/live/channels/${ch}`, {
         headers,
         data: {
           draft_revision: d.revision,
@@ -137,11 +130,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       .json()
       .then((v) => v.data);
     expect(d).toBeTruthy();
-    await post("draft/publish", {
-      expected_draft_revision: d.revision,
-      expected_active_version: (await read("runtime")).active_version_id,
-      note: "change route identity",
-    });
+
     const continuation = await request.post("/v1/responses", {
       headers: { Authorization: `Bearer ${upstream}` },
       data: {

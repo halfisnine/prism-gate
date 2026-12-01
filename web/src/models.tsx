@@ -80,7 +80,7 @@ const priceValue = (p: Price, field: string) =>
   p[field as keyof Price] as string | null;
 function errorText(e: unknown) {
   if (e instanceof ApiError && e.status === 409)
-    return "草稿已被其他操作修改，输入已保留。请放弃当前修改并刷新后重试。";
+    return "生效配置已被其他操作修改，输入已保留。请放弃当前修改并刷新后重试。";
   return e instanceof Error ? e.message : "请求失败，请重试。";
 }
 export function ModelsWorkspace({
@@ -153,7 +153,7 @@ export function ModelsWorkspace({
   }
   useEffect(() => {
     if (dirty) {
-      setError("草稿已刷新，当前未保存输入仍保留；保存前请确认版本。");
+      setError("生效配置已刷新，当前未保存输入仍保留；保存前请确认版本。");
       return;
     }
     const timer = setTimeout(() => {
@@ -278,11 +278,11 @@ export function ModelsWorkspace({
         <span>
           <strong>架构升级提示：</strong>模型与渠道采用 <b>N:M 级联拓扑</b>
           。对外统一定价，支持在多渠道与内部目标模型间配置<b>轮询</b>或
-          <b>按权重</b>负载分流。<small>版本草稿 · 保存后统一发布</small>
+          <b>按权重</b>负载分流。<small>保存后立即生效</small>
         </span>
         <div>
           <a className="model-release-link" href="#releases">
-            查看草稿并发布
+            查看配置变更记录
           </a>
         </div>
       </div>
@@ -423,8 +423,8 @@ export function ModelsWorkspace({
                               {e
                                 ? "未保存"
                                 : row.published
-                                  ? "已发布"
-                                  : "待发草稿"}
+                                  ? "已生效"
+                                  : "未生效"}
                             </span>
                             <small>
                               {row.display_name ? `${row.display_name} · ` : ""}
@@ -527,7 +527,7 @@ export function ModelsWorkspace({
                             </div>
                             <small>
                               USD / {mode === "token" ? "百万 Token" : "次"} ·
-                              保存草稿后发布
+                              保存并生效
                             </small>
                           </div>
                         )}
@@ -559,7 +559,7 @@ export function ModelsWorkspace({
                       </td>
                       <td className="model-health-cell">
                         <span className="model-health-text">
-                          {row.published ? "● 活动配置已发布" : "草稿 · 待发布"}
+                          {row.published ? "● 当前生效配置" : "未生效"}
                         </span>
                         <small>
                           {row.publish_errors.length
@@ -571,7 +571,7 @@ export function ModelsWorkspace({
                       </td>
                       <td>
                         <div className="pricing-row-actions">
-                          <button className="model-icon-action" title="测试已发布模型" aria-label={`测试模型 ${row.public_name}`} onClick={()=>setTestModel(row.id)}><Zap size={16}/></button>
+                          <button className="model-icon-action" title="测试当前生效模型" aria-label={`测试模型 ${row.public_name}`} onClick={()=>setTestModel(row.id)}><Zap size={16}/></button>
                           <button
                             className="model-icon-action"
                             aria-label="路由预览"
@@ -903,7 +903,7 @@ export function ModelsWorkspace({
                 onClick={() => void saveRows()}
               >
                 <CheckCheck size={14} />
-                检查并保存草稿
+                保存并生效
               </button>
             </div>
           </div>
@@ -992,7 +992,7 @@ export function ModelsWorkspace({
               新增模型
             </button>
             <p className="hint">
-              按当前分页展示关联，保存修改到草稿后统一发布。
+              按当前分页展示关联，保存修改后立即生效。
             </p>
           </div>
         </Modal>
@@ -1071,6 +1071,7 @@ export function ModelEditor({
   onSave: (d: Draft) => Promise<void>;
   onError: (e: unknown) => void;
 }) {
+  const [testCandidate,setTestCandidate]=useState<ModelWrite|null>(null);
   const [routingPolicy, setRoutingPolicy] = useState(() =>
     row?.routing_policy
       ? structuredClone(row.routing_policy)
@@ -1148,7 +1149,7 @@ export function ModelEditor({
       free_confirmed: price.free_confirmed,
     };
   }
-  async function save() {
+  async function save(test=false) {
     setError("");
     if (price.billing_type === "token") {
       for (const field of cachePriceFields) {
@@ -1214,6 +1215,7 @@ export function ModelEditor({
       })),
       price: priceInput(),
     };
+    if(test){setTestCandidate(body);return;}
     setBusy(true);
     try {
       const d = await send<Draft>(
@@ -1234,7 +1236,7 @@ export function ModelEditor({
     if (
       !row ||
       !window.confirm(
-        `从草稿删除模型“${row.public_name}”及其报价？${draftConversationImpact}`,
+        `删除模型“${row.public_name}”及其报价？${draftConversationImpact}`,
       )
     )
       return;
@@ -1275,7 +1277,7 @@ export function ModelEditor({
     price: { ...price, model_id: row?.id ?? "draft-preview" },
   };
   return (
-    <Modal
+    <><Modal
       className="model-composer-dialog"
       heading={
         <span className="composer-heading">
@@ -1283,7 +1285,7 @@ export function ModelEditor({
             <GitFork size={23} />
           </span>
           <span>编辑模型与多渠道路由编排</span>
-          <b>草稿模式</b>
+          <b>保存即生效</b>
         </span>
       }
       title={row ? "编辑模型与报价" : "新增模型映射"}
@@ -1857,7 +1859,7 @@ export function ModelEditor({
             明确确认为免费报价（仅适用于所有适用价格为0）
           </label>
           <p className="hint">
-            发布前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法发布。
+            保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法保存。
           </p>
         </section>
         <ModelRoutingPolicy
@@ -1881,11 +1883,14 @@ export function ModelEditor({
         <button className="button" disabled={busy} onClick={onClose}>
           取消
         </button>
+        <button className="button" disabled={busy} onClick={() => void save(true)}>测试本次编辑</button>
         <button className="primary" disabled={busy} onClick={() => void save()}>
-          保存模型草稿
+          保存并生效
         </button>
       </div>
     </Modal>
+    {testCandidate && <ModelTestModal modelID={row?.id || "new"} credential={credential} draft={draft} candidate={testCandidate} onClose={() => setTestCandidate(null)} onError={onError}/>}
+    </>
   );
 }
 export function RoutePreview({
@@ -2051,7 +2056,7 @@ export function RoutePreview({
             <span>{protocolNames[protocol]}</span>
           )}
           <span>
-            当前草稿理论比例；不调用下游。故障切换与 Key
+            当前配置理论比例；不调用下游。故障切换与 Key
             可用情况会影响实际结果。
             {row.price.billing_type === "token"
               ? "报价单位：USD / 百万 Token。"
@@ -2168,7 +2173,7 @@ function BatchPrices({
   return (
     <Modal
       title="批量定价"
-      subtitle={`只调整从报价表中勾选的${rows.length}个模型，基于当前草稿报价。`}
+      subtitle={`只调整从报价表中勾选的${rows.length}个模型，基于当前生效报价。`}
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -2176,7 +2181,7 @@ function BatchPrices({
       <div className="dialog-body batch-pricing">
         <div className="batch-basis">
           <strong>调整的是对上游的报价</strong>
-          <span className="badge">基于草稿 {revision}</span>
+          <span className="badge">基于配置 {revision}</span>
         </div>
         <div className="form-grid three">
           <label>
@@ -2344,7 +2349,7 @@ function BatchPrices({
         {result && (
           <p className="hint">
             {result.no_changes
-              ? "没有实际修改，不会创建新草稿版本。"
+              ? "没有实际修改，不会创建新配置变更。"
               : `将修改${result.changed_models}个模型的${result.changed_fields}个价格项。`}
           </p>
         )}
@@ -2365,7 +2370,7 @@ function BatchPrices({
           disabled={busy || !result || result.no_changes}
           onClick={() => void save()}
         >
-          保存批量草稿
+          保存并生效
         </button>
       </div>
     </Modal>

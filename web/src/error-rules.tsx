@@ -627,7 +627,7 @@ export function ErrorRulesEditor(p: Props) {
               </p>
               <div className="rule-editor-footer">
                 <span className="hint">
-                  先暂存规则，再保存父页面草稿并发布。
+                  先暂存规则，再保存页面使其生效。
                 </span>
                 <button
                   className="button"

@@ -37,6 +37,8 @@ def main():
                 ],
             },
             "storage": {"driver": "sqlite", "data_dir": str(Path(folder) / "data")},
+            # The full console suite activates 200 channels with quota regexes.
+            "limits": {"snapshot_bytes": 128 << 20},
         }))
         config.chmod(0o600)
         child = subprocess.Popen([str(binary), "serve", "--config", str(config)])

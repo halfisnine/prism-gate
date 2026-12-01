@@ -1429,6 +1429,19 @@
         "target_name": {
           "type": "string"
         },
+        "test_base_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VersionID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "test_config_source": {
+          "type": "string"
+        },
         "usage": {
           "$ref": "#/$defs/LogUsage"
         }
@@ -1894,6 +1907,19 @@
         "target_name": {
           "type": "string"
         },
+        "test_base_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VersionID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "test_config_source": {
+          "type": "string"
+        },
         "upstream_slot": {
           "type": "string"
         },
@@ -2244,6 +2270,16 @@
     "ModelProbeRequest": {
       "additionalProperties": false,
       "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelWrite"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "config_source": {
           "type": "string"
         },
@@ -2918,6 +2954,16 @@
     "ProbeRequest": {
       "additionalProperties": false,
       "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChannelWrite"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
         },
@@ -3001,6 +3047,19 @@
           "type": "boolean"
         },
         "target_name": {
+          "type": "string"
+        },
+        "test_base_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VersionID"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "test_config_source": {
           "type": "string"
         },
         "text": {

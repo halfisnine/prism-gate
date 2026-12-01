@@ -70,7 +70,7 @@ func (s *Server) maintainResources(ctx context.Context) {
 	job, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	_, e1 := s.repo.CleanupAudits(job, time.Now())
-	_, e2 := s.repo.CollectResources(job, 0, s.snapshots.InUseVersions())
+	_, e2 := s.repo.CollectResources(store.WithImmediate(job, 0, nil), 0, s.snapshots.InUseVersions())
 	if current := s.sample.Load(); current != nil {
 		next := *current
 		next.Operations.LastMaintenanceAt = time.Now().UTC().Format(time.RFC3339Nano)

@@ -726,7 +726,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
       (c) => c.id === selected.channel_id,
     );
     if (!channel) {
-      setError("当前草稿中已无此渠道，无法使用其欠费规则测试。");
+      setError("当前生效配置中已无此渠道，无法使用其欠费规则测试。");
       return;
     }
     const sequence = selected.sequence;
@@ -837,7 +837,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   "最终渠道 ID": r.channel_id,
                   上游槽位: r.upstream_slot,
                   配置版本:
-                    r.draft_revision ? `草稿修订 ${r.draft_revision}` : r.config_version === null ? "未知" : `v${r.config_version}`,
+                    r.test_config_source === "editing" ? `本次编辑 · 基于 v${r.test_base_version}` : r.draft_revision ? `草稿修订 ${r.draft_revision}` : r.config_version === null ? "未知" : `v${r.config_version}`,
                   "实际下游模型（最终）": r.target_name,
                   "SSE 流式已提交": !r.stream
                     ? "非流式"
@@ -879,7 +879,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </dl>
               </details>
             </section>
-            {r.source&&r.source!=="business"&&<p className="hint">请求来源：{r.source==="channel_test"?"渠道测试":"模型测试"} · {r.draft_revision?`草稿修订 ${r.draft_revision}`:`已发布版本 ${r.config_version??"未知"}`} · 不计入业务统计</p>}
+            {r.source&&r.source!=="business"&&<p className="hint">请求来源：{r.source==="channel_test"?"渠道测试":"模型测试"} · {r.test_config_source==="editing"?`本次编辑 · 基于 v${r.test_base_version}`:r.draft_revision?`草稿修订 ${r.draft_revision}`:`生效配置 v${r.config_version??"未知"}`} · 不计入业务统计</p>}
             <section className="log-section log-usage-section">
               <div className="diagnostic-section-heading">
                 <h3>耗时与 TOKEN 核算</h3>
@@ -925,7 +925,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 <code className="historical-rule">
                   {r.final.rule_name || "未改写"} · {r.final.rule_id || "—"} ·{" "}
                   {r.final.rule_origin || "—"} · HTTP {r.final.response_status}{" "}
-                  · {r.draft_revision ? `草稿修订 ${r.draft_revision}` : `配置 v${r.config_version ?? "未知"}`}
+                  · {r.test_config_source === "editing" ? `本次编辑 · 基于 v${r.test_base_version}` : r.draft_revision ? `草稿修订 ${r.draft_revision}` : `配置 v${r.config_version ?? "未知"}`}
                 </code>
                 {r.final.write_error && (
                   <p>响应写入失败：{r.final.write_error}</p>
@@ -1133,10 +1133,10 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
             </section>
             {quotaSeed && (
               <section className="log-test">
-                <h3>尝试 {quotaSeed.attempt} → 当前草稿欠费识别测试</h3>
+                <h3>尝试 {quotaSeed.attempt} → 当前生效配置欠费识别测试</h3>
                 <p className="hint">
                   使用渠道“{quotaSeed.channel.name}
-                  ”的草稿规则副本；结果不代表历史识别结果，也不修改历史或 Key
+                  ”的生效规则副本；结果不代表历史识别结果，也不修改历史或 Key
                   状态。
                 </p>
                 <QuotaRuleTester
@@ -1150,9 +1150,9 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
             )}
             {testSeed && (
               <section className="log-test">
-                <h3>历史错误 → 当前草稿规则测试</h3>
+                <h3>历史错误 → 当前生效配置规则测试</h3>
                 <p className="hint">
-                  独立测试副本，不保存草稿、不修改历史、不启停Key、不调用下游。
+                  独立测试副本，不保存配置、不修改历史、不启停Key、不调用下游。
                 </p>
                 <ErrorRulesEditor
                   credential={p.credential}

@@ -39,7 +39,13 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 	if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&result.DraftRevision); err != nil {
 		return result, err
 	}
-	if expected != 0 && result.DraftRevision != expected {
+	authorityRevision := result.DraftRevision
+	if Immediate(ctx) {
+		if err = tx.QueryRowContext(ctx, `SELECT active_version_id FROM app_meta WHERE id=1`).Scan(&authorityRevision); err != nil {
+			return result, err
+		}
+	}
+	if expected != 0 && authorityRevision != expected {
 		return result, domain.ErrConflict
 	}
 	local := map[domain.VersionID]bool{}
@@ -85,8 +91,19 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 	for _, k := range draft.Keys {
 		members[k.ID] = true
 	}
+	var active, legacyBase domain.VersionID
+	if err = tx.QueryRowContext(ctx, `SELECT a.active_version_id,d.base_version_id FROM app_meta a JOIN config_drafts d ON d.id=1 WHERE a.id=1`).Scan(&active, &legacyBase); err != nil {
+		return result, err
+	}
+	// Live maintenance preserves the archived payload verbatim, even if it
+	// contains retired bindings. Explicit legacy maintenance retains its old
+	// cleanup behavior only while its base is still the active version.
+	preservePending := Immediate(ctx) || legacyBase != active
 	draftChanged := false
 	for i := range draft.Channels {
+		if preservePending {
+			break
+		}
 		ch := &draft.Channels[i]
 		for key := range ch.IPRewrite.Bindings {
 			if members[key] {
@@ -136,9 +153,9 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 	}
 	// Materialize the bounded draft membership once. Parsing a multi-megabyte
 	// draft separately for every secret exceeds the low-CPU maintenance deadline.
-	draftKeys := `SELECT json_extract(draft_key.value,'$.id') AS id FROM config_drafts d,json_each(d.config_json,'$.keys') draft_key`
+	draftKeys := `SELECT json_extract(draft_key.value,'$.id') AS id FROM config_drafts d,json_each(d.config_json,'$.keys') draft_key UNION SELECT b.key AS id FROM config_drafts d,json_each(d.config_json,'$.channels') ch,json_each(ch.value,'$.ip_rewrite.bindings') b`
 	if tx.pg {
-		draftKeys = `SELECT draft_key->>'id' AS id FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'keys') draft_key`
+		draftKeys = `SELECT draft_key->>'id' AS id FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'keys') draft_key UNION SELECT b.key AS id FROM config_drafts d,jsonb_array_elements(d.config_json::jsonb->'channels') ch,jsonb_each_text(ch->'ip_rewrite'->'bindings') b`
 	}
 	rows, err = tx.QueryContext(ctx, `WITH draft_keys AS MATERIALIZED (`+draftKeys+`) SELECT k.id FROM key_secrets k WHERE NOT EXISTS(SELECT 1 FROM draft_keys d WHERE d.id=k.id) AND NOT EXISTS(SELECT 1 FROM version_members m JOIN version_lifetimes l ON l.version_id=m.version_id WHERE m.key_id=k.id AND l.resources_released=0) AND NOT EXISTS(SELECT 1 FROM response_affinities f WHERE f.key_id=k.id AND f.expires_at>?) AND NOT EXISTS(SELECT 1 FROM tool_retention t WHERE t.key_id=k.id AND t.retain_until>?) ORDER BY k.seq LIMIT 100`, now.UnixNano(), now.UnixNano())
 	if err != nil {
@@ -170,7 +187,7 @@ func (s *SQLStore) CollectResources(ctx context.Context, expected domain.DraftRe
 		}
 		result.SecretsReleased++
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT l.version_id FROM version_lifetimes l WHERE l.resources_released=1 AND l.version_id<(SELECT MIN(id) FROM(SELECT id FROM config_versions ORDER BY id DESC LIMIT 30) newest) ORDER BY l.version_id LIMIT 50`)
+	rows, err = tx.QueryContext(ctx, `SELECT l.version_id FROM version_lifetimes l WHERE l.resources_released=1 AND l.version_id<>(SELECT base_version_id FROM config_drafts WHERE id=1) AND l.version_id<(SELECT MIN(id) FROM(SELECT id FROM config_versions ORDER BY id DESC LIMIT 30) newest) ORDER BY l.version_id LIMIT 50`)
 	if err != nil {
 		return result, err
 	}

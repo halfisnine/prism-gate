@@ -10,6 +10,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/gateway"
 	"github.com/halfisnine/prism-gate/internal/requestlog"
 	"github.com/halfisnine/prism-gate/internal/snapshot"
+	"github.com/halfisnine/prism-gate/internal/store"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,6 +21,17 @@ func (s *Server) recordChannelTest(r *http.Request, started time.Time, revision 
 	result.RequestID = gateway.NewManagementRequestID()
 	result.Source = "channel_test"
 	result.DraftRevision = &revision
+	if store.Immediate(r.Context()) {
+		result.DraftRevision = nil
+		v := domain.VersionID(revision)
+		if r.Context().Value(channelCandidateKey{}) != nil {
+			result.TestConfigSource = "editing"
+			result.TestBaseVersion = &v
+		} else {
+			result.TestConfigSource = "current"
+			result.Version = &v
+		}
+	}
 	result.ChannelID, result.TargetName, result.KeyID = ch.ID, model, key
 	if trace.Sent {
 		result.Attempts = 1
@@ -32,6 +44,12 @@ func (s *Server) recordChannelTest(r *http.Request, started time.Time, revision 
 		}
 	}
 	m := gateway.Metadata{Source: "channel_test", DraftRevision: &revision, RequestID: result.RequestID, StartedAt: started, Protocol: p, Accepted: trace.Sent, Model: model, Channel: ch.ID, TargetName: model, KeyID: key, UpstreamSlot: "management", Attempts: result.Attempts, Status: result.Status, Reason: reason, Duration: time.Since(started), Usage: result.Usage, InboundURL: requestlog.URL(r), OutboundURL: trace.URL}
+	m.TestConfigSource = result.TestConfigSource
+	m.TestBaseVersion = result.TestBaseVersion
+	m.DraftRevision = result.DraftRevision
+	if result.Version != nil {
+		m.Version = *result.Version
+	}
 	m.TestCapture = &gateway.FinalRecord{RequestBody: trace.Body, RequestLength: int64(len(trace.Body)), RequestHeaders: r.Header.Clone(), RequestHeaderLength: requestlog.HeaderBytes(r.Header), DownstreamBody: trace.Body, DownstreamLength: int64(len(trace.Body)), DownstreamHeaders: trace.Headers, DownstreamHeaderLength: requestlog.HeaderBytes(trace.Headers), ResponseHeaders: trace.ResponseHeaders, ResponseHeaderLength: requestlog.HeaderBytes(trace.ResponseHeaders), Response: finalerror.Result{Status: result.Status, Body: result.ResponseBody}, ResponseLength: trace.ResponseBytes}
 	if !result.Success {
 		m.TestCapture.RawErrorBody = []byte(result.ErrorBody)
@@ -77,15 +95,54 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	if source == "" {
 		source = "published"
 	}
-	if source != "published" && source != "draft" {
+	if source != "published" && source != "draft" && !(store.Immediate(ctx) && source == "editing") {
 		s.managementError(w, domain.Invalid("config_source", "invalid"))
+		return true
+	}
+	if input.Candidate != nil && source != "editing" {
+		s.managementError(w, domain.Invalid("candidate", "config_source_mismatch"))
 		return true
 	}
 	var config domain.BusinessConfig
 	var version domain.VersionID
 	var revision domain.DraftRevision
 	var draftSnapshot *snapshot.Snapshot
-	if source == "draft" {
+	if source == "editing" {
+		if r.Method != "POST" || input.Candidate == nil || input.ExpectedActiveVersion < 1 || input.ExpectedDraftRevision != 0 {
+			s.managementError(w, domain.Invalid("candidate", "required"))
+			return true
+		}
+		if input.Candidate.DraftRevision != domain.DraftRevision(input.ExpectedActiveVersion) {
+			s.managementError(w, domain.ErrConflict)
+			return true
+		}
+		id := parts[1]
+		if id == "new" {
+			id = ""
+		}
+		d, err := s.repo.WriteModel(store.WithCandidate(ctx), id, *input.Candidate)
+		if err != nil {
+			s.managementError(w, err)
+			return true
+		}
+		config = d.Config
+		version = d.BaseVersionID
+		revision = domain.DraftRevision(version)
+		if id == "" {
+			parts[1] = config.Models[len(config.Models)-1].ID
+		}
+		h, err := s.snapshots.AcquireCandidate(config)
+		if err != nil {
+			s.managementError(w, err)
+			return true
+		}
+		defer h.Release()
+		draftSnapshot = h.Snapshot
+	} else if source == "draft" {
+		if store.Immediate(ctx) {
+			s.managementError(w, domain.Invalid("config_source", "invalid"))
+			return true
+		}
 		d, err := s.repo.Draft(ctx)
 		if err != nil {
 			s.managementError(w, err)
@@ -182,7 +239,9 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		inference.Header.Set("Anthropic-Version", "2023-06-01")
 	}
 	var result domain.ProbeResult
-	if source == "draft" {
+	if source == "editing" {
+		result = s.engine.TestCandidateInference(inference, input.Protocol, draftSnapshot, version)
+	} else if source == "draft" {
 		result = s.engine.TestDraftInference(inference, input.Protocol, draftSnapshot, revision)
 	} else {
 		result = s.engine.TestInference(inference, input.Protocol, version)
@@ -193,6 +252,9 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return true
+	}
+	if store.Immediate(ctx) && source == "published" {
+		result.TestConfigSource = "current"
 	}
 	data(w, result)
 	return true

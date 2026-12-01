@@ -164,6 +164,16 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "draining", "服务正在停止，请稍后重试。")
 		return
 	}
+	var release func()
+	var ok bool
+	r, release, ok = s.enterLive(w, r)
+	if !ok {
+		return
+	}
+	defer release()
+	if s.manageLiveHistory(w, r) {
+		return
+	}
 	if s.manageLifecycle(w, r) {
 		return
 	}

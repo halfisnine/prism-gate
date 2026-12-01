@@ -3,7 +3,7 @@ import type { RoutingLimit, RoutingPolicy } from "./contracts";
 export const responsesRestriction =
   "使用 previous_response_id 的连续请求固定原渠道、原目标模型和原 Key，不适用换 Key 或跨渠道切换。原身份不可用时需恢复原身份，或由客户端新建会话。无既有状态的新请求可正常调度。";
 export const draftConversationImpact =
-  "此操作保存草稿并发布后，可能影响已有 Responses 续接；续接固定原渠道、原目标和原 Key，不能自动切换。继续吗？";
+  "此操作保存并生效后，可能影响已有 Responses 续接；续接固定原渠道、原目标和原 Key，不能自动切换。继续吗？";
 export function defaultRoutingPolicy(): RoutingPolicy {
   return {
     mode: "failover",
@@ -69,7 +69,7 @@ export function ModelRoutingPolicy({
       {value.mode === "legacy" ? (
         <p className="hint">
           兼容原策略：先选一个渠道，明确欠费只在该渠道换
-          Key。次数与总时长来自系统设置，可在渠道中覆盖。选择“跨渠道故障切换”后填入新默认预算，保存草稿并发布后生效。
+          Key。次数与总时长来自系统设置，可在渠道中覆盖。选择“跨渠道故障切换”后填入新默认预算，保存并生效后生效。
         </p>
       ) : (
         <>

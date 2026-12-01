@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, get, send } from "./api";
-import type { Draft, ModelProbeConfig, ProbeResult, Protocol } from "./contracts";
+import type { Draft, ModelWrite, ModelProbeConfig, ProbeResult, Protocol } from "./contracts";
 import { Modal } from "./ui";
 import { LogDrawer } from "./logs";
 
@@ -60,7 +60,7 @@ export function TestResult({ result, credential, draft, onError }: {
     <strong>{result.success ? "拨测成功" : "拨测失败"}</strong>
     <p>HTTP {result.status || "未收到响应"} · {result.duration_ms}ms · {result.category}</p>
     <p className="hint">
-      {result.draft_revision ? `草稿修订 ${result.draft_revision}` : `已发布版本 ${result.config_version ?? "未读取"}`}
+      {result.test_config_source === "editing" ? `本次编辑 · 基于 v${result.test_base_version}` : result.draft_revision ? `草稿修订 ${result.draft_revision}` : `生效配置 v${result.config_version ?? "未读取"}`}
       {" "}· 实际调用 {result.attempts} 次
     </p>
     <p className="test-route">渠道：<span title={result.channel_id}>{channelName || result.channel_id || "未选定"}</span> · 下游模型：{result.target_name || "未选定"} · Key：<span title={result.key_id}>{keyName || result.key_id || "未选定"}</span></p>
@@ -83,10 +83,11 @@ export function TestResult({ result, credential, draft, onError }: {
   </section>;
 }
 export function ModelTestModal(p: {
-  modelID: string; credential: string; draft: Draft;
+  modelID: string; credential: string; draft: Draft; candidate?: ModelWrite;
   onClose: () => void; onError: (error: unknown) => void;
 }) {
-  const [source, setSource] = useState<"draft" | "published">("draft"),
+  const source = p.candidate ? "editing" : "published";
+ const
     [config, setConfig] = useState<ModelProbeConfig | null>(null),
     [protocol, setProtocol] = useState<Protocol>("openai_chat"),
     [prompt, setPrompt] = useState("请简短回复：测试成功"),
@@ -96,11 +97,14 @@ export function ModelTestModal(p: {
   useEffect(() => {
     let live = true;
     setConfig(null); setResult(null); setError("");
+    if(p.candidate){
+      setConfig({config_source:"editing",model_id:p.modelID,public_name:p.candidate.public_name,protocols:p.candidate.protocols,config_version:p.draft.revision,timeout_seconds:900});setProtocol(p.candidate.protocols[0]);return () => {live=false;};
+    }
     get<ModelProbeConfig>(`models/${p.modelID}/test-config?config_source=${source}`, p.credential)
       .then(c => { if (live) { setConfig(c); setProtocol(c.protocols[0]); } })
       .catch(e => { if (live) { setError(e.message); p.onError(e); } });
     return () => { live = false; };
-  }, [p.modelID, p.credential, source]);
+  }, [p.modelID, p.credential, source, p.candidate]);
   const changed = () => setResult(null);
   async function run() {
     if (!config) return;
@@ -108,7 +112,8 @@ export function ModelTestModal(p: {
     try {
       setResult(await send<ProbeResult>(`models/${p.modelID}/probe`, p.credential, "POST", {
         config_source: source,
-        ...(source === "draft" ? { expected_draft_revision: config.draft_revision } : { expected_active_version: config.config_version }),
+        expected_active_version: config.config_version,
+        ...(p.candidate ? {candidate:p.candidate} : {}),
         protocol, prompt, max_output_tokens: maximum,
       }, (config.timeout_seconds + 5) * 1000));
     } catch (e) {
@@ -119,17 +124,12 @@ export function ModelTestModal(p: {
   return <Modal title="对外模型测试" subtitle={config?.public_name}
     className="management-test-modal" onClose={() => { if (!busy) p.onClose(); }}>
     <div className="dialog-body">
-      <label>测试配置
-        <select aria-label="测试配置" value={source} disabled={busy} onChange={e => setSource(e.target.value as "draft" | "published")}>
-          <option value="draft">草稿测试（已保存，未发布）</option>
-          <option value="published">已发布测试（当前正式版本）</option>
-        </select>
-      </label>
-      <p className="hint">{source === "draft"
-        ? "使用已保存草稿的渠道、目标及路由策略，按当前启用的Key测试；不会发布配置或改变实际Key启停状态，欠费换Key和故障切换仅作用于本次测试。尚未保存的修改不参与测试。"
-        : "测试使用已发布配置，未发布的修改不会生效。按正式路由选择渠道和 Key；明确欠费会停用对应 Key，并按模型策略重试或故障切换。"}</p>
+      <strong>{p.candidate ? "测试本次编辑内容" : "测试当前生效配置"}</strong>
+      <p className="hint">{p.candidate
+        ? "使用本次表单的模型名、渠道、目标、报价和路由预算；不保存配置，不改变实际Key启停状态，不写Responses会话。欠费重试和切换仅作用于本次测试。"
+        : "按当前生效配置选择渠道和Key；明确欠费会停用对应Key，并按模型策略重试或故障切换。"}</p>
       {config && <>
-        <p>{source === "draft" ? `当前草稿修订：${config.draft_revision}` : `当前已发布版本：${config.config_version}`}</p>
+        <p>{p.candidate ? `基于生效配置 v${config.config_version}` : `当前生效配置 v${config.config_version}`}</p>
         <label>协议
           <select aria-label="测试协议" disabled={busy} value={protocol}
             onChange={e => { setProtocol(e.target.value as Protocol); changed(); }}>
@@ -140,7 +140,7 @@ export function ModelTestModal(p: {
           onPrompt={value => { setPrompt(value); changed(); }}
           onMaximum={value => { setMaximum(value); changed(); }} />
       </>}
-      {!config && !error && <p>正在读取{source === "draft" ? "已保存草稿" : "已发布配置"}…</p>}
+      {!config && !error && <p>正在读取当前生效配置…</p>}
       {error && <div role="alert" className="error">{error}</div>}
       {result && <TestResult key={result.request_id} result={result}
         credential={p.credential} draft={p.draft} onError={p.onError} />}

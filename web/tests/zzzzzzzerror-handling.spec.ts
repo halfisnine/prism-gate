@@ -7,12 +7,12 @@ import {
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
-  return (await (await request.get("/api/admin/draft", { headers })).json())
+  return (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
 }
 async function create(request: APIRequestContext, name: string) {
   const d = await draft(request);
-  const response = await request.post("/api/admin/channels", {
+  const response = await request.post("/api/admin/live/channels", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -73,7 +73,7 @@ test("集中错误处理双分类、弹窗取消与保存重读，保留渠道�
   await modal.getByLabel("规则6名称", { exact: true }).fill("取消的名称");
   await expect(scope).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "保存渠道错误处理草稿", exact: true }),
+    page.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(modal).not.toBeVisible();
@@ -110,7 +110,7 @@ test("集中错误处理双分类、弹窗取消与保存重读，保留渠道�
     "集中管理业务错误",
   );
   await page
-    .getByRole("button", { name: "保存渠道错误处理草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
   const saved = (await draft(request)).config.channels.find(
@@ -185,14 +185,14 @@ test("集中渠道保存冲突与失败保留输入，未保存切换可取消�
   const d = await draft(request);
   expect(
     (
-      await request.patch("/api/admin/draft", {
+      await request.patch("/api/admin/live/draft", {
         headers,
-        data: { draft_revision: d.revision, settings: d.config.settings },
+        data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
       })
     ).status(),
   ).toBe(200);
   await page
-    .getByRole("button", { name: "保存渠道错误处理草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("输入已保留");
   await expect(
@@ -204,9 +204,9 @@ test("集中渠道保存冲突与失败保留输入，未保存切换可取消�
     page.getByLabel("启用欠费规则 账户余额不足", { exact: true }),
   ).toBeChecked();
   await page.getByLabel("启用欠费规则 账户余额不足", { exact: true }).uncheck();
-  await page.route(`**/api/admin/channels/${b.id}`, (r) => r.abort());
+  await page.route(`**/api/admin/live/channels/${b.id}`, (r) => r.abort());
   await page
-    .getByRole("button", { name: "保存渠道错误处理草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.locator(".settings-save-bar")).toContainText(
@@ -224,6 +224,7 @@ test("渠道抽屉嵌套规则弹窗 Esc 只关闭编辑，恢复父窗口焦点
   await create(request, "nested-error-modal");
   await login(page);
   await page.getByRole("link", { name: "渠道管理", exact: true }).click();
+  await page.getByLabel("搜索渠道", {exact:true}).fill("nested-error-modal");
   const card = page
     .locator(".channel-group")
     .filter({ hasText: "nested-error-modal" });
@@ -269,7 +270,7 @@ test("切换渠道后不采用上一渠道在途返回的预置规则", async ({
   const { id: _id, ip_rewrite: _ip, route_identity_id: _identity, ...body } = a;
   expect(
     (
-      await request.patch(`/api/admin/channels/${a.id}`, {
+      await request.patch(`/api/admin/live/channels/${a.id}`, {
         headers,
         data: { ...body, draft_revision: d.revision, quota_rules: [] },
       })
@@ -283,18 +284,18 @@ test("切换渠道后不采用上一渠道在途返回的预置规则", async ({
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/admin/quota-rules/defaults", async (route) => {
+  await page.route("**/api/admin/live/quota-rules/defaults", async (route) => {
     const response = await route.fetch();
     await held;
     await route.fulfill({ response });
   });
-  const pending = page.waitForRequest("**/api/admin/quota-rules/defaults");
+  const pending = page.waitForRequest("**/api/admin/live/quota-rules/defaults");
   await page
     .getByRole("button", { name: "采用适用预置规则", exact: true })
     .click();
   await pending;
   await scope.selectOption(b.id);
-  const response = page.waitForResponse("**/api/admin/quota-rules/defaults");
+  const response = page.waitForResponse("**/api/admin/live/quota-rules/defaults");
   release();
   await (await response).finished();
   await page.evaluate(
@@ -306,7 +307,7 @@ test("切换渠道后不采用上一渠道在途返回的预置规则", async ({
   await expect(scope).toHaveValue(b.id);
   await expect(page.locator(".quota-rule-card")).toHaveCount(7);
   await expect(
-    page.getByRole("button", { name: "保存渠道错误处理草稿", exact: true }),
+    page.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
 });

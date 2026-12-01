@@ -7,12 +7,12 @@ import {
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
-  return (await (await request.get("/api/admin/draft", { headers })).json())
+  return (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
 }
 async function channel(request: APIRequestContext, name: string) {
   const d = await draft(request);
-  const r = await request.post("/api/admin/channels", {
+  const r = await request.post("/api/admin/live/channels", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -42,7 +42,7 @@ async function login(page: Page, where: string) {
 async function keyRows(request: APIRequestContext, ch: string) {
   return (
     await (
-      await request.get(`/api/admin/keys?channel_id=${ch}`, { headers })
+      await request.get(`/api/admin/live/keys?channel_id=${ch}`, { headers })
     ).json()
   ).data.items;
 }
@@ -83,7 +83,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     .getByLabel("渠道欠费消息", { exact: true })
     .fill("本渠道余额不足，请稍后重试。");
   await editor
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
   const d = await draft(request);
@@ -122,11 +122,11 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     .getByLabel("渠道名称", { exact: true })
     .fill("keep-after-conflict");
   const newer = await draft(request);
-  await request.patch("/api/admin/draft", {
+  await request.patch("/api/admin/live/draft", {
     headers,
-    data: { draft_revision: newer.revision, settings: newer.config.settings },
+    data: { draft_revision: newer.revision, settings: {...newer.config.settings,timeouts:{...newer.config.settings.timeouts,total_seconds:newer.config.settings.timeouts.total_seconds+1}} },
   });
-  await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit.getByRole("alert")).toContainText("输入已保留");
   await expect(edit.getByLabel("渠道名称", { exact: true })).toHaveValue(
     "keep-after-conflict",
@@ -159,7 +159,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
     .getByLabel("Key凭证内容", { exact: true })
     .fill("single-browser-credential");
   await importer
-    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .getByRole("button", { name: "导入并生效", exact: true })
     .click();
   await expect(importer.getByRole("status")).toContainText("新增1");
   await expect(importer.getByLabel("Key凭证内容", { exact: true })).toHaveValue(
@@ -175,7 +175,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
       "single-browser-credential\nbulk-browser-credential\ninvalid credential",
     );
   await importer
-    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .getByRole("button", { name: "导入并生效", exact: true })
     .click();
   await expect(importer.getByRole("status")).toContainText(
     "新增1 · 重复1 · 无效1",
@@ -189,7 +189,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
     buffer: Buffer.from("file-browser-credential"),
   });
   await importer
-    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .getByRole("button", { name: "导入并生效", exact: true })
     .click();
   await expect(importer.getByRole("status")).toContainText(
     "新增1 · 重复0 · 无效0",
@@ -213,7 +213,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   expect((await keyRows(request, ch))[0].enabled).toBe(false);
   await page.getByLabel("选择当前所有Key", { exact: true }).check();
   const selected = await keyRows(request, ch);
-  const changed = await request.post("/api/admin/keys/state", {
+  const changed = await request.post("/api/admin/live/keys/state", {
     headers,
     data: {
       enabled: false,
@@ -274,7 +274,7 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
     detail.getByRole("heading", { name: "运行信息", exact: true }),
   ).toBeVisible();
   await expect(
-    detail.getByRole("button", { name: "替换凭证并保存草稿", exact: true }),
+    detail.getByRole("button", { name: "替换凭证并生效", exact: true }),
   ).toBeDisabled();
   const sizes = await detail
     .locator(".button, .primary")
@@ -306,17 +306,19 @@ test("Key单个批量文件真实导入、即时启停及逐项冲突", async ({
   await page.setViewportSize({ width: 1440, height: 1000 });
   page.once("dialog", (dialog) => dialog.accept());
   await detail
-    .getByRole("button", { name: "从草稿退役Key", exact: true })
+    .getByRole("button", { name: "退役Key", exact: true })
     .click();
   await expect(detail).toContainText("已退役；活动引用：无");
   await detail.getByRole("button", { name: "关闭", exact: true }).click();
-  await expect(first.getByRole("button", { name: /拨测/ })).toBeDisabled();
+  await expect(first).toHaveCount(0);
   await page.getByRole("button", { name: "刷新", exact: true }).click();
-  await expect(first.getByRole("button", { name: /拨测/ })).toBeDisabled();
-  await first.getByRole("button", { name: "编辑", exact: true }).click();
-  await expect(detail).toContainText("草稿已退役");
-  expect((await keyRows(request, ch)).find((k: any) => k.id === rows[0].id).draft_member).toBe(false);
-  await detail.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(first).toHaveCount(0);
+  expect((await keyRows(request,ch)).some((k:any)=>k.id===rows[0].id)).toBe(false);
+  // Retained credentials/state remain available to the legacy read-only inventory.
+  const inventory=await(await request.get(`/api/admin/keys?channel_id=${ch}`,{headers})).json();
+  const retired=inventory.data.items.find((k:any)=>k.id===rows[0].id);
+  expect(retired.draft_member).toBe(false);expect(retired.published_member).toBe(false);
+
 });
 
 test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
@@ -325,7 +327,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
 }, info) => {
   const ch = await channel(request, "mobile-ops-channel");
   let d = await draft(request);
-  const imp = await request.post("/api/admin/keys/import", {
+  const imp = await request.post("/api/admin/live/keys/import", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -360,7 +362,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     fullPage: true,
     animations: "disabled",
   });
-  await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit).not.toBeVisible();
   const keys = await keyRows(request, ch);
   expect(keys.map((k: any) => k.bound_ip)).toEqual([
@@ -377,7 +379,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     .getByRole("button", { name: "暂存换绑", exact: true })
     .first()
     .click();
-  await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit).not.toBeVisible();
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
   await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
@@ -396,7 +398,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByRole("button", { name: "暂存批量换绑", exact: true }).click();
-  await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit).not.toBeVisible();
   expect((await keyRows(request, ch)).map((k: any) => k.bound_ip)).toEqual([
     "192.0.2.101",
@@ -411,7 +413,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit
     .getByRole("button", { name: "移除IP 192.0.2.101", exact: true })
     .click();
-  await edit.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit.getByRole("alert")).toBeVisible();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
   await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
@@ -436,6 +438,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
 });
 
 test("200渠道有界分页及真实关闭删除", async ({ page, request }) => {
+  test.setTimeout(90000);
   let current = await draft(request);
   let index = 0;
   while (current.config.channels.length < 200) {
@@ -490,7 +493,7 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
   for (const ch of cleanup.config.channels.filter((c: any) =>
     c.name.startsWith("page-channel-"),
   )) {
-    const response = await request.delete(`/api/admin/channels/${ch.id}`, {
+    const response = await request.delete(`/api/admin/live/channels/${ch.id}`, {
       headers,
       data: { draft_revision: cleanup.revision },
     });

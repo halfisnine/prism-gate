@@ -3,7 +3,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, p: string) {
-  const response = await r.get("/api/admin/" + p, { headers });
+  const response = await r.get("/api/admin/live/" + p, { headers });
   expect(response.status()).toBe(200);
   return (await response.json()).data;
 }
@@ -13,7 +13,7 @@ async function write(
   data: unknown,
   method = "POST",
 ) {
-  const response = await r.fetch("/api/admin/" + p, { headers, method, data });
+  const response = await r.fetch("/api/admin/live/" + p, { headers, method, data });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()).data;
 }
@@ -182,7 +182,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   expect(await firstCard.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   await capture("04b-model-channels-mobile");
   await editor
-    .getByRole("button", { name: "保存模型草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
   d = await read(request, "draft");
@@ -269,6 +269,7 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
     await write(request, "models", {
       draft_revision: d.revision,
       public_name: "probe-model",
+      price: {billing_type: "token", input_usd_per_million: "1", output_usd_per_million: "2"},
       channel_id: ch,
       protocols: ["openai_chat"],
       routing_strategy: "round_robin",

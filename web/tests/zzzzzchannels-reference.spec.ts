@@ -2,12 +2,12 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path = "draft") {
-  const out = await r.get(`/api/admin/${path}`, { headers });
+  const out = await r.get(`/api/admin/live/${path}`, { headers });
   expect(out.status()).toBe(200);
   return (await out.json()).data;
 }
 async function write(r: APIRequestContext, path: string, data: unknown) {
-  const out = await r.post(`/api/admin/${path}`, { headers, data });
+  const out = await r.post(`/api/admin/live/${path}`, { headers, data });
   expect(out.status(), await out.text()).toBe(200);
   return (await out.json()).data;
 }
@@ -154,7 +154,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await expect(keys.locator(":scope > .channel-tabs > button").first()).toHaveCSS("font-size", "13px");
   await expect(keys.locator(".management-table-card > .tabs button").first()).toHaveCSS("font-size", "13px");
   expect(Math.round((await keys.boundingBox())!.width)).toBe(840);
-  await expect(keys).toContainText("成员变更需发布");
+  await expect(keys).toContainText("成员变更保存后生效");
   await expect(keys.locator(".key-state-toggle").first()).toHaveCSS(
     "min-height",
     "22px",
@@ -231,7 +231,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   expect(fields[0]!.x).toBe(fields[1]!.x);
   expect(fields[1]!.y).toBeGreaterThan(fields[0]!.y + fields[0]!.height);
   expect(fields[2]!.y).toBeGreaterThan(fields[1]!.y + fields[1]!.height);
-  const enabledSwitch = basic.getByLabel("渠道开启（配置草稿）", {
+  const enabledSwitch = basic.getByLabel("渠道开启（当前配置）", {
     exact: true,
   });
   await expect(enabledSwitch).toBeChecked();
@@ -432,7 +432,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     .getByLabel("Key凭证内容", { exact: true })
     .fill("unified-tabs-test-key");
   await importer
-    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .getByRole("button", { name: "导入并生效", exact: true })
     .click();
   await expect(importer.getByRole("status")).toContainText("新增1");
   await importer.getByRole("button", { name: "关闭", exact: true }).click();
@@ -446,7 +446,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     animations: "disabled",
   });
   await drawer
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(drawer).not.toBeVisible();
   d = await read(request);
@@ -508,7 +508,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
   await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue("unified-tabs-B");
   await drawer.getByLabel("渠道名称", { exact: true }).fill("unified-tabs-B-saved");
-  await drawer.getByRole("button", { name: "保存渠道草稿", exact: true }).click();
+  await drawer.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(drawer).not.toBeVisible();
   const latest = await read(request);
   expect(latest.config.channels.find((c: any) => c.id === ids[0]).name).toBe("unified-tabs-A-saved");
@@ -548,12 +548,12 @@ test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async
   await drawer
     .getByLabel("渠道名称", { exact: true })
     .fill("local-input-must-survive");
-  await page.route("**/api/admin/keys/import", async (route) => {
+  await page.route("**/api/admin/live/keys/import", async (route) => {
     const response = await route.fetch();
     expect(response.status()).toBe(200);
     const latest = await read(request);
     const concurrent = await request.patch(
-      `/api/admin/channels/${channel.id}`,
+      `/api/admin/live/channels/${channel.id}`,
       {
         headers,
         data: {
@@ -580,14 +580,14 @@ test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async
     .getByLabel("Key凭证内容", { exact: true })
     .fill("unified-conflict-key");
   await importer
-    .getByRole("button", { name: "导入并保存草稿", exact: true })
+    .getByRole("button", { name: "导入并生效", exact: true })
     .click();
   await expect(importer.getByRole("status")).toContainText("新增1");
   await importer.getByRole("button", { name: "关闭", exact: true }).click();
   // Key import re-read the externally changed channel; its newer revision cannot overwrite it.
   await drawer.getByRole("button", { name: "基本配置", exact: true }).click();
   await drawer
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(drawer.getByRole("alert")).toContainText("输入已保留");
   await expect(drawer.getByLabel("渠道名称", { exact: true })).toHaveValue(

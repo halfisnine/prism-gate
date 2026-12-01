@@ -9,7 +9,7 @@ const admin = "foundation-test-admin-" + "a".repeat(32),
   upstream = "foundation-test-upstream-a-" + "b".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, p: string) {
-  const res = await r.get("/api/admin/" + p, { headers });
+  const res = await r.get("/api/admin/live/" + p, { headers });
   expect(res.status(), await res.text()).toBe(200);
   return (await res.json()).data;
 }
@@ -19,17 +19,12 @@ async function write(
   data: unknown,
   method = "POST",
 ) {
-  const res = await r.fetch("/api/admin/" + p, { headers, method, data });
+  const res = await r.fetch("/api/admin/live/" + p, { headers, method, data });
   expect(res.status(), await res.text()).toBe(200);
   return (await res.json()).data;
 }
-async function publish(r: APIRequestContext) {
-  const d = await read(r, "draft"),
-    runtime = await read(r, "runtime");
-  return write(r, "draft/publish", {
-    expected_draft_revision: d.revision,
-    expected_active_version: runtime.active_version_id,
-  });
+async function activeConfig(r: APIRequestContext) {
+  const d=await read(r,"draft");return {version_id:d.base_version_id,draft:d};
 }
 async function login(page: Page) {
   await page.goto("/admin/#models");
@@ -137,7 +132,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
         },
       });
     }
-    await publish(request);
+    await activeConfig(request);
     await login(page);
     await page.getByRole("button", { name: "新增模型", exact: true }).click();
     let editor = page.getByRole("dialog", { name: "新增模型映射" });
@@ -194,7 +189,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await page.screenshot({ path: info.outputPath("responses-mobile.png") });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await editor
-      .getByRole("button", { name: "保存模型草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(editor).not.toBeVisible();
     const invoke = async (name: string) => {
@@ -209,10 +204,11 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
         calls: calls.length - before,
       };
     };
-    // Draft budget must not affect active traffic; each model has its own budget.
-    expect(await invoke("fo-one")).toMatchObject({ status: 200, calls: 2 });
-    await publish(request);
+    // Saving immediately activates this model budget; other models keep their own budgets.
     expect(await invoke("fo-one")).toMatchObject({ status: 503, calls: 1 });
+    await activeConfig(request);
+    // RR starts the next request at B, still respecting the one-call budget.
+    expect(await invoke("fo-one")).toMatchObject({ status: 200, calls: 1 });
     expect(await invoke("fo-many")).toMatchObject({ status: 200, calls: 2 });
     editor = await edit(page, "fo-one");
     await expect(
@@ -229,11 +225,11 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await write(
       request,
       "draft",
-      { draft_revision: d.revision, settings: d.config.settings },
+      { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
       "PATCH",
     );
     await editor
-      .getByRole("button", { name: "保存模型草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(editor.getByRole("alert")).toBeVisible();
     await expect(
@@ -247,7 +243,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     editor = await edit(page, "fo-one");
     await editor.getByLabel("模型整次总时长", { exact: true }).fill("3601");
     await editor
-      .getByRole("button", { name: "保存模型草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(editor.getByRole("alert")).toBeVisible();
     await expect(
@@ -261,22 +257,23 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       editor.getByLabel("整次最多调用", { exact: true }),
     ).toHaveValue("6");
     await editor
-      .getByRole("button", { name: "保存模型草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(editor).not.toBeVisible();
     await page
-      .getByRole("link", { name: /草稿与发布/ })
+      .getByRole("link", { name: /配置变更记录/ })
       .first()
       .click();
-    await expect(
-      page.getByText("模型尝试预算", { exact: true }).first(),
-    ).toBeVisible();
+    await page.locator(".release-table tbody tr").first().getByRole("button", {name:"查看变更", exact:true}).click();
+    const change = page.getByRole("dialog", {name:/配置变更 ·/});
+    await expect(change).toContainText("故障切换与预算");
     await page.screenshot({ path: info.outputPath("policy-diff.png") });
+    await change.getByRole("button", {name:"关闭", exact:true}).click();
     await page.goto("/admin/#models");
     editor = await edit(page, "fo-many");
     await editor.getByLabel("整次最多调用模式").selectOption("all");
     await editor
-      .getByRole("button", { name: "保存模型草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(editor).not.toBeVisible();
     expect(
@@ -284,7 +281,7 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
         (m: any) => m.public_name === "fo-many",
       ).routing_policy.max_calls,
     ).toEqual({ mode: "all" });
-    await publish(request);
+    await activeConfig(request);
     mode = "quota";
     const result = await invoke("fo-many");
     expect(result).toMatchObject({ status: 200, calls: 3 });
@@ -389,7 +386,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
       cache_write_usd_per_million: "0",
     },
   });
-  await publish(request);
+  await activeConfig(request);
   const before = (await read(request, "draft")).revision;
   await login(page);
   const messages: string[] = [];
@@ -419,14 +416,14 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
     editor.getByLabel("渠道1目标模型2", { exact: true }),
   ).toBeVisible();
   expect(messages).toHaveLength(4);
-  for (const message of messages) expect(message).toContain("保存草稿并发布后");
+  for (const message of messages) expect(message).toContain("保存并生效后");
   // Budget/weight edits do not warn or alter route identity.
   await editor.getByLabel("整次最多调用", { exact: true }).fill("5");
   expect(messages).toHaveLength(4);
   accept = true;
   await editor.getByLabel("渠道1路由1启用", { exact: true }).click();
   await editor
-    .getByRole("button", { name: "保存模型草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
   d = await read(request, "draft");
@@ -438,10 +435,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
     d.base_version_id,
   );
   // Restore draft to current active configuration through the real API.
-  await write(request, "draft/discard", {
-    expected_draft_revision: d.revision,
-    expected_active_version: d.base_version_id,
-  });
+
   await page.goto("/admin/#channels");
   await page.reload();
   await expect(
@@ -452,7 +446,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   const group = page.locator(".channel-group").filter({ hasText: "impact-A" });
   accept = false;
   await group.getByRole("button", { name: "关闭", exact: true }).click();
-  expect(messages.at(-1)).toContain("保存草稿并发布后");
+  expect(messages.at(-1)).toContain("保存并生效后");
   expect(
     (await read(request, "draft")).config.channels.find(
       (c: any) => c.id === ids[0],
@@ -466,8 +460,8 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
     .getByRole("button", { name: "基本配置", exact: true })
     .click();
   const ch = page.getByRole("dialog", { name: "渠道配置与凭据池" });
-  await ch.getByLabel("渠道开启（配置草稿）", { exact: true }).click();
-  expect(messages.at(-1)).toContain("保存草稿并发布后");
+  await ch.getByLabel("渠道开启（当前配置）", { exact: true }).click();
+  expect(messages.at(-1)).toContain("保存并生效后");
   await ch.getByRole("button", { name: "取消", exact: true }).click();
   await group
     .getByRole("button", { name: "配置与 Key 池", exact: true })
@@ -491,9 +485,9 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   const detail = page.getByRole("dialog", { name: "Key 详情" });
   accept = false;
   await detail
-    .getByRole("button", { name: "从草稿退役Key", exact: true })
+    .getByRole("button", { name: "退役Key", exact: true })
     .click();
-  expect(messages.at(-1)).toContain("发布退役后");
+  expect(messages.at(-1)).toContain("退役后");
   expect(
     (await read(request, "draft")).config.keys.some(
       (k: any) => k.id === key.id,
@@ -501,7 +495,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   ).toBe(true);
   accept = true;
   await detail
-    .getByRole("button", { name: "从草稿退役Key", exact: true })
+    .getByRole("button", { name: "退役Key", exact: true })
     .click();
   await expect
     .poll(async () =>
@@ -606,7 +600,7 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
         cache_write_usd_per_million: "0",
       },
     });
-    await publish(request);
+    await activeConfig(request);
     const invoke = async () => {
       const before = calls;
       const res = await request.post("/v1/chat/completions", {
@@ -674,11 +668,11 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
     expect((await invoke()).body).toContain("当前模型暂时不可用");
     await page.getByRole("button", { name: "关闭测试", exact: true }).click();
     await page
-      .getByRole("button", { name: "保存设置草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(page.locator(".settings-save-bar")).toContainText("已保存");
-    expect((await invoke()).body).toContain("当前模型暂时不可用");
-    await publish(request);
+    expect((await invoke()).body).toContain("模型繁忙，请稍后再试");
+    await activeConfig(request);
     const changed = await invoke();
     expect(changed).toMatchObject({ status: 503, calls: 2 });
     expect(changed.body).toContain("模型繁忙，请稍后再试");
@@ -715,10 +709,10 @@ test("模型路由不可用规则的四协议预览、发布、固定回退与�
       .getByRole("switch", { name: "启用规则 模型路由不可用", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "保存设置草稿", exact: true })
+      .getByRole("button", { name: "保存并生效", exact: true })
       .click();
     await expect(page.locator(".settings-save-bar")).toContainText("已保存");
-    await publish(request);
+    await activeConfig(request);
     const fallback = await invoke();
     expect(fallback).toMatchObject({ status: 503, calls: 2 });
     expect(fallback.body).toContain("当前模型暂时不可用");

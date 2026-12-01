@@ -8,11 +8,11 @@ import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
 async function read(request: APIRequestContext, path: string) {
-  return (await (await request.get(`/api/admin/${path}`, { headers })).json())
+  return (await (await request.get(`/api/admin/live/${path}`, { headers })).json())
     .data;
 }
 async function post(request: APIRequestContext, path: string, data: unknown) {
-  const r = await request.post(`/api/admin/${path}`, { headers, data });
+  const r = await request.post(`/api/admin/live/${path}`, { headers, data });
   expect(r.status()).toBe(200);
   return (await r.json()).data;
 }
@@ -53,10 +53,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
   try {
     let d = await read(request, "draft");
     let runtime = await read(request, "runtime");
-    d = await post(request, "draft/discard", {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-    });
+
     d = await post(request, "channels", {
       draft_revision: d.revision,
       name: "模型发现测试",
@@ -120,7 +117,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         await editor.getByRole("switch", {name: `启用${field}报价`, exact: true}).click();
       await editor.getByLabel(`模型${field}报价`, { exact: true }).fill(value);
     }
-    await editor.getByRole("button", { name: "保存模型草稿" }).click();
+    await editor.getByRole("button", { name: "保存并生效" }).click();
     await expect(editor).not.toBeVisible();
     d = await read(request, "draft");
     expect(
@@ -132,16 +129,12 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       (p: any) => p.model_id === d.config.models.at(-1).id,
     );
     expect(price.input_usd_per_million).toBe("2");
-    await post(request, "draft/publish", {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-      note: "tools browser",
-    });
+
     // New editor loads fresh draft; failed discovery leaves manual entry and prices intact.
     async function refreshModels() {
       await Promise.all([
         page.waitForResponse(
-          (r) => r.url().includes("/api/admin/models?") && r.status() === 200,
+          (r) => r.url().includes("/api/admin/live/models?") && r.status() === 200,
         ),
         page.getByRole("button", { name: "刷新", exact: true }).click(),
       ]);
@@ -162,17 +155,17 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       .fill("manual-after-failure");
     // Change revision outside the page; discovery and save expose 409 without losing inputs.
     d = await read(request, "draft");
-    const changed = await request.patch("/api/admin/draft", {
+    const changed = await request.patch("/api/admin/live/draft", {
       headers,
-      data: { draft_revision: d.revision, settings: d.config.settings },
+      data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
     });
     expect(changed.status()).toBe(200);
     await edit.getByRole("button", { name: "从下游发现选择" }).click();
     await discovery.getByRole("button", { name: "拉取下游模型" }).click();
     await expect(discovery.getByRole("alert")).toContainText("配置已被修改");
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
-    await edit.getByRole("button", { name: "保存模型草稿" }).click();
-    await expect(edit.getByRole("alert")).toContainText("草稿已被其他操作修改");
+    await edit.getByRole("button", { name: "保存并生效" }).click();
+    await expect(edit.getByRole("alert")).toContainText("生效配置已被其他操作修改");
     await expect(
       edit.getByLabel("渠道1目标模型1", { exact: true }),
     ).toHaveValue("manual-after-failure");
@@ -182,7 +175,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await edit
       .getByLabel("渠道1目标模型1", { exact: true })
       .fill("manual-after-failure");
-    await edit.getByRole("button", { name: "保存模型草稿" }).click();
+    await edit.getByRole("button", { name: "保存并生效" }).click();
     await expect(edit).not.toBeVisible();
     expect(
       (await read(request, "draft")).config.prices.find(

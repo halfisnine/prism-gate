@@ -201,7 +201,11 @@ func (s *SQLStore) migrate(ctx context.Context) error {
 func (s *SQLStore) Draft(ctx context.Context) (domain.Draft, error) {
 	var d domain.Draft
 	var raw string
-	err := s.config.QueryRowContext(ctx, `SELECT revision,base_version_id,config_json FROM config_drafts WHERE id=1`).Scan(&d.Revision, &d.BaseVersionID, &raw)
+	query := `SELECT revision,base_version_id,config_json FROM config_drafts WHERE id=1`
+	if Immediate(ctx) {
+		query = `SELECT v.id,v.id,v.config_json FROM app_meta a JOIN config_versions v ON v.id=a.active_version_id WHERE a.id=1`
+	}
+	err := s.config.QueryRowContext(ctx, query).Scan(&d.Revision, &d.BaseVersionID, &raw)
 	if err != nil {
 		return d, err
 	}

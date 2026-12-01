@@ -12,8 +12,8 @@ const headers = { Authorization: `Bearer ${admin}` };
 async function api(request: APIRequestContext, path: string, data?: unknown) {
   const r =
     data === undefined
-      ? await request.get("/api/admin/" + path, { headers })
-      : await request.post("/api/admin/" + path, { headers, data });
+      ? await request.get("/api/admin/live/" + path, { headers })
+      : await request.post("/api/admin/live/" + path, { headers, data });
   expect(r.status(), await r.text()).toBe(200);
   return (await r.json()).data;
 }
@@ -91,10 +91,7 @@ test("参考图排障：真实三次尝试、模型及渠道切换、报文作�
     let d = await api(request, "draft");
     const initialRuntime = await api(request, "runtime");
     // Earlier UI cases intentionally leave unpublished, incomplete models.
-    d = await api(request, "draft/discard", {
-      expected_draft_revision: d.revision,
-      expected_active_version: initialRuntime.active_version_id,
-    });
+
     const ids: string[] = [];
     for (const suffix of ["A", "B"]) {
       d = await api(request, "channels", {
@@ -161,10 +158,7 @@ test("参考图排障：真实三次尝试、模型及渠道切换、报文作�
       },
     });
     const runtime = await api(request, "runtime");
-    await api(request, "draft/publish", {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-    });
+
     async function infer(model = "obs-diagnostic-model") {
       return request.post("/v1/chat/completions?trace=obs-reference", {
         headers: {

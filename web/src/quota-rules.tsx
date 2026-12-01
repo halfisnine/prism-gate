@@ -277,7 +277,7 @@ export function QuotaRulesEditor({
       </div>
       <p className="hint">
         仅明确欠费才停用当前
-        Key；是否继续尝试由模型策略和请求状态决定。关闭或删除规则后不再按该规则识别。所有修改需保存草稿并发布。
+        Key；是否继续尝试由模型策略和请求状态决定。关闭或删除规则后不再按该规则识别。所有修改需保存并生效。
       </p>
       {error && !editing && (
         <p className="error" role="alert">
@@ -523,7 +523,7 @@ export function QuotaRulesEditor({
                     </label>
                   </div>
                   <div className="rule-editor-footer">
-                    <span className="hint">先暂存规则，再保存草稿并发布。</span>
+                    <span className="hint">先暂存规则，再保存并生效。</span>
                     <button
                       className="button"
                       onClick={() => {

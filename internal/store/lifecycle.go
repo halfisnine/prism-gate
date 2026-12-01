@@ -120,13 +120,17 @@ func (s *SQLStore) authorizeDraft(ctx context.Context, revision domain.DraftRevi
 			return err
 		}
 		var current domain.DraftRevision
-		if err = tx.QueryRowContext(ctx, `SELECT revision FROM config_drafts WHERE id=1`).Scan(&current); err != nil {
+		revisionQuery := `SELECT revision FROM config_drafts WHERE id=1`
+		if Immediate(ctx) {
+			revisionQuery = `SELECT active_version_id FROM app_meta WHERE id=1`
+		}
+		if err = tx.QueryRowContext(ctx, revisionQuery).Scan(&current); err != nil {
 			return err
 		}
 		if revision != current {
 			return domain.ErrConflict
 		}
-		draft, err := referencedDraft(ctx, tx)
+		draft, err := referencedConfig(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -304,8 +308,15 @@ func resourcesReleased(ctx context.Context, tx *dbTx, id domain.VersionID) (bool
 
 // referencedDraft decodes only the one mutable draft inside the transaction.
 func referencedDraft(ctx context.Context, tx *dbTx) (domain.BusinessConfig, error) {
+	return referencedConfig(WithLegacy(ctx), tx)
+}
+func referencedConfig(ctx context.Context, tx *dbTx) (domain.BusinessConfig, error) {
 	var raw string
-	err := tx.QueryRowContext(ctx, `SELECT config_json FROM config_drafts WHERE id=1`).Scan(&raw)
+	query := `SELECT config_json FROM config_drafts WHERE id=1`
+	if Immediate(ctx) {
+		query = `SELECT v.config_json FROM app_meta a JOIN config_versions v ON v.id=a.active_version_id WHERE a.id=1`
+	}
+	err := tx.QueryRowContext(ctx, query).Scan(&raw)
 	if err != nil {
 		return domain.BusinessConfig{}, err
 	}
@@ -330,7 +341,11 @@ func (s *SQLStore) InitialDraftModelStates(ctx context.Context, revision domain.
 	}
 	var current domain.DraftRevision
 	var raw string
-	if err = tx.QueryRowContext(ctx, `SELECT revision,config_json FROM config_drafts WHERE id=1`).Scan(&current, &raw); err != nil {
+	queryConfig := `SELECT revision,config_json FROM config_drafts WHERE id=1`
+	if Immediate(ctx) {
+		queryConfig = `SELECT v.id,v.config_json FROM app_meta a JOIN config_versions v ON v.id=a.active_version_id WHERE a.id=1`
+	}
+	if err = tx.QueryRowContext(ctx, queryConfig).Scan(&current, &raw); err != nil {
 		return nil, err
 	}
 	if current != revision {

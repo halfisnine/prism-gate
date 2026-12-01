@@ -29,7 +29,7 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
   await expect(result).toContainText("账户余额不足");
   await expect(result).toContainText("preset_wallet");
   const before = (
-    await (await request.get("/api/admin/draft", { headers })).json()
+    await (await request.get("/api/admin/live/draft", { headers })).json()
   ).data;
   const wallet = editor.locator(".quota-rule-card").nth(5);
   await wallet
@@ -41,7 +41,7 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
     .click();
   await expect(result).toContainText("未确认欠费");
   expect(
-    (await (await request.get("/api/admin/draft", { headers })).json()).data
+    (await (await request.get("/api/admin/live/draft", { headers })).json()).data
       .revision,
   ).toBe(before.revision);
   await editor
@@ -55,11 +55,11 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("quota-mobile.png") });
   await editor
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
   const saved = (
-    await (await request.get("/api/admin/draft", { headers })).json()
+    await (await request.get("/api/admin/live/draft", { headers })).json()
   ).data;
   const ch = saved.config.channels.find((c: any) => c.name === "quota-browser");
   expect(ch.quota_rules).toHaveLength(7);
@@ -106,7 +106,7 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
     .getByLabel("规则1匹配方式", { exact: true })
     .selectOption("regex");
   await expect(
-    editor.getByRole("button", { name: "保存渠道草稿", exact: true }),
+    editor.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
   await modal.getByRole("button", { name: "暂存规则", exact: true }).click();
   await expect(modal.getByRole("alert")).toBeVisible();
@@ -134,15 +134,15 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
     .first()
     .getByRole("button", { name: "删除欠费规则", exact: true })
     .click();
-  const d = (await (await request.get("/api/admin/draft", { headers })).json())
+  const d = (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
-  const external = await request.patch("/api/admin/draft", {
+  const external = await request.patch("/api/admin/live/draft", {
     headers,
-    data: { draft_revision: d.revision, settings: d.config.settings },
+    data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
   });
   expect(external.status()).toBe(200);
   await editor
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor.getByRole("alert")).toContainText("输入已保留");
   await expect(editor.locator(".quota-rule-card")).toContainText(
@@ -151,7 +151,7 @@ test("自定义欠费规则校验、命名排序删除、409保留输入及网�
   await editor
     .getByRole("button", { name: "测试欠费识别", exact: true })
     .click();
-  await page.route("**/api/admin/quota-rules/preview", (r) => r.abort());
+  await page.route("**/api/admin/live/quota-rules/preview", (r) => r.abort());
   await editor
     .getByRole("button", { name: "执行欠费识别测试", exact: true })
     .click();
@@ -166,7 +166,7 @@ test("最终消息简化内置规则并保留历史高级分类", async ({
   page,
   request,
 }, info) => {
-  let d = (await (await request.get("/api/admin/draft", { headers })).json())
+  let d = (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
   d.config.settings.error_rules.push({
     id: "legacy_class_test",
@@ -178,9 +178,9 @@ test("最终消息简化内置规则并保留历史高级分类", async ({
   });
   expect(
     (
-      await request.patch("/api/admin/draft", {
+      await request.patch("/api/admin/live/draft", {
         headers,
-        data: { draft_revision: d.revision, settings: d.config.settings },
+        data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
       })
     ).status(),
   ).toBe(200);
@@ -205,9 +205,9 @@ test("最终消息简化内置规则并保留历史高级分类", async ({
   );
   await edit.getByLabel("规则返回消息", { exact: true }).fill("修改后消息");
   await edit.getByRole("button", { name: "暂存规则", exact: true }).click();
-  await page.getByRole("button", { name: "保存设置草稿", exact: true }).click();
+  await page.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
-  d = (await (await request.get("/api/admin/draft", { headers })).json()).data;
+  d = (await (await request.get("/api/admin/live/draft", { headers })).json()).data;
   expect(
     d.config.settings.error_rules.find((r: any) => r.id === "legacy_class_test")
       .match,
@@ -221,7 +221,7 @@ test("欠费预览在途修改样本后丢弃旧结果，预置加载失败阻�
   page,
 }) => {
   await login(page);
-  await page.route("**/api/admin/quota-rules/defaults", (route) =>
+  await page.route("**/api/admin/live/quota-rules/defaults", (route) =>
     route.abort(),
   );
   await page.getByRole("button", { name: "新增渠道", exact: true }).click();
@@ -230,9 +230,9 @@ test("欠费预览在途修改样本后丢弃旧结果，预置加载失败阻�
     editor.getByRole("button", { name: "重新加载预置规则", exact: true }),
   ).toBeVisible();
   await expect(
-    editor.getByRole("button", { name: "保存渠道草稿", exact: true }),
+    editor.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
-  await page.unroute("**/api/admin/quota-rules/defaults");
+  await page.unroute("**/api/admin/live/quota-rules/defaults");
   await editor
     .getByRole("button", { name: "重新加载预置规则", exact: true })
     .click();
@@ -245,12 +245,12 @@ test("欠费预览在途修改样本后丢弃旧结果，预置加载失败阻�
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/admin/quota-rules/preview", async (route) => {
+  await page.route("**/api/admin/live/quota-rules/preview", async (route) => {
     const response = await route.fetch();
     await held;
     await route.fulfill({ response });
   });
-  const pending = page.waitForRequest("**/api/admin/quota-rules/preview");
+  const pending = page.waitForRequest("**/api/admin/live/quota-rules/preview");
   await editor
     .getByRole("button", { name: "执行欠费识别测试", exact: true })
     .click();

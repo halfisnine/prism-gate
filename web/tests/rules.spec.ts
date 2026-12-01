@@ -7,7 +7,7 @@ import {
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
-  return (await (await request.get("/api/admin/draft", { headers })).json())
+  return (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
 }
 async function login(page: Page) {
@@ -35,7 +35,7 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
     .getByLabel("规则返回消息", { exact: true })
     .fill("正式暂存规则消息 $0.12");
   await expect(
-    page.getByRole("button", { name: "保存设置草稿", exact: true }),
+    page.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
   await editor.getByRole("button", { name: "暂存规则", exact: true }).click();
   await expect(editor).not.toBeVisible();
@@ -77,7 +77,7 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
   await row
     .getByRole("switch", { name: "启用规则 browser-odd-error", exact: true })
     .click();
-  await page.getByRole("button", { name: "保存设置草稿", exact: true }).click();
+  await page.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
   const saved = await draft(request);
   const r = saved.config.settings.error_rules.find(
@@ -126,7 +126,7 @@ test("正式错误编辑器暂存保护、排序启停删除、真实保存及�
   await row
     .getByRole("button", { name: "删除规则 browser-odd-error", exact: true })
     .click();
-  await page.getByRole("button", { name: "保存设置草稿", exact: true }).click();
+  await page.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
   expect(
     (await draft(request)).config.settings.error_rules.some(
@@ -139,7 +139,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   request,
 }) => {
   const d = await draft(request);
-  const create = await request.post("/api/admin/channels", {
+  const create = await request.post("/api/admin/live/channels", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -187,7 +187,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     .getByLabel("规则返回消息", { exact: true })
     .fill("通用403不能覆盖关闭的欠费");
   await expect(
-    dialog.getByRole("button", { name: "保存渠道草稿", exact: true }),
+    dialog.getByRole("button", { name: "保存并生效", exact: true }),
   ).toBeDisabled();
   await editor.getByRole("button", { name: "暂存规则", exact: true }).click();
   await expect(editor).not.toBeVisible();
@@ -207,7 +207,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
     dialog.getByRole("button", { name: "测试规则", exact: true }),
   ).toBeFocused();
   await dialog
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
   const savedChannel = (await draft(request)).config.channels.find(
@@ -245,14 +245,14 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   };
   expect(
     (
-      await request.patch("/api/admin/draft", {
+      await request.patch("/api/admin/live/draft", {
         headers,
         data: { draft_revision: current.revision, settings: other },
       })
     ).status(),
   ).toBe(200);
   await dialog
-    .getByRole("button", { name: "保存渠道草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText("输入已保留");
   await expect(dialog).toContainText("channel-403-catch");
@@ -286,7 +286,7 @@ test("预览请求在途时修改输入，不显示旧响应", async ({ page }) 
   let entered!: () => void;
   const arrived = new Promise<void>((r) => (entered = r)),
     gate = new Promise<void>((r) => (release = r));
-  await page.route("**/api/admin/error-rules/preview", async (route) => {
+  await page.route("**/api/admin/live/error-rules/preview", async (route) => {
     const response = await route.fetch();
     entered();
     await gate;
@@ -304,17 +304,17 @@ test("预览请求在途时修改输入，不显示旧响应", async ({ page }) 
   await expect(
     page.getByLabel("规则测试结果", { exact: true }),
   ).not.toBeVisible();
-  await page.unroute("**/api/admin/error-rules/preview");
+  await page.unroute("**/api/admin/live/error-rules/preview");
   let finish!: () => void;
   const hold = new Promise<void>((r) => {
     finish = r;
   });
-  await page.route("**/api/admin/error-rules/preview", async (route) => {
+  await page.route("**/api/admin/live/error-rules/preview", async (route) => {
     const response = await route.fetch();
     await hold;
     await route.fulfill({ response });
   });
-  const pending = page.waitForRequest("**/api/admin/error-rules/preview");
+  const pending = page.waitForRequest("**/api/admin/live/error-rules/preview");
   await page.getByRole("button", { name: "执行规则测试", exact: true }).click();
   await pending;
   await page.keyboard.press("Escape");
@@ -322,7 +322,7 @@ test("预览请求在途时修改输入，不显示旧响应", async ({ page }) 
   await expect(
     page.getByRole("button", { name: "执行规则测试", exact: true }),
   ).toBeEnabled();
-  const response = page.waitForResponse("**/api/admin/error-rules/preview");
+  const response = page.waitForResponse("**/api/admin/live/error-rules/preview");
   finish();
   await (await response).finished();
   await page.evaluate(
@@ -349,7 +349,7 @@ test("无效预览样本不阻止规则暂存与真实保存", async ({ page, re
     .fill("合法规则不依赖无效预览样本");
   await editor.getByRole("button", { name: "暂存规则", exact: true }).click();
   await expect(editor).not.toBeVisible();
-  await page.getByRole("button", { name: "保存设置草稿", exact: true }).click();
+  await page.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(page.locator(".settings-save-bar")).toContainText("已保存");
   expect(
     (await draft(request)).config.settings.error_rules[0].response.message,

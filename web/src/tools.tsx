@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { get, send } from "./api";
 import type {
   Channel,
+  ChannelWrite,
   Draft,
   Protocol,
   DiscoveredModel,
@@ -82,7 +83,7 @@ export function DiscoveryModal({
     >
       <div className="dialog-body">
         <p className="hint">
-          读取下游模型清单，不拉取价格、不修改报价或自动发布。失败时仍可手工填写目标模型。
+          读取下游模型清单，不拉取价格、不修改报价或自动保存。失败时仍可手工填写目标模型。
         </p>
         <div className="form-grid">
           <label>
@@ -112,7 +113,7 @@ export function DiscoveryModal({
               disabled={busy}
               onChange={(e) => setKey(e.target.value)}
             >
-              <option value="">渠道第一个草稿Key</option>
+              <option value="">渠道第一个Key</option>
               {draft.config.keys
                 .filter((k) => k.channel_id === channel.id)
                 .map((k) => (
@@ -245,11 +246,13 @@ export function ProbeModal({
   onError,
   initialModel,
   initialProtocol,
+  candidate,
 }: Common & {
   row: KeyView;
   channel: Channel;
   initialModel?: string;
   initialProtocol?: Protocol;
+  candidate?: ChannelWrite;
 }) {
   const [protocol, setProtocol] = useState<Protocol>(
       initialProtocol ?? channel.protocols[0],
@@ -277,7 +280,7 @@ export function ProbeModal({
           `keys/${row.id}/probe`,
           credential,
           "POST",
-          { draft_revision: draft.revision, protocol, model, prompt, max_output_tokens:maximum },
+          { draft_revision: draft.revision, protocol, model, prompt, max_output_tokens:maximum, ...(candidate?{candidate}:{}) },
           65000,
         ),
       );
@@ -299,9 +302,9 @@ export function ProbeModal({
     >
       <div className="dialog-body">
         <p className="hint">
-          使用已保存的渠道草稿，固定当前 Key，最多60秒，不重试或切换。不改变Key启停状态，记录为渠道测试，不计入业务统计。
+          {candidate ? "使用本次编辑的渠道配置" : "使用当前生效的渠道配置"}，固定当前 Key，最多60秒，不重试或切换。不改变Key启停状态，记录为渠道测试，不计入业务统计。
         </p>
-        <p>当前草稿修订：{draft.revision} · 尚未保存的修改不参与测试。</p>
+        <p>{candidate ? "本次编辑 · 基于" : "当前生效配置"} v{draft.revision}</p>
         <div className="form-grid">
           <label>
             协议
@@ -393,7 +396,7 @@ export function CatalogPreview({
     <Modal drawer title="上游同步预览" onClose={onClose}>
       <div className="dialog-body">
         <p className="hint">
-          读取活动配置的真实模型与报价输出，草稿修改发布后才进入同步。与公开接口共用同一输出器，不包含下游渠道、模型或Key。
+          读取活动配置的真实模型与报价输出，保存后立即进入同步。与公开接口共用同一输出器，不包含下游渠道、模型或Key。
         </p>
         {error && (
           <div className="error" role="alert">
@@ -402,7 +405,7 @@ export function CatalogPreview({
         )}
         {value ? (
           <>
-            <p>已发布版本 v{value.config_version}</p>
+            <p>生效配置 v{value.config_version}</p>
             <h3>GET /v1/models（上游Key认证）</h3>
             <pre className="log-code">
               {JSON.stringify(value.models, null, 2)}
@@ -431,11 +434,13 @@ export function TargetProbeModal({
   channel,
   model,
   protocol,
+  candidate,
   ...common
 }: Common & {
   channel: Channel;
   model: string;
   protocol?: Protocol;
+  candidate?: ChannelWrite;
 }) {
   const [cursor, setCursor] = useState("");
   const [keys, setKeys] = useState<KeyPage | null>(null);
@@ -527,6 +532,7 @@ export function TargetProbeModal({
           channel={channel}
           initialModel={model}
           initialProtocol={protocol}
+          candidate={candidate}
           onClose={() => setSelected(null)}
         />
       )}

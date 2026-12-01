@@ -1951,3 +1951,15 @@ input[type="radio"] {
 .management-dialog.management-test-modal .dialog-footer {padding:10px 18px;}
 .management-dialog.management-test-modal input,.management-dialog.management-test-modal select {height:34px;min-height:34px;}
 .management-dialog.management-test-modal .dialog-footer button {height:32px;min-height:32px;padding:5px 12px;}
+
+.history-intro,.history-legacy{padding:14px 18px;margin-bottom:14px}
+.history-intro p,.history-legacy p{margin:6px 0 0}
+.history-legacy{border-color:#e5c87a;background:#fffcf2}
+.history-legacy details{margin-top:10px}
+.history-changes{display:grid;gap:12px}
+.history-change{padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:8px;overflow-wrap:anywhere}
+.history-change p{margin:6px 0 0}
+.history-value{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.history-value del{color:#b42318;text-decoration:none;background:#fff1f0;padding:1px 5px;border-radius:3px}
+.history-value ins{color:#067647;text-decoration:none;background:#ecfdf3;padding:1px 5px;border-radius:3px}
+.release-table td:nth-child(2){white-space:normal;min-width:220px;max-width:700px;line-height:1.7}

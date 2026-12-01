@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.13.0-cluster
+  version: 0.14.0-immediate
   description: |
+    2026-12-01：正式管理页面使用 /api/admin/live/，配置保存并立即生效，保留内部版本/CAS/审计/恢复。live DTO沿用draft_revision字段名，值为活动版本CAS标识。旧无live前缀的草稿/发布接口仅保留兼容，不能混用其revision。旧待发布内容独立保留，不混入live保存。
+    live列表测试使用当前生效配置；编辑候选为request-local配置，不保存/停用真实Key/写Responses会话；基准活动版本逐次确认。结果和日志增加test_config_source与test_base_version，旧draft_revision仍用于历史草稿测试。
+
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
@@ -1500,6 +1503,707 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/channels/{id}/discover-models:
+    post:
+      operationId: liveDiscoverDownstreamModels
+      summary: Discover downstream models
+      description: 管理员显式读取配置渠道下游模型。总限30秒、共享管理并发2、响应合计2MiB、最多20页或2000模型；reported_capabilities=false表示按选择协议推断待验证。失败可手填；不修改配置或报价、不另行发布、不启用Key。空key_id使用渠道第一个配置Key。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/DiscoveryRequest' }
+      responses:
+        '200':
+          description: 实际下游调用结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/DiscoveryResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: draft_revision过期；保留输入并重新读取配置 }
+        '422': { description: 无配置Key或协议/模型参数不符 }
+        '429': { description: 两个管理重操作槽位已占用 }
+        '501': { description: 适配器或下游不支持此能力 }
+        '502': { description: 发现失败、超限或超时 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/keys/{id}/probe:
+    post:
+      operationId: liveProbeDownstreamKey
+      summary: Probe downstream key
+      description: 固定Key测试当前生效渠道；可选candidate完整ChannelWrite测试未保存渠道表单，draft_revision必须为基准活动版本。现有基准Key身份必须仍有效；候选渠道地址/头/IP/规则仅作用于本次测试。两种均不改变Key状态、记录测试日志、排除业务统计。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/ProbeRequest' }
+      responses:
+        '200':
+          description: 实际下游调用结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ProbeResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: draft_revision过期；保留输入并重新读取配置 }
+        '422': { description: 无配置Key或协议/模型参数不符 }
+        '429': { description: 两个管理重操作槽位已占用 }
+        '501': { description: 适配器或下游不支持此能力 }
+        '502': { description: 发现失败、超限或超时 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/models/{id}/test-config:
+    get:
+      operationId: liveGetPublishedModelTestConfig
+      summary: Read saved draft or published model test configuration
+      description: 仅返回当前生效模型的名称、协议和版本。未保存表单的协议在前端取自表单，执行时提交完整候选并由服务端校验。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: config_source, in: query, schema: { type: string, enum: [published], default: published } }
+      responses:
+        '200':
+          description: 所选配置或已发布测试配置及服务端保护超时
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ModelProbeConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { description: 所选配置中没有模型或配置来源无效 }
+  /api/admin/live/models/{id}/probe:
+    post:
+      operationId: liveProbePublishedModel
+      summary: Test saved draft or published model through actual routing
+      description: 当前配置测试用config_source=published及expected_active_version，沿用正式路由及Key状态。未保存表单测试用config_source=editing、expected_active_version和candidate完整ModelWrite（draft_revision同基准活动版本）；新增模型ID用new。候选逐次校验活动版本/成员/状态，不保存、不停用真实Key、不写Responses会话。两种均真实调用、计入测试日志，排除业务统计。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/ModelProbeRequest' }
+      responses:
+        '200':
+          description: 实际执行结果，success区分测试结果，status为推理响应状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/ProbeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: 所选配置变化，拒绝使用旧配置发起下一次下游调用；本次已授权调用可能已发生 }
+        '422': { description: 参数或已发布模型/协议无效 }
+        '429': { description: 管理并发2已满 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/models:
+    parameters:
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: cursor, schema: { type: string }, description: 返回的revision.offset游标 }
+      - { in: query, name: channel_id, schema: { type: string } }
+      - { in: query, name: query, schema: { type: string }, description: 按公开或目标名称搜索 }
+    get:
+      operationId: liveListModels
+      summary: List models
+      description: 返回模型及单份报价、发布差异及报价发布错误。
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ModelPage" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: liveCreateModel
+      summary: Create model
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ModelWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/models/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: liveUpdateModel
+      summary: Update model
+      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ModelWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: liveDeleteModel
+      summary: Delete model
+      description: 删除配置模型及其唯一报价，不修改活动配置。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/prices:
+    patch:
+      operationId: liveWritePrices
+      summary: Write prices
+      description: 最多2000项；values缺字段保持、null清空、字符串0设置零；billing_type/free_confirmed可选。全无变化不递增revision或写审计。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/PricesWrite" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/prices/preview:
+    post:
+      operationId: livePreviewPrices
+      summary: Preview prices
+      description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；预览不修改任何持久状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchPriceRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/BatchPriceResult" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/prices/apply:
+    post:
+      operationId: liveApplyPrices
+      summary: Apply prices
+      description: 仅作用model_ids和fields；Token/按次分开。支持up/down百分比、multiply/add/set；缺失价仅set填入，其他跳过。基于同revision精确计算；重新计算并事务保存与审计；结果与同输入同revision预览一致，no_changes时不递增revision。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchPriceRequest" }
+      responses:
+        "200":
+          description: 真实持久配置或计算结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/BatchPriceResult" }
+        "400": { description: JSON/枚举/金额格式无效，不写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 模型不存在 }
+        "409": { description: 配置revision或列表游标过期，零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 引用、金额运算或业务参数校验失败，零部分写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/keys/state:
+    post:
+      operationId: liveChangeKeyStates
+      summary: Change key states
+      description: 即时单个或批量启停，与配置配置revision无关。每项携带独立expected_revision，成功及审计同事务；按项返回success/conflict/not_found/unavailable及权威state，批量允许部分冲突。提交不明healthy=false阻止新尝试，核对后恢复，不把失败当成功。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/StateWrite" }
+      responses:
+        "200":
+          description: 逐项状态结果，必须检查每项status及healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/StateResults" }
+        "400": { description: JSON或未知字段无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { description: 正文超过1MiB }
+        "422": { description: items须1至1000个，Key ID及revision有效且不重复 }
+        "429": { description: 两个管理写槽已满 }
+  /api/admin/live/keys/reconcile:
+    post:
+      operationId: liveReconcileKeyStates
+      summary: Reconcile key states
+      description: 核对提交结果不明的Key，只有不低于本地已知revision的权威读取才解除阻断；后台低频循环也会尝试核对。
+      responses:
+        "200":
+          description: 已核对，无未确认状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      healthy: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: 两个管理写槽已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/channels:
+    parameters:
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: cursor, schema: { type: string }, description: 列表返回的revision.offset游标；配置变化后返回409 }
+      - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按名称或地址搜索后分页 }
+    get:
+      operationId: liveListChannels
+      summary: List channels
+      description: 读取有界渠道列表。
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ChannelPage" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: liveCreateChannel
+      summary: Create channel
+      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ChannelWrite" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/channels/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: liveUpdateChannel
+      summary: Update channel
+      description: 整体更新渠道基础字段；header_set/header_remove/ip_rewrite省略时保留原值，传入时替换对应配置。IPInput仅接受开关、目标头、完整地址列表与rebind_keys；禁止客户端指定绑定。启用或补充地址自动首次分配，旧配置占用保守保留，取消编辑不调用API。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/ChannelWrite" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: liveDeleteChannel
+      summary: Delete channel
+      description: 有配置模型或Key引用时拒绝删除；历史活动版本不改动。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/keys:
+    parameters:
+      - { in: query, name: channel_id, schema: { type: string } }
+      - { in: query, name: status, schema: { enum: [enabled, disabled, unbound] } }
+      - { in: query, name: cursor, schema: { type: string }, description: 返回的不透明递增游标 }
+      - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部Key中按名称、标识或绑定IP搜索后分页 }
+    get:
+      operationId: liveListKeys
+      summary: List keys
+      description: 读取配置标识、当前状态及配置/活动成员关系；不返回凭证或秘密引用。
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/KeyPage" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/keys/import:
+    post:
+      operationId: liveImportKeys
+      summary: Import keys
+      description: single为单条，lines为每行一个，file为客户端读取UTF8文本文件后提交content；1MiB请求/1000非空行，空行忽略，其余逐项created/duplicate/invalid。同渠道包含保留身份在内去重，跨渠道独立；全重复/无效仍产生操作审计和新revision。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyImport" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ImportResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/keys/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: liveEditKey
+      summary: Edit key
+      description: 修改配置名称和备注，不修改凭证或运行状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyEdit" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: liveRetireKey
+      summary: Retire key
+      description: 配置退役，保留秘密/状态和旧版本引用；conversation_references=null表示会话子系统尚不可确认，不代表0。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/RevisionRequest" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/RetirementResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/keys/{id}/replace:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    post:
+      operationId: liveReplaceKey
+      summary: Replace key
+      description: 原子创建全新Key身份并退役旧配置身份；旧凭证及状态保持，重复凭证拒绝。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/KeyReplace" }
+      responses:
+        "200":
+          description: 操作结果；业务配置只进入配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/ReplacementResult" }
+        "400": { description: JSON格式、未知字段、枚举或分页参数无效 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 配置项或接口不存在 }
+        "409": { description: 配置revision或渠道分页快照过期，零写入 }
+        "413": { description: 管理请求正文超过1MiB }
+        "422": { description: 参数或引用校验失败 }
+        "429": { description: 两个管理写入槽位已占用，请稍后重试 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/draft:
+    get:
+      operationId: liveGetDraft
+      summary: Get draft
+      responses:
+        "200":
+          description: SQLite或共享PostgreSQL中持久化的正式业务配置
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Draft" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      operationId: livePatchDraftSettings
+      summary: Patch draft settings
+      description: 只更新全局设置，保存配置并同事务记录审计，不另行发布
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/SettingsPatch" }
+      responses:
+        "200":
+          description: 新配置和 revision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Draft" }
+        "400":
+          description: invalid_request；格式、未知字段或枚举无效
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: revision_conflict；零写入
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: body_too_large；请求最多1MiB
+        "422":
+          description: validation_failed；含字段错误，不回显原值
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/history/pending:
+    get:
+      operationId: liveLegacyPending
+      summary: 读取旧待发布改动（只读）
+      description: 相对旧草稿原基准的中文差异及完整配置；不会发布或合并到当前配置。
+      responses:
+        '200': { description: data包含draft和changes }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/history/restore:
+    post:
+      operationId: liveRestoreHistory
+      summary: 恢复历史完整配置并立即生效
+      description: 校验资源、CAS及完整配置；创建新版本且保持Key启停状态。旧待发布内容保留。结果不确定返回activation_uncertain，需重新读取核对。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, source_version]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                source_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: data为新生效配置Draft，revision及base_version_id均为新活动版本 }
+        '409': { description: 当前生效配置变化，零写入 }
+        '422': { description: 历史资源释放或配置无效，零写入 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/live/releases:
+    get:
+      operationId: liveConfigHistory
+      summary: 配置变更记录
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: data包含items（id、created_at、中文note）及next_cursor }
+  /api/admin/live/releases/{id}:
+    get:
+      operationId: liveConfigChangeDetails
+      summary: 查看中文字段差异与高级配置快照
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: data包含version_id、config和相对上一存留版本的changes }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     UpstreamBearer: { type: http, scheme: bearer, description: 任一固定上游槽位凭证，管理员凭证不适用 }

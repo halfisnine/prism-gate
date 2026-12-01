@@ -9,7 +9,7 @@ const admin = "foundation-test-admin-" + "a".repeat(32),
   upstream = "foundation-test-upstream-a-" + "b".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
 async function read(request: APIRequestContext, path: string) {
-  const r = await request.get(`/api/admin/${path}`, { headers });
+  const r = await request.get(`/api/admin/live/${path}`, { headers });
   expect(r.status()).toBe(200);
   return (await r.json()).data;
 }
@@ -21,16 +21,8 @@ async function login(page: Page, section: string) {
 async function seed(request: APIRequestContext, url: string) {
   let d = await read(request, "draft");
   const runtime = await read(request, "runtime");
-  let response = await request.post("/api/admin/draft/discard", {
-    headers,
-    data: {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-    },
-  });
-  expect(response.status()).toBe(200);
-  d = (await response.json()).data;
-  response = await request.post("/api/admin/channels", {
+  let response;
+  response = await request.post("/api/admin/live/channels", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -46,7 +38,7 @@ async function seed(request: APIRequestContext, url: string) {
   expect(response.status()).toBe(200);
   d = (await response.json()).data;
   const channel = d.config.channels.at(-1).id;
-  response = await request.post("/api/admin/keys/import", {
+  response = await request.post("/api/admin/live/keys/import", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -57,7 +49,7 @@ async function seed(request: APIRequestContext, url: string) {
   });
   expect(response.status()).toBe(200);
   d = await read(request, "draft");
-  response = await request.post("/api/admin/models", {
+  response = await request.post("/api/admin/live/models", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -86,15 +78,6 @@ async function seed(request: APIRequestContext, url: string) {
   });
   expect(response.status()).toBe(200);
   d = (await response.json()).data;
-  response = await request.post("/api/admin/draft/publish", {
-    headers,
-    data: {
-      expected_draft_revision: d.revision,
-      expected_active_version: runtime.active_version_id,
-      note: "log browser fixture",
-    },
-  });
-  expect(response.status()).toBe(200);
   return channel;
 }
 test("真实日志重试链路、按需原值快照、历史规则测试与紧凑手机布局", async ({
@@ -344,7 +327,7 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
   await page.clock.install();
   let overviewCalls = 0;
   page.on("request", (r) => {
-    if (r.url().includes("/api/admin/overview")) overviewCalls++;
+    if (r.url().includes("/api/admin/live/overview")) overviewCalls++;
   });
   await login(page, "overview");
   await expect(page.getByText("请求总量", { exact: true })).toBeVisible();
@@ -400,14 +383,14 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await page.route("**/api/admin/overview?*", (route) =>
+  await page.route("**/api/admin/live/overview?*", (route) =>
     route.fulfill({
       status: 503,
       contentType: "application/json",
       body: JSON.stringify({ error: { message: "统计读取失败" } }),
     }),
   );
-  await page.route("**/api/admin/audits?limit=20", (route) =>
+  await page.route("**/api/admin/live/audits?limit=20", (route) =>
     route.fulfill({
       status: 503,
       contentType: "application/json",
@@ -421,8 +404,8 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
     page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
   ).toBeVisible();
   await expect(refresh).toBeEnabled();
-  await page.unroute("**/api/admin/overview?*");
-  await page.unroute("**/api/admin/audits?limit=20");
+  await page.unroute("**/api/admin/live/overview?*");
+  await page.unroute("**/api/admin/live/audits?limit=20");
   await refresh.click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(

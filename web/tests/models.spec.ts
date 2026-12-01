@@ -7,12 +7,12 @@ import {
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
-  return (await (await request.get("/api/admin/draft", { headers })).json())
+  return (await (await request.get("/api/admin/live/draft", { headers })).json())
     .data;
 }
 async function channel(request: APIRequestContext, name: string, protocols = ["openai_chat", "anthropic_messages"]) {
   const d = await draft(request);
-  const response = await request.post("/api/admin/channels", {
+  const response = await request.post("/api/admin/live/channels", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -35,7 +35,7 @@ async function model(
   billing = "token",
 ) {
   const d = await draft(request);
-  const response = await request.post("/api/admin/models", {
+  const response = await request.post("/api/admin/live/models", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -108,7 +108,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     ["缓存写", "2.5"],
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(v);
-  await editor.getByRole("button", { name: "保存模型草稿" }).click();
+  await editor.getByRole("button", { name: "保存并生效" }).click();
   await expect(editor).not.toBeVisible();
   await page
     .getByRole("button", { name: "编辑报价 ui-main", exact: true })
@@ -152,7 +152,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await expect(
     page.getByRole("dialog", { name: "批量定价" }),
   ).not.toBeVisible();
-  await page.getByRole("button", { name: "检查并保存草稿" }).click();
+  await page.getByRole("button", { name: "保存并生效" }).click();
   await expect(row.getByText("未保存", { exact: true })).not.toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
   await page.getByLabel("选择报价模型 ui-call", { exact: true }).check();
@@ -170,7 +170,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   expect((await draft(request)).revision).toBe(before.revision);
   await batch.getByLabel("批量选择 ui-main", { exact: true }).uncheck();
   await expect(
-    batch.getByRole("button", { name: "保存批量草稿" }),
+    batch.getByRole("button", { name: "保存并生效" }),
   ).toBeDisabled();
   await expect(batch.locator(".batch-explanation")).not.toBeVisible();
   await batch.getByRole("button", { name: "计算预览" }).click();
@@ -184,7 +184,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await batch.getByLabel("怎么调整", { exact: true }).selectOption("multiply");
   await batch.getByLabel("批量数值", { exact: true }).fill("3");
   await batch.getByRole("button", { name: "计算预览" }).click();
-  await batch.getByRole("button", { name: "保存批量草稿" }).click();
+  await batch.getByRole("button", { name: "保存并生效" }).click();
   await expect(batch).not.toBeVisible();
   await expect(
     page.getByLabel("ui-main 输入报价", { exact: true }),
@@ -198,7 +198,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   page.once("dialog", (dialog) => dialog.accept());
   await updatedEditor.getByLabel("渠道1路由2启用", { exact: true }).uncheck();
   await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
-  await updatedEditor.getByRole("button", { name: "保存模型草稿" }).click();
+  await updatedEditor.getByRole("button", { name: "保存并生效" }).click();
   await expect(updatedEditor).not.toBeVisible();
   await expect(row.locator(".model-route-tally")).toContainText("1 / 2");
   const persisted = await draft(request);
@@ -246,16 +246,16 @@ test("报价409保留输入、非法精度拒绝、模型编辑取消无副作�
   await page
     .getByLabel("conflict-model 输入报价", { exact: true })
     .fill("0.1234567891");
-  await page.getByRole("button", { name: "检查并保存草稿" }).click();
+  await page.getByRole("button", { name: "保存并生效" }).click();
   await expect(page.getByRole("alert")).toContainText("最多9位小数");
   await page.getByLabel("conflict-model 输入报价", { exact: true }).fill("7");
   const d = await draft(request);
-  await request.patch("/api/admin/draft", {
+  await request.patch("/api/admin/live/draft", {
     headers,
-    data: { draft_revision: d.revision, settings: d.config.settings },
+    data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
   });
-  await page.getByRole("button", { name: "检查并保存草稿" }).click();
-  await expect(page.getByRole("alert")).toContainText("草稿已被其他操作修改");
+  await page.getByRole("button", { name: "保存并生效" }).click();
+  await expect(page.getByRole("alert")).toContainText("生效配置已被其他操作修改");
   await expect(
     page.getByLabel("conflict-model 输入报价", { exact: true }),
   ).toHaveValue("7");
@@ -312,7 +312,7 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
     path: testInfo.outputPath("batch-mobile.png"),
     fullPage: true,
   });
-  await batch.getByRole("button", { name: "保存批量草稿" }).click();
+  await batch.getByRole("button", { name: "保存并生效" }).click();
   await expect(batch).not.toBeVisible();
   const d = await draft(request);
   const price = d.config.prices.find((p: any) => p.model_id === id);
@@ -366,7 +366,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(value);
   await editor
-    .getByRole("button", { name: "保存模型草稿", exact: true })
+    .getByRole("button", { name: "保存并生效", exact: true })
     .click();
   await expect(editor).not.toBeVisible();
   const d = await draft(request),
@@ -435,7 +435,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   expect((await draft(request)).revision).toBe(d.revision);
   const filtered = (
     await (
-      await request.get(`/api/admin/models?channel_id=${b}`, { headers })
+      await request.get(`/api/admin/live/models?channel_id=${b}`, { headers })
     ).json()
   ).data;
   expect(filtered.items.some((m: any) => m.public_name === "mc-public")).toBe(
@@ -452,7 +452,7 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
   // Channel B is Chat-only; protocol switching must recompute the preview.
   let d = await draft(request);
   const base = d.config.channels.find((c: any) => c.id === b);
-  const patched = await request.patch(`/api/admin/channels/${b}`, {
+  const patched = await request.patch(`/api/admin/live/channels/${b}`, {
     headers,
     data: {
       draft_revision: d.revision,
@@ -467,7 +467,7 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
   });
   expect(patched.status()).toBe(200);
   d = await draft(request);
-  const res = await request.post("/api/admin/models", {
+  const res = await request.post("/api/admin/live/models", {
     headers,
     data: {
       draft_revision: d.revision,
@@ -683,7 +683,7 @@ test("模型协议多选下拉：两项摘要、加N、键盘收起和真实草�
   for (const label of ["OpenAI Chat", "Responses", "Claude Messages", "Gemini"]) await menu.getByLabel(label, {exact:true}).check();
   await trigger.press("Escape");
   expect((await draft(request)).revision).toBe(revision);
-  await editor.getByRole("button", {name: "保存模型草稿", exact: true}).click();
+  await editor.getByRole("button", {name: "保存并生效", exact: true}).click();
   await expect(editor).not.toBeVisible();
   expect((await draft(request)).config.models.find((m: any) => m.id === id).protocols).toEqual(["openai_chat", "openai_responses", "anthropic_messages", "gemini"]);
   await row.getByRole("button", {name: "编辑", exact: true}).click();
@@ -709,7 +709,7 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   const readInput = editor.getByLabel("模型缓存读报价",{exact:true});
   const writeInput = editor.getByLabel("模型缓存写报价",{exact:true});
   async function open() { await row.getByRole("button",{name:"编辑",exact:true}).click(); }
-  async function save() { await editor.getByRole("button",{name:"保存模型草稿",exact:true}).click(); await expect(editor).not.toBeVisible(); }
+  async function save() { await editor.getByRole("button",{name:"保存并生效",exact:true}).click(); await expect(editor).not.toBeVisible(); }
   async function price() { return (await draft(request)).config.prices.find((p:any)=>p.model_id === id); }
   await open();
   await expect(readToggle).toBeChecked();await expect(writeToggle).toBeChecked();
@@ -724,7 +724,7 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   await open();await expect(readToggle).not.toBeChecked();await expect(readInput).toBeDisabled();
   await readToggle.check();
   const before = (await draft(request)).revision;
-  await editor.getByRole("button",{name:"保存模型草稿",exact:true}).click();
+  await editor.getByRole("button",{name:"保存并生效",exact:true}).click();
   await expect(editor.getByRole("alert")).toContainText("请填写缓存读报价");
   expect((await draft(request)).revision).toBe(before);
   await readInput.fill("0");await writeToggle.uncheck();

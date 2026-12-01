@@ -49,7 +49,7 @@ export const protocolNames: Record<Protocol, string> = {
 };
 export function managementError(e: unknown) {
   if (e instanceof ApiError && e.status === 409)
-    return "草稿已被其他操作修改，输入已保留。请取消并刷新后重新编辑。";
+    return "生效配置已被其他操作修改，输入已保留。请取消并刷新后重新编辑。";
   return e instanceof Error ? e.message : "请求失败，请重试。";
 }
 export function ChannelsWorkspace(
@@ -205,7 +205,7 @@ export function ChannelsWorkspace(
             "条模型关联",
           ],
           ["Key 池凭据储备", draft.config.keys.length, "份已配置凭据"],
-          ["配置草稿版本", draft.revision, "保存后统一发布"],
+          ["当前生效配置", draft.revision, "保存后立即生效"],
         ].map(([label, count, hint], i) => (
           <section className="card" key={label}>
             <div>
@@ -317,7 +317,7 @@ export function ChannelsWorkspace(
                         {ch.timeouts?.connect_seconds
                           ? `连接超时 ${ch.timeouts.connect_seconds}s`
                           : "超时继承全局"}{" "}
-                        · 草稿配置
+                        · 生效配置
                       </span>
                     </small>
                   </div>
@@ -357,7 +357,7 @@ export function ChannelsWorkspace(
                   <div className="table-scroll">
                     <div className="channel-table-caption">
                       挂载的对外模型拓扑与物理映射关系（{models.length} 条关联）
-                      <span>按请求协议筛选后分配 · 草稿视图</span>
+                      <span>按请求协议筛选后分配 · 生效配置视图</span>
                     </div>
                     <table className="channel-mapping-table">
                       <thead>
@@ -603,10 +603,10 @@ function ChannelEditor(props: ChannelEditorProps) {
           <>
             {row?.base_url ?? "全部渠道凭据"} ·{" "}
             <strong>Key 启停即时生效</strong>
-            ，配置及成员变更需发布
+            ，配置及成员变更保存后生效
           </>
         ) : (
-          "先保存渠道草稿，再管理凭据与 Key 池。"
+          "先保存并生效，再管理凭据与 Key 池。"
         )
       }
       onClose={() => closeGuard.current?.()}
@@ -639,6 +639,7 @@ function ChannelEditorForm({
   closeGuard: RefObject<(() => void) | null>;
   onTabChange: (tab: string) => void;
 }) {
+  const [testCandidate,setTestCandidate]=useState<ChannelWrite|null>(null);
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
   const [name, setName] = useState(row?.name || ""),
@@ -808,7 +809,7 @@ function ChannelEditorForm({
       setError("读取IP文件失败。");
     }
   }
-  async function save() {
+  async function save(test=false) {
     if (ruleEditing) return;
     setError("");
     let headers: Record<string, string> = {};
@@ -871,6 +872,7 @@ function ChannelEditorForm({
             },
           }),
     };
+    if(test){setTestCandidate(body);return;}
     setBusy(true);
     try {
       await onSave(
@@ -892,7 +894,7 @@ function ChannelEditorForm({
     if (
       !row ||
       !window.confirm(
-        `从草稿删除渠道“${row.name}”？已有模型或Key引用时不能删除。${draftConversationImpact}`,
+        `删除渠道“${row.name}”？已有模型或Key引用时不能删除。${draftConversationImpact}`,
       )
     )
       return;
@@ -959,7 +961,7 @@ function ChannelEditorForm({
               <ShieldCheck size={19} />
               <div>
                 <strong>凭据生效规则：Key 启停即时生效</strong>
-                ；录入、退役和备注等配置需保存草稿并<strong>统一发布</strong>。
+                ；录入、退役和备注等配置保存后立即生效。
                 仅明确欠费自动停用；已有 Responses 会话固定原渠道、原目标、原
                 Key。
               </div>
@@ -1060,12 +1062,13 @@ function ChannelEditorForm({
                   </label>
                 ))}
               </div>
+              {protocols.includes("openai_responses") && <p className="hint responses-restriction">Responses 续接固定原渠道、目标和 Key；修改渠道地址、接入方式或停用渠道后立即生效，可能使已有续接不可用。</p>}
               <label className="checkbox-label channel-enabled-row">
                 <span>
-                  渠道开启状态 <small>保存草稿，发布后生效</small>
+                  渠道开启状态 <small>保存后立即生效</small>
                 </span>
                 <input
-                  aria-label="渠道开启（配置草稿）"
+                  aria-label="渠道开启（当前配置）"
                   className="channel-toggle-input"
                   type="checkbox"
                   checked={enabled}
@@ -1406,7 +1409,7 @@ function ChannelEditorForm({
         {tab === "keys" ? (
           <>
             <span className="hint">
-              Key 启停即时生效 · 配置及成员变更需发布
+              Key 启停即时生效 · 配置及成员变更保存后生效
               {configDirty ? " · 有未保存的渠道配置" : ""}
             </span>
             <button
@@ -1432,6 +1435,7 @@ function ChannelEditorForm({
             <button className="button" disabled={busy} onClick={onClose}>
               取消
             </button>
+            {row && <button className="button" disabled={busy || maxSeconds===null || ruleEditing || quotaLoading} onClick={() => void save(true)}>测试本次编辑</button>}
             <button
               className="primary"
               disabled={
@@ -1439,11 +1443,12 @@ function ChannelEditorForm({
               }
               onClick={() => void save()}
             >
-              保存渠道草稿
+              保存并生效
             </button>
           </>
         )}
       </div>
+      {testCandidate && row && <TargetProbeModal channel={{...row,protocols:testCandidate.protocols}} model="" candidate={testCandidate} credential={credential} draft={{...draft,revision}} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>
   );
 }

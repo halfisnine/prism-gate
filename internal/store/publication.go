@@ -52,6 +52,21 @@ func (s *SQLStore) draftDifference(ctx context.Context, values bool) (domain.Dra
 	return out, nil
 }
 func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.PublicationResult{}, err
+	}
+	defer tx.Rollback()
+	result, err := s.publishConfigTx(tx, ctx, req, candidate, maxSeconds)
+	if err != nil {
+		return result, err
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.PublicationResult{}, err
+	}
+	return result, nil
+}
+func (s *SQLStore) publishConfigTx(ctxTx *dbTx, ctx context.Context, req domain.PublishRequest, candidate domain.BusinessConfig, maxSeconds int) (domain.PublicationResult, error) {
 	if !domain.FailoverSupported && candidate.HasFailover() {
 		return domain.PublicationResult{}, domain.ErrFailoverUnsupported
 	}
@@ -65,11 +80,8 @@ func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest,
 	if err := domain.ValidateConfig(candidate, maxSeconds); err != nil {
 		return result, err
 	}
-	tx, err := s.config.BeginTx(ctx, nil)
-	if err != nil {
-		return result, err
-	}
-	defer tx.Rollback()
+	tx := ctxTx
+	var err error
 	if err = s.checkClusterTx(ctx, tx, true); err != nil {
 		return result, err
 	}
@@ -112,6 +124,9 @@ func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest,
 	activeConfig, err := domain.DecodeConfig([]byte(activeRaw))
 	if err != nil {
 		return result, err
+	}
+	if Immediate(ctx) {
+		pruneRetiredBindings(&expected)
 	}
 	domain.AssignRouteIdentities(&expected, activeConfig, active)
 	domain.AssignRouteIdentities(&candidate, activeConfig, active)
@@ -192,9 +207,6 @@ func (s *SQLStore) PublishConfig(ctx context.Context, req domain.PublishRequest,
 		action = domain.AuditRollback
 	}
 	if err = appendAudit(ctx, tx, domain.AuditEvent{Action: action, EntityID: "config", VersionID: result.VersionID, DraftRevision: revision + 1, Details: domain.AuditDetails{PreviousVersion: active, SourceVersion: req.SourceVersion}}); err != nil {
-		return result, err
-	}
-	if err = tx.Commit(); err != nil {
 		return result, err
 	}
 	result.Draft = domain.Draft{Revision: revision + 1, BaseVersionID: result.VersionID, Config: candidate}

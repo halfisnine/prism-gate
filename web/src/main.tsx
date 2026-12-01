@@ -41,7 +41,7 @@ const pages = [
   { id: "channels", name: "渠道管理", icon: Network },
   { id: "models", name: "模型与报价", icon: Layers3 },
   { id: "logs", name: "请求日志", icon: FileText },
-  { id: "releases", name: "草稿与发布", icon: GitBranch },
+  { id: "releases", name: "配置变更记录", icon: GitBranch },
   { id: "settings", name: "系统设置", icon: Settings2 },
   { id: "runtime", name: "系统状态", icon: Activity },
 ];
@@ -90,22 +90,7 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [modelsDirty, setModelsDirty] = useState(false);
-  const [pending, setPending] = useState<number | null>(null);
   const [help, setHelp] = useState(false);
-  useEffect(() => {
-    if (!credential || !state) return;
-    let active = true;
-    get<{ changes: unknown[] }>("draft/diff", credential)
-      .then((d) => {
-        if (active) setPending(d.changes.length);
-      })
-      .catch(() => {
-        if (active) setPending(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [credential, state?.draft.revision]);
   useEffect(() => {
     const handler = () => {
       const next = activePage();
@@ -265,9 +250,7 @@ function App() {
               <a href={`#${p.id}`} className={page === p.id ? "selected" : ""}>
                 <p.icon size={18} />
                 {p.name}
-                {p.id === "releases" && pending !== null && pending > 0 && (
-                  <span className="nav-count">{pending}</span>
-                )}
+
               </a>
             </div>
           ))}
@@ -304,8 +287,7 @@ function App() {
               规则说明
             </button>
             <a href="#releases" className="version-chip">
-              <span className="dot" />v{runtime.active_version_id} ·{" "}
-              {pending === null ? "草稿状态未读取" : `${pending} 项草稿待发布`}
+              <span className="dot" />配置已生效 · 变更记录
             </a>
             <span className="admin-avatar" title="管理员">
               <UserRound size={17} />
@@ -323,16 +305,6 @@ function App() {
           </div>
         </header>
         <main className={`page page-${page}`}>
-          {["channels", "releases", "settings", "logs"].includes(page) && (
-            <div className="notice">
-              <strong>变更策略：</strong>
-              渠道、模型映射与报价先保存草稿，再统一发布；
-              <span className="instant-chip">Key 启停立即生效</span>
-              <a href="#releases">
-                查看待发布草稿{pending === null ? "" : ` (${pending})`} →
-              </a>
-            </div>
-          )}
           <div className="page-head">
             <div>
               <h1 aria-label={current.name}>
@@ -421,8 +393,7 @@ function App() {
               onDraft={(next) =>
                 setState((prev) => (prev ? { ...prev, draft: next } : prev))
               }
-              onUnauthorized={logout}
-              onDirtyChange={setModelsDirty}
+              onError={(e) => { if(e instanceof ApiError && e.status===401) logout(); }}
               onPublished={refresh}
             />
           )}
@@ -559,7 +530,7 @@ function App() {
             <Modal title="业务规则说明" onClose={() => setHelp(false)}>
               <div className="dialog-body rules-help">
                 <p>
-                  渠道、模型映射、报价、请求头与IP配置先保存草稿，统一发布后生效。Key启停立即生效，回滚配置不恢复欠费Key。
+                  渠道、模型、报价与系统设置保存后立即生效。配置变更记录可查看历史与恢复配置，Key启停状态独立保留。
                 </p>
                 <p>
                   模型先按协议选择渠道，再在渠道内选择目标和Key。只有明确欠费才换所选渠道内的Key，不跨渠道重放。

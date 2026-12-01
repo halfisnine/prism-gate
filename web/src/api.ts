@@ -15,7 +15,7 @@ export async function send<T>(
   timeoutMS = 10000,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(`/api/admin/${path}`, {
+  const response = await fetch(`/api/admin/${path.startsWith("legacy/") ? path.slice(7) : `live/${path}`}`, {
     method,
     body: payload === undefined ? undefined : JSON.stringify(payload),
     headers: {
@@ -27,6 +27,10 @@ export async function send<T>(
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
       : AbortSignal.timeout(timeoutMS),
+  }).catch((e: unknown) => {
+    const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|history\/restore$)/.test(path);
+    if (mutation) throw new Error("保存结果暂未确认，输入已保留。请刷新并核对当前生效配置，再决定是否重新提交。");
+    throw e;
   });
   if (response.status === 401)
     window.dispatchEvent(
@@ -78,9 +82,9 @@ function managementMessage(error?: {
   const messages: Record<string, string> = {
     resources_released:
       "此历史版本的资源已释放，不能回滚。请根据需要重新配置模型、Key与IP。",
-    missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再发布。",
+    missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再保存。",
     confirmation_required:
-      "免费报价尚未确认，请在模型与报价中明确确认后再发布。",
+      "免费报价尚未确认，请在模型与报价中明确确认后再保存。",
     zero_input_nonzero_output:
       "输入价为零而其他价格非零，无法向上游同步，请调整报价。",
     invalid_reference_or_duplicate:

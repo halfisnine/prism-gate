@@ -17,6 +17,9 @@ func (s *SQLStore) MutateDraft(ctx context.Context, expected domain.DraftRevisio
 }
 func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevision, mutate func(*domain.BusinessConfig, *dbTx) ([]domain.AuditEvent, error)) (domain.Draft, error) {
 	var d domain.Draft
+	if scope, ok := ctx.Value(immediateKey{}).(*immediateScope); ok {
+		return s.mutateImmediate(ctx, expected, scope, mutate)
+	}
 	if expected < 1 || int64(expected) >= domain.MaxRevision {
 		return d, domain.ErrConflict
 	}

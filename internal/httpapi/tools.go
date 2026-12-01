@@ -9,7 +9,10 @@ import (
 
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"github.com/halfisnine/prism-gate/internal/store"
 )
+
+type channelCandidateKey struct{}
 
 func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/admin/"), "/")
@@ -36,6 +39,7 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 	var keyID, model, channelID string
 	var prompt string
 	var maximum int
+	var candidate *domain.ChannelWrite
 	if discovery {
 		var req domain.DiscoveryRequest
 		if !readManagementJSON(w, r, &req) {
@@ -47,6 +51,7 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		if !readManagementJSON(w, r, &req) {
 			return true
 		}
+		candidate = req.Candidate
 		revision, protocol, model, keyID = req.DraftRevision, req.Protocol, req.Model, parts[1]
 		var inputErr error
 		prompt, maximum, inputErr = adapter.TestInput(req.Prompt, req.MaxOutputTokens)
@@ -90,6 +95,23 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		if ch.ID == channelID {
 			channel = ch
 		}
+	}
+	if candidate != nil {
+		if !store.Immediate(ctx) || candidate.DraftRevision != revision {
+			s.managementError(w, domain.ErrConflict)
+			return true
+		}
+		preview, err := s.repo.WriteChannel(store.WithCandidate(ctx), channelID, *candidate, int(s.config.Limits.MaxRequestDuration.Seconds()))
+		if err != nil {
+			s.managementError(w, err)
+			return true
+		}
+		for _, ch := range preview.Config.Channels {
+			if ch.ID == channelID {
+				channel = ch
+			}
+		}
+		r = r.WithContext(context.WithValue(r.Context(), channelCandidateKey{}, true))
 	}
 	allowed := false
 	for _, p := range channel.Protocols {

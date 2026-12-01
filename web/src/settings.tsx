@@ -478,7 +478,7 @@ export function SettingsWorkspace({
           )}
           <div className="settings-save-bar">
             <span className="hint">
-              草稿 revision {revision} ·{" "}
+              配置编辑标识 {revision} ·{" "}
               {activeDirty ? "有未保存修改" : "已保存"}
             </span>
             <div className="row-actions">
@@ -495,7 +495,7 @@ export function SettingsWorkspace({
                 onClick={() => void save()}
               >
                 <CheckCheck size={14} />
-                {channelScope ? "保存渠道错误处理草稿" : "保存设置草稿"}
+                {channelScope ? "保存并生效" : "保存并生效"}
               </button>
             </div>
           </div>

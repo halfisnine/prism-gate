@@ -111,7 +111,7 @@ export function KeysWorkspace(
     <>
       <div className="mini-stats">
         <section className="card stat">
-          <span>当前渠道草稿 Key</span>
+          <span>当前渠道 Key</span>
           <strong>
             {
               draft.config.keys.filter(
@@ -380,7 +380,7 @@ export function KeysWorkspace(
         </div>
       </section>
       <p className="hint">
-        仅明确欠费自动停用；管理员可以手动启停，立即生效。启用不恢复草稿退役或已发布成员资格；拨测不会自动启用。
+        仅明确欠费自动停用；管理员可以手动启停，立即生效。启用不恢复已退役成员资格；拨测不会自动启用。
       </p>
       {probe &&
         draft.config.channels.find((c) => c.id === probe.channel_id) && (
@@ -482,7 +482,7 @@ function ImportKeys({
   return (
     <Modal
       title="导入 Key"
-      subtitle="凭证仅用于本次导入，不写入浏览器持久存储。新增成员保存为草稿，启用状态独立。"
+      subtitle="凭证仅用于本次导入，不写入浏览器持久存储。新增成员立即生效，启用状态独立。"
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -598,7 +598,7 @@ function ImportKeys({
           disabled={busy || !content.trim()}
           onClick={() => void submit()}
         >
-          导入并保存草稿
+          导入并生效
         </button>
       </div>
     </Modal>
@@ -653,7 +653,7 @@ function KeyDetail({
   async function retire() {
     if (
       !window.confirm(
-        "从草稿退役该Key？凭证、状态及历史引用仍保留；发布前不改变活动成员。发布退役后可能影响已有 Responses 续接，无法自动切换身份。",
+        "退役该Key后立即移除活动成员，凭证、状态及历史引用仍保留。退役后可能影响已有 Responses 续接，无法自动切换身份。",
       )
     )
       return;
@@ -711,8 +711,8 @@ function KeyDetail({
             <div>
               <dt>成员状态</dt>
               <dd>
-                {row.draft_member ? "在草稿中" : "草稿已退役"} /{" "}
-                {row.published_member ? "已发布成员" : "未发布成员"}
+                {row.draft_member && !impact ? "当前成员" : "已退役"} /{" "}
+                {row.published_member && !impact ? "生效成员" : "非生效成员"}
               </dd>
             </div>
           </dl>
@@ -757,7 +757,7 @@ function KeyDetail({
               disabled={busy || !replacement || !row.draft_member || !!impact}
               onClick={() => void save(true)}
             >
-              替换凭证并保存草稿
+              替换凭证并生效
             </button>
           </div>
         </section>
@@ -767,7 +767,7 @@ function KeyDetail({
         <section className="key-detail-section" aria-label="配置退役与拨测">
           <h3>配置退役</h3>
           <p className="hint">
-            退役只移除草稿成员。手动启用不会重新加入草稿，也不会清除历史状态或秘密。
+            退役立即移除活动成员。手动启用不会重新加入成员，也不会清除历史状态或秘密。
           </p>
           <div className="key-detail-actions">
             <button
@@ -775,11 +775,11 @@ function KeyDetail({
               disabled={busy || !row.draft_member || !!impact}
               onClick={() => void retire()}
             >
-              从草稿退役Key
+              退役Key
             </button>
             <button
               className="button"
-              disabled={busy || !row.draft_member}
+              disabled={busy || !row.draft_member || !!impact}
               onClick={onProbe}
             >
               <Play size={14} />
@@ -808,7 +808,7 @@ function KeyDetail({
           disabled={busy || !row.draft_member || !!impact}
           onClick={() => void save()}
         >
-          保存Key资料草稿
+          保存并生效
         </button>
       </div>
     </Modal>

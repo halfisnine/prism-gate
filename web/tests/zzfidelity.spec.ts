@@ -8,12 +8,12 @@ import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path: string) {
-  const response = await r.get(`/api/admin/${path}`, { headers });
+  const response = await r.get(`/api/admin/live/${path}`, { headers });
   expect(response.status()).toBe(200);
   return (await response.json()).data;
 }
 async function post(r: APIRequestContext, path: string, data: unknown) {
-  const response = await r.post(`/api/admin/${path}`, { headers, data });
+  const response = await r.post(`/api/admin/live/${path}`, { headers, data });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()).data;
 }
@@ -51,10 +51,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
   try {
     let d = await read(request, "draft");
     const active = (await read(request, "runtime")).active_version_id;
-    d = await post(request, "draft/discard", {
-      expected_draft_revision: d.revision,
-      expected_active_version: active,
-    });
+
     const ids: string[] = [];
     for (const name of ["design-newapi", "design-backup"]) {
       d = await post(request, "channels", {
@@ -116,11 +113,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
         free_confirmed: false,
       },
     });
-    await post(request, "draft/publish", {
-      expected_draft_revision: d.revision,
-      expected_active_version: active,
-      note: "fidelity fixture",
-    });
+
     for (let i = 0; i < 5; i++) {
       failed = i % 2 === 1;
       const r = await request.post("/v1/chat/completions", {
@@ -142,7 +135,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
       .toBe(5);
     // Stage a real change for release diff/confirmation without touching active config.
     d = await read(request, "draft");
-    const response = await request.patch("/api/admin/draft", {
+    const response = await request.patch("/api/admin/live/draft", {
       headers,
       data: {
         draft_revision: d.revision,
@@ -274,12 +267,12 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
     await expect(page.locator(".model-more-actions")).toHaveCount(0);
     for (const [section, title] of [
       ["logs", "请求日志"],
-      ["releases", "草稿与发布"],
+      ["releases", "配置变更记录"],
       ["overview", "运行概览"],
     ]) {
       await page.getByRole("link", { name: new RegExp("^" + title) }).click();
       await expect(
-        page.getByRole("heading", { name: title, exact: true }),
+        page.getByRole("heading", { name: title, exact: true }).first(),
       ).toBeVisible();
       if (section === "logs") {
         await expect(page.locator(".request-table tbody tr")).not.toHaveCount(
@@ -296,32 +289,17 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
         await expect(details).not.toBeVisible();
       }
       if (section === "releases") {
-        await expect(page.locator(".diff-table")).toContainText("901");
-        await page
-          .getByRole("button", { name: "查看 JSON", exact: true })
-          .first()
-          .click();
-        await expect(
-          page.getByLabel("配置变更 JSON", { exact: true }),
-        ).toContainText("901");
-        await page
-          .getByRole("button", { name: "查看 JSON", exact: true })
-          .first()
-          .click();
-        await expect(
-          page.getByLabel("配置变更 JSON", { exact: true }),
-        ).toHaveCount(0);
-        await page
-          .getByRole("button", { name: "放弃草稿", exact: true })
-          .click();
-        const discard = page.getByRole("dialog", {
-          name: "放弃全部草稿变更",
-          exact: true,
-        });
-        await capture("09-discard-confirm");
-        await discard
-          .getByRole("button", { name: "取消", exact: true })
-          .click();
+        await page.locator(".release-table").getByRole("button", {name: "查看变更", exact: true}).first().click();
+        const change = page.getByRole("dialog", {name: /配置变更 ·/});
+        await expect(change).toContainText("901");
+        await expect(change.locator("details")).not.toHaveAttribute("open", "");
+        await change.locator("summary").click();
+        await expect(change.locator("pre")).toContainText("901");
+        await change.getByRole("button", {name: "关闭", exact: true}).click();
+        await page.locator(".release-table").getByRole("button", {name: "恢复此配置", exact: true}).nth(1).click();
+        const restore = page.getByRole("dialog", {name: "恢复历史配置", exact: true});
+        await capture("09-restore-confirm");
+        await restore.getByRole("button", {name: "取消", exact: true}).click();
         expect((await read(request, "draft")).revision).toBe(before);
       }
       if (section === "overview") {

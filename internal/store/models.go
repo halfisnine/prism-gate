@@ -167,6 +167,10 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 	if err = tx.QueryRowContext(ctx, `SELECT d.revision,d.config_json,v.config_json,v.id FROM config_drafts d JOIN app_meta a ON a.id=1 JOIN config_versions v ON v.id=a.active_version_id WHERE d.id=1`).Scan(&page.DraftRevision, &raw, &liveRaw, &page.ActiveVersion); err != nil {
 		return page, err
 	}
+	if Immediate(ctx) {
+		page.DraftRevision = domain.DraftRevision(page.ActiveVersion)
+		raw = liveRaw
+	}
 	if expected != 0 && expected != page.DraftRevision {
 		return page, domain.ErrConflict
 	}

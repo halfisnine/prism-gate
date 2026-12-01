@@ -46,7 +46,26 @@ func (s *Server) managePublication(w http.ResponseWriter, r *http.Request) bool 
 		if err != nil {
 			s.managementError(w, err)
 		} else {
-			data(w, map[string]any{"version_id": id, "config": config})
+			previous, e := s.repo.Releases(ctx, id, 1)
+			if e != nil {
+				s.managementError(w, e)
+				return true
+			}
+			changes := []domain.ConfigDifference{}
+			if len(previous.Items) > 0 {
+				raw, e := s.repo.VersionConfig(ctx, previous.Items[0].ID)
+				if e != nil {
+					s.managementError(w, e)
+					return true
+				}
+				before, e := domain.DecodeConfig([]byte(raw))
+				if e != nil {
+					s.managementError(w, e)
+					return true
+				}
+				changes = domain.SemanticChanges(before, config)
+			}
+			data(w, map[string]any{"version_id": id, "config": config, "changes": changes})
 		}
 		return true
 	}

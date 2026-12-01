@@ -17,6 +17,7 @@ type DiscoveryResult struct {
 	DurationMS    int64             `json:"duration_ms"`
 }
 type ProbeRequest struct {
+	Candidate       *ChannelWrite `json:"candidate,omitempty"`
 	Prompt          string        `json:"prompt,omitempty"`
 	MaxOutputTokens int           `json:"max_output_tokens,omitempty"`
 	DraftRevision   DraftRevision `json:"draft_revision"`
@@ -33,6 +34,7 @@ type ModelProbeConfig struct {
 	Version        VersionID      `json:"config_version,omitempty"`
 }
 type ModelProbeRequest struct {
+	Candidate             *ModelWrite   `json:"candidate,omitempty"`
 	ConfigSource          string        `json:"config_source,omitempty"`
 	ExpectedDraftRevision DraftRevision `json:"expected_draft_revision,omitempty"`
 	Protocol              Protocol      `json:"protocol"`
@@ -41,23 +43,25 @@ type ModelProbeRequest struct {
 	MaxOutputTokens       int           `json:"max_output_tokens"`
 }
 type ProbeResult struct {
-	RequestID     string         `json:"request_id"`
-	Source        string         `json:"source"`
-	ResponseBody  string         `json:"response_body"`
-	Text          string         `json:"text"`
-	Warning       string         `json:"warning"`
-	ResponseValid bool           `json:"response_valid"`
-	Usage         LogUsage       `json:"usage"`
-	ChannelID     string         `json:"channel_id"`
-	TargetName    string         `json:"target_name"`
-	KeyID         string         `json:"key_id"`
-	Version       *VersionID     `json:"config_version"`
-	DraftRevision *DraftRevision `json:"draft_revision"`
-	Attempts      int            `json:"attempts"`
-	Success       bool           `json:"success"`
-	Status        int            `json:"status"`
-	DurationMS    int64          `json:"duration_ms"`
-	Category      string         `json:"category"`
-	ErrorBody     string         `json:"error_body"`
-	Truncated     bool           `json:"truncated"`
+	TestConfigSource string         `json:"test_config_source,omitempty"`
+	TestBaseVersion  *VersionID     `json:"test_base_version,omitempty"`
+	RequestID        string         `json:"request_id"`
+	Source           string         `json:"source"`
+	ResponseBody     string         `json:"response_body"`
+	Text             string         `json:"text"`
+	Warning          string         `json:"warning"`
+	ResponseValid    bool           `json:"response_valid"`
+	Usage            LogUsage       `json:"usage"`
+	ChannelID        string         `json:"channel_id"`
+	TargetName       string         `json:"target_name"`
+	KeyID            string         `json:"key_id"`
+	Version          *VersionID     `json:"config_version"`
+	DraftRevision    *DraftRevision `json:"draft_revision"`
+	Attempts         int            `json:"attempts"`
+	Success          bool           `json:"success"`
+	Status           int            `json:"status"`
+	DurationMS       int64          `json:"duration_ms"`
+	Category         string         `json:"category"`
+	ErrorBody        string         `json:"error_body"`
+	Truncated        bool           `json:"truncated"`
 }

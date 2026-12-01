@@ -22,6 +22,8 @@ type LogFinal struct {
 	WriteError     string `json:"write_error"`
 }
 type LogRequest struct {
+	TestConfigSource  string         `json:"test_config_source,omitempty"`
+	TestBaseVersion   *VersionID     `json:"test_base_version,omitempty"`
 	Source            string         `json:"source,omitempty"`
 	DraftRevision     *DraftRevision `json:"draft_revision,omitempty"`
 	RoutingPolicy     *RoutingPolicy `json:"routing_policy,omitempty"`
@@ -55,6 +57,8 @@ type LogRequest struct {
 	CaptureState      string         `json:"capture_state"`
 }
 type LogAttempt struct {
+	TestConfigSource       string            `json:"test_config_source,omitempty"`
+	TestBaseVersion        *VersionID        `json:"test_base_version,omitempty"`
 	DraftRevision          *DraftRevision    `json:"draft_revision,omitempty"`
 	Source                 string            `json:"source,omitempty"`
 	ClassificationEvidence map[string]string `json:"classification_evidence,omitempty"`
