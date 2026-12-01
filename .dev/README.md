@@ -19,4 +19,4 @@ Go 固定为 1.26.10，镜像及摘要见 `toolchains.lock.json`，不自动跟�
 
 正式前端在 `web/` 构建，Go 测试及二进制构建前先执行 `npm --prefix web ci` 和 `npm --prefix web run build`。浏览器原型仍在 `prototype/` 独立构建。开发数据、临时凭证仅放本项目已忽略的 `.dev/private/` 下。
 
-工具入口不发布端口、不启动或修改相邻服务。代码提交、CI 构建、候选镜像发布、生产部署是不同操作；当前未配置镜像发布目标，不自动发布或部署。
+工具入口不发布端口、不启动或修改相邻服务。代码提交、CI 构建、镜像发布、生产部署是不同操作；Docker Hub发布目标和触发条件见`docs/workstreams/dockerhub-publishing.md`。本地开发命令不自动发布或部署。

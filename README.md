@@ -1,5 +1,7 @@
 # PrismGate · 棱镜网关
 
+2026-12-01用户确认Docker Hub发布：目标`vidbin/prism-gate`，全部检查及镜像验证成功后发布当次工件；main、版本标签、手动候选的规则与Secrets准备见[DP-001](docs/workstreams/dockerhub-publishing.md)。工作流实现不等于实际推送成功，真实结果以该项证据为准。
+
 2026-12-01用户确认保存即生效：正式管理页面取消全局草稿/二次发布，保留内部版本与恢复；旧待发布内容单独保留，测试区分本次编辑与当前生效配置。当前执行见[IC-001](docs/workstreams/immediate-config.md)，优先于下文历史草稿/发布说明。
 
 

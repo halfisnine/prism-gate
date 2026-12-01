@@ -2,8 +2,15 @@ name: Service and delivery checks
 
 on:
   push:
+    branches: [main, 'codex/**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified image to Docker Hub (codex branches use candidate tags)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +22,7 @@ concurrency:
 jobs:
   foundation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
@@ -45,6 +52,8 @@ jobs:
           image=$(python3 -c 'import json; print(json.load(open(".dev/toolchains.lock.json"))["go"]["official"])')
           docker pull "$image"
           .dev/run go version
+      - name: Verify image publication rules
+        run: python3 -m unittest discover -s scripts -p 'test_dockerhub_publish.py' -v
       - name: Install and build real admin frontend
         run: npm --prefix web ci && npm --prefix web run build
       - name: Verify modules and formatting
@@ -86,7 +95,7 @@ jobs:
           npm run test:ui
       - name: Build clean runtime image
         run: |
-          docker build --build-arg VERSION="${GITHUB_SHA}" --build-arg REVISION="${GITHUB_SHA}" -t "prismgate:ci-${GITHUB_SHA}" .
+          docker build --platform linux/amd64 --build-arg VERSION="${GITHUB_SHA}" --build-arg REVISION="${GITHUB_SHA}" -t "prismgate:ci-${GITHUB_SHA}" .
           docker pull nginx@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609
       - name: Test two image instances against PostgreSQL
         env:
@@ -119,6 +128,7 @@ jobs:
         with:
           name: prismgate-linux-amd64-candidate-${{ github.sha }}
           path: |
+            build/dev/prismgate
             build/dev/prismgate-image.tar
             build/dev/SHA256SUMS
             build/dev/image-id.txt
@@ -138,3 +148,40 @@ jobs:
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    name: Publish verified image to Docker Hub
+    needs: foundation
+    if: >-
+      github.repository == 'halfisnine/prism-gate' &&
+      ((github.event_name == 'push' &&
+        (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish &&
+        (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/codex/'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: dockerhub-prism-gate-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Download verified candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: prismgate-linux-amd64-candidate-${{ github.sha }}
+          path: candidate
+      - name: Verify and publish the exact tested image
+        env:
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/dockerhub_publish.py --candidate candidate
+      - name: Upload registry publication reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismgate-dockerhub-publication-${{ github.sha }}
+          path: dockerhub-publication.json
+          retention-days: 30
