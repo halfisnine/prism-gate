@@ -44,6 +44,7 @@ test("模型列表删除：取消无变更、未保存报价保护、并发冲�
   await button.click();
   const dialog = page.getByRole("dialog", { name: "删除模型与报价", exact: true });
   await expect(dialog).toContainText("对应报价");
+  expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(560);
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   expect(await read(request)).toEqual(before);
   await page.getByRole("button", { name: `编辑报价 ${model.public_name}`, exact: true }).click();
