@@ -28,7 +28,8 @@ func TestManagementResponseDescriptions(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r := DescribeProbe(c.p, 200, []byte(c.raw), false)
-			if r.ResponseValid != c.valid || r.Success != c.valid || r.Text != c.text || !strings.Contains(r.Warning, c.warning) {
+			incomplete := c.name == "chat" || c.name == "responses" || c.name == "messages" || c.name == "gemini"
+			if r.ResponseValid != c.valid || r.Success != (c.valid && !incomplete) || r.Text != c.text || !strings.Contains(r.Warning, c.warning) {
 				t.Fatal(r)
 			}
 			if c.name == "chat" {

@@ -157,6 +157,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   await expect(keyChoice.locator(".target-probe-key")).toHaveCount(2);
   await keyChoice.locator(".target-probe-key").first().click();
   const probe = page.getByRole("dialog", { name: "Key 拨测", exact: true });
+    await probe.getByLabel("响应方式", { exact: true }).selectOption("json");
   await expect(probe.getByLabel("拨测下游模型", { exact: true })).toHaveValue(
     "reference-gpt-4o-2024-08-06",
   );
@@ -309,6 +310,7 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
     });
     await choice.locator(".target-probe-key").first().click();
     const probe = page.getByRole("dialog", { name: "Key 拨测", exact: true });
+    await probe.getByLabel("响应方式", { exact: true }).selectOption("json");
     await expect(probe.getByLabel("拨测下游模型", { exact: true })).toHaveValue(
       "unsaved-probe-target",
     );
@@ -316,6 +318,8 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
     await probe.getByRole("button", { name: "开始拨测", exact: true }).click();
     await expect(probe.getByLabel("拨测结果")).toContainText("拨测成功");
     failure = true;
+    await probe.getByRole("button", { name: "新对话", exact: true }).click();
+    await probe.getByLabel("测试内容", {exact:true}).fill("再次测试");
     await probe.getByRole("button", { name: "开始拨测", exact: true }).click();
     await expect(probe.getByLabel("拨测结果")).toContainText(
       "explicit-probe-limit",

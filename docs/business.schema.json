@@ -2292,11 +2292,20 @@
         "max_output_tokens": {
           "type": "integer"
         },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/ProbeMessage"
+          },
+          "type": "array"
+        },
         "prompt": {
           "type": "string"
         },
         "protocol": {
           "$ref": "#/$defs/Protocol"
+        },
+        "stream": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -2951,6 +2960,22 @@
       ],
       "type": "object"
     },
+    "ProbeMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "type": "object"
+    },
     "ProbeRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2970,6 +2995,12 @@
         "max_output_tokens": {
           "type": "integer"
         },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/ProbeMessage"
+          },
+          "type": "array"
+        },
         "model": {
           "type": "string"
         },
@@ -2978,6 +3009,9 @@
         },
         "protocol": {
           "$ref": "#/$defs/Protocol"
+        },
+        "stream": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3025,7 +3059,20 @@
         "error_body": {
           "type": "string"
         },
+        "first_content_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "key_id": {
+          "type": "string"
+        },
+        "reasoning": {
           "type": "string"
         },
         "request_id": {
@@ -3042,6 +3089,9 @@
         },
         "status": {
           "type": "integer"
+        },
+        "stream": {
+          "type": "boolean"
         },
         "success": {
           "type": "boolean"
@@ -3076,6 +3126,8 @@
         }
       },
       "required": [
+        "stream",
+        "reasoning",
         "request_id",
         "source",
         "response_body",

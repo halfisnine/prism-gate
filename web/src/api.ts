@@ -82,6 +82,8 @@ function managementMessage(error?: {
   const messages: Record<string, string> = {
     resources_released:
       "此历史版本的资源已释放，不能回滚。请根据需要重新配置模型、Key与IP。",
+    referenced_by_model: "此渠道仍被模型引用。修改协议或删除渠道前，请先在模型编排中处理对应渠道关联。",
+    referenced_by_key: "此渠道的 Key 池仍有成员，请先退役所有 Key，再删除渠道。",
     missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再保存。",
     confirmation_required:
       "免费报价尚未确认，请在模型与报价中明确确认后再保存。",

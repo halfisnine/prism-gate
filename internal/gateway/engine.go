@@ -118,6 +118,9 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		routeSelectors = &selectors{routes: map[string]selectorEntry{}, keys: map[string]*keyCursor{}}
 	}
 	meta := Metadata{UpstreamSlot: slot, RequestID: newRequestID(), StartedAt: started, Protocol: protocol, InboundURL: inboundURL(r)}
+	if test != nil && adapter.ProbeIdentity(r.Context()) != "" {
+		meta.RequestID = adapter.ProbeIdentity(r.Context())
+	}
 	if test != nil && !draftTest {
 		meta.TestConfigSource = "current"
 	}
@@ -157,11 +160,11 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		if test != nil {
 			meta.Source = "model_test"
 			if meta.Status >= 200 && meta.Status < 300 && meta.Reason == "" {
-				description := adapter.DescribeProbe(protocol, meta.Status, test.writer.body, test.writer.size > int64(len(test.writer.body)))
-				if description.Truncated {
+				description := test.writer.describe(protocol)
+				if description.Truncated && !description.Stream {
 					meta.Reason, meta.StopReason = "response_limit", "response_limit"
-				} else if !description.ResponseValid {
-					meta.Reason, meta.StopReason = "invalid_response", "invalid_response"
+				} else if !description.Success {
+					meta.Reason, meta.StopReason = description.Category, description.Category
 				}
 			}
 			meta.TestCapture = makeFinal(meta.Version, finalerror.Error{}, finalerror.Result{Status: meta.Status, Body: string(test.writer.body)}, r, original)
@@ -703,7 +706,7 @@ routingLoop:
 				result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification {
 					return requestSnapshot.Classify(ch.ID, status, raw)
 				}, func(event []byte) error {
-					if protocol == domain.Responses {
+					if protocol == domain.Responses && test == nil {
 						return e.saveResponseIDs(callCtx, event, true, responseAssociation(meta, ch), &persistedID)
 					}
 					return nil
@@ -764,7 +767,7 @@ routingLoop:
 					if readErr != nil {
 						attemptErr = readErr
 					} else {
-						if !draftTest && (classification.Category == "success" || json.Valid(data)) {
+						if test == nil && (classification.Category == "success" || json.Valid(data)) {
 							attemptErr = e.saveResponseIDs(ctx, data, false, responseAssociation(meta, ch))
 						}
 					}

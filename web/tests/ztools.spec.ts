@@ -269,11 +269,15 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       .filter({ hasText: "拨测测试渠道" });
     await row.getByRole("button", { name: /^拨测 / }).click();
     const probe = page.getByRole("dialog", { name: "Key 拨测" });
+    await probe.getByLabel("响应方式", { exact: true }).selectOption("json");
     expect(calls).toBe(0);
     await probe.getByLabel("拨测下游模型", { exact: true }).fill("test-model");
+    await probe.getByLabel("响应方式", { exact: true }).selectOption("json");
     await probe.getByRole("button", { name: "开始拨测" }).click();
     await expect(probe.getByLabel("拨测结果")).toContainText("拨测成功");
     fail = true;
+    await probe.getByRole("button", { name: "新对话", exact: true }).click();
+    await probe.getByLabel("测试内容", {exact:true}).fill("再次测试");
     await probe.getByRole("button", { name: "开始拨测" }).click();
     await expect(probe.getByLabel("拨测结果")).toContainText(
       "browser-probe-error",
@@ -300,7 +304,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
       .evaluateAll((nodes) =>
         nodes.map((el) => el.getBoundingClientRect().height),
       );
-    expect(controlHeights).toEqual([34, 34, 32, 32]);
+    expect(controlHeights).toEqual([34, 34, 32]);
     expect(calls).toBe(2);
     keys = (await read(request, `keys?channel_id=${ch}`)).items;
     expect(keys[0].enabled).toBe(false);

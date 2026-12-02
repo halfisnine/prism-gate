@@ -98,7 +98,14 @@ func (c *ToolClient) do(ctx context.Context, ch domain.Channel, p domain.Protoco
 	if !discovery {
 		method = "POST"
 		if options, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
-			body, err = TestBody(p, model, options.Prompt, options.Maximum)
+			if options.Messages != nil {
+				body, err = ConversationBody(p, model, options.Messages, options.Maximum, options.Stream)
+			} else {
+				body, err = TestBody(p, model, options.Prompt, options.Maximum)
+			}
+			if options.Stream && p == domain.Gemini {
+				endpoint = strings.TrimSuffix(endpoint, ":generateContent") + ":streamGenerateContent"
+			}
 		} else {
 			body, err = TestBody(p, model, "Reply OK.", 16)
 		}
@@ -108,6 +115,9 @@ func (c *ToolClient) do(ctx context.Context, ch domain.Channel, p domain.Protoco
 	}
 	u, _ := url.Parse(endpoint)
 	q := u.Query()
+	if options, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok && options.Stream && p == domain.Gemini {
+		q.Set("alt", "sse")
+	}
 	if discovery {
 		if p == domain.Gemini {
 			q.Set("pageSize", "1000")
@@ -315,10 +325,10 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 		}
 	}
 	described := DescribeProbe(p, out.Status, raw, out.Truncated)
-	out.ResponseBody, out.Text, out.Warning, out.ResponseValid, out.Usage = described.ResponseBody, described.Text, described.Warning, described.ResponseValid, described.Usage
-	if out.Success && !out.ResponseValid {
+	out.ResponseBody, out.Text, out.Reasoning, out.Warning, out.ResponseValid, out.Usage = described.ResponseBody, described.Text, described.Reasoning, described.Warning, described.ResponseValid, described.Usage
+	if out.Success && !described.Success {
 		out.Success = false
-		out.Category = "invalid_response"
+		out.Category = described.Category
 		out.ErrorBody = string(raw)
 	}
 	return out, nil
@@ -327,6 +337,8 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 // ProbeTrace holds only one bounded management call; never shared between requests.
 type probeOptionsKey struct{}
 type ProbeTrace struct {
+	Messages                 []domain.ProbeMessage
+	Stream                   bool
 	Classification           Classification
 	Prompt                   string
 	Maximum                  int

@@ -1,4 +1,5 @@
-import { TestInputs, TestResult } from "./management-test";
+import { ProbeChat } from "./probe-chat";
+
 import { modelBindings } from "./model-bindings";
 import { useEffect, useState } from "react";
 import { get, send } from "./api";
@@ -77,9 +78,7 @@ export function DiscoveryModal({
       drawer
       title="下游模型发现"
       subtitle={channel.name}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onClose={onClose}
     >
       <div className="dialog-body">
         <p className="hint">
@@ -265,40 +264,13 @@ export function ProbeModal({
           ?.routes.find((r) => r.enabled)?.downstream_name ||
           ""),
     ),
-    [prompt,setPrompt]=useState("请简短回复：测试成功"),
-    [maximum,setMaximum]=useState(64),
-    [result, setResult] = useState<ProbeResult | null>(null),
-    [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  async function probe() {
-    setBusy(true);
-    setError("");
-    setResult(null);
-    try {
-      setResult(
-        await send<ProbeResult>(
-          `keys/${row.id}/probe`,
-          credential,
-          "POST",
-          { draft_revision: draft.revision, protocol, model, prompt, max_output_tokens:maximum, ...(candidate?{candidate}:{}) },
-          65000,
-        ),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "拨测失败。");
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <Modal
       title="Key 拨测"
       className="key-probe-modal"
       subtitle={row.name}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onClose={onClose}
     >
       <div className="dialog-body">
         <p className="hint">
@@ -312,7 +284,7 @@ export function ProbeModal({
               aria-label="拨测协议"
               value={protocol}
               disabled={busy}
-              onChange={(e) => {setProtocol(e.target.value as Protocol);setResult(null);}}
+              onChange={(e) => setProtocol(e.target.value as Protocol)}
             >
               {channel.protocols.map((p) => (
                 <option key={p} value={p}>
@@ -327,34 +299,17 @@ export function ProbeModal({
               aria-label="拨测下游模型"
               value={model}
               disabled={busy}
-              onChange={(e) => {setModel(e.target.value);setResult(null);}}
+              onChange={(e) => setModel(e.target.value)}
             />
           </label>
         </div>
-        <TestInputs prompt={prompt} maximum={maximum} busy={busy} onPrompt={v=>{setPrompt(v);setResult(null);}} onMaximum={v=>{setMaximum(v);setResult(null);}}/>
-        <p className="hint">
-          当前Key：{row.enabled ? "已启用" : "已停用"}
-          ；即使拨测成功也不会自动启用。
-        </p>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-        {result && <TestResult key={result.request_id} result={result} credential={credential} draft={draft} onError={onError}/>}
+        <p className="hint">当前Key：{row.enabled ? "已启用" : "已停用"}；拨测成功也不会自动启用。</p>
+        <ProbeChat key={`${row.id}/${protocol}/${model}`} path={`keys/${row.id}/probe`}
+          payload={{draft_revision:draft.revision,protocol,model,...(candidate?{candidate}:{})}}
+          credential={credential} draft={draft} timeoutMS={65000} actionLabel="开始拨测"
+          disabled={!model.trim()} onBusy={setBusy} onError={onError}/>
       </div>
-      <div className="dialog-footer">
-        <button className="button" disabled={busy} onClick={onClose}>
-          关闭
-        </button>
-        <button
-          className="primary"
-          disabled={busy || !model.trim() || !prompt.trim() || maximum<16 || maximum>512}
-          onClick={() => void probe()}
-        >
-          {busy ? "拨测中…" : "开始拨测"}
-        </button>
-      </div>
+      <div className="dialog-footer"><button className="button" onClick={onClose}>关闭</button></div>
     </Modal>
   );
 }
