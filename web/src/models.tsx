@@ -1058,7 +1058,7 @@ export function ModelEditor({
   draft,
   row,
   channels,
-  revision,
+  revision: initialRevision,
   credential,
   onClose,
   onSave,
@@ -1075,6 +1075,8 @@ export function ModelEditor({
   onSave: (d: Draft) => Promise<void>;
   onError: (e: unknown) => void;
 }) {
+  // Form values and their CAS version must stay on the same snapshot.
+  const [revision] = useState(initialRevision);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [testCandidate,setTestCandidate]=useState<ModelWrite|null>(null);
   const [routingPolicy, setRoutingPolicy] = useState(() =>
@@ -1873,7 +1875,7 @@ export function ModelEditor({
       </div>
     </Modal>
     {deleteOpen && row && <ConfigDeleteModal entity={{kind:"model",id:row.id,name:row.public_name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={onSave} onError={onError}/>}
-    {testCandidate && <ModelTestModal modelID={row?.id || "new"} credential={credential} draft={draft} candidate={testCandidate} onClose={() => setTestCandidate(null)} onError={onError}/>}
+    {testCandidate && <ModelTestModal modelID={row?.id || "new"} credential={credential} draft={{...draft,revision}} candidate={testCandidate} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>
   );
 }

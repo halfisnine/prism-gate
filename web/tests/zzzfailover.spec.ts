@@ -228,9 +228,14 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
       { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
       "PATCH",
     );
+    const conflict = page.waitForResponse(response =>
+      response.request().method() === "PATCH" &&
+      response.url().endsWith(`/api/admin/live/models/${d.config.models.find((m: any) => m.public_name === "fo-one").id}`),
+    );
     await editor
       .getByRole("button", { name: "保存并生效", exact: true })
       .click();
+    expect((await conflict).status()).toBe(409);
     await expect(editor.getByRole("alert")).toBeVisible();
     await expect(
       editor.getByLabel("整次最多调用", { exact: true }),

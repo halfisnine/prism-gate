@@ -749,3 +749,53 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   expect((await price()).cache_read_usd_per_million).toBeNull();
   expect((await price()).cache_write_usd_per_million).toBeNull();
 });
+
+test("编辑模型锁定打开时版本，晚到的列表刷新不得绕过真实409", async ({ page, request }, info) => {
+  const name = `ui-editor-revision-race-${info.repeatEachIndex}`;
+  const ch = await channel(request, `编辑版本保护渠道-${info.repeatEachIndex}`);
+  const id = await model(request, ch, name);
+  await login(page);
+  const filtered = page.waitForResponse(r => r.url().includes("/api/admin/live/models?") && new URL(r.url()).searchParams.get("query") === name && r.status() === 200);
+  await page.getByLabel("搜索模型", { exact: true }).fill(name);
+  await filtered;
+  const refresh = page.locator(".model-footer-tools").getByRole("button", { name: "刷新", exact: true });
+  await expect(refresh).toBeEnabled();
+  const row = page.locator(".pricing-workbench-table tbody tr").filter({ hasText: name });
+  const before = await draft(request);
+  let release!: () => void, observed!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const pending = new Promise<void>(resolve => { observed = resolve; });
+  const pattern = "**/api/admin/live/models?*";
+  await page.route(pattern, async route => { observed(); await gate; await route.continue(); });
+  try {
+    // Hold a real list refresh until another administrator has saved a change.
+    await refresh.click();
+    await pending;
+    await row.getByRole("button", { name: "编辑", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "编辑模型与报价", exact: true });
+    await editor.getByLabel("整次最多调用", { exact: true }).fill("4");
+    const { id: _, ...input } = before.config.models.find((m: any) => m.id === id);
+    const { model_id: __, ...price } = before.config.prices.find((p: any) => p.model_id === id);
+    const alias = "其他管理员刚刚保存的别名";
+    const concurrent = await request.patch(`/api/admin/live/models/${id}`, {
+      headers, data: { ...input, price, display_name: alias, draft_revision: before.revision },
+    });
+    expect(concurrent.status(), await concurrent.text()).toBe(200);
+    const committed = (await concurrent.json()).data;
+    release();
+    // Seeing the new alias proves React applied the late list response.
+    await expect(row).toContainText(alias);
+    const saved = page.waitForResponse(r => r.url().endsWith(`/api/admin/live/models/${id}`) && r.request().method() === "PATCH");
+    await editor.getByRole("button", { name: "保存并生效", exact: true }).click();
+    const response = await saved;
+    expect(response.status()).toBe(409);
+    expect(response.request().postDataJSON().draft_revision).toBe(before.revision);
+    await expect(editor.getByRole("alert")).toContainText("已被其他操作修改");
+    await expect(editor.getByLabel("整次最多调用", { exact: true })).toHaveValue("4");
+    expect(await draft(request)).toEqual(committed);
+    await editor.getByRole("button", { name: "取消", exact: true }).click();
+  } finally {
+    release();
+    await page.unroute(pattern);
+  }
+});
