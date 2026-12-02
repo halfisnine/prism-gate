@@ -473,8 +473,11 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     .getByRole("button", { name: "基本配置", exact: true })
     .click();
   const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
-  page.once("dialog", (d) => d.accept());
   await edit.getByRole("button", { name: "删除渠道", exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "删除渠道", exact: true });
+  await expect(confirmation).toContainText("page-channel-60");
+  await confirmation.getByRole("button", { name: "确认删除", exact: true }).click();
+  await expect(confirmation).not.toBeVisible();
   await expect(edit).not.toBeVisible();
   expect(
     (await draft(request)).config.channels.some(

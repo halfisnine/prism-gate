@@ -1,4 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+// The shared test server starts empty for foundation.spec.ts. Keep destructive
+// configuration scenarios after the baseline and other management suites.
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path = "live/draft") {
@@ -36,7 +38,7 @@ async function login(page: Page, section: string) {
 test("模型列表删除：取消无变更、未保存报价保护、并发冲突、立即生效与历史保留", async ({ page, request }, info) => {
   const { ch, model } = await setup(request, "delete-model");
   const before = await read(request), pendingBase = await read(request, "draft");
-  await write(request, `channels/${ch.id}`, { draft_revision: pendingBase.revision, name: "pending-only-channel", adapter: "newapi", base_url: ch.base_url, enabled: true, protocols: ["openai_chat"], timeouts: {}, error_rules: [] }, "PATCH");
+  await write(request, "channels", { draft_revision: pendingBase.revision, name: "delete-pending-only-channel", adapter: "newapi", base_url: ch.base_url, enabled: true, protocols: ["openai_chat"], timeouts: {}, error_rules: [] });
   const legacy = await read(request, "draft");
   await login(page, "models");
   await page.getByLabel("搜索模型", { exact: true }).fill(model.public_name);
