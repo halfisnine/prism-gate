@@ -1,6 +1,6 @@
 # PrismGate · 棱镜网关
 
-2026-12-03用户确认同渠道目标优先级切换：模型的渠道关联可配置切换HTTP状态码（默认429/500/502/503/504）及移除输出Token上限；按优先顺序尝试，保留欠费/预算/流式与会话边界，JSON/SSE统一公开模型标识。范围及顺序验收见[专项清单](docs/workstreams/priority-targets.md)。
+2026-12-03用户确认同渠道目标优先级切换：模型的渠道关联可配置切换HTTP状态码（默认429/500/502/503/504）及移除输出Token上限；按优先顺序尝试，保留欠费/预算/流式与会话边界，JSON/SSE统一公开模型标识。范围及顺序验收见[专项清单](docs/workstreams/priority-targets.md)。 已完成后端与正式页面的逐项验收，原4181预览已更新并保留数据，见[交付证据](docs/evidence/PT-002.md)。
 
 
 2026-12-02默认User-Agent更新：网关向服务商的请求默认使用用户指定的Windows Edge 158完整字符串；渠道自定义覆盖规则保留。范围、精确值及验证见[UA-001](docs/workstreams/default-user-agent.md)。
