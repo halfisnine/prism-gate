@@ -459,6 +459,8 @@ export type ModelChannel = {
   weight: number;
   routing_strategy: RoutingStrategy;
   routes: Array<TargetRoute>;
+  target_failover_statuses?: Array<number> | null;
+  remove_output_token_limit?: boolean;
 };
 export type ModelPage = {
   items: Array<ModelRow>;
@@ -743,7 +745,7 @@ export type RoutingPolicy = {
   total_seconds?: number;
   triggers?: RoutingTriggers;
 };
-export type RoutingStrategy = "round_robin" | "weighted";
+export type RoutingStrategy = "round_robin" | "weighted" | "priority";
 export type RoutingTriggers = {
   quota: boolean;
   rate_limit: boolean;

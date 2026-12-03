@@ -41,3 +41,27 @@ func TestRoutingPolicyCompileCopiesAndRollbackGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPrioritySnapshotStatusListsAreIsolated(t *testing.T) {
+	r := memorySetup()
+	c := domain.EmptyConfig()
+	c.SchemaVersion = 7
+	c.Channels = []domain.Channel{{ID: "channel_a", Name: "channel", Adapter: domain.NewAPI, BaseURL: "https://example.test", Enabled: true, Protocols: []domain.Protocol{domain.Chat}, RouteIdentityID: "identity_a", IPRewrite: domain.IPRewrite{Addresses: []string{}}}}
+	statuses := []int{418, 500}
+	c.Models = []domain.Model{{ID: "model_a", PublicName: "public-a", Protocols: []domain.Protocol{domain.Chat}, RoutingPolicy: domain.DefaultRoutingPolicy(), ChannelStrategy: domain.RoundRobin, ChannelBindings: []domain.ModelChannel{{ID: "assoc_a", ChannelID: "channel_a", Enabled: true, Weight: 1, RoutingStrategy: domain.Priority, TargetFailoverStatuses: &statuses, Routes: []domain.TargetRoute{{ID: "target_a", DownstreamName: "native", Enabled: true, Weight: 1}}}}}}
+	one := domain.Money(domain.MoneyScale)
+	c.Prices = []domain.Price{{ModelID: "model_a", BillingType: domain.RequestBilling, PerRequest: &one}}
+	raw, _ := json.Marshal(c)
+	manager := New(r, 16<<20, 3600)
+	s, err := manager.prepare(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := s.Model("public-a")
+	(*a.ChannelBindings[0].TargetFailoverStatuses)[0] = 599
+	a.ChannelBindings[0].Routes[0].DownstreamName = "changed"
+	b, _ := s.Model("public-a")
+	if (*b.ChannelBindings[0].TargetFailoverStatuses)[0] != 418 || b.ChannelBindings[0].Routes[0].DownstreamName != "native" {
+		t.Fatal("snapshot mutated")
+	}
+}

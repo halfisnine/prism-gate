@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -52,13 +53,15 @@ func SemanticChanges(before, after BusinessConfig) []ConfigDifference {
 			for j := range m.ChannelBindings {
 				b := &m.ChannelBindings[j]
 				b.Routes = append([]TargetRoute{}, b.Routes...)
-				sort.Slice(b.Routes, func(i, j int) bool { return b.Routes[i].ID < b.Routes[j].ID })
+				if b.RoutingStrategy != Priority {
+					sort.Slice(b.Routes, func(i, j int) bool { return b.Routes[i].ID < b.Routes[j].ID })
+				}
 			}
 		}
 		return c
 	}
 	changes := DifferencesWithValues(normalize(before), normalize(after))
-	labels := map[string]string{"name": "名称", "display_name": "显示名称", "public_name": "对外模型名", "base_url": "服务地址", "adapter": "接入方式", "enabled": "启用状态", "protocols": "支持协议", "channel_bindings": "渠道与目标路由", "routing_policy": "故障切换与预算", "input_usd_per_million": "输入报价", "output_usd_per_million": "输出报价", "cache_read_usd_per_million": "缓存读取报价", "cache_write_usd_per_million": "缓存写入报价", "request_usd": "按次报价", "billing_type": "计费方式", "free_confirmed": "免费确认", "header_set": "附加请求头", "header_remove": "移除请求头", "ip_rewrite": "IP声明与绑定", "timeouts": "超时", "attempt_policy": "欠费重试", "error_rules": "最终错误消息", "quota_rules": "欠费识别", "quota_error_response": "欠费最终消息", "settings": "全局策略", "routes": "目标路由", "downstream_name": "目标模型", "channel_id": "渠道", "channel_strategy": "渠道调度", "routing_strategy": "目标调度", "weight": "权重", "mode": "模式", "max_channels": "最多渠道数", "max_keys_per_channel": "每渠道最多Key", "max_calls": "最多调用数", "total_seconds": "总时长（秒）", "triggers": "切换条件", "total_seconds_override": "总时长", "total": "请求总时长（秒）", "connect": "连接超时（秒）", "first_byte": "首字节超时（秒）", "usd_per_request": "按次报价"}
+	labels := map[string]string{"name": "名称", "display_name": "显示名称", "public_name": "对外模型名", "base_url": "服务地址", "adapter": "接入方式", "enabled": "启用状态", "protocols": "支持协议", "channel_bindings": "渠道与目标路由", "routing_policy": "故障切换与预算", "input_usd_per_million": "输入报价", "output_usd_per_million": "输出报价", "cache_read_usd_per_million": "缓存读取报价", "cache_write_usd_per_million": "缓存写入报价", "request_usd": "按次报价", "billing_type": "计费方式", "free_confirmed": "免费确认", "header_set": "附加请求头", "header_remove": "移除请求头", "ip_rewrite": "IP声明与绑定", "timeouts": "超时", "attempt_policy": "欠费重试", "error_rules": "最终错误消息", "quota_rules": "欠费识别", "quota_error_response": "欠费最终消息", "settings": "全局策略", "routes": "目标路由", "downstream_name": "目标模型", "channel_id": "渠道", "channel_strategy": "渠道调度", "routing_strategy": "目标调度", "target_failover_statuses": "目标切换状态码", "remove_output_token_limit": "移除输出Token上限", "target_priority": "目标优先级", "weight": "权重", "mode": "模式", "max_channels": "最多渠道数", "max_keys_per_channel": "每渠道最多Key", "max_calls": "最多调用数", "total_seconds": "总时长（秒）", "triggers": "切换条件", "total_seconds_override": "总时长", "total": "请求总时长（秒）", "connect": "连接超时（秒）", "first_byte": "首字节超时（秒）", "usd_per_request": "按次报价"}
 	names := map[string]string{}
 	for _, c := range before.Channels {
 		names[c.ID] = c.Name
@@ -126,7 +129,7 @@ func expandBusinessValues(values []FieldDifference, labels map[string]string, na
 				}
 			}
 			if objects {
-				for _, item := range x {
+				for i, item := range x {
 					m := item.(map[string]any)
 					id, _ := m["id"].(string)
 					if id == "" {
@@ -143,6 +146,9 @@ func expandBusinessValues(values []FieldDifference, labels map[string]string, na
 								name = n
 							}
 						}
+					}
+					if key == "routes" || strings.HasSuffix(key, "/routes") {
+						dst[key+"/"+id+"/target_priority"] = leaf{path + " · " + name + " · 目标顺序", strconv.Itoa(i + 1)}
 					}
 					flatten(m, key+"/"+id, path+" · "+name, dst)
 				}

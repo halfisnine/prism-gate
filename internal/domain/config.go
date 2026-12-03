@@ -24,6 +24,7 @@ const (
 	Compatible     Adapter         = "openai_compatible"
 	RoundRobin     RoutingStrategy = "round_robin"
 	Weighted       RoutingStrategy = "weighted"
+	Priority       RoutingStrategy = "priority"
 	Limited        AttemptMode     = "limited"
 	All            AttemptMode     = "all"
 	TokenBilling   BillingType     = "token"

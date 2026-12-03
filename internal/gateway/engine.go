@@ -2,6 +2,7 @@
 package gateway
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -426,7 +427,7 @@ routingLoop:
 			fail(503, "channel_unavailable", "没有可承接本协议的启用渠道关联。")
 			return
 		}
-		// A target is selected once per channel; quota retries keep that target.
+		// Quota retries keep their target; priority associations may advance targets.
 		if plan != nil {
 			plan.visited[binding.ID] = true
 		}
@@ -465,6 +466,15 @@ routingLoop:
 		} else {
 			targetSelector, keySelector := routeSelectors.get(meta.Version, m, requestSnapshot.EntityIDs)
 			target, ok = targetSelector.next()
+			if binding.RoutingStrategy == domain.Priority {
+				ok = false
+				for _, route := range binding.Routes {
+					if route.Enabled {
+						target, ok = route, true
+						break
+					}
+				}
+			}
 			if !ok {
 				fail(503, "no_available_target", "没有启用的目标模型。")
 				return
@@ -540,464 +550,529 @@ routingLoop:
 			fail(503, "no_available_key", "当前渠道没有可用Key。")
 			return
 		}
-		body := raw
-		if protocol != domain.Gemini {
-			body, err = fields.replaceModel(target.DownstreamName)
+		targets := []domain.TargetRoute{target}
+		if binding.RoutingStrategy == domain.Priority && affinity == nil {
+			targets = nil
+			for _, route := range binding.Routes {
+				if route.Enabled {
+					targets = append(targets, route)
+				}
+			}
 		}
-		if err != nil {
-			fail(400, "invalid_request", "无法改写模型字段。")
-			return
-		}
-		destination, err := inferenceURL(ch.BaseURL, protocol, target.DownstreamName, stream, r.URL)
-		if err != nil {
-			fail(503, "invalid_destination", "下游地址无效。")
-			return
-		}
-		policy := settings.AttemptPolicy
-		if ch.AttemptPolicy != nil {
-			policy = *ch.AttemptPolicy
-		}
-		maximum := len(candidates)
-		if policy.Mode == domain.Limited && policy.MaxAttempts < maximum {
-			maximum = policy.MaxAttempts
-		}
-		channelCalls := 0
+		channelCalls, candidateIndex := 0, 0
+		usedKeys := map[string]bool{}
 		advance := false
-		for candidateIndex, selected := range candidates {
-			if ctx.Err() != nil {
-				fail(504, "total_timeout", "请求总时长已到期。")
+	targetLoop:
+		for targetIndex := 0; targetIndex < len(targets); targetIndex++ {
+			target = targets[targetIndex]
+			advanceTarget := false
+			body := raw
+			if protocol != domain.Gemini {
+				body, err = fields.replaceModel(target.DownstreamName)
+			}
+			if err == nil && binding.RemoveOutputTokenLimit {
+				body, err = removeOutputLimits(body)
+			}
+			if err != nil {
+				fail(400, "invalid_request", "无法改写模型字段。")
 				return
 			}
-			if plan != nil {
-				if reached(routing.MaxCalls, meta.Attempts) || reached(routing.MaxKeysPerChannel, channelCalls) {
+			destination, err := inferenceURL(ch.BaseURL, protocol, target.DownstreamName, stream, r.URL)
+			if err != nil {
+				fail(503, "invalid_destination", "下游地址无效。")
+				return
+			}
+			policy := settings.AttemptPolicy
+			if ch.AttemptPolicy != nil {
+				policy = *ch.AttemptPolicy
+			}
+			maximum := len(candidates)
+			if policy.Mode == domain.Limited && policy.MaxAttempts < maximum {
+				maximum = policy.MaxAttempts
+			}
+			for ; candidateIndex < len(candidates); candidateIndex++ {
+				selected := candidates[candidateIndex]
+				if ctx.Err() != nil {
+					fail(504, "total_timeout", "请求总时长已到期。")
+					return
+				}
+				if plan != nil {
+					if reached(routing.MaxCalls, meta.Attempts) || (!usedKeys[selected.ID] && reached(routing.MaxKeysPerChannel, len(usedKeys))) {
+						advance = true
+						break
+					}
+				} else if channelCalls >= maximum {
+					break
+				}
+				state, known := e.states.Selection(ctx, selected.ID)
+				if failover {
+					state, err = e.states.Read(ctx, selected.ID)
+					known = err == nil
+					if errors.Is(err, domain.ErrNotFound) && affinity == nil {
+						continue
+					}
+				}
+				if !known && !e.states.Shared() && e.states.Healthy() {
+					state, err = e.states.Read(ctx, selected.ID)
+					known = err == nil
+				}
+				if !known || !e.states.Healthy() {
+					fail(503, "state_unavailable", "Key运行状态尚未确认。")
+					return
+				}
+				if !state.Enabled {
+					if affinity != nil {
+						fail(409, "conversation_key_disabled", "原Key已停用。")
+						return
+					}
+					continue
+				}
+				secret, resolveErr := e.repo.ResolveSecret(ctx, selected.ID, ch.ID)
+				if resolveErr != nil {
+					if affinity != nil {
+						fail(409, "conversation_key_unavailable", "原Key凭证不可读取，无法续接。")
+						return
+					}
+					fail(503, "credential_unavailable", "无法读取下游凭证。")
+					return
+				}
+				// Never reuse A's bindings/authentication when moving to B.
+				ch.IPRewrite.Bindings = nil
+				if ip := requestSnapshot.Binding(ch.ID, selected.ID); ip != "" {
+					ch.IPRewrite.Bindings = map[string]string{selected.ID: ip}
+				}
+				incoming := r.Header
+				if stream && r.Header.Get("Accept") == "" {
+					incoming = r.Header.Clone()
+					incoming.Set("Accept", "text/event-stream")
+				}
+				headers, headerErr := domain.CompileHeaders(protocol, incoming, ch, secret, selected.ID)
+				if headerErr != nil {
+					fail(503, "header_policy_failed", "无法生成下游请求头。")
+					return
+				}
+				remainingAuthorization := time.Duration(1<<63 - 1)
+				if draftTest {
+					authority, ok := e.repo.(interface {
+						AuthorizeDraftAttempt(context.Context, domain.DraftRevision, string, string) (domain.KeyState, error)
+					})
+					if !ok {
+						fail(503, "state_unavailable", "无法确认草稿测试授权。")
+						return
+					}
+					state, err = authority.AuthorizeDraftAttempt(ctx, *test.revision, selected.ID, ch.ID)
+					known = err == nil
+					if err != nil {
+						if errors.Is(err, domain.ErrConflict) {
+							fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")
+							return
+						}
+						fail(503, "state_unavailable", "无法确认草稿、维护标记或Key状态。")
+						return
+					}
+				} else if authority, ok := e.repo.(interface {
+					AuthorizeAttempt(context.Context, domain.VersionID, string, string) (domain.KeyState, time.Duration, error)
+				}); ok {
+					state, remainingAuthorization, err = authority.AuthorizeAttempt(ctx, meta.Version, selected.ID, ch.ID)
+					known = err == nil
+					if err != nil {
+						if errors.Is(err, domain.ErrNotFound) {
+							if affinity != nil {
+								fail(409, "conversation_key_retired", "原Key已经退役。")
+								return
+							}
+							continue
+						}
+						fail(503, "state_unavailable", "无法确认共享状态、维护标记或版本保留授权。")
+						return
+					}
+				} else {
+					state, known = e.states.Selection(ctx, selected.ID)
+				}
+				if !known || !e.states.Healthy() {
+					fail(503, "state_unavailable", "Key运行状态尚未确认。")
+					return
+				}
+				if !state.Enabled {
+					if affinity != nil {
+						fail(409, "conversation_key_disabled", "原Key已停用。")
+						return
+					}
+					continue
+				}
+				if ctx.Err() != nil {
+					fail(504, "total_timeout", "请求总时长已到期。")
+					return
+				}
+				if last != nil {
+					last.close()
+					last = nil
+				}
+				meta.AssociationID, meta.Channel, meta.TargetID, meta.TargetName = binding.ID, ch.ID, target.ID, target.DownstreamName
+				meta.KeyID, meta.StateRevision = selected.ID, state.Revision
+				if channelCalls == 0 {
+					meta.ChannelsTried++
+				}
+				channelCalls++
+				usedKeys[selected.ID] = true
+				meta.Attempts++
+				seq := meta.Attempts
+				meta.LastAttempt = &seq
+				meta.Usage = domain.LogUsage{}
+				meta.FirstResponseMS = nil
+				meta.RoutingAction, meta.RoutingReason = "", ""
+				meta.Reason = ""
+				attemptStarted := time.Now()
+				meta.OutboundURL = destination
+				lastHeaders = outboundHeaders(headers, destination, len(body))
+				lastBody = body
+				lastResponseHeaders = nil
+				var result *attemptResponse
+				var attemptErr error
+				var persistedID string
+				callCtx, callCancel := context.WithTimeout(ctx, remainingAuthorization)
+				if stream {
+					result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, publicModel.PublicName, func(status int, raw []byte) adapter.Classification {
+						return requestSnapshot.Classify(ch.ID, status, raw)
+					}, func(event []byte) error {
+						if protocol == domain.Responses && test == nil {
+							return e.saveResponseIDs(callCtx, event, true, responseAssociation(meta, ch), &persistedID)
+						}
+						return nil
+					})
+				} else {
+					result, attemptErr = e.call(callCtx, destination, headers, body, timeouts)
+				}
+				callCancel()
+				if result != nil {
+					lastResponseHeaders = result.response.Header
+				}
+				var attemptFirst *int64
+				var usage domain.LogUsage
+				if result != nil && result.firstByte > 0 {
+					value := result.firstByte.Milliseconds()
+					attemptFirst = &value
+					first := (attemptStarted.Sub(started) + result.firstByte).Milliseconds()
+					meta.FirstResponseMS = &first
+				}
+				if result != nil {
+					last = result
+				}
+				classification := adapter.Classification{Category: "provider_error"}
+				if attemptErr == nil {
+					if result.response.StatusCode < 400 {
+						classification.Category = "success"
+					}
+					if result.response.Header.Get("Content-Encoding") == "" || result.response.Header.Get("Content-Encoding") == "identity" {
+						probe, _ := result.body.prefix(adapter.MaxErrorBytes + 1)
+						classification = requestSnapshot.Classify(ch.ID, result.response.StatusCode, probe)
+					}
+				}
+				if result != nil && result.sse {
+					classification = result.classification
+					meta.Committed = result.committed
+				}
+				lastClass = classification
+				if result != nil && result.sse {
+					usage = result.usage
+					meta.Usage = usage
+				}
+				if result != nil && classification.Category == "success" && attemptErr == nil {
+					probe, _ := result.body.prefix(snapshotBodyLimit + 1)
+					usage = responseUsageFor(protocol, probe)
+					if result.sse {
+						usage = result.usage
+					}
+					meta.Usage = usage
+				}
+				_, associationFailed := affinityFailure(attemptErr)
+				classified := attemptErr == nil || associationFailed
+				if protocol == domain.Responses && result != nil && !result.sse && attemptErr == nil {
+					amount := result.body.size*3 + 1024
+					if !e.parse.take(amount) {
+						attemptErr = ErrLimit
+					} else {
+						data, readErr := result.body.bytes()
+						if readErr != nil {
+							attemptErr = readErr
+						} else {
+							if test == nil && (classification.Category == "success" || json.Valid(data)) {
+								attemptErr = e.saveResponseIDs(ctx, data, false, responseAssociation(meta, ch))
+							}
+						}
+						e.parse.give(amount)
+					}
+				}
+				var changeErr error
+				if !draftTest && classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
+					_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
+				}
+				switchWhy := ""
+				if plan != nil && ctx.Err() == nil && changeErr == nil && !meta.Committed {
+					switchWhy = switchReason(routing, classification, attemptErr)
+				}
+				// A reconciled CAS conflict never permits revisiting this Key, but does allow progression.
+				if plan != nil && errors.Is(changeErr, domain.ErrConflict) && ctx.Err() == nil && !meta.Committed {
+					switchWhy = switchReason(routing, classification, attemptErr)
+				}
+				if plan != nil && binding.RoutingStrategy == domain.Priority && attemptErr == nil && result != nil && !meta.Committed && ctx.Err() == nil && changeErr == nil && classification.Category != "quota_insufficient" && binding.SwitchTargetOn(result.response.StatusCode) && targetIndex+1 < len(targets) {
+					switchWhy = "target_status"
+				}
+				meta.RoutingAction, meta.RoutingReason = "stop", classification.Category
+				if attemptErr != nil {
+					meta.RoutingReason = resultReason(attemptErr)
+				}
+				if classification.Category == "success" && attemptErr == nil {
+					meta.RoutingAction = "success"
+					meta.StopReason = "success"
+				}
+				if switchWhy != "" {
+					meta.RoutingAction, meta.RoutingReason = "next_channel", switchWhy
+					if switchWhy == "target_status" {
+						meta.RoutingAction, meta.RoutingReason = "next_target", "http_status"
+					}
+					if switchWhy == "quota" && candidateIndex+1 < len(candidates) && !reached(routing.MaxKeysPerChannel, len(usedKeys)) && !reached(routing.MaxCalls, meta.Attempts) {
+						meta.RoutingAction = "next_key"
+					}
+				}
+				if e.ObserveAttempt != nil {
+					if test != nil {
+						meta.Source = "model_test"
+					}
+					attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
+					attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
+					if result != nil {
+						attempt.Status = result.response.StatusCode
+					}
+					if attemptErr != nil {
+						attempt.Error = attemptErr.Error()
+					}
+					if test != nil || attemptErr != nil || classification.Category != "success" {
+						inbound := inboundHeaders(r)
+						outbound := outboundHeaders(headers, destination, len(body))
+						attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(inbound)
+						attempt.RequestHeaderBytes = headerBytes(inbound)
+						attempt.DownstreamHeaders, attempt.DownstreamHeadersTruncated = boundedHeaders(outbound)
+						attempt.DownstreamHeaderBytes = headerBytes(outbound)
+						attempt.RequestBody, attempt.RequestTruncated = boundedCopy(raw)
+						attempt.RequestBytes = int64(len(raw))
+						attempt.DownstreamBody, attempt.DownstreamTruncated = boundedCopy(body)
+						attempt.DownstreamBytes = int64(len(body))
+						if result != nil {
+							attempt.ResponseHeaders, attempt.ResponseHeadersTruncated = boundedHeaders(result.response.Header)
+							attempt.ResponseHeaderBytes = headerBytes(result.response.Header)
+							attempt.ResponseBody, _ = result.body.prefix(snapshotBodyLimit)
+							attempt.ResponseBytes = result.body.size
+							if result.sse {
+								attempt.ResponseBytes = result.totalBytes
+							}
+							attempt.ResponseTruncated = attempt.ResponseBytes > int64(len(attempt.ResponseBody))
+						}
+					}
+					e.ObserveAttempt(attempt)
+				}
+				if result != nil && result.sse && result.committed {
+					if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
+						attemptErr = errors.Join(attemptErr, changeErr)
+					}
+					e.finishStream(ctx, w, r, protocol, &meta, result, attemptErr, pinned, ch.ID, original, captureDownstream)
+					finalized = true
+					return
+				}
+				if ctx.Err() != nil {
+					fail(504, "total_timeout", "请求总时长已到期。")
+					return
+				}
+				if a, ok := affinityFailure(attemptErr); ok {
+					fail(a.status, a.code, "无法持久保存响应关联，未输出该响应ID。")
+					return
+				}
+				if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
+					fail(503, "state_unavailable", "欠费状态无法确认。")
+					return
+				}
+				if switchWhy == "target_status" {
+					advanceTarget = true
+					break
+				}
+				if switchWhy != "" && switchWhy != "quota" {
 					advance = true
 					break
 				}
-			} else if channelCalls >= maximum {
-				break
-			}
-			state, known := e.states.Selection(ctx, selected.ID)
-			if failover {
-				state, err = e.states.Read(ctx, selected.ID)
-				known = err == nil
-				if errors.Is(err, domain.ErrNotFound) && affinity == nil {
-					continue
-				}
-			}
-			if !known && !e.states.Shared() && e.states.Healthy() {
-				state, err = e.states.Read(ctx, selected.ID)
-				known = err == nil
-			}
-			if !known || !e.states.Healthy() {
-				fail(503, "state_unavailable", "Key运行状态尚未确认。")
-				return
-			}
-			if !state.Enabled {
-				if affinity != nil {
-					fail(409, "conversation_key_disabled", "原Key已停用。")
-					return
-				}
-				continue
-			}
-			secret, resolveErr := e.repo.ResolveSecret(ctx, selected.ID, ch.ID)
-			if resolveErr != nil {
-				if affinity != nil {
-					fail(409, "conversation_key_unavailable", "原Key凭证不可读取，无法续接。")
-					return
-				}
-				fail(503, "credential_unavailable", "无法读取下游凭证。")
-				return
-			}
-			// Never reuse A's bindings/authentication when moving to B.
-			ch.IPRewrite.Bindings = nil
-			if ip := requestSnapshot.Binding(ch.ID, selected.ID); ip != "" {
-				ch.IPRewrite.Bindings = map[string]string{selected.ID: ip}
-			}
-			incoming := r.Header
-			if stream && r.Header.Get("Accept") == "" {
-				incoming = r.Header.Clone()
-				incoming.Set("Accept", "text/event-stream")
-			}
-			headers, headerErr := domain.CompileHeaders(protocol, incoming, ch, secret, selected.ID)
-			if headerErr != nil {
-				fail(503, "header_policy_failed", "无法生成下游请求头。")
-				return
-			}
-			remainingAuthorization := time.Duration(1<<63 - 1)
-			if draftTest {
-				authority, ok := e.repo.(interface {
-					AuthorizeDraftAttempt(context.Context, domain.DraftRevision, string, string) (domain.KeyState, error)
-				})
-				if !ok {
-					fail(503, "state_unavailable", "无法确认草稿测试授权。")
-					return
-				}
-				state, err = authority.AuthorizeDraftAttempt(ctx, *test.revision, selected.ID, ch.ID)
-				known = err == nil
-				if err != nil {
-					if errors.Is(err, domain.ErrConflict) {
-						fail(409, "draft_revision_changed", "草稿已变化，请重新打开测试。")
-						return
-					}
-					fail(503, "state_unavailable", "无法确认草稿、维护标记或Key状态。")
-					return
-				}
-			} else if authority, ok := e.repo.(interface {
-				AuthorizeAttempt(context.Context, domain.VersionID, string, string) (domain.KeyState, time.Duration, error)
-			}); ok {
-				state, remainingAuthorization, err = authority.AuthorizeAttempt(ctx, meta.Version, selected.ID, ch.ID)
-				known = err == nil
-				if err != nil {
-					if errors.Is(err, domain.ErrNotFound) {
-						if affinity != nil {
-							fail(409, "conversation_key_retired", "原Key已经退役。")
-							return
-						}
-						continue
-					}
-					fail(503, "state_unavailable", "无法确认共享状态、维护标记或版本保留授权。")
-					return
-				}
-			} else {
-				state, known = e.states.Selection(ctx, selected.ID)
-			}
-			if !known || !e.states.Healthy() {
-				fail(503, "state_unavailable", "Key运行状态尚未确认。")
-				return
-			}
-			if !state.Enabled {
-				if affinity != nil {
-					fail(409, "conversation_key_disabled", "原Key已停用。")
-					return
-				}
-				continue
-			}
-			if ctx.Err() != nil {
-				fail(504, "total_timeout", "请求总时长已到期。")
-				return
-			}
-			if last != nil {
-				last.close()
-				last = nil
-			}
-			meta.AssociationID, meta.Channel, meta.TargetID, meta.TargetName = binding.ID, ch.ID, target.ID, target.DownstreamName
-			meta.KeyID, meta.StateRevision = selected.ID, state.Revision
-			if channelCalls == 0 {
-				meta.ChannelsTried++
-			}
-			channelCalls++
-			meta.Attempts++
-			seq := meta.Attempts
-			meta.LastAttempt = &seq
-			meta.Usage = domain.LogUsage{}
-			meta.FirstResponseMS = nil
-			meta.RoutingAction, meta.RoutingReason = "", ""
-			meta.Reason = ""
-			attemptStarted := time.Now()
-			meta.OutboundURL = destination
-			lastHeaders = outboundHeaders(headers, destination, len(body))
-			lastBody = body
-			lastResponseHeaders = nil
-			var result *attemptResponse
-			var attemptErr error
-			var persistedID string
-			callCtx, callCancel := context.WithTimeout(ctx, remainingAuthorization)
-			if stream {
-				result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, func(status int, raw []byte) adapter.Classification {
-					return requestSnapshot.Classify(ch.ID, status, raw)
-				}, func(event []byte) error {
-					if protocol == domain.Responses && test == nil {
-						return e.saveResponseIDs(callCtx, event, true, responseAssociation(meta, ch), &persistedID)
-					}
-					return nil
-				})
-			} else {
-				result, attemptErr = e.call(callCtx, destination, headers, body, timeouts)
-			}
-			callCancel()
-			if result != nil {
-				lastResponseHeaders = result.response.Header
-			}
-			var attemptFirst *int64
-			var usage domain.LogUsage
-			if result != nil && result.firstByte > 0 {
-				value := result.firstByte.Milliseconds()
-				attemptFirst = &value
-				first := (attemptStarted.Sub(started) + result.firstByte).Milliseconds()
-				meta.FirstResponseMS = &first
-			}
-			if result != nil {
-				last = result
-			}
-			classification := adapter.Classification{Category: "provider_error"}
-			if attemptErr == nil {
-				if result.response.StatusCode < 400 {
-					classification.Category = "success"
-				}
-				if result.response.Header.Get("Content-Encoding") == "" || result.response.Header.Get("Content-Encoding") == "identity" {
-					probe, _ := result.body.prefix(adapter.MaxErrorBytes + 1)
-					classification = requestSnapshot.Classify(ch.ID, result.response.StatusCode, probe)
-				}
-			}
-			if result != nil && result.sse {
-				classification = result.classification
-				meta.Committed = result.committed
-			}
-			lastClass = classification
-			if result != nil && result.sse {
-				usage = result.usage
-				meta.Usage = usage
-			}
-			if result != nil && classification.Category == "success" && attemptErr == nil {
-				probe, _ := result.body.prefix(snapshotBodyLimit + 1)
-				usage = responseUsageFor(protocol, probe)
-				if result.sse {
-					usage = result.usage
-				}
-				meta.Usage = usage
-			}
-			_, associationFailed := affinityFailure(attemptErr)
-			classified := attemptErr == nil || associationFailed
-			if protocol == domain.Responses && result != nil && !result.sse && attemptErr == nil {
-				amount := result.body.size*3 + 1024
-				if !e.parse.take(amount) {
-					attemptErr = ErrLimit
-				} else {
-					data, readErr := result.body.bytes()
-					if readErr != nil {
-						attemptErr = readErr
-					} else {
-						if test == nil && (classification.Category == "success" || json.Valid(data)) {
-							attemptErr = e.saveResponseIDs(ctx, data, false, responseAssociation(meta, ch))
-						}
-					}
-					e.parse.give(amount)
-				}
-			}
-			var changeErr error
-			if !draftTest && classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
-				_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
-			}
-			switchWhy := ""
-			if plan != nil && ctx.Err() == nil && changeErr == nil && !meta.Committed {
-				switchWhy = switchReason(routing, classification, attemptErr)
-			}
-			// A reconciled CAS conflict never permits revisiting this Key, but does allow progression.
-			if plan != nil && errors.Is(changeErr, domain.ErrConflict) && ctx.Err() == nil && !meta.Committed {
-				switchWhy = switchReason(routing, classification, attemptErr)
-			}
-			meta.RoutingAction, meta.RoutingReason = "stop", classification.Category
-			if attemptErr != nil {
-				meta.RoutingReason = resultReason(attemptErr)
-			}
-			if classification.Category == "success" && attemptErr == nil {
-				meta.RoutingAction = "success"
-				meta.StopReason = "success"
-			}
-			if switchWhy != "" {
-				meta.RoutingAction, meta.RoutingReason = "next_channel", switchWhy
-				if switchWhy == "quota" && candidateIndex+1 < len(candidates) && !reached(routing.MaxKeysPerChannel, channelCalls) && !reached(routing.MaxCalls, meta.Attempts) {
-					meta.RoutingAction = "next_key"
-				}
-			}
-			if e.ObserveAttempt != nil {
-				if test != nil {
-					meta.Source = "model_test"
-				}
-				attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
-				attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
-				if result != nil {
-					attempt.Status = result.response.StatusCode
-				}
 				if attemptErr != nil {
-					attempt.Error = attemptErr.Error()
-				}
-				if test != nil || attemptErr != nil || classification.Category != "success" {
-					inbound := inboundHeaders(r)
-					outbound := outboundHeaders(headers, destination, len(body))
-					attempt.RequestHeaders, attempt.RequestHeadersTruncated = boundedHeaders(inbound)
-					attempt.RequestHeaderBytes = headerBytes(inbound)
-					attempt.DownstreamHeaders, attempt.DownstreamHeadersTruncated = boundedHeaders(outbound)
-					attempt.DownstreamHeaderBytes = headerBytes(outbound)
-					attempt.RequestBody, attempt.RequestTruncated = boundedCopy(raw)
-					attempt.RequestBytes = int64(len(raw))
-					attempt.DownstreamBody, attempt.DownstreamTruncated = boundedCopy(body)
-					attempt.DownstreamBytes = int64(len(body))
 					if result != nil {
-						attempt.ResponseHeaders, attempt.ResponseHeadersTruncated = boundedHeaders(result.response.Header)
-						attempt.ResponseHeaderBytes = headerBytes(result.response.Header)
-						attempt.ResponseBody, _ = result.body.prefix(snapshotBodyLimit)
-						attempt.ResponseBytes = result.body.size
-						if result.sse {
-							attempt.ResponseBytes = result.totalBytes
-						}
-						attempt.ResponseTruncated = attempt.ResponseBytes > int64(len(attempt.ResponseBody))
+						fragment, _ := result.body.prefix(snapshotBodyLimit)
+						localEvidence = string(fragment)
+						localIncomplete = true
 					}
+					status := 502
+					if errors.Is(attemptErr, errFirstResponse) || errors.Is(attemptErr, errStreamIdle) {
+						status = 504
+					}
+					fail(status, resultReason(attemptErr), "无法获得完整下游响应。")
+					return
 				}
-				e.ObserveAttempt(attempt)
-			}
-			if result != nil && result.sse && result.committed {
+				meta.Status = result.response.StatusCode
+				if classification.Category != "quota_insufficient" {
+					if classification.Category != "success" {
+						meta.Reason = "downstream_error"
+					}
+					break
+				}
+				meta.Reason = "quota_insufficient"
+				if failover && (plan == nil || switchWhy == "") {
+					break
+				}
 				if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
-					attemptErr = errors.Join(attemptErr, changeErr)
+					if ctx.Err() != nil {
+						fail(504, "total_timeout", "请求总时长已到期。")
+					} else {
+						fail(503, "state_unavailable", "欠费状态无法确认。")
+					}
+					return
 				}
-				e.finishStream(ctx, w, r, protocol, &meta, result, attemptErr, pinned, ch.ID, original, captureDownstream)
-				finalized = true
+			}
+			if advanceTarget {
+				continue targetLoop
+			}
+			if plan != nil && (advance || last == nil || lastClass.Category == "quota_insufficient" && routing.Triggers.Quota) {
+				if last != nil {
+					last.close()
+					last = nil
+				}
+				continue routingLoop
+			}
+			if last == nil {
+				fail(503, "no_available_key", "当前渠道没有可用Key。")
 				return
 			}
 			if ctx.Err() != nil {
 				fail(504, "total_timeout", "请求总时长已到期。")
 				return
 			}
-			if a, ok := affinityFailure(attemptErr); ok {
-				fail(a.status, a.code, "无法持久保存响应关联，未输出该响应ID。")
-				return
-			}
-			if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
-				fail(503, "state_unavailable", "欠费状态无法确认。")
-				return
-			}
-			if switchWhy != "" && switchWhy != "quota" {
-				advance = true
-				break
-			}
-			if attemptErr != nil {
-				if result != nil {
-					fragment, _ := result.body.prefix(snapshotBodyLimit)
-					localEvidence = string(fragment)
-					localIncomplete = true
+			response, responseBody := last.response, last.body
+			if lastClass.Category != "success" {
+				captureBudget := responseBody.size*3 + (128 << 10)
+				if !e.parse.take(captureBudget) {
+					fail(503, "parse_budget_exhausted", "错误响应内存预算不足。")
+					return
 				}
-				status := 502
-				if errors.Is(attemptErr, errFirstResponse) || errors.Is(attemptErr, errStreamIdle) {
-					status = 504
+				defer e.parse.give(captureBudget)
+				rawError, readErr := responseBody.bytes()
+				if last.sse {
+					rawError = last.errorData
 				}
-				fail(status, resultReason(attemptErr), "无法获得完整下游响应。")
-				return
-			}
-			meta.Status = result.response.StatusCode
-			if classification.Category != "quota_insufficient" {
-				if classification.Category != "success" {
-					meta.Reason = "downstream_error"
+				if readErr != nil {
+					fail(502, "response_read_failed", "无法读取原始错误。")
+					return
 				}
-				break
-			}
-			meta.Reason = "quota_insufficient"
-			if failover && (plan == nil || switchWhy == "") {
-				break
-			}
-			if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
+				category, code := finalClassification(lastClass)
+				terminal := finalerror.Error{Source: "downstream", Category: category, Attempt: meta.Attempts, Status: response.StatusCode, Code: code, Body: string(rawError)}
+				result := pinned.ResolveFinal(ch.ID, protocol, terminal)
+				if r.Context().Err() != nil {
+					meta.Reason = "client_canceled"
+					return
+				}
 				if ctx.Err() != nil {
 					fail(504, "total_timeout", "请求总时长已到期。")
+					return
+				}
+				finalized = true
+				meta.Final = makeFinal(meta.Version, terminal, result, r, original)
+				captureDownstream(meta.Final)
+				if last.sse && result.Passthrough {
+					result.Body = string(last.errorFrame)
+					meta.Final.ResponseLength = int64(len(result.Body))
+					prefix, truncated := finalerror.Prefix(result.Body, snapshotBodyLimit)
+					meta.Final.Response.Body, meta.Final.ResponseBodyTruncated = strings.Clone(prefix), truncated
+				}
+				meta.Status = result.Status
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
+				if last.sse && result.Passthrough {
+					w.Header().Set("Content-Type", "text/event-stream")
+				}
+				w.WriteHeader(result.Status)
+				var writeErr error
+				if last.sse {
+					_, writeErr = io.WriteString(w, result.Body)
+				} else if result.Passthrough {
+					output, e := responseBody.reader()
+					if e == nil {
+						_, e = io.CopyBuffer(w, output, make([]byte, 32<<10))
+					}
+					writeErr = e
 				} else {
-					fail(503, "state_unavailable", "欠费状态无法确认。")
+					_, writeErr = io.WriteString(w, result.Body)
+				}
+				if writeErr != nil {
+					meta.Final.WriteError = writeErr.Error()
+					meta.Reason = "client_write_failed"
 				}
 				return
 			}
-		}
-		if plan != nil && (advance || last == nil || lastClass.Category == "quota_insufficient" && routing.Triggers.Quota) {
-			if last != nil {
-				last.close()
-				last = nil
-			}
-			continue routingLoop
-		}
-		if last == nil {
-			fail(503, "no_available_key", "当前渠道没有可用Key。")
-			return
-		}
-		if ctx.Err() != nil {
-			fail(504, "total_timeout", "请求总时长已到期。")
-			return
-		}
-		response, responseBody := last.response, last.body
-		if lastClass.Category != "success" {
-			captureBudget := responseBody.size*3 + (128 << 10)
-			if !e.parse.take(captureBudget) {
-				fail(503, "parse_budget_exhausted", "错误响应内存预算不足。")
-				return
-			}
-			defer e.parse.give(captureBudget)
-			rawError, readErr := responseBody.bytes()
-			if last.sse {
-				rawError = last.errorData
-			}
-			if readErr != nil {
-				fail(502, "response_read_failed", "无法读取原始错误。")
-				return
-			}
-			category, code := finalClassification(lastClass)
-			terminal := finalerror.Error{Source: "downstream", Category: category, Attempt: meta.Attempts, Status: response.StatusCode, Code: code, Body: string(rawError)}
-			result := pinned.ResolveFinal(ch.ID, protocol, terminal)
-			if r.Context().Err() != nil {
-				meta.Reason = "client_canceled"
-				return
-			}
-			if ctx.Err() != nil {
-				fail(504, "total_timeout", "请求总时长已到期。")
-				return
-			}
-			finalized = true
-			meta.Final = makeFinal(meta.Version, terminal, result, r, original)
-			captureDownstream(meta.Final)
-			if last.sse && result.Passthrough {
-				result.Body = string(last.errorFrame)
-				meta.Final.ResponseLength = int64(len(result.Body))
-				prefix, truncated := finalerror.Prefix(result.Body, snapshotBodyLimit)
-				meta.Final.Response.Body, meta.Final.ResponseBodyTruncated = strings.Clone(prefix), truncated
-			}
-			meta.Status = result.Status
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
-			if last.sse && result.Passthrough {
-				w.Header().Set("Content-Type", "text/event-stream")
-			}
-			w.WriteHeader(result.Status)
-			var writeErr error
-			if last.sse {
-				_, writeErr = io.WriteString(w, result.Body)
-			} else if result.Passthrough {
-				output, e := responseBody.reader()
-				if e == nil {
-					_, e = io.CopyBuffer(w, output, make([]byte, 32<<10))
+			aliasResponse := lastClass.Category == "success"
+			var aliasInput io.Reader
+			if aliasResponse {
+				if !e.parse.take(128 << 10) {
+					fail(503, "parse_budget_exhausted", "响应模型标识改写预算不足。")
+					return
 				}
-				writeErr = e
+				defer e.parse.give(128 << 10)
+				aliasInput, err = responseBody.reader()
+				if err != nil {
+					fail(502, "response_read_failed", "无法读取响应。")
+					return
+				}
+				encoding := response.Header.Get("Content-Encoding")
+				if encoding == "gzip" {
+					decoded, decodeErr := gzip.NewReader(aliasInput)
+					if decodeErr != nil {
+						fail(502, "response_read_failed", "无法解压响应。")
+						return
+					}
+					defer decoded.Close()
+					aliasInput = decoded
+				} else if encoding != "" && encoding != "identity" {
+					fail(502, "response_read_failed", "不支持此响应压缩格式。")
+					return
+				}
+			}
+			// Only content metadata is returned; downstream credentials and connection headers are not.
+			if contentType := response.Header.Get("Content-Type"); contentType != "" {
+				w.Header().Set("Content-Type", contentType)
 			} else {
-				_, writeErr = io.WriteString(w, result.Body)
+				w.Header().Set("Content-Type", "application/json")
 			}
-			if writeErr != nil {
-				meta.Final.WriteError = writeErr.Error()
+			if encoding := response.Header.Get("Content-Encoding"); encoding != "" && !aliasResponse {
+				w.Header().Set("Content-Encoding", encoding)
+			}
+			_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
+			meta.Status = response.StatusCode
+			if response.StatusCode < 400 && meta.Reason != "quota_insufficient" {
+				meta.Reason = ""
+			}
+			w.WriteHeader(response.StatusCode)
+			if aliasResponse {
+				err = copyPublicResponse(ctx, w, aliasInput, protocol, publicModel.PublicName)
+			} else {
+				var output io.Reader
+				output, err = responseBody.reader()
+				if err == nil {
+					_, err = io.CopyBuffer(w, output, make([]byte, 32<<10))
+				}
+			}
+			if err != nil {
 				meta.Reason = "client_write_failed"
+				fragment, _ := responseBody.prefix(snapshotBodyLimit)
+				meta.Final = makeFinal(meta.Version, finalerror.Error{Source: "local", LocalReason: "internal_error", Attempt: meta.Attempts, Body: err.Error()}, finalerror.Result{Status: response.StatusCode, Body: string(fragment), Passthrough: true, Reason: "committed_write_failed"}, r, original)
+				captureDownstream(meta.Final)
+				meta.Final.WriteError = err.Error()
+				meta.Final.ResponseLength = responseBody.size
+				meta.Final.ResponseBodyTruncated = responseBody.size > snapshotBodyLimit
 			}
 			return
-		}
-		// Only content metadata is returned; downstream credentials and connection headers are not.
-		if contentType := response.Header.Get("Content-Type"); contentType != "" {
-			w.Header().Set("Content-Type", contentType)
-		} else {
-			w.Header().Set("Content-Type", "application/json")
-		}
-		if encoding := response.Header.Get("Content-Encoding"); encoding != "" {
-			w.Header().Set("Content-Encoding", encoding)
-		}
-		_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
-		meta.Status = response.StatusCode
-		if response.StatusCode < 400 && meta.Reason != "quota_insufficient" {
-			meta.Reason = ""
-		}
-		w.WriteHeader(response.StatusCode)
-		output, err := responseBody.reader()
-		if err == nil {
-			_, err = io.CopyBuffer(w, output, make([]byte, 32<<10))
-		}
-		if err != nil {
-			meta.Reason = "client_write_failed"
-			fragment, _ := responseBody.prefix(snapshotBodyLimit)
-			meta.Final = makeFinal(meta.Version, finalerror.Error{Source: "local", LocalReason: "internal_error", Attempt: meta.Attempts, Body: err.Error()}, finalerror.Result{Status: response.StatusCode, Body: string(fragment), Passthrough: true, Reason: "committed_write_failed"}, r, original)
-			captureDownstream(meta.Final)
-			meta.Final.WriteError = err.Error()
-			meta.Final.ResponseLength = responseBody.size
-			meta.Final.ResponseBodyTruncated = responseBody.size > snapshotBodyLimit
-		}
-		return
+		} // targetLoop
 	} // routingLoop
 }
 func hasProtocol(protocols []domain.Protocol, p domain.Protocol) bool {
