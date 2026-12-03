@@ -2273,3 +2273,31 @@ dialog.management-dialog.model-composer-dialog {
 }
 .model-composer-dialog .composer-pricing .cache-price-toggle:checked { background: #00523d; }
 .model-composer-dialog .cache-price-toggle:checked::before { transform: translateX(12px); }
+
+/* Association controls stay inside each model/channel card. */
+.model-composer-dialog .association-parameters { padding: 8px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 7px; }
+.association-parameters .hint { margin: 0; font-size: 12px; line-height: 1.6; }
+.target-status-field { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.target-status-field label { display: grid; gap: 4px; flex: 1; min-width: 230px; }
+.model-composer-dialog .target-status-field input { width: 100%; min-height: 30px; }
+.target-status-field .button { white-space: nowrap; }
+.model-composer-dialog .binding-internal-strategy { flex-wrap: wrap; }
+.model-composer-dialog .binding-target-table .target-row-actions { white-space: nowrap; }
+@media (max-width: 600px) {
+  .model-composer-dialog .association-parameters { padding: 8px; }
+  .target-status-field label { min-width: 0; width: 100%; flex-basis: 100%; }
+}
+
+.model-composer-dialog .priority-binding .binding-target-controls { display: block; }
+.model-composer-dialog .priority-binding .binding-target-table thead { display: table-header-group; }
+.model-composer-dialog .priority-binding .binding-target-table th:nth-child(2) { width: auto; }
+.model-composer-dialog .priority-binding .binding-target-table th:nth-child(5) { width: 145px; }
+.model-composer-dialog .association-output-option > .checkbox-label {
+  margin: 0; min-height: 20px; line-height: 20px; font-size: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.model-composer-dialog .association-output-option input[type="checkbox"] { margin: 0; width: 14px; height: 14px; }
+.model-composer-dialog .binding-add-actions .association-output-option { margin-left: auto; }
+.association-output-option .hint { margin: 5px 0 0; font-size: 12px; }
+.model-composer-dialog .binding-add-actions { flex-wrap: wrap; }
+@media (max-width: 700px) { .model-composer-dialog .binding-add-actions .association-output-option { margin-left: 0; width: 100%; } }

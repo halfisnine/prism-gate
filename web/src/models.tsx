@@ -18,6 +18,8 @@ import {
   Trash2,
   Network,
   ChevronDown,
+  ArrowUp,
+  ArrowDown,
   ChevronRight,
   Search,
   Info,
@@ -736,7 +738,7 @@ export function ModelsWorkspace({
                     <div className="inspection-detail-heading">
                       <strong>
                         该渠道承载的 {models.length} 个对外公开模型分发拓扑{" "}
-                        <span>支持【轮询】与【按权重】双重分流</span>
+                        <span>支持轮询、按权重与按优先级</span>
                       </strong>
                       <button
                         className="text-link"
@@ -774,7 +776,7 @@ export function ModelsWorkspace({
                                 <GitFork size={15} />
                                 对外: {m.public_name}{" "}
                                 <small>
-                                  {b.routing_strategy === "weighted"
+                                  {b.routing_strategy === "priority" ? "调度：按优先级" : b.routing_strategy === "weighted"
                                     ? "调度：按权重"
                                     : "调度：轮询"}
                                 </small>
@@ -808,7 +810,7 @@ export function ModelsWorkspace({
                                 <strong>
                                   {!r.enabled
                                     ? "已关闭"
-                                    : `权重 ${b.routing_strategy === "weighted" ? r.weight : 1} (${(total ? ((b.routing_strategy === "weighted" ? r.weight : 1) / total) * 100 : 0).toFixed(1)}% 内部)`}
+                                    : b.routing_strategy === "priority" ? priorityPosition(b, j) : `权重 ${b.routing_strategy === "weighted" ? r.weight : 1} (${(total ? ((b.routing_strategy === "weighted" ? r.weight : 1) / total) * 100 : 0).toFixed(1)}% 内部)`}
                                 </strong>
                               </div>
                             ))}
@@ -1053,6 +1055,20 @@ const emptyPrice = (): PriceInput => ({
   usd_per_request: null,
   free_confirmed: false,
 });
+const defaultTargetStatuses = [429, 500, 502, 503, 504];
+type EditableBinding = ModelChannel & { statusInput?: string };
+function targetStatuses(binding: EditableBinding): number[] {
+  if (binding.statusInput === undefined) return binding.target_failover_statuses ?? defaultTargetStatuses;
+  const values = binding.statusInput.trim() ? binding.statusInput.trim().split(/[\s,，]+/) : [];
+  if (values.some(v => !/^\d{3}$/.test(v) || Number(v) < 400 || Number(v) > 599))
+    throw new Error("切换状态码须为 400–599 的整数，用逗号或空格分隔；留空表示不按 HTTP 状态码换目标。");
+  return [...new Set(values.map(Number))];
+}
+function priorityPosition(b: ModelChannel, index: number) {
+  if (!b.routes[index].enabled) return "已关闭";
+  const rank = b.routes.slice(0, index + 1).filter(r => r.enabled).length;
+  return rank === 1 ? "首选" : `备选 ${rank - 1}`;
+}
 export type EditableModel = Model & { price: Price };
 export function ModelEditor({
   draft,
@@ -1098,7 +1114,7 @@ export function ModelEditor({
   }, [credential]);
   const [displayName, setDisplayName] = useState(row?.display_name || "");
   const [name, setName] = useState(row?.public_name || "");
-  const [bindings, setBindings] = useState<ModelChannel[]>(
+  const [bindings, setBindings] = useState<EditableBinding[]>(
     row
       ? modelBindings(row).map((b) => ({
           ...b,
@@ -1204,6 +1220,18 @@ export function ModelEditor({
       );
       return;
     }
+    let submittedBindings: ModelChannel[];
+    try {
+      submittedBindings = bindings.map(({ statusInput, ...b }) => ({
+        ...b,
+        ...(b.routing_strategy === "priority" || statusInput !== undefined
+          ? { target_failover_statuses: targetStatuses({ ...b, statusInput }) } : {}),
+        routes: b.routes.map(r => ({ ...r, downstream_name: r.downstream_name.trim() })),
+      }));
+    } catch (e) { setError(errorText(e)); return; }
+    if (bindings.some(b => b.routing_strategy === "priority") && routingPolicy.mode !== "failover") {
+      setError("按优先级需要启用尝试预算，请选择跨渠道故障切换模式。"); return;
+    }
     const body: ModelWrite = {
       draft_revision: revision,
       public_name: name.trim(),
@@ -1213,13 +1241,7 @@ export function ModelEditor({
       protocols,
       channel_strategy: channelStrategy,
       routing_policy: routingPolicy,
-      channel_bindings: bindings.map((b) => ({
-        ...b,
-        routes: b.routes.map((r) => ({
-          ...r,
-          downstream_name: r.downstream_name.trim(),
-        })),
-      })),
+      channel_bindings: submittedBindings,
       price: priceInput(),
     };
     if(test){setTestCandidate(body);return;}
@@ -1246,7 +1268,7 @@ export function ModelEditor({
   } | null>(null);
   const current = bindings[active];
   const selectedChannel = channels.find((c) => c.id === current?.channel_id);
-  const updateBinding = (index: number, patch: Partial<ModelChannel>) =>
+  const updateBinding = (index: number, patch: Partial<EditableBinding>) =>
     setBindings((prev) =>
       prev.map((b, i) => (i === index ? { ...b, ...patch } : b)),
     );
@@ -1258,7 +1280,10 @@ export function ModelEditor({
     routes: [],
     protocols,
     channel_strategy: channelStrategy,
-    channel_bindings: bindings,
+    channel_bindings: bindings.map(({statusInput, ...b}) => {
+      try { return {...b, target_failover_statuses:targetStatuses({...b,statusInput})}; }
+      catch { return b; }
+    }),
     price: { ...price, model_id: row?.id ?? "draft-preview" },
   };
   return (
@@ -1274,7 +1299,7 @@ export function ModelEditor({
         </span>
       }
       title={row ? "编辑模型与报价" : "新增模型映射"}
-      subtitle="统一对外计费口径，支持在渠道内对下游目标配置按权重或轮询调度。"
+      subtitle="统一对外计费口径，渠道内目标支持轮询、按权重或按优先级调度。"
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -1393,11 +1418,18 @@ export function ModelEditor({
                 binding.channel_id,
                 channels,
               );
-              const patch = (v: Partial<ModelChannel>) =>
+              const patch = (v: Partial<EditableBinding>) =>
                 updateBinding(index, v);
+              const outputLimitControls = <div className="association-output-option">                    <label className="checkbox-label">
+                      <input type="checkbox" aria-label={`渠道${index + 1}移除输出Token上限`}
+                        checked={binding.remove_output_token_limit ?? false}
+                        onChange={e => patch({remove_output_token_limit:e.target.checked})}/>
+                      移除输出 Token 上限（仅此模型的当前渠道）
+                    </label>
+                    {binding.remove_output_token_limit && <p className="hint">转发时移除 max_tokens、max_completion_tokens 和 generationConfig.maxOutputTokens；服务商自行控制输出长度，可能增加响应时间与费用。</p>}</div>;
               return (
                 <section
-                  className={`binding-card tone-${index % 4} ${binding.routes.length === 1 ? "single-target-binding" : ""}`}
+                  className={`binding-card tone-${index % 4} ${binding.routes.length === 1 ? "single-target-binding" : ""} ${binding.routing_strategy === "priority" ? "priority-binding" : ""}`}
                   key={index}
                   aria-label={`渠道关联 ${ch?.name ?? index + 1}`}
                 >
@@ -1457,6 +1489,7 @@ export function ModelEditor({
                         {[
                           ["round_robin", "轮询"],
                           ["weighted", "按权重"],
+                          ["priority", "按优先级"],
                         ].map(([v, label]) => (
                           <button
                             key={v}
@@ -1464,9 +1497,13 @@ export function ModelEditor({
                             className={
                               binding.routing_strategy === v ? "active" : ""
                             }
-                            onClick={() =>
-                              patch({ routing_strategy: v as RoutingStrategy })
-                            }
+                            onClick={() => {
+                              patch({ routing_strategy: v as RoutingStrategy });
+                              if (v === "priority" && routingPolicy.mode === "legacy") {
+                                setRoutingPolicy(defaultRoutingPolicy());
+                                setError("");
+                              }
+                            }}
                           >
                             {label}
                           </button>
@@ -1513,11 +1550,13 @@ export function ModelEditor({
                     <span className="hint">
                       <Info size={15} />
                       <span>
-                        {binding.routing_strategy === "weighted"
+                        {binding.routing_strategy === "priority"
+                          ? "每个新请求从首选开始，命中下方原始 HTTP 状态码后依次尝试备选；跳过关闭的目标。"
+                          : binding.routing_strategy === "weighted"
                           ? "按权重分流：为每个启用的目标模型设置权重，实时计算预期分配比例。"
                           : "轮询分流：启用的目标均等分配，忽略权重。"}
                       </span>
-                      <b className="target-total">
+                      {binding.routing_strategy !== "priority" && <b className="target-total">
                         当前总权重：{total} →{" "}
                         {binding.routes
                           .map(
@@ -1525,9 +1564,23 @@ export function ModelEditor({
                               `${(r.enabled && total ? ((binding.routing_strategy === "weighted" ? r.weight : 1) / total) * 100 : 0).toFixed(0)}%`,
                           )
                           .join(" / ")}
-                      </b>
+                      </b>}
                     </span>
                   </div>
+                  {binding.routing_strategy === "priority" && <div className="association-parameters">
+                      <div className="target-status-field">
+                        <label>切换目标的原始 HTTP 状态码
+                          <input aria-label={`渠道${index + 1}切换状态码`}
+                            placeholder="留空：不按 HTTP 状态码换目标"
+                            value={binding.statusInput ?? (binding.target_failover_statuses ?? defaultTargetStatuses).join(", ")}
+                            onChange={e => patch({ statusInput: e.target.value })}/>
+                        </label>
+                        <button className="button" onClick={() => patch({statusInput: defaultTargetStatuses.join(", ")})}>恢复默认状态码</button>
+                      </div>
+                      <p className="hint">默认 429、500、502、503、504，可填写 400–599；留空关闭 HTTP 换目标。明确欠费优先停用并更换本渠道 Key，目标不变；其他状态码不自动停用 Key。目标用尽后按模型级策略决定是否换渠道。</p>
+                      <p className="hint">按优先级使用下方尝试预算；选择此策略会为兼容原策略的模型填入默认预算。切换共用总调用次数和总时长，可能增加调用与费用。流式已输出或 Responses 续接不切换。</p>
+                    {outputLimitControls}
+                  </div>}
                   <div className="table-scroll">
                     <table className="binding-target-table">
                       <thead>
@@ -1535,7 +1588,7 @@ export function ModelEditor({
                           <th>启用</th>
                           <th>下游目标模型</th>
                           <th>内部调度权重</th>
-                          <th>预期比例</th>
+                          <th>{binding.routing_strategy === "priority" ? "优先顺序" : "预期比例"}</th>
                           <th>操作</th>
                         </tr>
                       </thead>
@@ -1611,7 +1664,7 @@ export function ModelEditor({
                             </td>
                             <td>
                               <b className="target-share">
-                                {(route.enabled && total
+                                {binding.routing_strategy === "priority" ? priorityPosition(binding, j) : <>{(route.enabled && total
                                   ? ((binding.routing_strategy === "weighted"
                                       ? route.weight
                                       : 1) /
@@ -1619,10 +1672,22 @@ export function ModelEditor({
                                     100
                                   : 0
                                 ).toFixed(1)}
-                                %
+                                %</>}
                               </b>
                             </td>
                             <td className="target-row-actions">
+                              {binding.routing_strategy === "priority" && <>
+                                <button className="text-link" aria-label={`上移 渠道${index + 1}目标模型${j + 1}`} title="上移" disabled={j === 0} onClick={() => {
+                                  const routes = [...binding.routes];
+                                  [routes[j-1], routes[j]] = [routes[j], routes[j-1]];
+                                  patch({routes});
+                                }}><ArrowUp size={14}/></button>
+                                <button className="text-link" aria-label={`下移 渠道${index + 1}目标模型${j + 1}`} title="下移" disabled={j === binding.routes.length - 1} onClick={() => {
+                                  const routes = [...binding.routes];
+                                  [routes[j+1], routes[j]] = [routes[j], routes[j+1]];
+                                  patch({routes});
+                                }}><ArrowDown size={14}/></button>
+                              </>}
                               <button
                                 className="text-link target-probe-button"
                                 aria-label={`拨测 渠道${index + 1}目标模型${j + 1}`}
@@ -1693,6 +1758,7 @@ export function ModelEditor({
                     >
                       <Compass size={15} /> 从下游发现选择
                     </button>
+                    {binding.routing_strategy !== "priority" && outputLimitControls}
                   </div>
                 </section>
               );
@@ -1849,8 +1915,14 @@ export function ModelEditor({
         </section>
         <ModelRoutingPolicy
           value={routingPolicy}
-          onChange={setRoutingPolicy}
+          onChange={p => {
+            if (p.mode === "legacy" && bindings.some(b => b.routing_strategy === "priority")) {
+              setError("请先将所有按优先级的渠道改为轮询或按权重，再选择兼容原策略。"); return;
+            }
+            setRoutingPolicy(p);
+          }}
           responses={false}
+          targetPriority={bindings.some(b => b.routing_strategy === "priority")}
           maxSeconds={maxSeconds}
         />
       </div>
@@ -1986,7 +2058,7 @@ export function RoutePreview({
                   className="route-target-pairs"
                   aria-label="目标模型与综合分配比例"
                 >
-                  {b.routes.map((r) => {
+                  {b.routes.map((r, j) => {
                     const targetShare =
                       r.enabled && targetTotal
                         ? (b.routing_strategy === "weighted" ? r.weight : 1) /
@@ -2004,17 +2076,19 @@ export function RoutePreview({
                           <span>
                             {!r.enabled
                               ? "已关闭"
+                              : b.routing_strategy === "priority" ? priorityPosition(b, j)
                               : targetShare === 1
                                 ? "独占 100%"
                                 : sharePercent(targetShare * 100)}
                           </span>
                         </div>
                         <strong className="route-combined-share">
-                          {percent(share * targetShare * 100)}
+                          {b.routing_strategy === "priority" ? "条件切换" : percent(share * targetShare * 100)}
                         </strong>
                       </div>
                     );
                   })}
+                  {b.routing_strategy === "priority" && <p className="hint">按优先级：{(b.target_failover_statuses ?? defaultTargetStatuses).length ? `原始 HTTP ${(b.target_failover_statuses ?? defaultTargetStatuses).join("、")} 时换目标` : "不按 HTTP 状态码换目标"}，每次从首选开始，不按比例分流。</p>}
                   {!b.routes.length && <p className="hint">未配置目标模型</p>}
                 </div>
               </div>

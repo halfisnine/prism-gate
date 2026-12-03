@@ -8,6 +8,8 @@ export function requestResult(request: LogRequest) {
   if (request.result === "success" && request.attempts > 1) {
     if ((request.channels_tried ?? 0) > 1)
       return { label: "跨渠道成功", tone: "recovered" };
+    if (request.routing_policy?.mode === "failover")
+      return { label: "切换后成功", tone: "recovered" };
     if (
       request.channels_tried === 1 ||
       request.routing_policy?.mode !== "failover"
@@ -32,6 +34,7 @@ export function requestResult(request: LogRequest) {
 const actions: Record<string, string> = {
   next_key: "换 Key",
   next_channel: "换渠道",
+  next_target: "换目标",
   success: "成功",
   stop: "结束",
 };
@@ -144,7 +147,7 @@ export function RequestTimeline({
               <small>
                 {categories[a.category] || a.category} · 动作：
                 {actions[a.routing_action || ""] || "未记录"} · 原因：
-                {a.routing_reason || a.reason || "未记录"}
+                {a.routing_reason === "http_status" ? "原始 HTTP 状态码命中换目标条件" : a.routing_reason || a.reason || "未记录"}
               </small>
               {a.error_code && (
                 <small>
