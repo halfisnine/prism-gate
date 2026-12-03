@@ -135,7 +135,7 @@ export function ModelRoutingPolicy({
             </label>
           </div>
           <p className="hint">
-            次数包含首次，仅约束一次进入 PrismGate 的 HTTP
+            次数包含首次，仅约束一次进入 Silver Moon Gate 的 HTTP
             请求；全部仍受其他次数与总时限限制。最多 1
             个渠道表示不跨渠道。总时长包含排队、读取与流传输，切换不重置。
             {maxSeconds !== null && `服务端上限 ${maxSeconds} 秒。`}
