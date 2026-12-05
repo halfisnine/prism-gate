@@ -130,7 +130,9 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   }
   expect((await editor.locator(".model-protocol-trigger").boundingBox())!.height).toBe(34);
   const firstCard = editor.locator(".binding-card").first();
-  expect((await firstCard.boundingBox())!.height).toBeLessThanOrEqual(270);
+  await firstCard.screenshot({path:info.outputPath("composer-card-density.png")});
+  const cardLayout = await firstCard.evaluate(el => [...el.children].map(n => ({class:n.className,height:n.getBoundingClientRect().height})));
+  expect((await firstCard.boundingBox())!.height, JSON.stringify(cardLayout)).toBeLessThanOrEqual(270);
   for (const row of await firstCard.locator(".binding-target-table tbody tr").all()) {
     expect((await row.boundingBox())!.height).toBeLessThanOrEqual(40);
   }

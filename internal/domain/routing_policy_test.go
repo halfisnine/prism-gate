@@ -77,7 +77,7 @@ func TestRoutingPolicyHistoricalDecodeDoesNotEnableFailover(t *testing.T) {
 		c.SchemaVersion = schema
 		raw, _ := json.Marshal(c)
 		out, err := DecodeConfig(raw)
-		if err != nil || out.SchemaVersion != 6 || out.HasFailover() || out.Models[0].RoutingPolicy.Mode != "legacy" || out.Models[0].Bindings()[0].Routes[0].ID != "route_a" {
+		if err != nil || out.SchemaVersion != 7 || out.HasFailover() || out.Models[0].RoutingPolicy.Mode != "legacy" || out.Models[0].Bindings()[0].Routes[0].ID != "route_a" {
 			t.Fatal(schema, err)
 		}
 		if string(raw) == "" || c.Models[0].RoutingPolicy != nil {

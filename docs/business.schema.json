@@ -2110,7 +2110,11 @@
           "type": "string"
         },
         "channel_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         },
         "display_name": {
           "type": "string"
@@ -2137,7 +2141,11 @@
           "$ref": "#/$defs/RoutingPolicy"
         },
         "routing_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         }
       },
       "required": [
@@ -2162,6 +2170,9 @@
         "enabled": {
           "type": "boolean"
         },
+        "remove_output_token_limit": {
+          "type": "boolean"
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/TargetRoute"
@@ -2170,6 +2181,23 @@
         },
         "routing_strategy": {
           "$ref": "#/$defs/RoutingStrategy"
+        },
+        "target_failover_statuses": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 599,
+                "minimum": 400,
+                "type": "integer"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Omitted/null uses 429,500,502,503,504; [] disables HTTP target switching. Duplicate statuses are normalized."
         },
         "weight": {
           "type": "integer"
@@ -2328,7 +2356,11 @@
           "type": "string"
         },
         "channel_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         },
         "display_name": {
           "type": "string"
@@ -2367,7 +2399,11 @@
           "$ref": "#/$defs/RoutingPolicy"
         },
         "routing_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         }
       },
       "required": [
@@ -2396,7 +2432,11 @@
           "type": "string"
         },
         "channel_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         },
         "display_name": {
           "anyOf": [
@@ -2440,7 +2480,11 @@
           "$ref": "#/$defs/RoutingPolicy"
         },
         "routing_strategy": {
-          "$ref": "#/$defs/RoutingStrategy"
+          "enum": [
+            "round_robin",
+            "weighted"
+          ],
+          "type": "string"
         }
       },
       "required": [
@@ -3634,7 +3678,8 @@
     "RoutingStrategy": {
       "enum": [
         "round_robin",
-        "weighted"
+        "weighted",
+        "priority"
       ],
       "type": "string"
     },

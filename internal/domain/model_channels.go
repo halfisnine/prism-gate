@@ -7,12 +7,14 @@ import (
 
 // ModelChannel owns target selection independently from model-level channel selection.
 type ModelChannel struct {
-	ID              string          `json:"association_id"`
-	ChannelID       string          `json:"channel_id"`
-	Enabled         bool            `json:"enabled"`
-	Weight          int             `json:"weight"`
-	RoutingStrategy RoutingStrategy `json:"routing_strategy"`
-	Routes          []TargetRoute   `json:"routes"`
+	ID                     string          `json:"association_id"`
+	ChannelID              string          `json:"channel_id"`
+	Enabled                bool            `json:"enabled"`
+	Weight                 int             `json:"weight"`
+	RoutingStrategy        RoutingStrategy `json:"routing_strategy"`
+	Routes                 []TargetRoute   `json:"routes"`
+	TargetFailoverStatuses *[]int          `json:"target_failover_statuses,omitempty"`
+	RemoveOutputTokenLimit bool            `json:"remove_output_token_limit,omitempty"`
 }
 
 func LegacyAssociationID(model, channel string) string {
@@ -47,6 +49,9 @@ func (m ModelInput) ValidateChannels(channels []Channel) error {
 		byID[ch.ID] = ch
 	}
 	if len(m.ChannelBindings) == 0 {
+		if m.RoutingStrategy == Priority {
+			return Invalid("routing_strategy", "priority_requires_channel_binding")
+		}
 		ch, ok := byID[m.ChannelID]
 		if !ok {
 			return Invalid("channel_id", "not_found")
@@ -72,6 +77,19 @@ func (m ModelInput) ValidateChannels(channels []Channel) error {
 	seen, ids := map[string]bool{}, map[string]bool{}
 	enabled, targets := false, 0
 	for _, b := range m.ChannelBindings {
+		if b.RoutingStrategy == Priority && m.RoutingPolicy != nil && m.RoutingPolicy.Mode != "failover" {
+			return Invalid("routing_strategy", "priority_requires_failover")
+		}
+		if b.TargetFailoverStatuses != nil {
+			if len(*b.TargetFailoverStatuses) > 200 {
+				return Invalid("target_failover_statuses", "too_many")
+			}
+			for _, status := range *b.TargetFailoverStatuses {
+				if status < 400 || status > 599 {
+					return Invalid("target_failover_statuses", "invalid_status")
+				}
+			}
+		}
 		ch, ok := byID[b.ChannelID]
 		if !ok || seen[b.ChannelID] {
 			return Invalid("channel_bindings", "unknown_or_duplicate_channel")
@@ -123,4 +141,40 @@ func (m ModelInput) ValidateChannels(channels []Channel) error {
 		unique[p] = true
 	}
 	return nil
+}
+
+// A nil list uses defaults; an explicitly empty list disables status switching.
+func (b ModelChannel) SwitchTargetOn(status int) bool {
+	statuses := []int{429, 500, 502, 503, 504}
+	if b.TargetFailoverStatuses != nil {
+		statuses = *b.TargetFailoverStatuses
+	}
+	for _, n := range statuses {
+		if n == status {
+			return true
+		}
+	}
+	return false
+}
+func (b ModelChannel) Clone() ModelChannel {
+	b.Routes = append([]TargetRoute{}, b.Routes...)
+	if b.TargetFailoverStatuses != nil {
+		v := append([]int{}, (*b.TargetFailoverStatuses)...)
+		b.TargetFailoverStatuses = &v
+	}
+	return b
+}
+func (b *ModelChannel) NormalizeTargetStatuses() {
+	if b.TargetFailoverStatuses == nil {
+		return
+	}
+	out := []int{}
+	seen := map[int]bool{}
+	for _, n := range *b.TargetFailoverStatuses {
+		if !seen[n] {
+			out = append(out, n)
+			seen[n] = true
+		}
+	}
+	b.TargetFailoverStatuses = &out
 }

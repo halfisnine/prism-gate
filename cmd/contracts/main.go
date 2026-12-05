@@ -26,7 +26,7 @@ var timeType = reflect.TypeOf(time.Time{})
 var enums = map[reflect.Type][]any{
 	reflect.TypeOf(domain.Protocol("")):        {domain.Chat, domain.Responses, domain.Messages, domain.Gemini},
 	reflect.TypeOf(domain.Adapter("")):         {domain.NewAPI, domain.Sub2API, domain.Compatible},
-	reflect.TypeOf(domain.RoutingStrategy("")): {domain.RoundRobin, domain.Weighted},
+	reflect.TypeOf(domain.RoutingStrategy("")): {domain.RoundRobin, domain.Weighted, domain.Priority},
 	reflect.TypeOf(domain.AttemptMode("")):     {domain.Limited, domain.All},
 	reflect.TypeOf(domain.BillingType("")):     {domain.TokenBilling, domain.RequestBilling},
 	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditDiscard, domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditKeyUpdate, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback, domain.AuditMaintenance, domain.AuditRotate, domain.AuditCollect},
@@ -87,6 +87,13 @@ func (g *generator) underlying(t reflect.Type) any {
 		required := []string{}
 		g.fields(t, func(f reflect.StructField, name string, optional bool) {
 			props[name] = g.schema(f.Type)
+			if name == "target_failover_statuses" {
+				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "array", "maxItems": 200, "items": map[string]any{"type": "integer", "minimum": 400, "maximum": 599}}, map[string]any{"type": "null"}}, "description": "Omitted/null uses 429,500,502,503,504; [] disables HTTP target switching. Duplicate statuses are normalized."}
+			}
+			if name == "channel_strategy" || name == "routing_strategy" && t.Name() != "ModelChannel" {
+				props[name] = map[string]any{"type": "string", "enum": []string{"round_robin", "weighted"}}
+			}
+
 			if !optional {
 				required = append(required, name)
 			}

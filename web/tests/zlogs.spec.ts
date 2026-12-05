@@ -153,7 +153,8 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     await page.getByRole("button", { name: "筛选", exact: true }).click();
     const rows = page.locator(".request-table tbody tr");
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText("换 Key 成功");
+    // Summary supports both target and Key switching; the timeline names each actual action.
+    await expect(rows.first()).toContainText("切换后成功");
     await expect(rows.first()).toContainText("zlogs-target");
     await expect(rows.first()).toContainText("HTTP 200");
     const captured = (await read(request, "logs?model=zlogs-model")).items[0];

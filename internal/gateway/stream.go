@@ -171,7 +171,7 @@ func (r idleReader) Read(p []byte) (int, error) {
 	return n, e
 }
 
-func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destination string, headers http.Header, body []byte, t domain.Timeouts, p domain.Protocol, classify func(int, []byte) adapter.Classification, beforeOutput ...func([]byte) error) (*attemptResponse, error) {
+func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destination string, headers http.Header, body []byte, t domain.Timeouts, p domain.Protocol, publicModel string, classify func(int, []byte) adapter.Classification, beforeOutput ...func([]byte) error) (*attemptResponse, error) {
 	started := time.Now()
 	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
 	defer cancel(nil)
@@ -263,7 +263,11 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 		}
 		return nil
 	}
+	var aliasReserved int64
+	defer func() { e.parse.give(aliasReserved) }()
 	for {
+		e.parse.give(aliasReserved)
+		aliasReserved = 0
 		limit := int(e.config.Limits.SSEEventBytes)
 		if !result.committed {
 			limit = int(e.config.Limits.SSEFirstBytes) - len(prelude)
@@ -324,6 +328,14 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 				}
 			}
 			mergeUsage(&result.usage, responseUsageFor(p, frame.data))
+		}
+		if !frame.heartbeat {
+			aliasReserved = (int64(len(frame.data)) + responseModelGrowth(p, frame.data, publicModel)) * 4
+			if !e.parse.take(aliasReserved) {
+				aliasReserved = 0
+				return result, ErrLimit
+			}
+			frame.raw = publicResponseFrame(p, frame, publicModel)
 		}
 		if !result.committed {
 			prelude = append(prelude, frame.raw...)

@@ -29,7 +29,7 @@ func TestLegacyQuotaMigrationAndRuleLimits(t *testing.T) {
 				}
 			}
 		}
-		if found != 1 || c.SchemaVersion != 6 {
+		if found != 1 || c.SchemaVersion != 7 {
 			t.Fatal(c)
 		}
 		raw, _ := json.Marshal(c)

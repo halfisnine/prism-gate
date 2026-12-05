@@ -44,6 +44,9 @@ func TestManagementProbesFourProtocolsAndHistoricalSnapshots(t *testing.T) {
 		t.Run(string(p), func(t *testing.T) {
 			var calls atomic.Int32
 			ds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if got := r.Header.Get("User-Agent"); got != "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0" {
+					t.Errorf("unexpected downstream User-Agent: %q", got)
+				}
 				calls.Add(1)
 				body, _ := io.ReadAll(r.Body)
 				if !strings.Contains(string(body), "管理测试输入") || !strings.Contains(string(body), "64") {

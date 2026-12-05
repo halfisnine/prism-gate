@@ -88,6 +88,13 @@ button:disabled {
   gap: 9px;
   letter-spacing: -0.4px;
 }
+.brand-name {
+  white-space: nowrap;
+}
+.sidebar .brand-name {
+  font-size: 14px;
+  letter-spacing: -0.3px;
+}
 .brand small {
   font-size: 10px;
   color: #3f4944;

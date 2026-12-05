@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PrismGate 管理 API
-  version: 0.14.0-immediate
+  version: 0.15.0-target-priority
   description: |
     2026-12-01：正式管理页面使用 /api/admin/live/，配置保存并立即生效，保留内部版本/CAS/审计/恢复。live DTO沿用draft_revision字段名，值为活动版本CAS标识。旧无live前缀的草稿/发布接口仅保留兼容，不能混用其revision。旧待发布内容独立保留，不混入live保存。
     live列表测试使用当前生效配置；编辑候选为request-local配置，不保存/停用真实Key/写Responses会话；基准活动版本逐次确认。结果和日志增加test_config_source与test_base_version，旧draft_revision仍用于历史草稿测试。
@@ -9,6 +9,7 @@ info:
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
+    业务schema7：ModelChannel.routing_strategy增加priority（要求模型failover预算模式），routes数组顺序即目标优先级；target_failover_statuses支持400–599并去重，省略/null默认429/500/502/503/504，[]关闭HTTP换目标。remove_output_token_limit默认false，只作用于此模型与渠道关联。明确欠费优先；HTTP换目标复用Key，预算不重置，SSE提交和Responses续接不切换。成功JSON/SSE仅改明确模型标识，日志保留实际下游身份与原文。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。

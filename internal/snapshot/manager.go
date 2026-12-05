@@ -54,7 +54,7 @@ func (s *Snapshot) Model(name string) (domain.Model, bool) {
 	m.Routes = append([]domain.TargetRoute{}, m.Routes...)
 	m.ChannelBindings = append([]domain.ModelChannel{}, m.ChannelBindings...)
 	for i := range m.ChannelBindings {
-		m.ChannelBindings[i].Routes = append([]domain.TargetRoute{}, m.ChannelBindings[i].Routes...)
+		m.ChannelBindings[i] = m.ChannelBindings[i].Clone()
 	}
 	m.Protocols = append([]domain.Protocol{}, m.Protocols...)
 	return m, true

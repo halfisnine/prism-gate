@@ -220,7 +220,7 @@ func (m ModelInput) Validate(channel Channel) error {
 	if !ValidName(m.PublicName, 256) || strings.TrimSpace(m.PublicName) != m.PublicName {
 		return Invalid("public_name", "invalid")
 	}
-	if m.RoutingStrategy != RoundRobin && m.RoutingStrategy != Weighted {
+	if m.RoutingStrategy != RoundRobin && m.RoutingStrategy != Weighted && m.RoutingStrategy != Priority {
 		return Invalid("routing_strategy", "invalid")
 	}
 	if len(m.Protocols) == 0 || len(m.Protocols) > 4 {

@@ -70,6 +70,11 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 		}
 		for bi := range bindings {
 			b := &bindings[bi]
+			*b = b.Clone()
+			b.NormalizeTargetStatuses()
+			if b.RoutingStrategy == domain.Priority && policy.Mode != "failover" {
+				return nil, domain.Invalid("routing_strategy", "priority_requires_failover")
+			}
 			previous := old[b.ChannelID]
 			if b.ID == "" {
 				if len(req.ChannelBindings) == 0 && previous.ID != "" {
@@ -122,7 +127,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
 			c.Models[index].Routes = bindings[0].Routes
 		}
-		c.SchemaVersion = 6
+		c.SchemaVersion = 7
 		pi := findPrice(c, id)
 		if pi < 0 {
 			pi = len(c.Prices)

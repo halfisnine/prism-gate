@@ -33,11 +33,13 @@ export function ModelRoutingPolicy({
   onChange,
   responses,
   maxSeconds,
+  targetPriority = false,
 }: {
   value: RoutingPolicy;
   onChange: (v: RoutingPolicy) => void;
   responses: boolean;
   maxSeconds: number | null;
+  targetPriority?: boolean;
 }) {
   const limits = [
     ["max_channels", "最多渠道", 200, 3],
@@ -133,23 +135,24 @@ export function ModelRoutingPolicy({
             </label>
           </div>
           <p className="hint">
-            次数包含首次，仅约束一次进入 PrismGate 的 HTTP
+            次数包含首次，仅约束一次进入 Silver Moon Gate 的 HTTP
             请求；全部仍受其他次数与总时限限制。最多 1
             个渠道表示不跨渠道。总时长包含排队、读取与流传输，切换不重置。
             {maxSeconds !== null && `服务端上限 ${maxSeconds} 秒。`}
           </p>
+          {targetPriority && <p className="hint">渠道内优先按配置的原始 HTTP 状态码切换目标；下方高级条件仅决定跨渠道切换。明确欠费先换当前目标的 Key；所有尝试共用这里的预算。</p>}
           <details className="routing-triggers">
             <summary>高级 · 故障切换条件</summary>
             <div className="trigger-grid">
               {(
                 [
                   ["quota", "明确欠费：先换本渠道 Key，受限后换渠道"],
-                  ["rate_limit", "限流：直接换渠道，不等待"],
+                  ["rate_limit", targetPriority ? "限流：目标用尽后允许换渠道，不等待" : "限流：直接换渠道，不等待"],
                   [
                     "temporary_unavailable",
-                    "502 / 503 / 504 或明确过载：直接换渠道",
+                    targetPriority ? "502 / 503 / 504 或明确过载：目标用尽后允许换渠道" : "502 / 503 / 504 或明确过载：直接换渠道",
                   ],
-                  ["model_unavailable", "适配器明确模型不可用：直接换渠道"],
+                  ["model_unavailable", targetPriority ? "适配器明确模型不可用：允许换渠道" : "适配器明确模型不可用：直接换渠道"],
                   [
                     "connect_before_send",
                     "明确未发送业务请求的连接失败：换渠道",

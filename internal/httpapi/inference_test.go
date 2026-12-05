@@ -17,6 +17,9 @@ import (
 func TestAuthenticatedChatEntryUsesPublishedConfiguration(t *testing.T) {
 	observed := make(chan string, 4)
 	downstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0" {
+			t.Errorf("unexpected downstream User-Agent: %q", got)
+		}
 		raw, _ := io.ReadAll(r.Body)
 		observed <- r.URL.Path + " " + r.Header.Get("Authorization") + " " + string(raw)
 		w.Header().Set("Content-Type", "application/json")

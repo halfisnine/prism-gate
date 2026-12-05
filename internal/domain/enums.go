@@ -24,7 +24,7 @@ func (v *Adapter) UnmarshalJSON(raw []byte) error {
 	return e
 }
 func (v *RoutingStrategy) UnmarshalJSON(raw []byte) error {
-	s, e := decodeEnum(raw, string(RoundRobin), string(Weighted))
+	s, e := decodeEnum(raw, string(RoundRobin), string(Weighted), string(Priority))
 	if e == nil {
 		*v = RoutingStrategy(s)
 	}

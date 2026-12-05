@@ -199,7 +199,7 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 	if doc.SchemaVersion == 0 {
 		doc.SchemaVersion = 1
 	}
-	if doc.SchemaVersion < 1 || doc.SchemaVersion > 6 {
+	if doc.SchemaVersion < 1 || doc.SchemaVersion > 7 {
 		return c, errors.New("unsupported config schema")
 	}
 	if doc.SchemaVersion < 3 {
@@ -272,7 +272,7 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 			c.Channels[i].QuotaRules = MigrateQuotaRules(c.Channels[i].Adapter, c.Channels[i].QuotaRules)
 		}
 	}
-	c.SchemaVersion = 6
+	c.SchemaVersion = 7
 	for i := range c.Models {
 		if doc.SchemaVersion < 5 {
 			if c.Models[i].RoutingPolicy != nil && c.Models[i].RoutingPolicy.Mode != "legacy" {

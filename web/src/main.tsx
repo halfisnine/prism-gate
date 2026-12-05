@@ -60,7 +60,8 @@ function Brand() {
         <Network size={23} aria-hidden="true" />
       </span>
       <span>
-        PrismGate<small>棱镜网关</small>
+        <span className="brand-name">Silver Moon Gate</span>
+        <small>棱镜网关</small>
       </span>
     </div>
   );

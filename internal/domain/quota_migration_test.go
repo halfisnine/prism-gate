@@ -20,7 +20,7 @@ func TestQuotaMigrationAndExplicitEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if migrated.SchemaVersion != 6 || len(migrated.Channels[0].QuotaRules) != 23 || len(migrated.Channels[1].QuotaRules) != 0 {
+	if migrated.SchemaVersion != 7 || len(migrated.Channels[0].QuotaRules) != 23 || len(migrated.Channels[1].QuotaRules) != 0 {
 		t.Fatal(migrated)
 	}
 	if _, err = CompileQuotaRules(migrated.Channels[0].QuotaRules); err != nil {
