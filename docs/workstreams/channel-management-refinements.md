@@ -22,3 +22,5 @@
 - SQLite/PG、真实管理API、并发及浏览器验证，指定gpt-6.1-sol/high聚焦独立验收。适配旧“引用阻止删除”测试，不保留与最新需求矛盾的断言。
 
 状态：CM-001自测和独立验收通过（docs/evidence/CM-001.md）；CM-002自测与独立验收通过（docs/evidence/CM-002.md）；CM-003开发、自测及独立验收通过（docs/evidence/CM-003.md）；正式前端/内嵌Go/镜像已更新原4181预览，健康及实际页面通过，原配置/凭据保留；自然到期日志完整存档，见docs/evidence/CM-PREVIEW.md。源码本地提交未推送。
+
+2026-12-08 CM-001视觉增量：同名追加两按钮统一高度/垂直对齐，路由预览距卡片12px。自测及一次Luna独立验收通过，见docs/evidence/CM-001-SPACING.md。

@@ -1341,12 +1341,14 @@ export function ModelEditor({
               <input aria-label={`渠道${index+1}目标模型${i+1}`} value={r.downstream_name} onChange={e=>updateBinding(index,{routes:binding.routes.map((v,n)=>n===i?{...v,downstream_name:e.target.value}:v)})}/>
               <button className="text-link" disabled={binding.routes.length===1} onClick={()=>updateBinding(index,{routes:binding.routes.filter((_,n)=>n!==i)})}>移除</button>
             </label>)}
-            <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
-            <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>从下游发现选择</button>
+            <div className="append-target-actions">
+              <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
+              <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>从下游发现选择</button>
+            </div>
             <p className="hint">同渠道同目标不重复新增；已关闭的关联和目标不会自动恢复。</p>
           </section>;
         })}
-        <button className="button" onClick={()=>setPreviewOpen(true)}>路由分配预览</button>
+        <div className="append-preview-actions"><button className="button" onClick={()=>setPreviewOpen(true)}>路由分配预览</button></div>
       </div>
       <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="button" disabled={busy} onClick={()=>void save(true)}>测试本次编辑</button><button className="primary" disabled={busy} onClick={()=>void save()}>保存并生效</button></div>
     </Modal>

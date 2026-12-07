@@ -2314,4 +2314,6 @@ dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content
 .model-append-dialog .binding-card .hint { margin: 6px 0; line-height: 18px; }
 .model-append-dialog .append-target-field { margin: 6px 0; gap: 6px; font-size: 12px; }
 .model-append-dialog .append-target-field input { height: 30px; min-height: 30px; padding: 4px 8px; margin: 0; }
-.model-append-dialog .discovery-target-button { margin-left: 6px; }
+.model-append-dialog .append-target-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.model-append-dialog .append-target-actions > .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; min-height: 30px; margin: 0; padding: 4px 10px; }
+.model-append-dialog .append-preview-actions { margin-top: 12px; }
