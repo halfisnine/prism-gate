@@ -39,6 +39,7 @@ import type {
   BatchPriceResult,
   Channel,
   Draft,
+  DiscoveredModel,
   ModelRow,
   LogOverview,
   Model,
@@ -1299,6 +1300,21 @@ export function ModelEditor({
     price: { ...price, model_id: row?.id ?? "draft-preview" },
     pricing_enabled: pricingEnabled,
   };
+  function selectDiscovered(items: DiscoveredModel[]) {
+    const routes = current.routes.map(r => ({...r}));
+    for (const item of items) {
+      if (routes.some(r => r.downstream_name.trim() === item.name)) continue;
+      const blank = routes.find(r => !r.target_route_id && !r.downstream_name.trim());
+      if (blank) blank.downstream_name = item.name;
+      else routes.push({target_route_id: "", downstream_name: item.name, enabled: true, weight: 1});
+    }
+    if (routes.length > 128) {
+      setError("目标路由最多128条，请减少选择。");
+      return;
+    }
+    updateBinding(active, {routes});
+    setDiscovering(false);
+  }
   if (mergeModel) {
     const mergedBindings = modelBindings(mergeModel).map(b => ({...b, routes:b.routes.map(r => ({...r}))}));
     for (const incoming of bindings) {
@@ -1327,6 +1343,7 @@ export function ModelEditor({
               <button className="text-link" disabled={binding.routes.length===1} onClick={()=>updateBinding(index,{routes:binding.routes.filter((_,n)=>n!==i)})}>移除</button>
             </label>)}
             <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
+            <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>从下游发现选择</button>
             <p className="hint">同渠道同目标不重复新增；已关闭的关联和目标不会自动恢复。</p>
           </section>;
         })}
@@ -1334,6 +1351,7 @@ export function ModelEditor({
       </div>
       <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="button" disabled={busy} onClick={()=>void save(true)}>测试本次编辑</button><button className="primary" disabled={busy} onClick={()=>void save()}>保存并生效</button></div>
     </Modal>
+    {discovering && selectedChannel && <DiscoveryModal channel={selectedChannel} draft={{...draft,revision}} credential={credential} onClose={()=>setDiscovering(false)} onError={onError} onSelect={selectDiscovered}/>}
     {previewOpen&&<RoutePreview row={mergedPreview} channels={channels} onClose={()=>setPreviewOpen(false)}/>}
     {testCandidate&&<ModelTestModal modelID="new" credential={credential} draft={{...draft,revision}} candidate={testCandidate} onClose={()=>setTestCandidate(null)} onError={onError}/>}
     </>;
@@ -1854,27 +1872,7 @@ export function ModelEditor({
               credential={credential}
               onClose={() => setDiscovering(false)}
               onError={onError}
-              onSelect={(items) => {
-                const existing = current.routes.filter((r) =>
-                  r.downstream_name.trim(),
-                );
-                const added = items
-                  .filter(
-                    (m) => !existing.some((r) => r.downstream_name === m.name),
-                  )
-                  .map((m) => ({
-                    target_route_id: "",
-                    downstream_name: m.name,
-                    enabled: true,
-                    weight: 1,
-                  }));
-                if (existing.length + added.length > 128) {
-                  setError("目标路由最多128条，请减少选择。");
-                  return;
-                }
-                updateBinding(active, { routes: [...existing, ...added] });
-                setDiscovering(false);
-              }}
+              onSelect={selectDiscovered}
             />
           )}
           {targetProbe && (
@@ -1907,7 +1905,7 @@ export function ModelEditor({
             配置定价
           </label>
           {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
-          <fieldset className="composer-pricing-fields" disabled={!pricingEnabled}>
+          {pricingEnabled && <fieldset className="composer-pricing-fields">
           <label className="composer-billing-type">
             <span>计费方式</span>
             <select
@@ -1970,7 +1968,7 @@ export function ModelEditor({
           <p className="hint">
             保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法保存。
           </p>
-          </fieldset>
+          </fieldset>}
         </section>
         <ModelRoutingPolicy
           value={routingPolicy}

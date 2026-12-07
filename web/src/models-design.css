@@ -2309,3 +2309,9 @@ dialog.management-dialog.model-composer-dialog {
 .append-target-field input { flex: 1; min-width: 0; }
 dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content; }
 .model-append-dialog > .dialog-body { flex: 0 1 auto; }
+.model-append-dialog .binding-card { padding: 10px; }
+.model-append-dialog .binding-card h3 { margin: 0 0 6px; font-size: 13px; }
+.model-append-dialog .binding-card .hint { margin: 6px 0; line-height: 18px; }
+.model-append-dialog .append-target-field { margin: 6px 0; gap: 6px; font-size: 12px; }
+.model-append-dialog .append-target-field input { height: 30px; min-height: 30px; padding: 4px 8px; margin: 0; }
+.model-append-dialog .discovery-target-button { margin-left: 6px; }

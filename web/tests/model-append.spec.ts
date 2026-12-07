@@ -16,6 +16,7 @@ test("渠道同名追加：首次未定价、公共配置保留、候选拨测�
   test.setTimeout(60000);
   const seen: string[] = [];
   const provider = createServer((req, res) => {
+    if(req.method === "GET") {res.setHeader("Content-Type","application/json"); res.end(JSON.stringify({data:[{id:"target-b"},{id:"target-extra"}]}));return;}
     let raw = "";
     req.on("data", chunk => raw += chunk);
     req.on("end", () => {
@@ -65,7 +66,19 @@ test("渠道同名追加：首次未定价、公共配置保留、候选拨测�
     await expect(editor.getByRole("status")).toContainText("将追加到已有模型");
     await expect(editor.getByRole("switch", { name: "配置定价", exact: true })).toHaveCount(0);
     await expect(editor).toContainText("保留已有定价");
-    await editor.getByLabel("渠道1目标模型1", { exact: true }).fill("target-b");
+    await editor.getByRole("button",{name:"添加目标模型",exact:true}).click();
+    const beforeDiscovery=await live(request);
+    await editor.getByRole("button",{name:"从下游发现选择",exact:true}).click();
+    const discovery=page.getByRole("dialog",{name:"下游模型发现",exact:true});
+    await discovery.getByRole("button",{name:"拉取下游模型",exact:true}).click();
+    await discovery.getByLabel("选择发现模型 target-b",{exact:true}).check();
+    await discovery.getByRole("button",{name:"将所选加入目标路由",exact:true}).click();
+    await expect(discovery).toHaveCount(0);
+    await expect(editor.getByLabel("渠道1目标模型1",{exact:true})).toHaveValue("target-b");
+    await expect(editor.getByLabel("渠道1目标模型2",{exact:true})).toHaveValue("");
+    await editor.locator(".append-target-field").last().getByRole("button",{name:"移除",exact:true}).click();
+    expect(await live(request)).toEqual(beforeDiscovery);
+    expect(await editor.getByLabel("渠道1目标模型1",{exact:true}).evaluate(e=>e.getBoundingClientRect().height)).toBeLessThanOrEqual(32);
     await page.screenshot({ path: info.outputPath("append-desktop.png"), fullPage: true });
     const beforeProbe = await live(request);
     await editor.getByRole("button", { name: "测试本次编辑", exact: true }).click();

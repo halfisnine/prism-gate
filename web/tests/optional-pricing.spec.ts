@@ -14,8 +14,15 @@ test("未定价模型默认关闭、真实保存、开启校验、关闭移除�
   await page.getByRole('button',{name:'新增模型',exact:true}).click();
   let editor=page.getByRole('dialog',{name:'新增模型映射',exact:true});
   await expect(editor.getByRole('switch',{name:'配置定价',exact:true})).not.toBeChecked();
-  await expect(editor.getByLabel('模型输入报价',{exact:true})).toBeDisabled();
-  await editor.getByLabel('对外模型名称',{exact:true}).fill('optional-price-ui');
+  await expect(editor.getByLabel('模型输入报价',{exact:true})).toHaveCount(0);
+  await editor.getByRole('switch',{name:'配置定价',exact:true}).check();
+  await editor.getByLabel('模型输入报价',{exact:true}).fill('3.25');
+  await editor.getByRole('switch',{name:'配置定价',exact:true}).uncheck();
+  await expect(editor.getByLabel('模型输入报价',{exact:true})).toHaveCount(0);
+  await editor.getByRole('switch',{name:'配置定价',exact:true}).check();
+  await expect(editor.getByLabel('模型输入报价',{exact:true})).toHaveValue('3.25');
+  await editor.getByRole('switch',{name:'配置定价',exact:true}).uncheck();
+  await editor.getByLabel('对外模型名称' ,{exact:true}).fill('optional-price-ui');
   await editor.getByLabel('绑定渠道1',{exact:true}).selectOption(channel);
   await editor.getByLabel('渠道1目标模型1',{exact:true}).fill('native-unpriced');
   await editor.getByRole('button',{name:'保存并生效',exact:true}).click();
