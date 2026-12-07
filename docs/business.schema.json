@@ -2426,6 +2426,9 @@
     "ModelWrite": {
       "additionalProperties": false,
       "properties": {
+        "append_only": {
+          "type": "boolean"
+        },
         "channel_bindings": {
           "items": {
             "$ref": "#/$defs/ModelChannel"

@@ -29,6 +29,16 @@ func findPrice(c *domain.BusinessConfig, id string) int {
 }
 func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		if req.AppendOnly {
+			if id != "" {
+				return nil, domain.Invalid("append_only", "create_only")
+			}
+			for i, model := range c.Models {
+				if model.PublicName == req.PublicName {
+					return appendModelChannels(c, i, req.ModelInput)
+				}
+			}
+		}
 		if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
 			return nil, err
 		}

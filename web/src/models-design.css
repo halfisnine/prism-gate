@@ -2304,3 +2304,8 @@ dialog.management-dialog.model-composer-dialog {
 
 .composer-pricing-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .composer-pricing-fields:disabled { opacity: .55; }
+
+.append-target-field { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.append-target-field input { flex: 1; min-width: 0; }
+dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content; }
+.model-append-dialog > .dialog-body { flex: 0 1 auto; }

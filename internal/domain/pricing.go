@@ -36,6 +36,8 @@ type PriceInput struct {
 type ModelWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 	ModelInput
+	// Channel attachment creates a model or appends to an exact public-name match.
+	AppendOnly bool `json:"append_only,omitempty"`
 	// Omitted preserves an existing price; false explicitly removes it.
 	PricingEnabled *bool       `json:"pricing_enabled,omitempty"`
 	Price          *PriceInput `json:"price,omitempty"`

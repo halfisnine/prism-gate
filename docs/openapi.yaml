@@ -753,7 +753,7 @@ paths:
     post:
       operationId: createModel
       summary: Create model
-      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。append_only=true用于渠道挂载，按完全相同public_name找到模型后仅追加渠道/目标，保留首次公共配置与已有ID/启停/策略/权重，新权重为1、优先级目标追加末尾、重复目标无变更；无同名则按首次配置创建。仅支持POST；候选拨测使用相同语义。可选display_name为最多80字符的后台展示别名，不替换公开ID。
       requestBody:
         required: true
         content:
@@ -1650,7 +1650,7 @@ paths:
     post:
       operationId: liveCreateModel
       summary: Create model
-      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。append_only=true用于渠道挂载，按完全相同public_name找到模型后仅追加渠道/目标，保留首次公共配置与已有ID/启停/策略/权重，新权重为1、优先级目标追加末尾、重复目标无变更；无同名则按首次配置创建。仅支持POST；候选拨测使用相同语义。可选display_name为最多80字符的后台展示别名，不替换公开ID。
       requestBody:
         required: true
         content:

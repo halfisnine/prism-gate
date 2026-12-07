@@ -516,6 +516,7 @@ export type ModelWrite = {
   protocols: Array<Protocol>;
   routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
+  append_only?: boolean;
   pricing_enabled?: boolean | null;
   price?: PriceInput | null;
 };

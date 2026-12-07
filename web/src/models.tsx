@@ -1115,6 +1115,9 @@ export function ModelEditor({
   }, [credential]);
   const [displayName, setDisplayName] = useState(row?.display_name || "");
   const [name, setName] = useState(row?.public_name || "");
+  const [attachmentConfig] = useState(draft.config);
+  const appendOnly = !row && !!initialChannel;
+  const mergeModel = appendOnly ? attachmentConfig.models.find(m => m.public_name === name.trim()) : undefined;
   const [bindings, setBindings] = useState<EditableBinding[]>(
     row
       ? modelBindings(row).map((b) => ({
@@ -1174,8 +1177,27 @@ export function ModelEditor({
       free_confirmed: price.free_confirmed,
     };
   }
+  async function submit(body: ModelWrite, test: boolean) {
+    if (test) { setTestCandidate(body); return; }
+    setBusy(true);
+    try {
+      const d = await send<Draft>(row ? `models/${row.id}` : "models", credential, row ? "PATCH" : "POST", body);
+      await onSave(d);
+    } catch (e) { setError(errorText(e)); onError(e); }
+    finally { setBusy(false); }
+  }
   async function save(test=false) {
     setError("");
+    if (mergeModel) {
+      if (!bindings.length || bindings.some(b => !b.routes.length || b.routes.some(r => !r.downstream_name.trim()))) {
+        setError("请填写要追加的目标模型。"); return;
+      }
+      await submit({draft_revision: revision, append_only: true, public_name: mergeModel.public_name,
+        protocols: mergeModel.protocols, channel_id: "", routes: [],
+        channel_bindings: bindings.map(b => ({association_id:"", channel_id:b.channel_id, enabled:true, weight:1,
+          routing_strategy:"round_robin", routes:b.routes.map(r => ({...r,target_route_id:"",downstream_name:r.downstream_name.trim(),weight:1}))}))}, test);
+      return;
+    }
     if (pricingEnabled && price.billing_type === "token") {
       for (const field of cachePriceFields) {
         if (cacheEnabled[field] && !price[field]) {
@@ -1236,6 +1258,7 @@ export function ModelEditor({
     }
     const body: ModelWrite = {
       draft_revision: revision,
+      append_only: appendOnly,
       public_name: name.trim(),
       display_name: displayName.trim(),
       channel_id: "",
@@ -1247,23 +1270,9 @@ export function ModelEditor({
       pricing_enabled: pricingEnabled,
       price: pricingEnabled ? priceInput() : null,
     };
-    if(test){setTestCandidate(body);return;}
-    setBusy(true);
-    try {
-      const d = await send<Draft>(
-        row ? `models/${row.id}` : "models",
-        credential,
-        row ? "PATCH" : "POST",
-        body,
-      );
-      await onSave(d);
-    } catch (e) {
-      setError(errorText(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
+    await submit(body, test);
   }
+
   const [previewOpen, setPreviewOpen] = useState(false);
   const [targetProbe, setTargetProbe] = useState<{
     channel: Channel;
@@ -1290,6 +1299,45 @@ export function ModelEditor({
     price: { ...price, model_id: row?.id ?? "draft-preview" },
     pricing_enabled: pricingEnabled,
   };
+  if (mergeModel) {
+    const mergedBindings = modelBindings(mergeModel).map(b => ({...b, routes:b.routes.map(r => ({...r}))}));
+    for (const incoming of bindings) {
+      let b = mergedBindings.find(b => b.channel_id === incoming.channel_id);
+      if (!b) { b={association_id:"",channel_id:incoming.channel_id,enabled:true,weight:1,routing_strategy:"round_robin",routes:[]}; mergedBindings.push(b); }
+      for (const r of incoming.routes) if (r.downstream_name.trim() && !b.routes.some(v => v.downstream_name === r.downstream_name.trim()))
+        b.routes.push({...r, target_route_id:"", downstream_name:r.downstream_name.trim(), weight:1});
+    }
+    const existingPrice=attachmentConfig.prices.find(p=>p.model_id===mergeModel.id);
+    const mergedPreview: EditableModel={...mergeModel, channel_id:"", routes:[], channel_bindings:mergedBindings,
+      pricing_enabled:!!existingPrice, price:existingPrice ?? {...emptyPrice(),model_id:mergeModel.id}};
+    return <><Modal className="model-composer-dialog model-append-dialog" title="新增模型映射" subtitle="同名模型只追加关联，首次公共配置保持。" onClose={() => {if(!busy)onClose();}}>
+      <div className="dialog-body">
+        {error && <div className="error" role="alert">{error}</div>}
+        <label>对外公开模型标识（Model ID）<input aria-label="对外模型名称" value={name} onChange={e=>setName(e.target.value)}/></label>
+        <p className="hint" role="status">将追加到已有模型 {mergeModel.public_name}。沿用首次设置的报价、协议、调用预算及调度策略；只追加渠道或目标，已有权重和启停状态不变。</p>
+        <p className="hint">渠道调度：{mergeModel.channel_strategy==="weighted"?"按权重":"轮询"}；{existingPrice?"保留已有定价":"未配置定价"}；协议：{mergeModel.protocols.map(p=>protocolNames[p]).join(" / ")}</p>
+        {bindings.map((binding,index)=>{
+          const existing=modelBindings(mergeModel).find(b=>b.channel_id===binding.channel_id);
+          const strategy=existing?.routing_strategy??"round_robin";
+          return <section className="binding-card" key={index} aria-label={`追加渠道 ${index+1}`}>
+            <h3>{channels.find(c=>c.id===binding.channel_id)?.name??binding.channel_id}</h3>
+            <p className="hint">{strategy==="priority"?"保留原优先级，新增目标追加到最后。":strategy==="weighted"?"保留原权重，新增目标权重为 1。":"保持轮询，新增目标参与轮询。"} {!existing&&"新增渠道权重为 1。"}</p>
+            {binding.routes.map((r,i)=><label className="append-target-field" key={i}>新增目标 {i+1}
+              <input aria-label={`渠道${index+1}目标模型${i+1}`} value={r.downstream_name} onChange={e=>updateBinding(index,{routes:binding.routes.map((v,n)=>n===i?{...v,downstream_name:e.target.value}:v)})}/>
+              <button className="text-link" disabled={binding.routes.length===1} onClick={()=>updateBinding(index,{routes:binding.routes.filter((_,n)=>n!==i)})}>移除</button>
+            </label>)}
+            <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
+            <p className="hint">同渠道同目标不重复新增；已关闭的关联和目标不会自动恢复。</p>
+          </section>;
+        })}
+        <button className="button" onClick={()=>setPreviewOpen(true)}>路由分配预览</button>
+      </div>
+      <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="button" disabled={busy} onClick={()=>void save(true)}>测试本次编辑</button><button className="primary" disabled={busy} onClick={()=>void save()}>保存并生效</button></div>
+    </Modal>
+    {previewOpen&&<RoutePreview row={mergedPreview} channels={channels} onClose={()=>setPreviewOpen(false)}/>}
+    {testCandidate&&<ModelTestModal modelID="new" credential={credential} draft={{...draft,revision}} candidate={testCandidate} onClose={()=>setTestCandidate(null)} onError={onError}/>}
+    </>;
+  }
   return (
     <><Modal
       className="model-composer-dialog"

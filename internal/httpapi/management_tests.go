@@ -131,7 +131,12 @@ func (s *Server) manageModelTests(w http.ResponseWriter, r *http.Request) bool {
 		version = d.BaseVersionID
 		revision = domain.DraftRevision(version)
 		if id == "" {
-			parts[1] = config.Models[len(config.Models)-1].ID
+			for _, model := range config.Models {
+				if model.PublicName == input.Candidate.PublicName {
+					parts[1] = model.ID
+					break
+				}
+			}
 		}
 		h, err := s.snapshots.AcquireCandidate(config)
 		if err != nil {
