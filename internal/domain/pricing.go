@@ -36,7 +36,9 @@ type PriceInput struct {
 type ModelWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 	ModelInput
-	Price *PriceInput `json:"price,omitempty"`
+	// Omitted preserves an existing price; false explicitly removes it.
+	PricingEnabled *bool       `json:"pricing_enabled,omitempty"`
+	Price          *PriceInput `json:"price,omitempty"`
 }
 type PricePatch struct {
 	ModelID       string            `json:"model_id"`
@@ -80,9 +82,10 @@ type BatchPriceResult struct {
 }
 type ModelRow struct {
 	Model
-	Price         Price        `json:"price"`
-	Published     bool         `json:"published"`
-	PublishErrors []FieldError `json:"publish_errors"`
+	PricingEnabled bool         `json:"pricing_enabled"`
+	Price          Price        `json:"price"`
+	Published      bool         `json:"published"`
+	PublishErrors  []FieldError `json:"publish_errors"`
 }
 type ModelPage struct {
 	Items         []ModelRow    `json:"items"`

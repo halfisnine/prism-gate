@@ -147,11 +147,6 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 		}
 		prices[p.ModelID] = true
 	}
-	for id := range models {
-		if !prices[id] {
-			return Invalid("prices", "missing_price")
-		}
-	}
 	return nil
 }
 func validKeyName(k KeyConfig) bool {

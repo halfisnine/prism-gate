@@ -83,8 +83,8 @@ export function ChannelsWorkspace(
   function rowFor(modelID: string): EditableModel {
     const model = draft.config.models.find((m) => m.id === modelID);
     const price = draft.config.prices.find((p) => p.model_id === modelID);
-    if (!model || !price) throw new Error("模型或报价配置缺失，请刷新后重试。");
-    return { ...model, price };
+    if (!model) throw new Error("模型配置缺失，请刷新后重试。");
+    return { ...model, pricing_enabled: !!price, price: price ?? { model_id: modelID, billing_type: "token", input_usd_per_million: null, output_usd_per_million: null, cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: null, free_confirmed: false } };
   }
   async function editMapping(modelID: string, channelID: string) {
     setModelChannel(channelID);
@@ -403,12 +403,12 @@ export function ChannelsWorkspace(
                               </td>
                               <td>
                                 <span className="protocol-tag">
-                                  {price?.billing_type === "request"
+                                  {!price ? "未配置定价" : price.billing_type === "request"
                                     ? `$${price.usd_per_request ?? "未配置"} / 次`
                                     : `入 $${price?.input_usd_per_million ?? "—"} / 出 $${price?.output_usd_per_million ?? "—"}`}
                                 </span>
                                 <small className="cell-small">
-                                  {price?.billing_type === "request"
+                                  {!price ? "可正常调用 · 不输出报价" : price.billing_type === "request"
                                     ? "按次"
                                     : "USD / 百万 Token"}
                                 </small>

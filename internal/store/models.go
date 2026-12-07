@@ -129,18 +129,28 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 		}
 		c.SchemaVersion = 7
 		pi := findPrice(c, id)
-		if pi < 0 {
-			pi = len(c.Prices)
-			c.Prices = append(c.Prices, domain.Price{ModelID: id, BillingType: domain.TokenBilling})
-		}
 		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
-		if req.Price != nil {
+		if req.PricingEnabled != nil && !*req.PricingEnabled {
+			if req.Price != nil {
+				return nil, domain.Invalid("price", "pricing_disabled")
+			}
+			if pi >= 0 {
+				c.Prices = append(c.Prices[:pi], c.Prices[pi+1:]...)
+				events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+			}
+		} else if req.Price != nil {
 			price := domain.PriceFromInput(id, *req.Price)
 			if err := price.ValidateDraft(); err != nil {
 				return nil, err
 			}
-			c.Prices[pi] = price
+			if pi < 0 {
+				c.Prices = append(c.Prices, price)
+			} else {
+				c.Prices[pi] = price
+			}
 			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+		} else if req.PricingEnabled != nil && *req.PricingEnabled && pi < 0 {
+			return nil, domain.Invalid("price", "required_when_enabled")
 		}
 		return events, nil
 	})
@@ -217,9 +227,14 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 		if page.Total <= offset || len(page.Items) == limit {
 			continue
 		}
-		price := prices[m.ID]
-		row := domain.ModelRow{Model: m, Price: price, Published: reflect.DeepEqual(m, liveModels[m.ID]) && reflect.DeepEqual(price, livePrices[m.ID]), PublishErrors: []domain.FieldError{}}
-		if err := price.ValidatePublish(); err != nil {
+		price, priced := prices[m.ID]
+		livePrice, livePriced := livePrices[m.ID]
+		published := reflect.DeepEqual(m, liveModels[m.ID]) && priced == livePriced && reflect.DeepEqual(price, livePrice)
+		if !priced {
+			price = domain.Price{ModelID: m.ID, BillingType: domain.TokenBilling}
+		}
+		row := domain.ModelRow{Model: m, Price: price, PricingEnabled: priced, Published: published, PublishErrors: []domain.FieldError{}}
+		if err := price.ValidatePublish(); priced && err != nil {
 			if e, ok := err.(*domain.ValidationError); ok {
 				row.PublishErrors = e.Fields
 			}

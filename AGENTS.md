@@ -1,5 +1,8 @@
 # PrismGate 开发约束
 
+2026-12-07用户确认可选定价（新增默认关闭，未定价可调用/发现，报价同步跳过）与渠道入口同名模型追加（保留首次公共配置及两层调度；新增权重1，优先级追加末尾）。按[专项计划](docs/workstreams/optional-pricing-model-merge.md)顺序交付；本条优先于历史价格必填要求。
+
+
 ## 接手入口
 
 先阅读 `README.md`、`PRD.md`、`DESIGN.md` 和 `ALIGNMENT.md`。用户最新确认优先；需求变化同步更新相关文档。`REVIEW.md` 含历史发现，不把已关闭的旧建议当作当前需求。

@@ -107,6 +107,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(
       editor.getByLabel("渠道1目标模型2", { exact: true }),
     ).toHaveValue("discover-b");
+    await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
     for (const [field, value] of [
       ["输入", "2"],
       ["输出", "10"],

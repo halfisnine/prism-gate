@@ -500,6 +500,7 @@ export type ModelRow = {
   protocols: Array<Protocol>;
   routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
+  pricing_enabled: boolean;
   price: Price;
   published: boolean;
   publish_errors: Array<FieldError>;
@@ -515,6 +516,7 @@ export type ModelWrite = {
   protocols: Array<Protocol>;
   routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
+  pricing_enabled?: boolean | null;
   price?: PriceInput | null;
 };
 export type Money = string;

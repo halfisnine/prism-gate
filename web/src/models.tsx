@@ -251,7 +251,7 @@ export function ModelsWorkspace({
     await load();
   }
   const shown = (page?.items || []).filter(
-    (r) => billing === "all" || r.price.billing_type === billing,
+    (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
   const selectedRows = Object.values(selected);
   const [selectedChannels, setSelectedChannels] = useState<
@@ -452,17 +452,17 @@ export function ModelsWorkspace({
                       <td>
                         <button
                           className="model-price-summary"
-                          aria-label={`编辑报价 ${row.public_name}`}
+                          aria-label={`${row.pricing_enabled ? "编辑报价" : "配置报价"} ${row.public_name}`}
                           aria-expanded={!!expandedPrices[row.id]}
-                          onClick={() =>
+                          onClick={() => row.pricing_enabled ?
                             setExpandedPrices((v) => ({
                               ...v,
                               [row.id]: !v[row.id],
-                            }))
+                            })) : guard(() => setEditing(row))
                           }
                         >
-                          <span>{mode === "token" ? "按 Token" : "按次"}</span>
-                          {mode === "token" ? (
+                          <span>{!row.pricing_enabled ? "未配置定价" : mode === "token" ? "按 Token" : "按次"}</span>
+                          {!row.pricing_enabled ? "可正常调用 · 不输出报价" : mode === "token" ? (
                             <>
                               入 $
                               {e?.values.input_usd_per_million ??
@@ -483,7 +483,7 @@ export function ModelsWorkspace({
                             </>
                           )}
                         </button>
-                        {expandedPrices[row.id] && (
+                        {row.pricing_enabled && expandedPrices[row.id] && (
                           <div className="model-inline-price-editor">
                             <select
                               aria-label={`${row.public_name} 计费方式`}
@@ -869,6 +869,7 @@ export function ModelsWorkspace({
               <option value="all">全部计费方式</option>
               <option value="token">按 Token</option>
               <option value="request">按次</option>
+              <option value="unpriced">未配置定价</option>
             </select>
           </div>
           <div className={`pricing-save-bar ${dirty ? "is-dirty" : "is-idle"}`}>
@@ -1069,7 +1070,7 @@ function priorityPosition(b: ModelChannel, index: number) {
   const rank = b.routes.slice(0, index + 1).filter(r => r.enabled).length;
   return rank === 1 ? "首选" : `备选 ${rank - 1}`;
 }
-export type EditableModel = Model & { price: Price };
+export type EditableModel = Model & { price: Price; pricing_enabled: boolean };
 export function ModelEditor({
   draft,
   row,
@@ -1149,6 +1150,7 @@ export function ModelEditor({
   const [channelStrategy, setChannelStrategy] = useState<RoutingStrategy>(
     row?.channel_strategy ?? "round_robin",
   );
+  const [pricingEnabled, setPricingEnabled] = useState(row?.pricing_enabled ?? false);
   const [price, setPrice] = useState<PriceInput>(
       row ? { ...row.price } : emptyPrice(),
     ),
@@ -1174,7 +1176,7 @@ export function ModelEditor({
   }
   async function save(test=false) {
     setError("");
-    if (price.billing_type === "token") {
+    if (pricingEnabled && price.billing_type === "token") {
       for (const field of cachePriceFields) {
         if (cacheEnabled[field] && !price[field]) {
           setError(`请填写${priceLabels[field]}报价，或关闭该项开关。`);
@@ -1183,7 +1185,7 @@ export function ModelEditor({
       }
     }
     const submittedPrice = priceInput();
-    const invalid = checkMoney(
+    const invalid = pricingEnabled && checkMoney(
       Object.fromEntries(
         [...moneyFields, requestField].map((f) => [
           f,
@@ -1242,7 +1244,8 @@ export function ModelEditor({
       channel_strategy: channelStrategy,
       routing_policy: routingPolicy,
       channel_bindings: submittedBindings,
-      price: priceInput(),
+      pricing_enabled: pricingEnabled,
+      price: pricingEnabled ? priceInput() : null,
     };
     if(test){setTestCandidate(body);return;}
     setBusy(true);
@@ -1285,6 +1288,7 @@ export function ModelEditor({
       catch { return b; }
     }),
     price: { ...price, model_id: row?.id ?? "draft-preview" },
+    pricing_enabled: pricingEnabled,
   };
   return (
     <><Modal
@@ -1850,6 +1854,12 @@ export function ModelEditor({
           <h3>
             统一对外报价 <small>USD / 百万 Token · 按次 USD / 次</small>
           </h3>
+          <label className="checkbox-label">
+            <input type="checkbox" role="switch" aria-label="配置定价" checked={pricingEnabled} onChange={e => setPricingEnabled(e.target.checked)} />
+            配置定价
+          </label>
+          {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
+          <fieldset className="composer-pricing-fields" disabled={!pricingEnabled}>
           <label className="composer-billing-type">
             <span>计费方式</span>
             <select
@@ -1912,6 +1922,7 @@ export function ModelEditor({
           <p className="hint">
             保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法保存。
           </p>
+          </fieldset>
         </section>
         <ModelRoutingPolicy
           value={routingPolicy}
@@ -2020,7 +2031,7 @@ export function RoutePreview({
                   : "美元 / 次"
               }
             >
-              {row.price.billing_type === "token"
+              {!row.pricing_enabled ? "未配置定价" : row.price.billing_type === "token"
                 ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : "$" + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : "$" + row.price.output_usd_per_million})`
                 : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : "$" + row.price.usd_per_request} / 次)`}
             </code>
@@ -2118,7 +2129,7 @@ export function RoutePreview({
           <span>
             当前配置理论比例；不调用下游。故障切换与 Key
             可用情况会影响实际结果。
-            {row.price.billing_type === "token"
+            {!row.pricing_enabled ? "未配置定价，不输出报价。" : row.price.billing_type === "token"
               ? "报价单位：USD / 百万 Token。"
               : "报价单位：USD / 次。"}
           </span>
@@ -2396,7 +2407,7 @@ function BatchPrices({
                         {!ids.includes(row.id)
                           ? "未选择，不修改"
                           : item?.skipped
-                            ? "计费方式不适用，不修改"
+                            ? item.skipped === "pricing_disabled" ? "未配置定价，不修改" : "计费方式不适用，不修改"
                             : "点击预览查看逐项原价、新价和变动"}
                       </td>
                     )}

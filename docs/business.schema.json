@@ -2371,6 +2371,9 @@
         "price": {
           "$ref": "#/$defs/Price"
         },
+        "pricing_enabled": {
+          "type": "boolean"
+        },
         "protocols": {
           "items": {
             "$ref": "#/$defs/Protocol"
@@ -2413,6 +2416,7 @@
         "channel_id",
         "protocols",
         "routes",
+        "pricing_enabled",
         "price",
         "published",
         "publish_errors"
@@ -2455,6 +2459,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/PriceInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pricing_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
             },
             {
               "type": "null"

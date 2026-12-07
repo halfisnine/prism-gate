@@ -7,11 +7,17 @@ import (
 	"testing"
 )
 
-func TestCatalogRejectsMissingAndZeroInputNonzeroPrices(t *testing.T) {
+func TestCatalogSkipsUnpricedAndRejectsZeroInputNonzeroPrices(t *testing.T) {
 	c := domain.EmptyConfig()
 	c.Models = []domain.Model{{ID: "m", PublicName: "m"}}
-	if _, err := Build(c); err == nil {
-		t.Fatal("missing price exported")
+	unpriced, err := Build(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quote, _ := unpriced.Pricing(1)
+	models, _ := unpriced.Complete(1)
+	if strings.Contains(string(quote), `"model_name":"m"`) || !strings.Contains(string(models), `"id":"m"`) {
+		t.Fatal(string(quote), string(models))
 	}
 	z, one := domain.Money(0), domain.Money(1)
 	c.Prices = []domain.Price{{ModelID: "m", BillingType: domain.TokenBilling, Input: &z, Output: &one, CacheRead: &z, CacheWrite: &z}}

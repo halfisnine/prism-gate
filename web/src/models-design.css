@@ -2301,3 +2301,6 @@ dialog.management-dialog.model-composer-dialog {
 .association-output-option .hint { margin: 5px 0 0; font-size: 12px; }
 .model-composer-dialog .binding-add-actions { flex-wrap: wrap; }
 @media (max-width: 700px) { .model-composer-dialog .binding-add-actions .association-output-option { margin-left: 0; width: 100%; } }
+
+.composer-pricing-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.composer-pricing-fields:disabled { opacity: .55; }

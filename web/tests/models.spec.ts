@@ -99,6 +99,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     .fill("target-backup");
   await editor.getByRole("button", { name: "按权重", exact: true }).click();
   await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
+  await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, v] of [
@@ -356,6 +357,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     .click();
   await editor.getByLabel("绑定渠道2", { exact: true }).selectOption(b);
   await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, value] of [
