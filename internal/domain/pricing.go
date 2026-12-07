@@ -14,6 +14,7 @@ var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million
 const RequestPriceField = "usd_per_request"
 
 type ModelInput struct {
+	allowIncomplete bool
 	DisplayName     *string         `json:"display_name,omitempty"`
 	RoutingPolicy   *RoutingPolicy  `json:"routing_policy,omitempty"`
 	PublicName      string          `json:"public_name"`
@@ -218,12 +219,33 @@ func MoneyDifference(before, after *Money) string {
 	}
 	return "0"
 }
-func (m ModelInput) Validate(channel Channel) error {
+func (m ModelInput) validatePublicMetadata() error {
 	if m.DisplayName != nil && *m.DisplayName != "" && (!ValidName(*m.DisplayName, 80) || strings.TrimSpace(*m.DisplayName) != *m.DisplayName) {
 		return Invalid("display_name", "invalid")
 	}
 	if !ValidName(m.PublicName, 256) || strings.TrimSpace(m.PublicName) != m.PublicName {
 		return Invalid("public_name", "invalid")
+	}
+	if len(m.Protocols) == 0 || len(m.Protocols) > 4 {
+		return Invalid("protocols", "invalid")
+	}
+	seen := map[Protocol]bool{}
+	for _, protocol := range m.Protocols {
+		if seen[protocol] {
+			return Invalid("protocols", "channel_mismatch")
+		}
+		switch protocol {
+		case Chat, Responses, Messages, Gemini:
+		default:
+			return Invalid("protocols", "channel_mismatch")
+		}
+		seen[protocol] = true
+	}
+	return nil
+}
+func (m ModelInput) Validate(channel Channel) error {
+	if err := m.validatePublicMetadata(); err != nil {
+		return err
 	}
 	if m.RoutingStrategy != RoundRobin && m.RoutingStrategy != Weighted && m.RoutingStrategy != Priority {
 		return Invalid("routing_strategy", "invalid")

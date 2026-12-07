@@ -41,9 +41,30 @@ func (m Model) UsesChannel(id string) bool {
 	return false
 }
 func (m Model) Input() ModelInput {
-	return ModelInput{DisplayName: &m.DisplayName, RoutingPolicy: m.RoutingPolicy.Clone(), PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes, ChannelBindings: m.ChannelBindings, ChannelStrategy: m.ChannelStrategy}
+	return ModelInput{allowIncomplete: m.RoutingIncomplete, DisplayName: &m.DisplayName, RoutingPolicy: m.RoutingPolicy.Clone(), PublicName: m.PublicName, ChannelID: m.ChannelID, Protocols: m.Protocols, RoutingStrategy: m.RoutingStrategy, Routes: m.Routes, ChannelBindings: m.ChannelBindings, ChannelStrategy: m.ChannelStrategy}
+}
+
+// Only the store, using the existing model's marker, may preserve an incomplete
+// model on edit. This permission is not accepted from management JSON.
+func (m ModelInput) WithIncompleteRouting(allow bool) ModelInput {
+	m.allowIncomplete = allow
+	return m
+}
+func (m Model) RoutingComplete(channels []Channel) bool {
+	return m.Input().WithIncompleteRouting(false).ValidateChannels(channels) == nil
 }
 func (m ModelInput) ValidateChannels(channels []Channel) error {
+	if m.allowIncomplete {
+		if err := m.validatePublicMetadata(); err != nil {
+			return err
+		}
+		if len(m.ChannelBindings) == 0 && m.ChannelID == "" && len(m.Routes) == 0 && m.RoutingStrategy == "" {
+			if m.ChannelStrategy != "" && m.ChannelStrategy != RoundRobin && m.ChannelStrategy != Weighted {
+				return Invalid("channel_strategy", "invalid")
+			}
+			return nil
+		}
+	}
 	byID := map[string]Channel{}
 	for _, ch := range channels {
 		byID[ch.ID] = ch
@@ -130,12 +151,12 @@ func (m ModelInput) ValidateChannels(channels []Channel) error {
 	if targets > 1024 {
 		return Invalid("routes", "too_many_total_targets")
 	}
-	if !enabled {
+	if !enabled && !m.allowIncomplete {
 		return Invalid("channel_bindings", "no_enabled_channel")
 	}
 	unique := map[Protocol]bool{}
 	for _, p := range m.Protocols {
-		if !coverage[p] || unique[p] {
+		if (!coverage[p] && !m.allowIncomplete) || unique[p] {
 			return Invalid("protocols", "channel_mismatch")
 		}
 		unique[p] = true

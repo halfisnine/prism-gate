@@ -1073,7 +1073,7 @@ paths:
     delete:
       operationId: deleteChannel
       summary: Delete channel
-      description: 有草稿模型或Key引用时拒绝删除；历史活动版本不改动。
+      description: 同事务移除草稿中的渠道、关联目标和Key成员；保留模型及定价，最后一个关联移除后标为routing_incomplete。历史及会话引用的密文/状态继续保留。
       requestBody:
         required: true
         content:
@@ -1947,7 +1947,7 @@ paths:
     delete:
       operationId: liveDeleteChannel
       summary: Delete channel
-      description: 有配置模型或Key引用时拒绝删除；历史活动版本不改动。
+      description: 同事务移除渠道、模型关联及Key成员并立即生效；保留模型及定价，最后一个关联移除后为未关联渠道。routing_incomplete为服务端生成的只读状态，不接受模型写入。历史版本、日志及会话引用的密文/状态继续保留。
       requestBody:
         required: true
         content:

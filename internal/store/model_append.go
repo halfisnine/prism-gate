@@ -69,6 +69,7 @@ func appendModelChannels(c *domain.BusinessConfig, index int, input domain.Model
 	if err := m.Input().ValidateChannels(c.Channels); err != nil {
 		return nil, err
 	}
+	m.RoutingIncomplete = !m.RoutingComplete(c.Channels)
 	c.Models[index], c.SchemaVersion = m, 7
 	return []domain.AuditEvent{{Action: domain.AuditModel, EntityID: m.ID}}, nil
 }

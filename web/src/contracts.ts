@@ -447,6 +447,7 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;
@@ -496,6 +497,7 @@ export type ModelProbeRequest = {
   max_output_tokens: number;
 };
 export type ModelRow = {
+  routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;

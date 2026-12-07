@@ -160,7 +160,7 @@ func TestChannelLimitAndModelReference(t *testing.T) {
 	c := channelInput()
 	c.Protocols = []domain.Protocol{domain.Gemini}
 	f.call("PATCH", "channels/"+ch, domain.ChannelWrite{DraftRevision: f.draft().Revision, ChannelInput: c}, 422, nil)
-	f.call("DELETE", "channels/"+ch, domain.RevisionRequest{DraftRevision: f.draft().Revision}, 422, nil)
+	f.call("DELETE", "channels/"+ch, domain.RevisionRequest{DraftRevision: f.draft().Revision}, 200, nil)
 	_ = m
 	for len(f.draft().Config.Channels) < domain.MaxChannels {
 		f.channel()

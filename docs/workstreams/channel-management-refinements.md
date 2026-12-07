@@ -21,4 +21,4 @@
 - Key从当前配置立即消失，密文/会话/历史引用按既有保留机制释放，不强删仍被旧快照或会话引用的物理记录。Responses不切到别的身份，旧历史不可按新配置改写。
 - SQLite/PG、真实管理API、并发及浏览器验证，指定gpt-6.1-sol/high聚焦独立验收。适配旧“引用阻止删除”测试，不保留与最新需求矛盾的断言。
 
-状态：CM-001自测和独立验收通过（docs/evidence/CM-001.md）；CM-002自测与独立验收通过（docs/evidence/CM-002.md）；CM-003开始开发。
+状态：CM-001自测和独立验收通过（docs/evidence/CM-001.md）；CM-002自测与独立验收通过（docs/evidence/CM-002.md）；CM-003开发、自测及独立验收通过（docs/evidence/CM-003.md）；统一预览部署进行中。

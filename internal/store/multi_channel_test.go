@@ -61,8 +61,17 @@ func multiChannelContract(t *testing.T, a, b *SQLStore) {
 	if err != nil || page.Total != 2 {
 		t.Fatal("channel name search", page, err)
 	}
-	if _, err = a.DeleteChannel(ctx, ids[1], d.Revision); err == nil {
-		t.Fatal("referenced secondary channel deleted")
+	deleted, err := a.DeleteChannel(ctx, ids[1], d.Revision)
+	if err != nil || len(deleted.Config.Channels) != 1 || len(deleted.Config.Models[0].Bindings()) != 1 {
+		t.Fatal("secondary channel not detached", err)
+	}
+	// Restore the fixture to continue the original lifecycle/identity checks.
+	d, err = a.MutateDraft(ctx, deleted.Revision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		*c = d.Config
+		return []domain.AuditEvent{{Action: domain.AuditModel, EntityID: original.ID}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	legacy := domain.ModelInput{RoutingPolicy: domain.LegacyRoutingPolicy(), PublicName: original.PublicName, ChannelID: ids[0], Protocols: original.Protocols, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "x", Enabled: true, Weight: 1}}}
 	if _, err = a.WriteModel(ctx, original.ID, domain.ModelWrite{DraftRevision: d.Revision, ModelInput: legacy}); err == nil {

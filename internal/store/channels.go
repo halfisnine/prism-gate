@@ -93,17 +93,36 @@ func (s *SQLStore) DeleteChannel(ctx context.Context, id string, rev domain.Draf
 		if index < 0 {
 			return nil, domain.ErrNotFound
 		}
-		for _, m := range c.Models {
+		events := []domain.AuditEvent{}
+		for i, m := range c.Models {
 			if m.UsesChannel(id) {
-				return nil, domain.Invalid("channel", "referenced_by_model")
+				bindings := []domain.ModelChannel{}
+				for _, binding := range m.Bindings() {
+					if binding.ChannelID != id {
+						bindings = append(bindings, binding.Clone())
+					}
+				}
+				m.ChannelBindings = bindings
+				m.ChannelID, m.RoutingStrategy, m.Routes = "", "", []domain.TargetRoute{}
+				m.RoutingIncomplete = !m.RoutingComplete(c.Channels)
+				if err := m.Input().ValidateChannels(c.Channels); err != nil {
+					return nil, err
+				}
+				c.Models[i] = m
+				events = append(events, domain.AuditEvent{Action: domain.AuditModel, EntityID: m.ID})
 			}
 		}
+		keys := []domain.KeyConfig{}
+		retired := 0
 		for _, k := range c.Keys {
 			if k.ChannelID == id {
-				return nil, domain.Invalid("channel", "referenced_by_key")
+				retired++
+			} else {
+				keys = append(keys, k)
 			}
 		}
+		c.Keys = keys
 		c.Channels = append(c.Channels[:index], c.Channels[index+1:]...)
-		return []domain.AuditEvent{{Action: domain.AuditChannelDelete, EntityID: id}}, nil
+		return append(events, domain.AuditEvent{Action: domain.AuditChannelDelete, EntityID: id, Details: domain.AuditDetails{Retired: retired}}), nil
 	})
 }

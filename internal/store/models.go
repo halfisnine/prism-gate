@@ -39,10 +39,11 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 				}
 			}
 		}
+		index := findModel(c, id)
+		req.ModelInput = req.ModelInput.WithIncompleteRouting(index >= 0 && c.Models[index].RoutingIncomplete)
 		if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
 			return nil, err
 		}
-		index := findModel(c, id)
 		if id != "" && index < 0 {
 			return nil, domain.ErrNotFound
 		}
@@ -76,7 +77,9 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			if index >= 0 && len(c.Models[index].Bindings()) > 1 {
 				return nil, domain.Invalid("channel_bindings", "required_for_multi_channel_model")
 			}
-			bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+			if req.ChannelID != "" || len(req.Routes) != 0 {
+				bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+			}
 		}
 		for bi := range bindings {
 			b := &bindings[bi]
@@ -129,7 +132,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 		if c.Models[index].ChannelStrategy == "" {
 			c.Models[index].ChannelStrategy = domain.RoundRobin
 		}
-		if len(req.ChannelBindings) == 0 && !wasCanonical {
+		if len(req.ChannelBindings) == 0 && !wasCanonical && len(bindings) != 0 {
 			// Keep the legacy shape for old single-channel API clients and fixtures.
 			c.Models[index].ChannelBindings = nil
 			c.Models[index].ChannelStrategy = ""
@@ -137,6 +140,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
 			c.Models[index].Routes = bindings[0].Routes
 		}
+		c.Models[index].RoutingIncomplete = !c.Models[index].RoutingComplete(c.Channels)
 		c.SchemaVersion = 7
 		pi := findPrice(c, id)
 		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}

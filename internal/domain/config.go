@@ -76,16 +76,18 @@ type TargetRoute struct {
 	Weight         int    `json:"weight"`
 }
 type Model struct {
-	DisplayName     string          `json:"display_name,omitempty"`
-	RoutingPolicy   *RoutingPolicy  `json:"routing_policy"`
-	ID              string          `json:"id"`
-	PublicName      string          `json:"public_name"`
-	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
-	ChannelStrategy RoutingStrategy `json:"channel_strategy,omitempty"`
-	ChannelID       string          `json:"channel_id"`
-	Protocols       []Protocol      `json:"protocols"`
-	RoutingStrategy RoutingStrategy `json:"routing_strategy,omitempty"`
-	Routes          []TargetRoute   `json:"routes"`
+	// Server-owned marker permits temporarily incomplete routing after channel deletion.
+	RoutingIncomplete bool            `json:"routing_incomplete,omitempty"`
+	DisplayName       string          `json:"display_name,omitempty"`
+	RoutingPolicy     *RoutingPolicy  `json:"routing_policy"`
+	ID                string          `json:"id"`
+	PublicName        string          `json:"public_name"`
+	ChannelBindings   []ModelChannel  `json:"channel_bindings,omitempty"`
+	ChannelStrategy   RoutingStrategy `json:"channel_strategy,omitempty"`
+	ChannelID         string          `json:"channel_id"`
+	Protocols         []Protocol      `json:"protocols"`
+	RoutingStrategy   RoutingStrategy `json:"routing_strategy,omitempty"`
+	Routes            []TargetRoute   `json:"routes"`
 }
 type Price struct {
 	ModelID       string      `json:"model_id"`

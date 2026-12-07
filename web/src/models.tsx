@@ -433,7 +433,7 @@ export function ModelsWorkspace({
                             </span>
                             <small>
                               {row.display_name ? `${row.display_name} · ` : ""}
-                              {bindings.length} 渠道{" "}
+                              {bindings.length ? `${bindings.length} 渠道` : "未关联渠道"}{" "}
                               {bindings.flatMap((b) => b.routes).length} 目标{" "}
                               <span className="model-route-tally">
                                 ·{" "}
@@ -1223,8 +1223,7 @@ export function ModelEditor({
     if (
       !name.trim() ||
       !protocols.length ||
-      !bindings.length ||
-      !bindings.some((b) => b.enabled) ||
+      (!row?.routing_incomplete && (!bindings.length || !bindings.some((b) => b.enabled))) ||
       bindings.some(
         (b) =>
           !b.channel_id ||
@@ -1380,6 +1379,7 @@ export function ModelEditor({
             {error}
           </div>
         )}
+        {row?.routing_incomplete && <p className="hint" role="status">{!bindings.length ? "未关联渠道：模型与定价已保留，暂不可调用。请关联渠道并保存以恢复。" : "部分协议暂无可用渠道关联，请补齐后恢复对应协议调用。"}</p>}
         <div className="composer-identity model-editor-identity">
           <label>
             对外公开模型标识（Model ID）

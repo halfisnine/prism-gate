@@ -78,19 +78,17 @@ func TestChannelLimitAndModelReference(t *testing.T) {
 		t.Fatal("201st channel accepted")
 	}
 	ch := d.Config.Channels[0].ID
-	d, err = s.MutateDraft(ctx, d.Revision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		c.Models = append(c.Models, domain.Model{ID: "model", ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}})
-		return []domain.AuditEvent{{Action: domain.AuditModel, EntityID: "model"}}, nil
-	})
+	d, err = s.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: "retained-model", ChannelID: ch, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "native", Enabled: true, Weight: 1}}}})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, err = s.DeleteChannel(ctx, ch, d.Revision); err == nil {
-		t.Fatal("referenced channel deleted")
 	}
 	input.Protocols = []domain.Protocol{domain.Gemini}
 	if _, err = s.WriteChannel(ctx, ch, domain.ChannelWrite{DraftRevision: d.Revision, ChannelInput: input}, 3600); err == nil {
 		t.Fatal("model capability reference broken")
+	}
+	d, err = s.DeleteChannel(ctx, ch, d.Revision)
+	if err != nil || len(d.Config.Models) != 1 || len(d.Config.Models[0].Bindings()) != 0 || !d.Config.Models[0].RoutingIncomplete {
+		t.Fatal("model not retained unbound", err)
 	}
 }
 
