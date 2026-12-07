@@ -1600,3 +1600,11 @@ input.channel-toggle-input {
     padding: 14px;
   }
 }
+
+.initial-channel-keys { font-size: 13px; }
+.initial-channel-keys textarea { width: 100%; margin: 6px 0; resize: vertical; font-family: monospace; }
+.initial-channel-keys > label { display: block; margin: 10px 0; }
+.initial-channel-keys input:not([type="file"]) { width: 100%; margin-top: 4px; }
+.initial-channel-keys .file-button { display: inline-flex; position: relative; }
+.initial-channel-keys .file-button input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.initial-channel-keys .file-button:focus-within { outline: 2px solid #6aa48d; }

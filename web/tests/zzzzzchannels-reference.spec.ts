@@ -357,7 +357,9 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   });
   await expect(
     create.getByRole("button", { name: "凭据与 Key 池", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await create.getByRole("button", { name: "凭据与 Key 池", exact: true }).click();
+  await expect(create.getByLabel("新渠道 Key（每行一个）", { exact: true })).toBeVisible();
   await create.getByRole("button", { name: "取消", exact: true }).click();
   await page.getByLabel("搜索渠道", { exact: true }).fill("unified-tabs-A");
   const group = page

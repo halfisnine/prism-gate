@@ -610,7 +610,7 @@ function ChannelEditor(props: ChannelEditorProps) {
             ，配置及成员变更保存后生效
           </>
         ) : (
-          "先保存并生效，再管理凭据与 Key 池。"
+          "可先在 Key 页签录入凭据，与渠道一起保存并生效。"
         )
       }
       onClose={() => closeGuard.current?.()}
@@ -647,6 +647,9 @@ function ChannelEditorForm({
   const [testCandidate,setTestCandidate]=useState<ChannelWrite|null>(null);
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
+  const [initialKeyText, setInitialKeyText] = useState("");
+  const [initialKeyName, setInitialKeyName] = useState("");
+  const [initialKeyNote, setInitialKeyNote] = useState("");
   const [name, setName] = useState(row?.name || ""),
     [adapter, setAdapter] = useState(row?.adapter || "newapi"),
     [url, setURL] = useState(row?.base_url || ""),
@@ -737,6 +740,7 @@ function ChannelEditorForm({
     errorRules,
     quotaMode,
     quotaMessage,
+    initialKeyText, initialKeyName, initialKeyNote,
   ]);
   const originalFields = useRef(fields);
   const configDirty =
@@ -847,8 +851,14 @@ function ChannelEditorForm({
       addresses,
       rebind_keys: rebind,
     };
+    const initialKeys = initialKeyText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+    if (!row && (new TextEncoder().encode(initialKeyText).length > 1<<20 || initialKeys.length > 1000 || initialKeys.some(v=>v.length>8192 || /[^\x21-\x7e]/.test(v)))) {
+      setError("Key须为不含空白的可见ASCII字符，单个最多8192字节、最多1000行，总大小不超过1MiB。");
+      setTab("keys"); return;
+    }
     const body: ChannelWrite = {
       draft_revision: revision,
+      ...(!row ? {initial_keys:initialKeys.map(credential=>({credential,name:initialKeyName.trim(),note:initialKeyNote}))} : {}),
       name,
       adapter,
       base_url: url,
@@ -918,15 +928,12 @@ function ChannelEditorForm({
               busy ||
               keyDirty ||
               ruleEditing ||
-              (id === "keys" && !row && !allKeys) ||
               (allKeys && id !== "keys")
             }
             title={
               allKeys && id !== "keys"
                 ? "请选择具体渠道后编辑配置"
-                : id === "keys" && !row && !allKeys
-                  ? "请先保存渠道"
-                  : undefined
+                : undefined
             }
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
@@ -938,6 +945,19 @@ function ChannelEditorForm({
       <div
         className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
       >
+        {!row && !allKeys && <section hidden={tab !== "keys"} className="initial-channel-keys">
+          <p className="hint">Key 暂存在本次表单中，与渠道一起保存并生效；切换页签保留，取消不写入。重复 Key 自动合并。最多1000个、文件最多1MiB。</p>
+          <label>Key（每行一个）<textarea aria-label="新渠道 Key（每行一个）" autoComplete="off" spellCheck={false} rows={7} value={initialKeyText} onChange={e=>setInitialKeyText(e.target.value)}/></label>
+          <label className="button file-button">从文本文件读取<input type="file" aria-label="新渠道 Key 文件" accept=".txt,text/plain" onChange={async e=>{
+            const file=e.target.files?.[0]; if(!file)return;
+            if(file.size>1<<20){setError("Key文件不能超过1MiB。");return;}
+            try{setInitialKeyText(await file.text());setError("");}catch{setError("读取Key文件失败。");}
+            e.target.value="";
+          }}/></label>
+          <p className="hint">已填写 {new Set(initialKeyText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)).size} 个不同 Key。</p>
+          <label>Key 名称（可选，统一应用）<input aria-label="新渠道 Key 名称" value={initialKeyName} onChange={e=>setInitialKeyName(e.target.value)}/></label>
+          <label>Key 备注（可选，统一应用）<input aria-label="新渠道 Key 备注" value={initialKeyNote} onChange={e=>setInitialKeyNote(e.target.value)}/></label>
+        </section>}
         {(row || allKeys) && (
           <div hidden={tab !== "keys"}>
             <div className="key-policy-note">
@@ -1390,7 +1410,7 @@ function ChannelEditorForm({
       </div>
       <div className="dialog-footer">
         {row && <button className="text-link danger" disabled={busy || keyDirty} onClick={() => setDeleteOpen(true)}><Trash2 size={14}/>删除渠道</button>}
-        {tab === "keys" ? (
+        {tab === "keys" && (row || allKeys) ? (
           <>
             <span className="hint">
               Key 启停即时生效 · 配置及成员变更保存后生效

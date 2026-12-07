@@ -23,6 +23,14 @@ func findKey(c *domain.BusinessConfig, id string) int {
 }
 func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.ChannelWrite, maxSeconds int) (domain.Draft, error) {
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
+		if len(req.InitialKeys) > domain.MaxImportItems || (id != "" && len(req.InitialKeys) != 0) {
+			return nil, domain.Invalid("initial_keys", "create_only_or_too_many")
+		}
+		for _, key := range req.InitialKeys {
+			if !domain.ValidCredential(key.Credential) || !validKeyLabels(key.Name, key.Note) {
+				return nil, domain.Invalid("initial_keys", "invalid_credential_or_labels")
+			}
+		}
 		if err := req.ChannelInput.Validate(c.Settings, maxSeconds); err != nil {
 			return nil, err
 		}
@@ -59,6 +67,22 @@ func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.Chann
 		events, err := s.configureNetwork(ctx, tx, c, index, req.ChannelInput)
 		if err != nil {
 			return nil, err
+		}
+		for _, input := range req.InitialKeys {
+			key, created, err := s.insertKey(ctx, tx, c, id, input.Credential, input.Name, input.Note)
+			if err != nil {
+				return nil, err
+			}
+			if created {
+				events = append(events, domain.AuditEvent{Action: domain.AuditImport, EntityID: key.ID, Details: domain.AuditDetails{Created: 1}})
+			}
+		}
+		if len(req.InitialKeys) != 0 {
+			more, err := allocateIPs(ctx, tx, c, index, nil)
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, more...)
 		}
 		return append(events, domain.AuditEvent{Action: action, EntityID: id, Details: domain.AuditDetails{BeforeEnabled: before, AfterEnabled: &channel.Enabled}}), nil
 	})

@@ -1016,7 +1016,7 @@ paths:
     post:
       operationId: createChannel
       summary: Create channel
-      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
+      description: 新建渠道可携带initial_keys（最多1000个，credential/name/note），渠道与去重后的加密Key同事务保存；校验/存储失败或CAS冲突均零部分写入。initial_keys仅支持新建，编辑请使用既有Key接口。 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
         content:
@@ -1890,7 +1890,7 @@ paths:
     post:
       operationId: liveCreateChannel
       summary: Create channel
-      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
+      description: 新建渠道可携带initial_keys（最多1000个，credential/name/note），渠道与去重后的加密Key同事务保存；校验/存储失败或CAS冲突均零部分写入。initial_keys仅支持新建，编辑请使用既有Key接口。 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
         content:

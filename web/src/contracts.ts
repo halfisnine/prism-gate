@@ -106,6 +106,7 @@ export type ChannelWrite = {
   error_rules: Array<ErrorRule>;
   quota_rules?: Array<QuotaRule>;
   quota_error_response?: QuotaResponse | null;
+  initial_keys?: Array<InitialKeyInput>;
 };
 export type ConfigDifference = {
   values?: Array<FieldDifference>;
@@ -222,6 +223,11 @@ export type ImportResult = {
   created: number;
   duplicate: number;
   invalid: number;
+};
+export type InitialKeyInput = {
+  credential: string;
+  name?: string;
+  note?: string;
 };
 export type KeyConfig = {
   id: string;

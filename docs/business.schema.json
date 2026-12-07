@@ -532,6 +532,12 @@
             }
           ]
         },
+        "initial_keys": {
+          "items": {
+            "$ref": "#/$defs/InitialKeyInput"
+          },
+          "type": "array"
+        },
         "ip_rewrite": {
           "anyOf": [
             {
@@ -1105,6 +1111,24 @@
         "created",
         "duplicate",
         "invalid"
+      ],
+      "type": "object"
+    },
+    "InitialKeyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "credential": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "credential"
       ],
       "type": "object"
     },

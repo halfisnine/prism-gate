@@ -27,6 +27,15 @@ type ChannelInput struct {
 type ChannelWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 	ChannelInput
+	InitialKeys []InitialKeyInput `json:"initial_keys,omitempty"`
+}
+
+// InitialKeyInput is accepted only when creating a channel. Credentials are
+// encrypted in the same transaction and never included in configuration JSON.
+type InitialKeyInput struct {
+	Credential string `json:"credential"`
+	Name       string `json:"name,omitempty"`
+	Note       string `json:"note,omitempty"`
 }
 type RevisionRequest struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
