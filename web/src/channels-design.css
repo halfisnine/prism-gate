@@ -182,6 +182,7 @@
 }
 .page-channels .channel-groups {
   gap: 10px;
+  margin-bottom: 0;
 }
 .page-channels .channel-list-columns {
   display: grid;
@@ -364,17 +365,28 @@
 }
 .page-channels > .management-table-card {
   border: 0;
-  background: white;
+  background: #f0f4ff;
   box-shadow: none;
-  margin-top: 12px;
-  border-radius: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
 }
 .page-channels > .management-table-card .table-pagination {
-  padding: 10px 12px;
+  min-height: 34px;
+  padding: 4px 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
   color: var(--channel-secondary);
+}
+.page-channels > .management-table-card .table-pagination > button {
+  height: 26px;
+  min-height: 26px;
+  margin: 0;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 20px;
 }
 .management-dialog.channel-key-drawer,
 .management-dialog.channel-config-drawer {
