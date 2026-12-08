@@ -116,9 +116,10 @@ type TimeoutOverrides struct {
 	Total   *int `json:"total_seconds,omitempty"`
 }
 type Settings struct {
-	AttemptPolicy AttemptPolicy `json:"attempt_policy"`
-	Timeouts      Timeouts      `json:"timeouts"`
-	ErrorRules    []ErrorRule   `json:"error_rules"`
+	ModelDiscoveryCacheMinutes *int          `json:"model_discovery_cache_minutes,omitempty"`
+	AttemptPolicy              AttemptPolicy `json:"attempt_policy"`
+	Timeouts                   Timeouts      `json:"timeouts"`
+	ErrorRules                 []ErrorRule   `json:"error_rules"`
 }
 type ErrorRule struct {
 	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`

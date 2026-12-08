@@ -110,6 +110,8 @@ function managementMessage(error?: {
     missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
   };
   const field = error?.fields?.[0];
+  if (field?.field === "model_discovery_cache_minutes")
+    return "下游模型发现缓存时间请填写1至1440分钟的整数。";
   if (field?.field === "error_rules")
     return "错误规则配置无效：请保留唯一内置欠费规则，填写明确条件和消息，并检查64条、每列16值及消息1024字节限制。";
   if (field?.field === "quota_rules") {

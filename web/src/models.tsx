@@ -1,3 +1,4 @@
+import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
 import { ProtocolSelect } from "./protocol-select";
@@ -1266,12 +1267,12 @@ export function ModelEditor({
             <h3>{channels.find(c=>c.id===binding.channel_id)?.name??binding.channel_id}</h3>
             <p className="hint">{strategy==="priority"?"保留原优先级，新增目标追加到最后。":strategy==="weighted"?"保留原权重，新增目标权重为 1。":"保持轮询，新增目标参与轮询。"} {!existing&&"新增渠道权重为 1。"}</p>
             {binding.routes.map((r,i)=><label className="append-target-field" key={i}>新增目标 {i+1}
-              <input aria-label={`渠道${index+1}目标模型${i+1}`} value={r.downstream_name} onChange={e=>updateBinding(index,{routes:binding.routes.map((v,n)=>n===i?{...v,downstream_name:e.target.value}:v)})}/>
+              <ModelTargetPicker channel={channels.find(c=>c.id===binding.channel_id)} draft={{...draft,revision}} credential={credential} label={`渠道${index+1}目标模型${i+1}`} value={r.downstream_name} onChange={value=>updateBinding(index,{routes:binding.routes.map((v,n)=>n===i?{...v,downstream_name:value}:v)})}/>
               <button className="text-link" disabled={binding.routes.length===1} onClick={()=>updateBinding(index,{routes:binding.routes.filter((_,n)=>n!==i)})}>移除</button>
             </label>)}
             <div className="append-target-actions">
               <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
-              <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>从下游发现选择</button>
+              <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>批量发现添加</button>
             </div>
             <p className="hint">同渠道同目标不重复新增；已关闭的关联和目标不会自动恢复。</p>
           </section>;
@@ -1620,17 +1621,16 @@ export function ModelEditor({
                               />
                             </td>
                             <td>
-                              <input
-                                aria-label={`渠道${index + 1}目标模型${j + 1}`}
-                                placeholder="填写下游模型名称"
+                              <ModelTargetPicker channel={ch} draft={{...draft,revision}} credential={credential}
+                                label={`渠道${index + 1}目标模型${j + 1}`}
                                 value={route.downstream_name}
-                                onChange={(e) =>
+                                onChange={(value) =>
                                   patch({
                                     routes: binding.routes.map((r, k) =>
                                       k === j
                                         ? {
                                             ...r,
-                                            downstream_name: e.target.value,
+                                            downstream_name: value,
                                           }
                                         : r,
                                     ),
@@ -1757,7 +1757,7 @@ export function ModelEditor({
                         setDiscovering(true);
                       }}
                     >
-                      <Compass size={15} /> 从下游发现选择
+                      <Compass size={15} /> 批量发现添加
                     </button>
                     {binding.routing_strategy !== "priority" && outputLimitControls}
                   </div>

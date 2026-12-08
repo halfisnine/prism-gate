@@ -68,9 +68,9 @@ test("渠道同名追加：首次未定价、公共配置保留、候选拨测�
     await expect(editor).toContainText("保留已有定价");
     await editor.getByRole("button",{name:"添加目标模型",exact:true}).click();
     const beforeDiscovery=await live(request);
-    await editor.getByRole("button",{name:"从下游发现选择",exact:true}).click();
+    await editor.getByRole("button",{name:"批量发现添加",exact:true}).click();
     const discovery=page.getByRole("dialog",{name:"下游模型发现",exact:true});
-    await discovery.getByRole("button",{name:"拉取下游模型",exact:true}).click();
+    await discovery.getByRole("button",{name:/拉取下游模型|刷新模型/}).click();
     await discovery.getByLabel("选择发现模型 target-b",{exact:true}).check();
     await discovery.getByRole("button",{name:"将所选加入目标路由",exact:true}).click();
     await expect(discovery).toHaveCount(0);

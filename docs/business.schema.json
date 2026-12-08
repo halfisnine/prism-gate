@@ -3786,6 +3786,20 @@
           },
           "type": "array"
         },
+        "model_discovery_cache_minutes": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 20,
+          "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."
+        },
         "timeouts": {
           "$ref": "#/$defs/Timeouts"
         }

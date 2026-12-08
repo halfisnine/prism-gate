@@ -10,6 +10,7 @@ info:
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
     业务schema7：ModelChannel.routing_strategy增加priority（要求模型failover预算模式），routes数组顺序即目标优先级；target_failover_statuses支持400–599并去重，省略/null默认429/500/502/503/504，[]关闭HTTP换目标。remove_output_token_limit默认false，只作用于此模型与渠道关联。明确欠费优先；HTTP换目标复用Key，预算不重置，SSE提交和Responses续接不切换。成功JSON/SSE仅改明确模型标识，日志保留实际下游身份与原文。
+    settings.model_discovery_cache_minutes可选，省略/null使用20分钟，显式值1–1440；仅控制管理浏览器会话的渠道模型清单缓存，不改变发现协议或转发策略。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。

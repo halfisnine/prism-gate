@@ -769,6 +769,7 @@ export type RuleResponse = {
   message: string;
 };
 export type Settings = {
+  model_discovery_cache_minutes?: number | null;
   attempt_policy: AttemptPolicy;
   timeouts: Timeouts;
   error_rules: Array<ErrorRule>;
