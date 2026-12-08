@@ -1420,13 +1420,14 @@ export function ModelEditor({
               );
               const patch = (v: Partial<EditableBinding>) =>
                 updateBinding(index, v);
+              const outputLimitHint = binding.remove_output_token_limit && <p className="hint association-output-hint">转发时移除 max_tokens、max_completion_tokens 和 generationConfig.maxOutputTokens；服务商自行控制输出长度，可能增加响应时间与费用。</p>;
               const outputLimitControls = <div className="association-output-option">                    <label className="checkbox-label">
                       <input type="checkbox" aria-label={`渠道${index + 1}移除输出Token上限`}
                         checked={binding.remove_output_token_limit ?? false}
                         onChange={e => patch({remove_output_token_limit:e.target.checked})}/>
                       移除输出 Token 上限（仅此模型的当前渠道）
                     </label>
-                    {binding.remove_output_token_limit && <p className="hint">转发时移除 max_tokens、max_completion_tokens 和 generationConfig.maxOutputTokens；服务商自行控制输出长度，可能增加响应时间与费用。</p>}</div>;
+                    {binding.routing_strategy === "priority" && outputLimitHint}</div>;
               return (
                 <section
                   className={`binding-card tone-${index % 4} ${binding.routes.length === 1 ? "single-target-binding" : ""} ${binding.routing_strategy === "priority" ? "priority-binding" : ""}`}
@@ -1760,6 +1761,7 @@ export function ModelEditor({
                     </button>
                     {binding.routing_strategy !== "priority" && outputLimitControls}
                   </div>
+                  {binding.routing_strategy !== "priority" && outputLimitHint}
                 </section>
               );
             })}

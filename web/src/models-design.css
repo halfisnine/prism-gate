@@ -2264,6 +2264,7 @@ dialog.management-dialog.model-composer-dialog {
 .model-composer-dialog .association-output-option input[type="checkbox"] { margin: 0; width: 14px; height: 14px; }
 .model-composer-dialog .binding-add-actions .association-output-option { margin-left: auto; }
 .association-output-option .hint { margin: 5px 0 0; font-size: 12px; }
+.model-composer-dialog .association-output-hint { margin: 5px 0 0; font-size: 12px; overflow-wrap: anywhere; }
 .model-composer-dialog .binding-add-actions { flex-wrap: wrap; }
 @media (max-width: 700px) { .model-composer-dialog .binding-add-actions .association-output-option { margin-left: 0; width: 100%; } }
 
