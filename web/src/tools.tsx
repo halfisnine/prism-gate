@@ -324,13 +324,13 @@ export function CatalogPreview({
 }) {
   const [value, setValue] = useState<{
       config_version: number;
-      models: unknown;
-      pricing: unknown;
+      models: { data: unknown[] };
+      pricing: { data: unknown[] };
     } | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    get<{ config_version: number; models: unknown; pricing: unknown }>(
+    get<{ config_version: number; models: { data: unknown[] }; pricing: { data: unknown[] } }>(
       "catalog-preview",
       credential,
     )
@@ -348,10 +348,10 @@ export function CatalogPreview({
     };
   }, [credential]);
   return (
-    <Modal drawer title="上游同步预览" onClose={onClose}>
+    <Modal drawer title="报价同步预览" onClose={onClose}>
       <div className="dialog-body">
         <p className="hint">
-          读取活动配置的真实模型与报价输出，保存后立即进入同步。与公开接口共用同一输出器，不包含下游渠道、模型或Key。
+          预览全部当前生效配置的模型与报价输出，不受列表勾选或筛选影响。未定价模型继续出现在模型列表中，报价输出跳过；不会向外部服务发送或写入配置。
         </p>
         {error && (
           <div className="error" role="alert">
@@ -361,6 +361,7 @@ export function CatalogPreview({
         {value ? (
           <>
             <p>生效配置 v{value.config_version}</p>
+            <p role="status">共 {value.models.data.length} 个模型 · 输出 {value.pricing.data.length} 个模型报价 · 跳过 {value.models.data.length - value.pricing.data.length} 个未定价模型</p>
             <h3>GET /v1/models（上游Key认证）</h3>
             <pre className="log-code">
               {JSON.stringify(value.models, null, 2)}

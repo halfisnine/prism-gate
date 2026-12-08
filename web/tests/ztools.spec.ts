@@ -183,8 +183,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         (p: any) => p.model_id === price.model_id,
       ),
     ).toEqual(price);
-    await page.getByRole("button", { name: "同步预览", exact: true }).click();
-    const preview = page.getByRole("dialog", { name: "上游同步预览" });
+    await page.getByRole("button", { name: "报价同步预览", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "报价同步预览" });
     await expect(preview).toContainText("tools-public");
     await expect(preview).toContainText('"model_ratio": 1');
     await expect(preview).not.toContainText("manual-after-failure");

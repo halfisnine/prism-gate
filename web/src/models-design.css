@@ -433,34 +433,21 @@
 }
 /* Selection and pagination share a real flex footer, without overlapping controls. */
 .model-workspace-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  background: #f0f4ff;
-  border-radius: 4px;
-  padding: 5px 8px;
-  margin-top: 20px;
-  min-height: 40px;
-  font-size: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 12px; background: #f0f4ff; border-radius: 4px;
+  padding: 4px 8px; margin-top: 8px; min-height: 34px; box-sizing: border-box; font-size: 12px;
 }
-.model-workspace-footer > .pricing-save-bar {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
+.model-footer-summary { color: #6f7974; }
+.model-bulk-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  padding: 4px 8px; margin-top: 8px; min-height: 36px; background: #eef5ff; border-radius: 4px; font-size: 12px;
 }
-.model-workspace-footer .pricing-save-bar.is-idle > div > span + span,
-.model-workspace-footer .pricing-save-bar.is-idle > div + div {
-  display: none;
-}
+.model-bulk-actions .button { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-height: 28px; padding: 3px 8px; margin: 0; font-size: 12px; }
+.model-bulk-actions .text-link { white-space: nowrap; font-size: 12px; }
+.bulk-pricing-hint { color: #6f7974; }
+.model-design-workspace > .model-inline-save-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 5px 8px; margin: 8px 0 0; min-height: 36px; font-size: 12px; }
+.model-inline-save-bar > div { display: flex; gap: 8px; }
+.model-inline-save-bar button { min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .model-workspace-footer > .table-pagination {
   flex-shrink: 0;
   padding: 0;
@@ -1697,46 +1684,22 @@ dialog.management-dialog.model-composer-dialog {
 /* Single-model eye preview and aligned primary toolbar, 2026-11-29. */
 .model-design-workspace .model-toolbar-right > .model-search {
   margin: 0;
-  height: 40px;
-  min-height: 40px;
+  height: 32px;
+  min-height: 32px;
   align-items: center;
 }
 .model-design-workspace .model-toolbar-right > .model-search input,
 .model-design-workspace .model-toolbar-right > select,
 .model-design-workspace .model-toolbar-right > button {
   box-sizing: border-box;
-  height: 40px;
-  min-height: 40px;
+  height: 32px;
+  min-height: 32px;
   margin: 0;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  padding-top: 4px;
+  padding-bottom: 4px;
   font-size: 13px;
   line-height: 22px;
   align-self: center;
-}
-.model-footer-tools {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 14px;
-  background: #f8fbff;
-  border-bottom: 1px solid #e5eeff;
-}
-.model-footer-tools button,
-.model-footer-tools select {
-  height: 32px;
-  min-height: 32px;
-  padding: 5px 10px;
-  font-size: 12px;
-  line-height: 20px;
-  box-sizing: border-box;
-}
-.model-footer-tools select {
-  width: auto;
-  max-width: 180px;
-  margin: 0;
 }
 .management-dialog.model-route-preview {
   width: 1120px;

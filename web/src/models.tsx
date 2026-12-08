@@ -254,7 +254,9 @@ export function ModelsWorkspace({
   const shown = (page?.items || []).filter(
     (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
-  const selectedRows = Object.values(selected);
+  const selectedRows = Object.values(selected).map(row => page?.items.find(current => current.id === row.id) ?? row);
+  const pricedSelectedRows = selectedRows.filter(row => row.pricing_enabled);
+  const unpricedSelectedCount = selectedRows.length - pricedSelectedRows.length;
   const [selectedChannels, setSelectedChannels] = useState<
     Record<string, boolean>
   >({});
@@ -343,6 +345,16 @@ export function ModelsWorkspace({
                 </option>
               ))}
             </select>
+            <select aria-label="定价筛选" value={billing} onChange={e => guard(() => setBilling(e.target.value))}>
+              <option value="all">全部模型</option>
+              <option value="unpriced">未配置定价</option>
+              <option value="token">已配置定价·按 Token</option>
+              <option value="request">已配置定价·按次</option>
+            </select>
+            <button className="button" disabled={busy} onClick={() => guard(() => {
+              void get<Draft>("draft", credential).then(next => {onDraft(next);void load();}).catch(fail);
+            })}>刷新</button>
+            <button className="button" disabled={busy} onClick={() => guard(() => setSyncPreview(true))}>报价同步预览</button>
             <button
               className="primary"
               aria-label="新增模型"
@@ -830,90 +842,26 @@ export function ModelsWorkspace({
             </p>
           </div>
         )}
+        {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
+          <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
+            {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
+          </span>
+          <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
+          <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
+          {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
+        </div>}
+        {dirty && <div className="pricing-save-bar model-inline-save-bar">
+          <span>未保存修改：{Object.keys(edits).length} 个模型</span>
+          <div>
+            <button className="button" disabled={busy} onClick={() => {setEdits({});setError("");void load();}}>放弃修改</button>
+            <button className="primary" disabled={busy} onClick={() => void saveRows()}><CheckCheck size={14} />保存并生效</button>
+          </div>
+        </div>}
         <div className="model-workspace-footer">
-          <div className="model-footer-tools" aria-label="报价与同步工具">
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() =>
-                guard(() => {
-                  void get<Draft>("draft", credential)
-                    .then((next) => {
-                      onDraft(next);
-                      void load();
-                    })
-                    .catch(fail);
-                })
-              }
-            >
-              刷新
-            </button>
-            <button
-              className="button"
-              onClick={() => guard(() => setSyncPreview(true))}
-            >
-              同步预览
-            </button>
-            <button
-              className="button"
-              disabled={!selectedRows.length || busy}
-              onClick={() => guard(() => setBatch(true))}
-            >
-              批量定价{" "}
-              <span className="selected-counter">{selectedRows.length}</span>
-            </button>
-            <select
-              aria-label="计费方式筛选"
-              value={billing}
-              onChange={(e) => guard(() => setBilling(e.target.value))}
-            >
-              <option value="all">全部计费方式</option>
-              <option value="token">按 Token</option>
-              <option value="request">按次</option>
-              <option value="unpriced">未配置定价</option>
-            </select>
-          </div>
-          <div className={`pricing-save-bar ${dirty ? "is-dirty" : "is-idle"}`}>
-            <div>
-              <span>
-                已选择{" "}
-                <strong>
-                  {view === "channels"
-                    ? Object.values(selectedChannels).filter(Boolean).length
-                    : selectedRows.length}
-                </strong>{" "}
-                个{view === "channels" ? "渠道" : "模型"}
-                {view === "models" &&
-                selectedRows.some((r) => !shown.some((s) => s.id === r.id))
-                  ? `（筛选外 ${selectedRows.filter((r) => !shown.some((s) => s.id === r.id)).length} 个）`
-                  : ""}{" "}
-                · 当前共 {draft.config.channels.length} 个渠道 /{" "}
-                {page?.total ?? 0} 个模型
-              </span>
-              <span>未保存修改：{Object.keys(edits).length} 个模型</span>
-            </div>
-            <div>
-              <button
-                className="button"
-                disabled={!dirty || busy}
-                onClick={() => {
-                  setEdits({});
-                  setError("");
-                  void load();
-                }}
-              >
-                放弃修改
-              </button>
-              <button
-                className="primary"
-                disabled={!dirty || busy}
-                onClick={() => void saveRows()}
-              >
-                <CheckCheck size={14} />
-                保存并生效
-              </button>
-            </div>
-          </div>
+          <span className="model-footer-summary">
+            {view === "channels" && Object.values(selectedChannels).some(Boolean) && <>已选 {Object.values(selectedChannels).filter(Boolean).length} 个渠道 · </>}
+            当前共 {draft.config.channels.length} 个渠道 / {page?.total ?? 0} 个模型
+          </span>
           <div className="table-pagination">
             <span>
               第 {position + 1} 页 · 共 {page?.total ?? 0} 个模型
@@ -1034,7 +982,8 @@ export function ModelsWorkspace({
       )}
       {batch && page && (
         <BatchPrices
-          rows={selectedRows}
+          rows={pricedSelectedRows}
+          skippedUnpriced={unpricedSelectedCount}
           revision={page.draft_revision}
           credential={credential}
           onClose={() => setBatch(false)}
@@ -2194,6 +2143,7 @@ export function RoutePreview({
 
 function BatchPrices({
   rows,
+  skippedUnpriced,
   revision,
   credential,
   onClose,
@@ -2201,6 +2151,7 @@ function BatchPrices({
   onError,
 }: {
   rows: ModelRow[];
+  skippedUnpriced: number;
   revision: number;
   credential: string;
   onClose: () => void;
@@ -2291,13 +2242,14 @@ function BatchPrices({
     .find((c) => !c.skipped);
   return (
     <Modal
-      title="批量定价"
+      title="批量改价"
       subtitle={`只调整从报价表中勾选的${rows.length}个模型，基于当前生效报价。`}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <div className="dialog-body batch-pricing">
+        {skippedUnpriced > 0 && <p className="hint" role="status">已跳过 {skippedUnpriced} 个未定价模型；本次仅调整 {rows.length} 个已配置定价模型，不会自动开启定价。</p>}
         <div className="batch-basis">
           <strong>调整的是对上游的报价</strong>
           <span className="badge">基于配置 {revision}</span>
