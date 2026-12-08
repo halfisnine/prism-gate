@@ -118,7 +118,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   const row = groups.first().locator(".channel-group-head");
   expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
   await expect(page.locator(".page-channels")).toHaveCSS("font-size", "13px");
-  await expect(page.locator(".channel-identity small").first()).toHaveCSS("font-size", "12px");
+  await expect(page.locator(".channel-identity small")).toHaveCount(0);
   await capture("01b-channels-compact-desktop");
   const channelNavigationSize = await page.locator(".main-shell > header").evaluate(e => getComputedStyle(e).fontSize);
   await page.getByRole("link", { name: /^模型与报价/ }).click();
@@ -264,7 +264,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     const samples = [
       ".page-channels h1",
       ".channel-name-line > strong",
-      ".channel-identity small",
+      ".channel-enable-cell",
       ".channel-config-drawer .dialog-heading h2",
       ".channel-basic-fields > label",
       ".channel-basic-fields input[aria-label='Base URL']",

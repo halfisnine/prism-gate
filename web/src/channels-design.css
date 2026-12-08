@@ -193,12 +193,11 @@
   line-height: 20px;
 }
 .page-channels .channel-list-columns > :first-child { grid-column: span 3; }
-.page-channels .channel-list-columns > :nth-child(2) { text-align: center; }
-.page-channels .channel-list-columns > :last-child { text-align: right; }
+.page-channels .channel-list-columns > span { text-align: left; }
 .page-channels .channel-enable-cell {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100px;
   font-size: 12px;
@@ -220,7 +219,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 72px;
+  min-height: 56px;
   padding: 10px 14px;
   flex-wrap: nowrap;
   background: #f4f7ff;
@@ -1643,7 +1642,7 @@ input.channel-toggle-input {
 }
 .page-channels .channel-group-head .row-actions {
   width: 320px;
-  justify-content: flex-end;
+  justify-content: flex-start;
   margin: 0;
 }
 @media (max-width: 1200px) {

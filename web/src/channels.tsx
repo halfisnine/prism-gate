@@ -313,18 +313,6 @@ export function ChannelsWorkspace(
                         </span>
                       )}
                     </div>
-                    <small>
-                      <span>{ch.base_url}</span>
-                      <span>
-                        承载对外模型：<b>{models.length}</b> 个
-                      </span>
-                      <span>
-                        {ch.timeouts?.connect_seconds
-                          ? `连接超时 ${ch.timeouts.connect_seconds}s`
-                          : "超时继承全局"}{" "}
-                        · 生效配置
-                      </span>
-                    </small>
                   </div>
                   <div className="channel-enable-cell">
                     <span className="channel-enable-caption">启用状态</span>
