@@ -229,6 +229,7 @@
   place-items: center;
   width: 24px;
   height: 28px;
+  min-height: 28px;
   padding: 2px;
   flex: none;
   line-height: 0;
