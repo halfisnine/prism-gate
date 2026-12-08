@@ -185,13 +185,14 @@
 }
 .page-channels .channel-list-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px 320px;
+  grid-template-columns: 24px 30px minmax(0, 1fr) 100px 320px;
   gap: 14px;
-  padding: 0 14px;
+  padding: 0 15px;
   color: var(--channel-muted);
   font-size: 12px;
   line-height: 20px;
 }
+.page-channels .channel-list-columns > :first-child { grid-column: span 3; }
 .page-channels .channel-list-columns > :nth-child(2) { text-align: center; }
 .page-channels .channel-list-columns > :last-child { text-align: right; }
 .page-channels .channel-enable-cell {
