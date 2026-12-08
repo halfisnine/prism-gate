@@ -1,15 +1,5 @@
 /* Reference typography: explicit hierarchy; keep Chinese fallback weight synthesis enabled. */
 .page-channels,
-.channel-config-drawer .timeout-row { padding: 5px 0; gap: 10px; }
-.channel-config-drawer .timeout-row > .checkbox-label { margin: 0; }
-.channel-config-drawer .timeout-row > input[type="number"] {
-  width: 80px;
-  height: 30px;
-  min-height: 30px;
-  padding: 4px 8px;
-  margin: 0;
-  font-size: 12px;
-}
 .management-dialog.channel-key-drawer,
 .management-dialog.channel-config-drawer {
   --channel-ink: #0b1c30;
@@ -24,6 +14,16 @@
   font-weight: 400;
   line-height: 20px;
   color: var(--channel-ink);
+}
+.channel-config-drawer .timeout-row { padding: 5px 0; gap: 10px; }
+.channel-config-drawer .timeout-row > .checkbox-label { margin: 0; }
+.channel-config-drawer .timeout-row > input[type="number"] {
+  width: 80px;
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 8px;
+  margin: 0;
+  font-size: 12px;
 }
 /* UI-CHANNEL-003: scoped channel workspace and credential drawers. */
 .page-channels {
