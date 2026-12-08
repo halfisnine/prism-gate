@@ -225,13 +225,17 @@
   background: #f4f7ff;
 }
 .page-channels .group-toggle {
+  display: grid;
+  place-items: center;
   width: 24px;
   height: 28px;
   padding: 2px;
   flex: none;
+  line-height: 0;
   color: #26475c;
 }
 .page-channels .group-toggle svg {
+  display: block;
   transform: rotate(-90deg);
 }
 .page-channels .group-toggle svg.rotated {
