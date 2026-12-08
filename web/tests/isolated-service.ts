@@ -36,7 +36,7 @@ export const test = base.extend({
     } finally {
       child.kill('SIGTERM');
       let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([stopped, new Promise<void>(resolve => {timer = setTimeout(() => {child.kill('SIGKILL'); resolve();}, 5000);})]);
+      await Promise.race([stopped, new Promise<void>(resolve => {timer = setTimeout(() => {child.kill('SIGKILL'); resolve();}, 15000);})]);
       clearTimeout(timer);
       if (info.status !== info.expectedStatus) await info.attach('isolated-service.log', {body: Buffer.from(log), contentType: 'text/plain'});
     }
