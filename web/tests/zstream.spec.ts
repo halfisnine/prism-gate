@@ -202,7 +202,7 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       .locator(".channel-group")
       .filter({ hasText: "stream-browser-channel" });
     await row
-      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .getByRole("button", { name: "渠道设置", exact: true })
       .click();
     await page
       .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })

@@ -229,7 +229,7 @@ test("渠道抽屉嵌套规则弹窗 Esc 只关闭编辑，恢复父窗口焦点
     .locator(".channel-group")
     .filter({ hasText: "nested-error-modal" });
   await card
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const drawer = page.getByRole("dialog", {
     name: "渠道配置与凭据池",

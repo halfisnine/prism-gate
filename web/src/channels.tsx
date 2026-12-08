@@ -267,6 +267,8 @@ export function ChannelsWorkspace(
             const models = draft.config.models.filter((m) =>
               modelBindings(m).some((b) => b.channel_id === ch.id),
             );
+            const channelPool = pool?.key_pool_known ? pool.channels.find(c => c.id === ch.id) : undefined;
+            const keyPoolStatus = channelPool ? `${channelPool.available}/${channelPool.keys} 已确认可用${channelPool.unknown ? " · 含未知状态" : ""}` : "状态未知";
             return (
               <section className="card channel-group" key={ch.id}>
                 <div className="channel-group-head">
@@ -327,17 +329,12 @@ export function ChannelsWorkspace(
                     <button className="button" aria-label={`测试渠道 ${ch.name}`} onClick={()=>setTestChannel(ch)}>测试</button>
                     <button
                       className="button channel-key-pill"
-                      aria-label="配置与 Key 池"
+                      aria-label="渠道设置"
+                      title={`配置渠道与管理 Key · ${keyPoolStatus}`}
                       onClick={() => openEditor(ch, "keys")}
                     >
                       <KeyRound size={13} />
-                      配置与 Key 池{" "}
-                      <span className="key-pool-summary">
-                        {pool?.key_pool_known &&
-                        pool.channels.some((c) => c.id === ch.id)
-                          ? `${pool.channels.find((c) => c.id === ch.id)!.available}/${pool.channels.find((c) => c.id === ch.id)!.keys} 已确认可用${pool.channels.find((c) => c.id === ch.id)!.unknown ? " · 含未知状态" : ""}`
-                          : "状态未知"}
-                      </span>
+                      渠道设置
                     </button>
                     <button
                       className="button"

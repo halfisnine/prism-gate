@@ -175,7 +175,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
     await capture("01-channels-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await group
-      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .getByRole("button", { name: "渠道设置", exact: true })
       .click();
     const keys = page.getByRole("dialog", {
       name: "渠道配置与凭据池",
@@ -202,7 +202,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
       .click();
     await expect(group.locator(".channel-mapping-table")).toBeVisible();
     await group
-      .getByRole("button", { name: "配置与 Key 池", exact: true })
+      .getByRole("button", { name: "渠道设置", exact: true })
       .click();
     await page
       .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })

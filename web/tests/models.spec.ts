@@ -120,7 +120,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   const row = page
     .locator(".pricing-workbench-table tbody tr")
     .filter({ hasText: "ui-main" });
-  await expect(row.locator(".model-route-tally")).toContainText("2 / 2");
+  await expect(row.locator(".model-route-tally")).toHaveCount(0);
   await expect(row).not.toContainText("target-primary");
   await expect(row).not.toContainText("OpenAI");
   const boxes = await row
@@ -201,7 +201,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
   await updatedEditor.getByRole("button", { name: "保存并生效" }).click();
   await expect(updatedEditor).not.toBeVisible();
-  await expect(row.locator(".model-route-tally")).toContainText("1 / 2");
+  await expect(row.locator(".model-topology-chip")).toContainText("1 目标");
   const persisted = await draft(request);
   const mapped = persisted.config.models.find(
     (m: any) => m.public_name === "ui-main",

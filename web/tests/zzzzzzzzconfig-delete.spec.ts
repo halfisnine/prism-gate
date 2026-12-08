@@ -95,14 +95,14 @@ test("渠道删除：一次解绑及移除Key、取消/409保护、保留未关�
   await expect(dialog).toContainText(model.public_name);await expect(dialog).toContainText("1 个 Key");
   await expect(dialog).toContainText("保留为未关联渠道");await expect(dialog.getByRole("button", { name: "确认删除", exact: true })).toBeEnabled();
   const before=await read(request);await dialog.getByRole("button", { name: "取消", exact: true }).click();expect(await read(request)).toEqual(before);
-  await page.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await page.getByRole("button", { name: "渠道设置", exact: true }).click();
   const editor=page.getByRole("dialog",{name:"渠道配置与凭据池",exact:true});
   await editor.getByRole("button",{name:"删除渠道",exact:true}).click();
   let d=await write(request,"live/channels",{draft_revision:before.revision,name:"cascade-remaining",adapter:"newapi",base_url:"https://example.test",enabled:true,protocols:["openai_chat"],timeouts:{},error_rules:[]});
   const remainingChannel=d.config.channels.at(-1);
   await dialog.getByRole("button",{name:"确认删除",exact:true}).click();await expect(dialog.getByRole("alert")).toContainText("本次未删除");expect(await read(request)).toEqual(d);
   await dialog.getByRole("button",{name:"取消",exact:true}).click();await editor.getByRole("button",{name:"返回渠道列表",exact:true}).click();
-  await page.getByRole("button",{name:"刷新渠道",exact:true}).click();await page.getByRole("button",{name:"配置与 Key 池",exact:true}).click();await editor.getByRole("button",{name:"删除渠道",exact:true}).click();
+  await page.getByRole("button",{name:"刷新渠道",exact:true}).click();await page.getByRole("button",{name:"渠道设置",exact:true}).click();await editor.getByRole("button",{name:"删除渠道",exact:true}).click();
   await page.screenshot({path:info.outputPath("channel-cascade-desktop.png")});
   await page.setViewportSize({width:390,height:844});expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath("channel-cascade-mobile.png")});
   await dialog.getByRole("button",{name:"确认删除",exact:true}).click();await expect(editor).not.toBeVisible();
@@ -113,7 +113,7 @@ test("渠道删除：一次解绑及移除Key、取消/409保护、保留未关�
   const row=page.locator('.pricing-workbench-table tbody tr').filter({hasText:model.public_name});await expect(row).toContainText("未关联渠道");
   await row.getByRole("button",{name:"编辑",exact:true}).click();const modelEditor=page.getByRole("dialog",{name:"编辑模型与报价",exact:true});await expect(modelEditor.getByRole("status")).toContainText("暂不可调用");
   await modelEditor.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(modelEditor).not.toBeVisible();
-  await page.goto("/admin/#channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.getByRole("button",{name:"挂载对外模型",exact:true}).click();
+  await page.goto("/admin/#channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.locator("section.channel-group").filter({hasText:remainingChannel.name}).getByRole("button",{name:"挂载对外模型",exact:true}).click();
   const attachment=page.getByRole("dialog",{name:"新增模型映射",exact:true});await attachment.getByLabel("对外模型名称",{exact:true}).fill(model.public_name);await attachment.getByLabel("渠道1目标模型1",{exact:true}).fill("reattached");await attachment.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(attachment).not.toBeVisible();
   d=await read(request);const reattached=d.config.models.find((m:any)=>m.id===model.id);expect(reattached.routing_incomplete??false).toBe(false);expect(reattached.channel_bindings[0].channel_id).toBe(remainingChannel.id);expect(d.config.prices).toEqual(after.config.prices);
 });

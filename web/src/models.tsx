@@ -443,22 +443,7 @@ export function ModelsWorkspace({
                                   ? "已生效"
                                   : "未生效"}
                             </span>
-                            <small>
-                              {row.display_name ? `${row.display_name} · ` : ""}
-                              {bindings.length ? `${bindings.length} 渠道` : "未关联渠道"}{" "}
-                              {bindings.flatMap((b) => b.routes).length} 目标{" "}
-                              <span className="model-route-tally">
-                                ·{" "}
-                                {
-                                  bindings
-                                    .filter((b) => b.enabled)
-                                    .flatMap((b) => b.routes)
-                                    .filter((r) => r.enabled).length
-                                }{" "}
-                                / {bindings.flatMap((b) => b.routes).length}{" "}
-                                启用
-                              </span>
-                            </small>
+                            {(row.display_name || !bindings.length) && <small>{[row.display_name, !bindings.length ? "未关联渠道" : ""].filter(Boolean).join(" · ")}</small>}
                           </div>
                         </div>
                       </td>
@@ -578,13 +563,7 @@ export function ModelsWorkspace({
                         <span className="model-health-text">
                           {row.published ? "● 当前生效配置" : "未生效"}
                         </span>
-                        <small>
-                          {row.publish_errors.length
-                            ? "需检查报价"
-                            : !overview?.key_pool_known
-                              ? "Key 状态未知"
-                              : `${bindings.filter((b) => b.enabled && requestChannel(b.channel_id)?.available).length} / ${bindings.length} 渠道 Key 确认可用`}
-                        </small>
+                        {row.publish_errors.length > 0 && <small>需检查报价</small>}
                       </td>
                       <td>
                         <div className="pricing-row-actions">

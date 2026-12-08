@@ -144,7 +144,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     .getByRole("button", { name: "收起渠道 渠道样式 · newapi", exact: true })
     .click();
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const keys = page.getByRole("dialog", {
     name: "渠道配置与凭据池",
@@ -308,7 +308,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await expect(keys.locator(".key-card")).toHaveCount(2);
   const mobileCard = keys.locator(".key-card").first();
@@ -366,13 +366,13 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     .locator(".channel-group")
     .filter({ hasText: "unified-tabs-A" });
   await expect(
-    group.getByRole("button", { name: "配置与 Key 池", exact: true }),
+    group.getByRole("button", { name: "渠道设置", exact: true }),
   ).toHaveCount(1);
   await expect(
     group.getByRole("button", { name: "配置", exact: true }),
   ).toHaveCount(0);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const drawer = page.getByRole("dialog", {
     name: "渠道配置与凭据池",
@@ -464,7 +464,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     d.config.keys.filter((k: any) => k.channel_id === ids[0]),
   ).toHaveLength(1);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await drawer.evaluate((el) => {
     (window as any).__channelDrawer = el;
@@ -545,7 +545,7 @@ test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async
   await page
     .locator(".channel-group")
     .filter({ hasText: "unified-conflict" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const drawer = page.getByRole("dialog", {
     name: "渠道配置与凭据池",

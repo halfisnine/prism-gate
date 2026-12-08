@@ -230,13 +230,13 @@
   width: 22%;
 }
 .model-summary-table th:nth-child(4) {
-  width: 34%;
+  width: auto;
 }
 .model-summary-table th:nth-child(5) {
-  width: 15%;
+  width: 130px;
 }
 .model-summary-table th:last-child {
-  width: 66px;
+  width: 132px;
   text-align: right;
 }
 .model-summary-table tbody td {
@@ -1678,7 +1678,9 @@ dialog.management-dialog.model-composer-dialog {
   min-height: 14px;
 }
 .model-design-workspace .model-summary-table tbody td {
-  height: 64px;
+  height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 /* Single-model eye preview and aligned primary toolbar, 2026-11-29. */
