@@ -102,7 +102,8 @@ func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domai
 		seen[id] = true
 		p, ok := prices[id]
 		if !ok {
-			return out, nil, domain.Invalid("price", "not_found")
+			out.Items = append(out.Items, domain.BatchPriceItem{ModelID: id, PublicName: model.PublicName, Changes: []domain.PriceFieldChange{}, Skipped: "pricing_disabled"})
+			continue
 		}
 		original := p
 		item := domain.BatchPriceItem{ModelID: id, PublicName: model.PublicName, Changes: []domain.PriceFieldChange{}, FreeBefore: p.FreeConfirmed, FreeAfter: p.FreeConfirmed}

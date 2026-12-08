@@ -99,6 +99,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     .fill("target-backup");
   await editor.getByRole("button", { name: "按权重", exact: true }).click();
   await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
+  await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, v] of [
@@ -119,7 +120,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   const row = page
     .locator(".pricing-workbench-table tbody tr")
     .filter({ hasText: "ui-main" });
-  await expect(row.locator(".model-route-tally")).toContainText("2 / 2");
+  await expect(row.locator(".model-route-tally")).toHaveCount(0);
   await expect(row).not.toContainText("target-primary");
   await expect(row).not.toContainText("OpenAI");
   const boxes = await row
@@ -145,19 +146,19 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     page.getByText("请先保存或放弃当前页面中的未保存修改，再离开页面。"),
   ).toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
-  await footerAction(page, "批量定价");
+  await footerAction(page, "批量改价");
   await expect(page.locator(".pricing-page").getByRole("alert")).toContainText(
     "先保存或放弃",
   );
   await expect(
-    page.getByRole("dialog", { name: "批量定价" }),
+    page.getByRole("dialog", { name: "批量改价" }),
   ).not.toBeVisible();
   await page.getByRole("button", { name: "保存并生效" }).click();
   await expect(row.getByText("未保存", { exact: true })).not.toBeVisible();
   await page.getByLabel("选择报价模型 ui-main", { exact: true }).check();
   await page.getByLabel("选择报价模型 ui-call", { exact: true }).check();
-  await footerAction(page, "批量定价");
-  const batch = page.getByRole("dialog", { name: "批量定价" });
+  await footerAction(page, "批量改价");
+  const batch = page.getByRole("dialog", { name: "批量改价" });
   await batch
     .getByLabel("调整哪项报价", { exact: true })
     .selectOption("input_usd_per_million");
@@ -177,7 +178,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await expect(batch).toContainText("没有实际修改");
   await batch.getByRole("button", { name: "取消", exact: true }).click();
   expect((await draft(request)).revision).toBe(before.revision);
-  await footerAction(page, "批量定价");
+  await footerAction(page, "批量改价");
   await batch
     .getByLabel("调整哪项报价", { exact: true })
     .selectOption("input_usd_per_million");
@@ -200,7 +201,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
   await updatedEditor.getByRole("button", { name: "保存并生效" }).click();
   await expect(updatedEditor).not.toBeVisible();
-  await expect(row.locator(".model-route-tally")).toContainText("1 / 2");
+  await expect(row.locator(".model-topology-chip")).toContainText("1 目标");
   const persisted = await draft(request);
   const mapped = persisted.config.models.find(
     (m: any) => m.public_name === "ui-main",
@@ -218,12 +219,12 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   ).not.toBeVisible();
   await expect(
     page
-      .getByText("已选择", { exact: false })
+      .getByText("已选", { exact: false })
       .filter({ hasText: "筛选外 1 个" }),
   ).toBeVisible();
   await page.getByLabel("搜索模型", { exact: true }).fill("");
   await page.getByLabel("选择渠道", { exact: true }).selectOption(ch);
-  await expect(page.getByRole("button", { name: /批量定价/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /批量改价/ })).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath("models-desktop.png"),
     fullPage: true,
@@ -298,8 +299,8 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
     page.locator(".pricing-workspace-toolbar .field-label"),
   ).toBeHidden();
   await page.getByLabel("选择报价模型 mobile-model", { exact: true }).check();
-  await footerAction(page, "批量定价");
-  const batch = page.getByRole("dialog", { name: "批量定价" });
+  await footerAction(page, "批量改价");
+  const batch = page.getByRole("dialog", { name: "批量改价" });
   await batch.getByLabel("调整哪项报价", { exact: true }).selectOption("all");
   await batch.getByLabel("怎么调整", { exact: true }).selectOption("set");
   await batch.getByLabel("批量数值", { exact: true }).fill("0");
@@ -356,6 +357,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     .click();
   await editor.getByLabel("绑定渠道2", { exact: true }).selectOption(b);
   await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
   for (const [label, value] of [
@@ -543,8 +545,8 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
         return { height: r.height, center: r.y + r.height / 2 };
       }),
     );
-  expect(bounds).toHaveLength(3);
-  expect(bounds.every((r) => r.height === 40)).toBe(true);
+  expect(bounds).toHaveLength(6);
+  expect(bounds.every((r) => r.height === 32)).toBe(true);
   expect(
     Math.max(...bounds.map((r) => r.center)) -
       Math.min(...bounds.map((r) => r.center)),
@@ -758,7 +760,7 @@ test("编辑模型锁定打开时版本，晚到的列表刷新不得绕过真�
   const filtered = page.waitForResponse(r => r.url().includes("/api/admin/live/models?") && new URL(r.url()).searchParams.get("query") === name && r.status() === 200);
   await page.getByLabel("搜索模型", { exact: true }).fill(name);
   await filtered;
-  const refresh = page.locator(".model-footer-tools").getByRole("button", { name: "刷新", exact: true });
+  const refresh = page.locator(".model-toolbar-right").getByRole("button", { name: "刷新", exact: true });
   await expect(refresh).toBeEnabled();
   const row = page.locator(".pricing-workbench-table tbody tr").filter({ hasText: name });
   const before = await draft(request);

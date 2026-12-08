@@ -77,7 +77,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await page.getByRole("button", { name: `发现渠道模型 ${d.config.channels.at(-1).name}`, exact: true }).click();
     const discovery = page.getByRole("dialog", { name: "下游模型发现" });
     expect(calls).toBe(0);
-    await discovery.getByRole("button", { name: "拉取下游模型" }).click();
+    await discovery.getByRole("button", { name: /拉取下游模型|刷新模型/ }).click();
     await discovery
       .getByLabel("选择发现模型 discover-a", { exact: true })
       .check();
@@ -94,8 +94,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       .getByLabel("对外模型名称", { exact: true })
       .fill("tools-public");
     await editor.getByLabel("绑定渠道1", { exact: true }).selectOption(ch);
-    await editor.getByRole("button", { name: "从下游发现选择" }).click();
-    await discovery.getByRole("button", { name: "拉取下游模型" }).click();
+    await editor.getByRole("button", { name: "批量发现添加" }).click();
+    await discovery.getByRole("button", { name: /拉取下游模型|刷新模型/ }).click();
     for (const name of ["discover-a", "discover-b"])
       await discovery
         .getByLabel(`选择发现模型 ${name}`, { exact: true })
@@ -107,6 +107,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(
       editor.getByLabel("渠道1目标模型2", { exact: true }),
     ).toHaveValue("discover-b");
+    await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
     for (const [field, value] of [
       ["输入", "2"],
       ["输出", "10"],
@@ -146,8 +147,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await modelRow.getByRole("button", { name: "编辑", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "编辑模型与报价" });
     fail = true;
-    await edit.getByRole("button", { name: "从下游发现选择" }).click();
-    await discovery.getByRole("button", { name: "拉取下游模型" }).click();
+    await edit.getByRole("button", { name: "批量发现添加" }).click();
+    await discovery.getByRole("button", { name: /拉取下游模型|刷新模型/ }).click();
     await expect(discovery.getByRole("alert")).toContainText("手工填写");
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
     await edit
@@ -160,8 +161,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       data: { draft_revision: d.revision, settings: {...d.config.settings,timeouts:{...d.config.settings.timeouts,total_seconds:d.config.settings.timeouts.total_seconds+1}} },
     });
     expect(changed.status()).toBe(200);
-    await edit.getByRole("button", { name: "从下游发现选择" }).click();
-    await discovery.getByRole("button", { name: "拉取下游模型" }).click();
+    await edit.getByRole("button", { name: "批量发现添加" }).click();
+    await discovery.getByRole("button", { name: /拉取下游模型|刷新模型/ }).click();
     await expect(discovery.getByRole("alert")).toContainText("配置已被修改");
     await discovery.getByRole("button", { name: "关闭", exact: true }).click();
     await edit.getByRole("button", { name: "保存并生效" }).click();
@@ -182,8 +183,11 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         (p: any) => p.model_id === price.model_id,
       ),
     ).toEqual(price);
-    await page.getByRole("button", { name: "同步预览", exact: true }).click();
-    const preview = page.getByRole("dialog", { name: "上游同步预览" });
+    await refreshModels();
+    // Saving also schedules a debounced list refresh. Let it settle before opening another tool.
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "报价同步预览", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "报价同步预览" });
     await expect(preview).toContainText("tools-public");
     await expect(preview).toContainText('"model_ratio": 1');
     await expect(preview).not.toContainText("manual-after-failure");

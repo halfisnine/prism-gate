@@ -1,0 +1,11 @@
+.model-target-picker { position: relative; min-width: 0; width: 100%; }
+.model-target-picker > input { width: 100%; padding-right: 25px !important; }
+.model-target-picker .model-target-arrow { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 23px; padding: 0; border: 0; border-radius: 0; display: grid; place-items: center; color: #64748b; background: transparent; cursor: pointer; }
+.model-target-panel[popover] { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: white; color: #334155; box-shadow: 0 6px 20px #0f172a26; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; font: 12px Inter, sans-serif; z-index: 50; }
+.model-target-panel .model-target-list { max-height: 224px; min-height: 0; overflow: auto; flex: 0 1 auto; overscroll-behavior: contain; }
+.model-target-panel .model-target-option { position: absolute; left: 0; right: 0; height: 28px; line-height: 28px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.model-target-panel .model-target-option[aria-selected="true"], .model-target-panel .model-target-option:hover { background: #e0f2ed; color: #005c48; }
+.model-target-panel .model-target-empty, .model-target-panel .model-target-note { margin: 3px 6px; font-size: 11px; line-height: 1.45; color: #64748b; }
+.model-target-panel .model-target-manual { flex: 0 0 auto; text-align: left; height: 28px; border: 0; padding: 3px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #f0fdf9; color: #005c48; font-size: 12px; cursor: pointer; }
+.model-target-panel .model-target-status { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 0 0 auto; padding: 4px 6px 0; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 11px; }
+.model-target-panel .model-target-status button { padding: 2px 5px; border: 0; color: #00735c; background: transparent; cursor: pointer; font-size: 12px; }

@@ -532,6 +532,12 @@
             }
           ]
         },
+        "initial_keys": {
+          "items": {
+            "$ref": "#/$defs/InitialKeyInput"
+          },
+          "type": "array"
+        },
         "ip_rewrite": {
           "anyOf": [
             {
@@ -1105,6 +1111,24 @@
         "created",
         "duplicate",
         "invalid"
+      ],
+      "type": "object"
+    },
+    "InitialKeyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "credential": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "credential"
       ],
       "type": "object"
     },
@@ -2137,6 +2161,9 @@
           },
           "type": "array"
         },
+        "routing_incomplete": {
+          "type": "boolean"
+        },
         "routing_policy": {
           "$ref": "#/$defs/RoutingPolicy"
         },
@@ -2371,6 +2398,9 @@
         "price": {
           "$ref": "#/$defs/Price"
         },
+        "pricing_enabled": {
+          "type": "boolean"
+        },
         "protocols": {
           "items": {
             "$ref": "#/$defs/Protocol"
@@ -2395,6 +2425,9 @@
           },
           "type": "array"
         },
+        "routing_incomplete": {
+          "type": "boolean"
+        },
         "routing_policy": {
           "$ref": "#/$defs/RoutingPolicy"
         },
@@ -2413,6 +2446,7 @@
         "channel_id",
         "protocols",
         "routes",
+        "pricing_enabled",
         "price",
         "published",
         "publish_errors"
@@ -2422,6 +2456,9 @@
     "ModelWrite": {
       "additionalProperties": false,
       "properties": {
+        "append_only": {
+          "type": "boolean"
+        },
         "channel_bindings": {
           "items": {
             "$ref": "#/$defs/ModelChannel"
@@ -2455,6 +2492,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/PriceInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pricing_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
             },
             {
               "type": "null"
@@ -3738,6 +3785,20 @@
             "$ref": "#/$defs/ErrorRule"
           },
           "type": "array"
+        },
+        "model_discovery_cache_minutes": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 20,
+          "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."
         },
         "timeouts": {
           "$ref": "#/$defs/Timeouts"

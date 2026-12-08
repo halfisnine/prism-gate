@@ -23,6 +23,14 @@ func findKey(c *domain.BusinessConfig, id string) int {
 }
 func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.ChannelWrite, maxSeconds int) (domain.Draft, error) {
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
+		if len(req.InitialKeys) > domain.MaxImportItems || (id != "" && len(req.InitialKeys) != 0) {
+			return nil, domain.Invalid("initial_keys", "create_only_or_too_many")
+		}
+		for _, key := range req.InitialKeys {
+			if !domain.ValidCredential(key.Credential) || !validKeyLabels(key.Name, key.Note) {
+				return nil, domain.Invalid("initial_keys", "invalid_credential_or_labels")
+			}
+		}
 		if err := req.ChannelInput.Validate(c.Settings, maxSeconds); err != nil {
 			return nil, err
 		}
@@ -60,6 +68,22 @@ func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.Chann
 		if err != nil {
 			return nil, err
 		}
+		for _, input := range req.InitialKeys {
+			key, created, err := s.insertKey(ctx, tx, c, id, input.Credential, input.Name, input.Note)
+			if err != nil {
+				return nil, err
+			}
+			if created {
+				events = append(events, domain.AuditEvent{Action: domain.AuditImport, EntityID: key.ID, Details: domain.AuditDetails{Created: 1}})
+			}
+		}
+		if len(req.InitialKeys) != 0 {
+			more, err := allocateIPs(ctx, tx, c, index, nil)
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, more...)
+		}
 		return append(events, domain.AuditEvent{Action: action, EntityID: id, Details: domain.AuditDetails{BeforeEnabled: before, AfterEnabled: &channel.Enabled}}), nil
 	})
 }
@@ -69,17 +93,36 @@ func (s *SQLStore) DeleteChannel(ctx context.Context, id string, rev domain.Draf
 		if index < 0 {
 			return nil, domain.ErrNotFound
 		}
-		for _, m := range c.Models {
+		events := []domain.AuditEvent{}
+		for i, m := range c.Models {
 			if m.UsesChannel(id) {
-				return nil, domain.Invalid("channel", "referenced_by_model")
+				bindings := []domain.ModelChannel{}
+				for _, binding := range m.Bindings() {
+					if binding.ChannelID != id {
+						bindings = append(bindings, binding.Clone())
+					}
+				}
+				m.ChannelBindings = bindings
+				m.ChannelID, m.RoutingStrategy, m.Routes = "", "", []domain.TargetRoute{}
+				m.RoutingIncomplete = !m.RoutingComplete(c.Channels)
+				if err := m.Input().ValidateChannels(c.Channels); err != nil {
+					return nil, err
+				}
+				c.Models[i] = m
+				events = append(events, domain.AuditEvent{Action: domain.AuditModel, EntityID: m.ID})
 			}
 		}
+		keys := []domain.KeyConfig{}
+		retired := 0
 		for _, k := range c.Keys {
 			if k.ChannelID == id {
-				return nil, domain.Invalid("channel", "referenced_by_key")
+				retired++
+			} else {
+				keys = append(keys, k)
 			}
 		}
+		c.Keys = keys
 		c.Channels = append(c.Channels[:index], c.Channels[index+1:]...)
-		return []domain.AuditEvent{{Action: domain.AuditChannelDelete, EntityID: id}}, nil
+		return append(events, domain.AuditEvent{Action: domain.AuditChannelDelete, EntityID: id, Details: domain.AuditDetails{Retired: retired}}), nil
 	})
 }

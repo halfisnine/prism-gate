@@ -1,3 +1,4 @@
+import { useModelDiscovery } from "./model-discovery-cache";
 import { ProbeChat } from "./probe-chat";
 
 import { modelBindings } from "./model-bindings";
@@ -40,34 +41,14 @@ export function DiscoveryModal({
 }) {
   const [protocol, setProtocol] = useState<Protocol>(channel.protocols[0]),
     [key, setKey] = useState(""),
-    [result, setResult] = useState<DiscoveryResult | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Record<string, DiscoveredModel>>({}),
     [query, setQuery] = useState(""),
     [page, setPage] = useState(0);
+  const {result, error, busy, refresh} = useModelDiscovery(channel, draft, credential, !!onSelect);
   async function discover() {
-    setBusy(true);
-    setError("");
-    setResult(null);
     setSelected({});
-    try {
-      setResult(
-        await send<DiscoveryResult>(
-          `channels/${channel.id}/discover-models`,
-          credential,
-          "POST",
-          { draft_revision: draft.revision, protocol, key_id: key },
-          35000,
-        ),
-      );
-      setPage(0);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "发现失败，仍可手工配置模型。");
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
+    await refresh(protocol, key);
+    setPage(0);
   }
   const rows = (result?.items || []).filter((m) =>
       m.name.toLowerCase().includes(query.toLowerCase()),
@@ -82,7 +63,7 @@ export function DiscoveryModal({
     >
       <div className="dialog-body">
         <p className="hint">
-          读取下游模型清单，不拉取价格、不修改报价或自动保存。失败时仍可手工填写目标模型。
+          同一渠道共用缓存清单，协议和Key用于下次刷新。读取模型不拉取价格、不自动保存；失败保留旧清单，仍可手工填写。
         </p>
         <div className="form-grid">
           <label>
@@ -93,7 +74,6 @@ export function DiscoveryModal({
               disabled={busy}
               onChange={(e) => {
                 setProtocol(e.target.value as Protocol);
-                setResult(null);
                 setSelected({});
               }}
             >
@@ -128,7 +108,7 @@ export function DiscoveryModal({
           disabled={busy}
           onClick={() => void discover()}
         >
-          {busy ? "正在拉取（最多30秒）…" : "拉取下游模型"}
+          {busy ? "正在拉取（最多30秒）…" : result ? "刷新模型" : "拉取下游模型"}
         </button>
         {error && (
           <div className="error" role="alert">
@@ -140,7 +120,7 @@ export function DiscoveryModal({
             <p className="hint">
               发现{result.items.length}个模型 · {result.duration_ms}ms
               {result.truncated ? " · 结果达到上限，可继续手工添加" : ""}
-              。未声明的协议能力仅按所选协议展示，需实际拨测确认。
+              。清单按渠道共用，协议能力按发现结果展示，需实际拨测确认。
             </p>
             <input
               aria-label="搜索发现模型"
@@ -324,13 +304,13 @@ export function CatalogPreview({
 }) {
   const [value, setValue] = useState<{
       config_version: number;
-      models: unknown;
-      pricing: unknown;
+      models: { data: unknown[] };
+      pricing: { data: unknown[] };
     } | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    get<{ config_version: number; models: unknown; pricing: unknown }>(
+    get<{ config_version: number; models: { data: unknown[] }; pricing: { data: unknown[] } }>(
       "catalog-preview",
       credential,
     )
@@ -348,10 +328,10 @@ export function CatalogPreview({
     };
   }, [credential]);
   return (
-    <Modal drawer title="上游同步预览" onClose={onClose}>
+    <Modal drawer title="报价同步预览" onClose={onClose}>
       <div className="dialog-body">
         <p className="hint">
-          读取活动配置的真实模型与报价输出，保存后立即进入同步。与公开接口共用同一输出器，不包含下游渠道、模型或Key。
+          预览全部当前生效配置的模型与报价输出，不受列表勾选或筛选影响。未定价模型继续出现在模型列表中，报价输出跳过；不会向外部服务发送或写入配置。
         </p>
         {error && (
           <div className="error" role="alert">
@@ -361,6 +341,7 @@ export function CatalogPreview({
         {value ? (
           <>
             <p>生效配置 v{value.config_version}</p>
+            <p role="status">共 {value.models.data.length} 个模型 · 输出 {value.pricing.data.length} 个模型报价 · 跳过 {value.models.data.length - value.pricing.data.length} 个未定价模型</p>
             <h3>GET /v1/models（上游Key认证）</h3>
             <pre className="log-code">
               {JSON.stringify(value.models, null, 2)}

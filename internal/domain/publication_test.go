@@ -40,7 +40,7 @@ func TestPublicationConfigValidation(t *testing.T) {
 		{"duplicate-route", func(c *BusinessConfig) { c.Models[0].Routes = append(c.Models[0].Routes, c.Models[0].Routes[0]) }},
 		{"invalid-weight", func(c *BusinessConfig) { c.Models[0].Routes[0].Weight = 0 }},
 		{"no-enabled-target", func(c *BusinessConfig) { c.Models[0].Routes[0].Enabled = false }},
-		{"missing-price", func(c *BusinessConfig) { c.Prices = nil }},
+		{"incomplete-enabled-price", func(c *BusinessConfig) { c.Prices[0].Input = nil }},
 		{"duplicate-price", func(c *BusinessConfig) { c.Prices = append(c.Prices, c.Prices[0]) }},
 		{"dangling-price", func(c *BusinessConfig) { c.Prices[0].ModelID = "unknown" }},
 		{"zero-input-nonzero-output", func(c *BusinessConfig) { zero := Money(0); c.Prices[0].Input = &zero }},
@@ -61,6 +61,10 @@ func TestPublicationConfigValidation(t *testing.T) {
 		})
 	}
 	c := publishableConfig()
+	c.Prices = nil
+	if err := ValidateConfig(c, 7200); err != nil {
+		t.Fatal("unpriced model rejected", err)
+	}
 	c.Settings.Timeouts.Total = 5000
 	if err := ValidateConfig(c, 7200); err != nil {
 		t.Fatal("hardcoded 3600 cap", err)

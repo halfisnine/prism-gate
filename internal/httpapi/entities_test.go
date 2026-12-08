@@ -183,7 +183,7 @@ func TestChannelManagementValidationAndDraftIsolation(t *testing.T) {
 	}
 	f.call("DELETE", "channels/"+second, domain.RevisionRequest{DraftRevision: d.Revision}, 200, nil)
 	f.importKey(ch, "single", "test-private-channel-key")
-	f.call("DELETE", "channels/"+ch, domain.RevisionRequest{DraftRevision: f.draft().Revision}, 422, nil)
+	f.call("DELETE", "channels/"+ch, domain.RevisionRequest{DraftRevision: f.draft().Revision}, 200, nil)
 	f.call("GET", "capabilities", nil, 200, nil)
 }
 func TestKeyImportEncryptionReplacementAndRetirement(t *testing.T) {

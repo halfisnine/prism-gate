@@ -247,29 +247,56 @@ func TestQuotaLateFailureCannotOverwriteManualRestore(t *testing.T) {
 	}
 	assertReleased(t, f)
 }
+
+type quotaOutboundContext struct {
+	context.Context
+	observedAt time.Time
+}
+
+// quotaDeadlineTransport observes the real outbound contexts without replacing HTTP I/O.
+type quotaDeadlineTransport struct {
+	base     http.RoundTripper
+	contexts chan quotaOutboundContext
+}
+
+func (o quotaDeadlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	o.contexts <- quotaOutboundContext{Context: r.Context(), observedAt: time.Now()}
+	return o.base.RoundTrip(r)
+}
+
 func TestQuotaWholeRequestDeadlineAndCancellationStopFurtherCalls(t *testing.T) {
 	for _, cancelClient := range []bool{false, true} {
 		t.Run(fmt.Sprint(cancelClient), func(t *testing.T) {
+			// The budget allows real SQLite/HTTP work under -race. Comparing the
+			// actual deadlines below proves retries do not restart that budget.
+			const budget = 2 * time.Second
+			const watchdog = 10 * time.Second
 			var calls atomic.Int32
-			startedB := make(chan struct{})
+			startedB, canceledB := make(chan struct{}), make(chan struct{})
+			release := make(chan struct{})
 			down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.Copy(io.Discard, r.Body)
-				n := calls.Add(1)
-				if n == 1 {
-					time.Sleep(80 * time.Millisecond)
+				if calls.Add(1) == 1 {
 					writeQuota(w, walletError)
 					return
 				}
 				close(startedB)
-				<-r.Context().Done()
+				select {
+				case <-r.Context().Done():
+					close(canceledB)
+				case <-release:
+				}
 			}))
 			defer down.Close()
-			f := setupEngine(t, down.URL, func(c *bootstrap.Config) { c.Limits.MaxRequestDuration = 180 * time.Millisecond })
-			reqCtx, cancel := context.WithCancel(context.Background())
+			// Even a broken cancellation path must not hang httptest cleanup.
+			defer close(release)
+			f := setupEngine(t, down.URL, func(c *bootstrap.Config) { c.Limits.MaxRequestDuration = budget })
+			contexts := make(chan quotaOutboundContext, 4)
+			f.e.client.Transport = quotaDeadlineTransport{base: f.e.transport, contexts: contexts}
+			reqCtx, cancel := context.WithTimeout(context.Background(), watchdog)
 			defer cancel()
 			req, _ := http.NewRequestWithContext(reqCtx, "POST", f.server.URL, strings.NewReader(`{"model":"public-a"}`))
 			done := make(chan struct{})
-			start := time.Now()
 			go func() {
 				response, err := f.server.Client().Do(req)
 				if err == nil {
@@ -278,14 +305,47 @@ func TestQuotaWholeRequestDeadlineAndCancellationStopFurtherCalls(t *testing.T) 
 				}
 				close(done)
 			}()
-			<-startedB
+			wait := func(name string, signal <-chan struct{}) {
+				t.Helper()
+				select {
+				case <-signal:
+				case <-time.After(watchdog):
+					t.Fatalf("timed out waiting for %s (calls=%d)", name, calls.Load())
+				}
+			}
+			select {
+			case <-startedB:
+			case <-done:
+				t.Fatalf("request ended before second downstream call (calls=%d)", calls.Load())
+			case <-time.After(watchdog):
+				t.Fatal("second downstream call did not start")
+			}
 			if cancelClient {
 				cancel()
 			}
-			<-done
-			m := <-f.events
-			if calls.Load() != 2 || m.Attempts != 2 || time.Since(start) > 500*time.Millisecond {
-				t.Fatal(calls.Load(), m, time.Since(start))
+			wait("client completion", done)
+			wait("downstream cancellation", canceledB)
+			var m Metadata
+			select {
+			case m = <-f.events:
+			case <-time.After(watchdog):
+				t.Fatal("gateway did not finish request observation")
+			}
+			if calls.Load() != 2 || m.Attempts != 2 || len(contexts) != 2 {
+				t.Fatal(calls.Load(), m, len(contexts))
+			}
+			first, second := <-contexts, <-contexts
+			firstDeadline, firstOK := first.Deadline()
+			secondDeadline, secondOK := second.Deadline()
+			if !firstOK || !secondOK || !firstDeadline.Equal(secondDeadline) {
+				t.Fatal("retry must share the original whole-request deadline", firstDeadline, secondDeadline)
+			}
+			if cancelClient {
+				if m.Reason != "client_canceled" || second.Err() != context.Canceled {
+					t.Fatal("client cancellation did not propagate", m, second.Err())
+				}
+			} else if m.Reason != "total_timeout" || second.Err() != context.DeadlineExceeded || firstDeadline.Sub(first.observedAt) > budget {
+				t.Fatal("whole-request budget did not expire", m, second.Err(), firstDeadline)
 			}
 			b, _ := f.e.states.Read(context.Background(), f.keys[1])
 			if !b.Enabled {

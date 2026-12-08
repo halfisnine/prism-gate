@@ -106,6 +106,7 @@ export type ChannelWrite = {
   error_rules: Array<ErrorRule>;
   quota_rules?: Array<QuotaRule>;
   quota_error_response?: QuotaResponse | null;
+  initial_keys?: Array<InitialKeyInput>;
 };
 export type ConfigDifference = {
   values?: Array<FieldDifference>;
@@ -222,6 +223,11 @@ export type ImportResult = {
   created: number;
   duplicate: number;
   invalid: number;
+};
+export type InitialKeyInput = {
+  credential: string;
+  name?: string;
+  note?: string;
 };
 export type KeyConfig = {
   id: string;
@@ -441,6 +447,7 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;
@@ -490,6 +497,7 @@ export type ModelProbeRequest = {
   max_output_tokens: number;
 };
 export type ModelRow = {
+  routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
   id: string;
@@ -500,6 +508,7 @@ export type ModelRow = {
   protocols: Array<Protocol>;
   routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
+  pricing_enabled: boolean;
   price: Price;
   published: boolean;
   publish_errors: Array<FieldError>;
@@ -515,6 +524,8 @@ export type ModelWrite = {
   protocols: Array<Protocol>;
   routing_strategy?: RoutingStrategy;
   routes: Array<TargetRoute>;
+  append_only?: boolean;
+  pricing_enabled?: boolean | null;
   price?: PriceInput | null;
 };
 export type Money = string;
@@ -758,6 +769,7 @@ export type RuleResponse = {
   message: string;
 };
 export type Settings = {
+  model_discovery_cache_minutes?: number | null;
   attempt_policy: AttemptPolicy;
   timeouts: Timeouts;
   error_rules: Array<ErrorRule>;

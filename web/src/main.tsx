@@ -1,3 +1,4 @@
+import { clearModelDiscoveryCache } from "./model-discovery-cache";
 import { OperationsPanel } from "./operations-status";
 import { ResourceLifecycle } from "./lifecycle";
 import { useEffect, useState, type FormEvent } from "react";
@@ -75,6 +76,7 @@ function readSessionCredential() {
   }
 }
 function saveSessionCredential(key: string) {
+  if (!key) clearModelDiscoveryCache();
   try {
     if (key) sessionStorage.setItem(sessionCredentialKey, key);
     else sessionStorage.removeItem(sessionCredentialKey);
@@ -147,6 +149,7 @@ function App() {
     setError("");
     setBusy(true);
     try {
+      clearModelDiscoveryCache();
       await load(input);
       setCredential(input);
       saveSessionCredential(input);

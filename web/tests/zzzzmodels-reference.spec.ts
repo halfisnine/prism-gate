@@ -230,10 +230,16 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
   page,
   request,
 }) => {
-  let calls = 0,
+  let calls = 0, discoveries = 0,
     failure = false;
   const seen: string[] = [];
   const server = createServer((req, res) => {
+    if (req.method === "GET") {
+      discoveries++;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({data:[{id:"saved-target"}]}));
+      return;
+    }
     calls++;
     let body = "";
     req.on("data", (c) => (body += c));
@@ -316,6 +322,7 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
     await expect(probe.getByLabel("拨测下游模型", { exact: true })).toHaveValue(
       "unsaved-probe-target",
     );
+    await expect.poll(() => discoveries).toBe(1);
     expect(calls).toBe(0);
     await probe.getByRole("button", { name: "开始拨测", exact: true }).click();
     await expect(probe.getByLabel("拨测结果")).toContainText("拨测成功");

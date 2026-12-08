@@ -67,7 +67,7 @@ test("欠费识别预置可见、关闭无后门、测试无副作用及草稿�
   await page
     .locator(".channel-group")
     .filter({ hasText: "quota-browser" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const edit = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   await edit.getByRole("button", { name: "错误处理", exact: true }).click();

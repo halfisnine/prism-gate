@@ -94,7 +94,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
   const row = page
     .locator(".channel-groups > .channel-group")
     .filter({ hasText: "browser-channel" });
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -113,7 +113,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     (await draft(request)).config.channels.find((c: any) => c.id === ch.id)
       .ip_rewrite.addresses,
   ).toHaveLength(2);
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -342,7 +342,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   const row = page
     .locator(".channel-groups > .channel-group")
     .filter({ hasText: "mobile-ops-channel" });
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -369,7 +369,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     "192.0.2.101",
     "192.0.2.102",
   ]);
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -382,7 +382,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit).not.toBeVisible();
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -391,7 +391,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "暂存批量换绑", exact: true }).click();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -404,7 +404,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     "192.0.2.101",
     "192.0.2.104",
   ]);
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -416,7 +416,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
   await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit.getByRole("alert")).toBeVisible();
   await edit.getByRole("button", { name: "取消", exact: true }).click();
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page.getByLabel("Key所属渠道", { exact: true }).selectOption(ch);
   await expect(page.locator(".key-card-list > .key-card")).toHaveCount(2);
   expect(
@@ -464,10 +464,15 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     .filter({ hasText: "page-channel-60" });
   await expect(row).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
-  await row.getByRole("button", { name: "关闭", exact: true }).click();
+  const savedChannel = page.waitForResponse(r => r.url().includes("/api/admin/live/channels/") && r.request().method() === "PATCH");
+  await row.getByRole("switch", { name: "渠道 page-channel-60 启用状态", exact: true }).click();
+  expect((await savedChannel).status()).toBe(200);
+  // Saving resets pagination to the first page. Wait for that reset before advancing.
+  await expect(page.getByRole("button", { name: "上一页", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
-  await expect(row).toContainText("渠道关闭");
-  await row.getByRole("button", { name: "配置与 Key 池", exact: true }).click();
+  await expect(row.getByRole("switch")).not.toBeChecked();
+  await expect(row).toContainText("已停用");
+  await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
     .getByRole("button", { name: "基本配置", exact: true })
@@ -544,7 +549,7 @@ test("渠道分组内Key范围、未保存保护和七菜单", async ({
     fullPage: true,
   });
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await expect(page.getByLabel("Key所属渠道", { exact: true })).toHaveValue(a);
   await page.getByRole("button", { name: "导入 Key", exact: true }).click();

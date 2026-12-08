@@ -156,6 +156,7 @@ export function SettingsWorkspace({
           {[
             ["errors", "错误处理"],
             ["routing", "调度与超时"],
+            ["discovery", "模型发现"],
             ["logs", "日志与保留"],
             ["access", "接入与数据库"],
           ].map(([id, label]) => (
@@ -258,6 +259,15 @@ export function SettingsWorkspace({
               </p>
             </>
           )}
+          {tab === "discovery" && <>
+            <h2>下游模型发现</h2>
+            <label>下游模型发现缓存时间（分钟）
+              <input aria-label="下游模型发现缓存时间（分钟）" type="number" min="1" max="1440"
+                value={form.model_discovery_cache_minutes ?? 20}
+                onChange={e => setForm({...form, model_discovery_cache_minutes: Number(e.target.value)})}/>
+            </label>
+            <p className="hint">默认20分钟，可设为1至1440分钟。同一渠道共用模型清单；过期先显示已有清单并后台刷新，手动刷新立即重新获取。缓存保留在当前浏览器会话，退出登录后清理。</p>
+          </>}
           {tab === "errors" && (
             <>
               <h2>错误处理</h2>

@@ -10,6 +10,7 @@ info:
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
     业务schema7：ModelChannel.routing_strategy增加priority（要求模型failover预算模式），routes数组顺序即目标优先级；target_failover_statuses支持400–599并去重，省略/null默认429/500/502/503/504，[]关闭HTTP换目标。remove_output_token_limit默认false，只作用于此模型与渠道关联。明确欠费优先；HTTP换目标复用Key，预算不重置，SSE提交和Responses续接不切换。成功JSON/SSE仅改明确模型标识，日志保留实际下游身份与原文。
+    settings.model_discovery_cache_minutes可选，省略/null使用20分钟，显式值1–1440；仅控制管理浏览器会话的渠道模型清单缓存，不改变发现协议或转发策略。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
     金额变更 values 中缺字段保持、null 清空、"0" 明确零价。
@@ -731,7 +732,7 @@ paths:
     get:
       operationId: listModels
       summary: List models
-      description: 返回模型及单份报价、发布差异及报价发布错误。
+      description: 返回模型、pricing_enabled及报价编辑模板。未定价仍可保存/发现/调用，模板不代表存在报价。
       responses:
         "200":
           description: 真实持久配置或计算结果
@@ -753,7 +754,7 @@ paths:
     post:
       operationId: createModel
       summary: Create model
-      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。append_only=true用于渠道挂载，按完全相同public_name找到模型后仅追加渠道/目标，保留首次公共配置与已有ID/启停/策略/权重，新权重为1、优先级目标追加末尾、重复目标无变更；无同名则按首次配置创建。仅支持POST；候选拨测使用相同语义。可选display_name为最多80字符的后台展示别名，不替换公开ID。
       requestBody:
         required: true
         content:
@@ -783,7 +784,7 @@ paths:
     patch:
       operationId: updateModel
       summary: Update model
-      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
+      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。pricing_enabled=false明确移除报价；省略开关且price缺省保持原价，新模型默认未定价。开启定价后沿用完整报价校验。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
       requestBody:
         required: true
         content:
@@ -1016,7 +1017,7 @@ paths:
     post:
       operationId: createChannel
       summary: Create channel
-      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
+      description: 新建渠道可携带initial_keys（最多1000个，credential/name/note），渠道与去重后的加密Key同事务保存；校验/存储失败或CAS冲突均零部分写入。initial_keys仅支持新建，编辑请使用既有Key接口。 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
         content:
@@ -1073,7 +1074,7 @@ paths:
     delete:
       operationId: deleteChannel
       summary: Delete channel
-      description: 有草稿模型或Key引用时拒绝删除；历史活动版本不改动。
+      description: 同事务移除草稿中的渠道、关联目标和Key成员；保留模型及定价，最后一个关联移除后标为routing_incomplete。历史及会话引用的密文/状态继续保留。
       requestBody:
         required: true
         content:
@@ -1628,7 +1629,7 @@ paths:
     get:
       operationId: liveListModels
       summary: List models
-      description: 返回模型及单份报价、发布差异及报价发布错误。
+      description: 返回模型、pricing_enabled及报价编辑模板。未定价仍可保存/发现/调用，模板不代表存在报价。
       responses:
         "200":
           description: 真实持久配置或计算结果
@@ -1650,7 +1651,7 @@ paths:
     post:
       operationId: liveCreateModel
       summary: Create model
-      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。可选display_name为最多80字符的后台展示别名，不替换公开ID。
+      description: 最多2000个模型、每个最多128目标；新目标target_route_id留空由服务端生成。报价缺失保持未配置；可携带price原子保存。append_only=true用于渠道挂载，按完全相同public_name找到模型后仅追加渠道/目标，保留首次公共配置与已有ID/启停/策略/权重，新权重为1、优先级目标追加末尾、重复目标无变更；无同名则按首次配置创建。仅支持POST；候选拨测使用相同语义。可选display_name为最多80字符的后台展示别名，不替换公开ID。
       requestBody:
         required: true
         content:
@@ -1680,7 +1681,7 @@ paths:
     patch:
       operationId: liveUpdateModel
       summary: Update model
-      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。price缺省保持原价。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
+      description: 只可复用本模型同渠道的目标ID；换渠道时目标ID留空创建新身份。pricing_enabled=false明确移除报价；省略开关且price缺省保持原价，新模型默认未定价。开启定价后沿用完整报价校验。display_name省略保留旧值、空串清除，拒绝首尾空白及控制字符；仅后台展示/搜索。
       requestBody:
         required: true
         content:
@@ -1890,7 +1891,7 @@ paths:
     post:
       operationId: liveCreateChannel
       summary: Create channel
-      description: 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
+      description: 新建渠道可携带initial_keys（最多1000个，credential/name/note），渠道与去重后的加密Key同事务保存；校验/存储失败或CAS冲突均零部分写入。initial_keys仅支持新建，编辑请使用既有Key接口。 创建渠道并事务记录审计；BaseURL拒绝Key/Token/OAuth/签名凭证参数（含sig、signature、client_id、credential），保留普通路由query。支持基础/调度/错误字段及普通头与IP专用配置；IP地址规范化后在同事务分配，旧引用保守保留。
       requestBody:
         required: true
         content:
@@ -1947,7 +1948,7 @@ paths:
     delete:
       operationId: liveDeleteChannel
       summary: Delete channel
-      description: 有配置模型或Key引用时拒绝删除；历史活动版本不改动。
+      description: 同事务移除渠道、模型关联及Key成员并立即生效；保留模型及定价，最后一个关联移除后为未关联渠道。routing_incomplete为服务端生成的只读状态，不接受模型写入。历史版本、日志及会话引用的密文/状态继续保留。
       requestBody:
         required: true
         content:

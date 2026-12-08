@@ -58,6 +58,9 @@ func ValidID(value string) bool {
 }
 func (s Settings) Validate(maxSeconds int) error {
 	e := &ValidationError{}
+	if s.ModelDiscoveryCacheMinutes != nil && (*s.ModelDiscoveryCacheMinutes < 1 || *s.ModelDiscoveryCacheMinutes > 1440) {
+		e.Fields = append(e.Fields, FieldError{"model_discovery_cache_minutes", "invalid"})
+	}
 	add := func(f string) { e.Fields = append(e.Fields, FieldError{f, "invalid"}) }
 	if s.AttemptPolicy.Mode != Limited && s.AttemptPolicy.Mode != All || s.AttemptPolicy.Mode == Limited && s.AttemptPolicy.MaxAttempts < 1 || s.AttemptPolicy.Mode == All && s.AttemptPolicy.MaxAttempts != 0 {
 		add("attempt_policy")

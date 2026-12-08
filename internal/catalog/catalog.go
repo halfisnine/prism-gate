@@ -63,7 +63,7 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 		c.models = append(c.models, Model{m.PublicName, append([]domain.Protocol{}, m.Protocols...)})
 		p, ok := byPrice[m.ID]
 		if !ok {
-			return nil, errors.New("published model lacks price")
+			continue // Unpriced models remain discoverable; never invent a free quote.
 		}
 		if err := p.ValidatePublish(); err != nil {
 			return nil, err

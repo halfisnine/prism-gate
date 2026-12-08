@@ -1914,6 +1914,18 @@ input[type="radio"] {
 .quota-rule-summary p { margin: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
 .quota-rule-summary .inline-actions { flex-shrink: 0; flex-wrap: wrap; gap: 6px; }
 .quota-rule-summary input[type=checkbox] { width: auto; }
+.quota-rule-editor > .inline-actions { gap: 6px; }
+.quota-rule-editor > .inline-actions > .button,
+.quota-rule-summary > .inline-actions > .button,
+.quota-rule-editor > .button {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 8px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
 .error-scope-picker { max-width: 440px; margin-bottom: 18px; }
 @media (max-width: 800px) {
   .quota-rule-summary { flex-direction: column; align-items: stretch; }

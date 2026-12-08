@@ -450,7 +450,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   await page.getByPlaceholder("搜索渠道名称或地址").fill("impact-A");
   const group = page.locator(".channel-group").filter({ hasText: "impact-A" });
   accept = false;
-  await group.getByRole("button", { name: "关闭", exact: true }).click();
+  await group.getByRole("switch", { name: "渠道 impact-A 启用状态", exact: true }).click();
   expect(messages.at(-1)).toContain("保存并生效后");
   expect(
     (await read(request, "draft")).config.channels.find(
@@ -458,7 +458,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
     ).enabled,
   ).toBe(true);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
@@ -469,7 +469,7 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   expect(messages.at(-1)).toContain("保存并生效后");
   await ch.getByRole("button", { name: "取消", exact: true }).click();
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const pool = page.getByRole("dialog", { name: "渠道配置与凭据池" });
   const key = (await read(request, "keys?channel_id=" + ids[0])).items[0];

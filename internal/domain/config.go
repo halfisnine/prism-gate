@@ -76,16 +76,18 @@ type TargetRoute struct {
 	Weight         int    `json:"weight"`
 }
 type Model struct {
-	DisplayName     string          `json:"display_name,omitempty"`
-	RoutingPolicy   *RoutingPolicy  `json:"routing_policy"`
-	ID              string          `json:"id"`
-	PublicName      string          `json:"public_name"`
-	ChannelBindings []ModelChannel  `json:"channel_bindings,omitempty"`
-	ChannelStrategy RoutingStrategy `json:"channel_strategy,omitempty"`
-	ChannelID       string          `json:"channel_id"`
-	Protocols       []Protocol      `json:"protocols"`
-	RoutingStrategy RoutingStrategy `json:"routing_strategy,omitempty"`
-	Routes          []TargetRoute   `json:"routes"`
+	// Server-owned marker permits temporarily incomplete routing after channel deletion.
+	RoutingIncomplete bool            `json:"routing_incomplete,omitempty"`
+	DisplayName       string          `json:"display_name,omitempty"`
+	RoutingPolicy     *RoutingPolicy  `json:"routing_policy"`
+	ID                string          `json:"id"`
+	PublicName        string          `json:"public_name"`
+	ChannelBindings   []ModelChannel  `json:"channel_bindings,omitempty"`
+	ChannelStrategy   RoutingStrategy `json:"channel_strategy,omitempty"`
+	ChannelID         string          `json:"channel_id"`
+	Protocols         []Protocol      `json:"protocols"`
+	RoutingStrategy   RoutingStrategy `json:"routing_strategy,omitempty"`
+	Routes            []TargetRoute   `json:"routes"`
 }
 type Price struct {
 	ModelID       string      `json:"model_id"`
@@ -114,9 +116,10 @@ type TimeoutOverrides struct {
 	Total   *int `json:"total_seconds,omitempty"`
 }
 type Settings struct {
-	AttemptPolicy AttemptPolicy `json:"attempt_policy"`
-	Timeouts      Timeouts      `json:"timeouts"`
-	ErrorRules    []ErrorRule   `json:"error_rules"`
+	ModelDiscoveryCacheMinutes *int          `json:"model_discovery_cache_minutes,omitempty"`
+	AttemptPolicy              AttemptPolicy `json:"attempt_policy"`
+	Timeouts                   Timeouts      `json:"timeouts"`
+	ErrorRules                 []ErrorRule   `json:"error_rules"`
 }
 type ErrorRule struct {
 	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`

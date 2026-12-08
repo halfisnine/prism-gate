@@ -118,7 +118,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   const row = groups.first().locator(".channel-group-head");
   expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
   await expect(page.locator(".page-channels")).toHaveCSS("font-size", "13px");
-  await expect(page.locator(".channel-identity small").first()).toHaveCSS("font-size", "12px");
+  await expect(page.locator(".channel-identity small")).toHaveCount(0);
   await capture("01b-channels-compact-desktop");
   const channelNavigationSize = await page.locator(".main-shell > header").evaluate(e => getComputedStyle(e).fontSize);
   await page.getByRole("link", { name: /^模型与报价/ }).click();
@@ -144,7 +144,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     .getByRole("button", { name: "收起渠道 渠道样式 · newapi", exact: true })
     .click();
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const keys = page.getByRole("dialog", {
     name: "渠道配置与凭据池",
@@ -264,7 +264,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     const samples = [
       ".page-channels h1",
       ".channel-name-line > strong",
-      ".channel-identity small",
+      ".channel-enable-cell",
       ".channel-config-drawer .dialog-heading h2",
       ".channel-basic-fields > label",
       ".channel-basic-fields input[aria-label='Base URL']",
@@ -308,7 +308,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await expect(keys.locator(".key-card")).toHaveCount(2);
   const mobileCard = keys.locator(".key-card").first();
@@ -357,20 +357,22 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   });
   await expect(
     create.getByRole("button", { name: "凭据与 Key 池", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await create.getByRole("button", { name: "凭据与 Key 池", exact: true }).click();
+  await expect(create.getByLabel("新渠道 Key（每行一个）", { exact: true })).toBeVisible();
   await create.getByRole("button", { name: "取消", exact: true }).click();
   await page.getByLabel("搜索渠道", { exact: true }).fill("unified-tabs-A");
   const group = page
     .locator(".channel-group")
     .filter({ hasText: "unified-tabs-A" });
   await expect(
-    group.getByRole("button", { name: "配置与 Key 池", exact: true }),
+    group.getByRole("button", { name: "渠道设置", exact: true }),
   ).toHaveCount(1);
   await expect(
     group.getByRole("button", { name: "配置", exact: true }),
   ).toHaveCount(0);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const drawer = page.getByRole("dialog", {
     name: "渠道配置与凭据池",
@@ -462,7 +464,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
     d.config.keys.filter((k: any) => k.channel_id === ids[0]),
   ).toHaveLength(1);
   await group
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await drawer.evaluate((el) => {
     (window as any).__channelDrawer = el;
@@ -543,7 +545,7 @@ test("统一抽屉中的Key导入不得覆盖并发修改的渠道配置", async
   await page
     .locator(".channel-group")
     .filter({ hasText: "unified-conflict" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   const drawer = page.getByRole("dialog", {
     name: "渠道配置与凭据池",

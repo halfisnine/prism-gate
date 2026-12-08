@@ -29,10 +29,21 @@ func findPrice(c *domain.BusinessConfig, id string) int {
 }
 func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		if req.AppendOnly {
+			if id != "" {
+				return nil, domain.Invalid("append_only", "create_only")
+			}
+			for i, model := range c.Models {
+				if model.PublicName == req.PublicName {
+					return appendModelChannels(c, i, req.ModelInput)
+				}
+			}
+		}
+		index := findModel(c, id)
+		req.ModelInput = req.ModelInput.WithIncompleteRouting(index >= 0 && c.Models[index].RoutingIncomplete)
 		if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
 			return nil, err
 		}
-		index := findModel(c, id)
 		if id != "" && index < 0 {
 			return nil, domain.ErrNotFound
 		}
@@ -66,7 +77,9 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			if index >= 0 && len(c.Models[index].Bindings()) > 1 {
 				return nil, domain.Invalid("channel_bindings", "required_for_multi_channel_model")
 			}
-			bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+			if req.ChannelID != "" || len(req.Routes) != 0 {
+				bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+			}
 		}
 		for bi := range bindings {
 			b := &bindings[bi]
@@ -119,7 +132,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 		if c.Models[index].ChannelStrategy == "" {
 			c.Models[index].ChannelStrategy = domain.RoundRobin
 		}
-		if len(req.ChannelBindings) == 0 && !wasCanonical {
+		if len(req.ChannelBindings) == 0 && !wasCanonical && len(bindings) != 0 {
 			// Keep the legacy shape for old single-channel API clients and fixtures.
 			c.Models[index].ChannelBindings = nil
 			c.Models[index].ChannelStrategy = ""
@@ -127,20 +140,31 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
 			c.Models[index].Routes = bindings[0].Routes
 		}
+		c.Models[index].RoutingIncomplete = !c.Models[index].RoutingComplete(c.Channels)
 		c.SchemaVersion = 7
 		pi := findPrice(c, id)
-		if pi < 0 {
-			pi = len(c.Prices)
-			c.Prices = append(c.Prices, domain.Price{ModelID: id, BillingType: domain.TokenBilling})
-		}
 		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
-		if req.Price != nil {
+		if req.PricingEnabled != nil && !*req.PricingEnabled {
+			if req.Price != nil {
+				return nil, domain.Invalid("price", "pricing_disabled")
+			}
+			if pi >= 0 {
+				c.Prices = append(c.Prices[:pi], c.Prices[pi+1:]...)
+				events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+			}
+		} else if req.Price != nil {
 			price := domain.PriceFromInput(id, *req.Price)
 			if err := price.ValidateDraft(); err != nil {
 				return nil, err
 			}
-			c.Prices[pi] = price
+			if pi < 0 {
+				c.Prices = append(c.Prices, price)
+			} else {
+				c.Prices[pi] = price
+			}
 			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+		} else if req.PricingEnabled != nil && *req.PricingEnabled && pi < 0 {
+			return nil, domain.Invalid("price", "required_when_enabled")
 		}
 		return events, nil
 	})
@@ -217,9 +241,14 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 		if page.Total <= offset || len(page.Items) == limit {
 			continue
 		}
-		price := prices[m.ID]
-		row := domain.ModelRow{Model: m, Price: price, Published: reflect.DeepEqual(m, liveModels[m.ID]) && reflect.DeepEqual(price, livePrices[m.ID]), PublishErrors: []domain.FieldError{}}
-		if err := price.ValidatePublish(); err != nil {
+		price, priced := prices[m.ID]
+		livePrice, livePriced := livePrices[m.ID]
+		published := reflect.DeepEqual(m, liveModels[m.ID]) && priced == livePriced && reflect.DeepEqual(price, livePrice)
+		if !priced {
+			price = domain.Price{ModelID: m.ID, BillingType: domain.TokenBilling}
+		}
+		row := domain.ModelRow{Model: m, Price: price, PricingEnabled: priced, Published: published, PublishErrors: []domain.FieldError{}}
+		if err := price.ValidatePublish(); priced && err != nil {
 			if e, ok := err.(*domain.ValidationError); ok {
 				row.PublishErrors = e.Fields
 			}

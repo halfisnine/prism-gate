@@ -1,3 +1,4 @@
+import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
 import { ProtocolSelect } from "./protocol-select";
@@ -39,6 +40,7 @@ import type {
   BatchPriceResult,
   Channel,
   Draft,
+  DiscoveredModel,
   ModelRow,
   LogOverview,
   Model,
@@ -251,9 +253,11 @@ export function ModelsWorkspace({
     await load();
   }
   const shown = (page?.items || []).filter(
-    (r) => billing === "all" || r.price.billing_type === billing,
+    (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
-  const selectedRows = Object.values(selected);
+  const selectedRows = Object.values(selected).map(row => page?.items.find(current => current.id === row.id) ?? row);
+  const pricedSelectedRows = selectedRows.filter(row => row.pricing_enabled);
+  const unpricedSelectedCount = selectedRows.length - pricedSelectedRows.length;
   const [selectedChannels, setSelectedChannels] = useState<
     Record<string, boolean>
   >({});
@@ -342,6 +346,16 @@ export function ModelsWorkspace({
                 </option>
               ))}
             </select>
+            <select aria-label="定价筛选" value={billing} onChange={e => guard(() => setBilling(e.target.value))}>
+              <option value="all">全部模型</option>
+              <option value="unpriced">未配置定价</option>
+              <option value="token">已配置定价·按 Token</option>
+              <option value="request">已配置定价·按次</option>
+            </select>
+            <button className="button" disabled={busy} onClick={() => guard(() => {
+              void get<Draft>("draft", credential).then(next => {onDraft(next);void load();}).catch(fail);
+            })}>刷新</button>
+            <button className="button" disabled={busy} onClick={() => guard(() => setSyncPreview(true))}>报价同步预览</button>
             <button
               className="primary"
               aria-label="新增模型"
@@ -430,39 +444,24 @@ export function ModelsWorkspace({
                                   ? "已生效"
                                   : "未生效"}
                             </span>
-                            <small>
-                              {row.display_name ? `${row.display_name} · ` : ""}
-                              {bindings.length} 渠道{" "}
-                              {bindings.flatMap((b) => b.routes).length} 目标{" "}
-                              <span className="model-route-tally">
-                                ·{" "}
-                                {
-                                  bindings
-                                    .filter((b) => b.enabled)
-                                    .flatMap((b) => b.routes)
-                                    .filter((r) => r.enabled).length
-                                }{" "}
-                                / {bindings.flatMap((b) => b.routes).length}{" "}
-                                启用
-                              </span>
-                            </small>
+                            {(row.display_name || !bindings.length) && <small>{[row.display_name, !bindings.length ? "未关联渠道" : ""].filter(Boolean).join(" · ")}</small>}
                           </div>
                         </div>
                       </td>
                       <td>
                         <button
                           className="model-price-summary"
-                          aria-label={`编辑报价 ${row.public_name}`}
+                          aria-label={`${row.pricing_enabled ? "编辑报价" : "配置报价"} ${row.public_name}`}
                           aria-expanded={!!expandedPrices[row.id]}
-                          onClick={() =>
+                          onClick={() => row.pricing_enabled ?
                             setExpandedPrices((v) => ({
                               ...v,
                               [row.id]: !v[row.id],
-                            }))
+                            })) : guard(() => setEditing(row))
                           }
                         >
-                          <span>{mode === "token" ? "按 Token" : "按次"}</span>
-                          {mode === "token" ? (
+                          <span>{!row.pricing_enabled ? "未配置定价" : mode === "token" ? "按 Token" : "按次"}</span>
+                          {!row.pricing_enabled ? "可正常调用 · 不输出报价" : mode === "token" ? (
                             <>
                               入 $
                               {e?.values.input_usd_per_million ??
@@ -483,7 +482,7 @@ export function ModelsWorkspace({
                             </>
                           )}
                         </button>
-                        {expandedPrices[row.id] && (
+                        {row.pricing_enabled && expandedPrices[row.id] && (
                           <div className="model-inline-price-editor">
                             <select
                               aria-label={`${row.public_name} 计费方式`}
@@ -565,13 +564,7 @@ export function ModelsWorkspace({
                         <span className="model-health-text">
                           {row.published ? "● 当前生效配置" : "未生效"}
                         </span>
-                        <small>
-                          {row.publish_errors.length
-                            ? "需检查报价"
-                            : !overview?.key_pool_known
-                              ? "Key 状态未知"
-                              : `${bindings.filter((b) => b.enabled && requestChannel(b.channel_id)?.available).length} / ${bindings.length} 渠道 Key 确认可用`}
-                        </small>
+                        {row.publish_errors.length > 0 && <small>需检查报价</small>}
                       </td>
                       <td>
                         <div className="pricing-row-actions">
@@ -829,89 +822,26 @@ export function ModelsWorkspace({
             </p>
           </div>
         )}
+        {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
+          <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
+            {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
+          </span>
+          <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
+          <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
+          {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
+        </div>}
+        {dirty && <div className="pricing-save-bar model-inline-save-bar">
+          <span>未保存修改：{Object.keys(edits).length} 个模型</span>
+          <div>
+            <button className="button" disabled={busy} onClick={() => {setEdits({});setError("");void load();}}>放弃修改</button>
+            <button className="primary" disabled={busy} onClick={() => void saveRows()}><CheckCheck size={14} />保存并生效</button>
+          </div>
+        </div>}
         <div className="model-workspace-footer">
-          <div className="model-footer-tools" aria-label="报价与同步工具">
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() =>
-                guard(() => {
-                  void get<Draft>("draft", credential)
-                    .then((next) => {
-                      onDraft(next);
-                      void load();
-                    })
-                    .catch(fail);
-                })
-              }
-            >
-              刷新
-            </button>
-            <button
-              className="button"
-              onClick={() => guard(() => setSyncPreview(true))}
-            >
-              同步预览
-            </button>
-            <button
-              className="button"
-              disabled={!selectedRows.length || busy}
-              onClick={() => guard(() => setBatch(true))}
-            >
-              批量定价{" "}
-              <span className="selected-counter">{selectedRows.length}</span>
-            </button>
-            <select
-              aria-label="计费方式筛选"
-              value={billing}
-              onChange={(e) => guard(() => setBilling(e.target.value))}
-            >
-              <option value="all">全部计费方式</option>
-              <option value="token">按 Token</option>
-              <option value="request">按次</option>
-            </select>
-          </div>
-          <div className={`pricing-save-bar ${dirty ? "is-dirty" : "is-idle"}`}>
-            <div>
-              <span>
-                已选择{" "}
-                <strong>
-                  {view === "channels"
-                    ? Object.values(selectedChannels).filter(Boolean).length
-                    : selectedRows.length}
-                </strong>{" "}
-                个{view === "channels" ? "渠道" : "模型"}
-                {view === "models" &&
-                selectedRows.some((r) => !shown.some((s) => s.id === r.id))
-                  ? `（筛选外 ${selectedRows.filter((r) => !shown.some((s) => s.id === r.id)).length} 个）`
-                  : ""}{" "}
-                · 当前共 {draft.config.channels.length} 个渠道 /{" "}
-                {page?.total ?? 0} 个模型
-              </span>
-              <span>未保存修改：{Object.keys(edits).length} 个模型</span>
-            </div>
-            <div>
-              <button
-                className="button"
-                disabled={!dirty || busy}
-                onClick={() => {
-                  setEdits({});
-                  setError("");
-                  void load();
-                }}
-              >
-                放弃修改
-              </button>
-              <button
-                className="primary"
-                disabled={!dirty || busy}
-                onClick={() => void saveRows()}
-              >
-                <CheckCheck size={14} />
-                保存并生效
-              </button>
-            </div>
-          </div>
+          <span className="model-footer-summary">
+            {view === "channels" && Object.values(selectedChannels).some(Boolean) && <>已选 {Object.values(selectedChannels).filter(Boolean).length} 个渠道 · </>}
+            当前共 {draft.config.channels.length} 个渠道 / {page?.total ?? 0} 个模型
+          </span>
           <div className="table-pagination">
             <span>
               第 {position + 1} 页 · 共 {page?.total ?? 0} 个模型
@@ -1032,7 +962,8 @@ export function ModelsWorkspace({
       )}
       {batch && page && (
         <BatchPrices
-          rows={selectedRows}
+          rows={pricedSelectedRows}
+          skippedUnpriced={unpricedSelectedCount}
           revision={page.draft_revision}
           credential={credential}
           onClose={() => setBatch(false)}
@@ -1069,7 +1000,7 @@ function priorityPosition(b: ModelChannel, index: number) {
   const rank = b.routes.slice(0, index + 1).filter(r => r.enabled).length;
   return rank === 1 ? "首选" : `备选 ${rank - 1}`;
 }
-export type EditableModel = Model & { price: Price };
+export type EditableModel = Model & { price: Price; pricing_enabled: boolean };
 export function ModelEditor({
   draft,
   row,
@@ -1114,6 +1045,9 @@ export function ModelEditor({
   }, [credential]);
   const [displayName, setDisplayName] = useState(row?.display_name || "");
   const [name, setName] = useState(row?.public_name || "");
+  const [attachmentConfig] = useState(draft.config);
+  const appendOnly = !row && !!initialChannel;
+  const mergeModel = appendOnly ? attachmentConfig.models.find(m => m.public_name === name.trim()) : undefined;
   const [bindings, setBindings] = useState<EditableBinding[]>(
     row
       ? modelBindings(row).map((b) => ({
@@ -1149,6 +1083,7 @@ export function ModelEditor({
   const [channelStrategy, setChannelStrategy] = useState<RoutingStrategy>(
     row?.channel_strategy ?? "round_robin",
   );
+  const [pricingEnabled, setPricingEnabled] = useState(row?.pricing_enabled ?? false);
   const [price, setPrice] = useState<PriceInput>(
       row ? { ...row.price } : emptyPrice(),
     ),
@@ -1172,9 +1107,28 @@ export function ModelEditor({
       free_confirmed: price.free_confirmed,
     };
   }
+  async function submit(body: ModelWrite, test: boolean) {
+    if (test) { setTestCandidate(body); return; }
+    setBusy(true);
+    try {
+      const d = await send<Draft>(row ? `models/${row.id}` : "models", credential, row ? "PATCH" : "POST", body);
+      await onSave(d);
+    } catch (e) { setError(errorText(e)); onError(e); }
+    finally { setBusy(false); }
+  }
   async function save(test=false) {
     setError("");
-    if (price.billing_type === "token") {
+    if (mergeModel) {
+      if (!bindings.length || bindings.some(b => !b.routes.length || b.routes.some(r => !r.downstream_name.trim()))) {
+        setError("请填写要追加的目标模型。"); return;
+      }
+      await submit({draft_revision: revision, append_only: true, public_name: mergeModel.public_name,
+        protocols: mergeModel.protocols, channel_id: "", routes: [],
+        channel_bindings: bindings.map(b => ({association_id:"", channel_id:b.channel_id, enabled:true, weight:1,
+          routing_strategy:"round_robin", routes:b.routes.map(r => ({...r,target_route_id:"",downstream_name:r.downstream_name.trim(),weight:1}))}))}, test);
+      return;
+    }
+    if (pricingEnabled && price.billing_type === "token") {
       for (const field of cachePriceFields) {
         if (cacheEnabled[field] && !price[field]) {
           setError(`请填写${priceLabels[field]}报价，或关闭该项开关。`);
@@ -1183,7 +1137,7 @@ export function ModelEditor({
       }
     }
     const submittedPrice = priceInput();
-    const invalid = checkMoney(
+    const invalid = pricingEnabled && checkMoney(
       Object.fromEntries(
         [...moneyFields, requestField].map((f) => [
           f,
@@ -1198,8 +1152,7 @@ export function ModelEditor({
     if (
       !name.trim() ||
       !protocols.length ||
-      !bindings.length ||
-      !bindings.some((b) => b.enabled) ||
+      (!row?.routing_incomplete && (!bindings.length || !bindings.some((b) => b.enabled))) ||
       bindings.some(
         (b) =>
           !b.channel_id ||
@@ -1234,6 +1187,7 @@ export function ModelEditor({
     }
     const body: ModelWrite = {
       draft_revision: revision,
+      append_only: appendOnly,
       public_name: name.trim(),
       display_name: displayName.trim(),
       channel_id: "",
@@ -1242,25 +1196,12 @@ export function ModelEditor({
       channel_strategy: channelStrategy,
       routing_policy: routingPolicy,
       channel_bindings: submittedBindings,
-      price: priceInput(),
+      pricing_enabled: pricingEnabled,
+      price: pricingEnabled ? priceInput() : null,
     };
-    if(test){setTestCandidate(body);return;}
-    setBusy(true);
-    try {
-      const d = await send<Draft>(
-        row ? `models/${row.id}` : "models",
-        credential,
-        row ? "PATCH" : "POST",
-        body,
-      );
-      await onSave(d);
-    } catch (e) {
-      setError(errorText(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
+    await submit(body, test);
   }
+
   const [previewOpen, setPreviewOpen] = useState(false);
   const [targetProbe, setTargetProbe] = useState<{
     channel: Channel;
@@ -1285,7 +1226,66 @@ export function ModelEditor({
       catch { return b; }
     }),
     price: { ...price, model_id: row?.id ?? "draft-preview" },
+    pricing_enabled: pricingEnabled,
   };
+  function selectDiscovered(items: DiscoveredModel[]) {
+    const routes = current.routes.map(r => ({...r}));
+    for (const item of items) {
+      if (routes.some(r => r.downstream_name.trim() === item.name)) continue;
+      const blank = routes.find(r => !r.target_route_id && !r.downstream_name.trim());
+      if (blank) blank.downstream_name = item.name;
+      else routes.push({target_route_id: "", downstream_name: item.name, enabled: true, weight: 1});
+    }
+    if (routes.length > 128) {
+      setError("目标路由最多128条，请减少选择。");
+      return;
+    }
+    updateBinding(active, {routes});
+    setDiscovering(false);
+  }
+  if (mergeModel) {
+    const mergedBindings = modelBindings(mergeModel).map(b => ({...b, routes:b.routes.map(r => ({...r}))}));
+    for (const incoming of bindings) {
+      let b = mergedBindings.find(b => b.channel_id === incoming.channel_id);
+      if (!b) { b={association_id:"",channel_id:incoming.channel_id,enabled:true,weight:1,routing_strategy:"round_robin",routes:[]}; mergedBindings.push(b); }
+      for (const r of incoming.routes) if (r.downstream_name.trim() && !b.routes.some(v => v.downstream_name === r.downstream_name.trim()))
+        b.routes.push({...r, target_route_id:"", downstream_name:r.downstream_name.trim(), weight:1});
+    }
+    const existingPrice=attachmentConfig.prices.find(p=>p.model_id===mergeModel.id);
+    const mergedPreview: EditableModel={...mergeModel, channel_id:"", routes:[], channel_bindings:mergedBindings,
+      pricing_enabled:!!existingPrice, price:existingPrice ?? {...emptyPrice(),model_id:mergeModel.id}};
+    return <><Modal className="model-composer-dialog model-append-dialog" title="新增模型映射" subtitle="同名模型只追加关联，首次公共配置保持。" onClose={() => {if(!busy)onClose();}}>
+      <div className="dialog-body">
+        {error && <div className="error" role="alert">{error}</div>}
+        <label>对外公开模型标识（Model ID）<input aria-label="对外模型名称" value={name} onChange={e=>setName(e.target.value)}/></label>
+        <p className="hint" role="status">将追加到已有模型 {mergeModel.public_name}。沿用首次设置的报价、协议、调用预算及调度策略；只追加渠道或目标，已有权重和启停状态不变。</p>
+        <p className="hint">渠道调度：{mergeModel.channel_strategy==="weighted"?"按权重":"轮询"}；{existingPrice?"保留已有定价":"未配置定价"}；协议：{mergeModel.protocols.map(p=>protocolNames[p]).join(" / ")}</p>
+        {bindings.map((binding,index)=>{
+          const existing=modelBindings(mergeModel).find(b=>b.channel_id===binding.channel_id);
+          const strategy=existing?.routing_strategy??"round_robin";
+          return <section className="binding-card" key={index} aria-label={`追加渠道 ${index+1}`}>
+            <h3>{channels.find(c=>c.id===binding.channel_id)?.name??binding.channel_id}</h3>
+            <p className="hint">{strategy==="priority"?"保留原优先级，新增目标追加到最后。":strategy==="weighted"?"保留原权重，新增目标权重为 1。":"保持轮询，新增目标参与轮询。"} {!existing&&"新增渠道权重为 1。"}</p>
+            {binding.routes.map((r,i)=><label className="append-target-field" key={i}>新增目标 {i+1}
+              <ModelTargetPicker channel={channels.find(c=>c.id===binding.channel_id)} draft={{...draft,revision}} credential={credential} label={`渠道${index+1}目标模型${i+1}`} value={r.downstream_name} onChange={value=>updateBinding(index,{routes:binding.routes.map((v,n)=>n===i?{...v,downstream_name:value}:v)})}/>
+              <button className="text-link" disabled={binding.routes.length===1} onClick={()=>updateBinding(index,{routes:binding.routes.filter((_,n)=>n!==i)})}>移除</button>
+            </label>)}
+            <div className="append-target-actions">
+              <button className="button" onClick={()=>updateBinding(index,{routes:[...binding.routes,{target_route_id:"",downstream_name:"",enabled:true,weight:1}]})}>添加目标模型</button>
+              <button className="button discovery-target-button" onClick={() => {setActive(index);setDiscovering(true);}}><Compass size={14}/>批量发现添加</button>
+            </div>
+            <p className="hint">同渠道同目标不重复新增；已关闭的关联和目标不会自动恢复。</p>
+          </section>;
+        })}
+        <div className="append-preview-actions"><button className="button" onClick={()=>setPreviewOpen(true)}>路由分配预览</button></div>
+      </div>
+      <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="button" disabled={busy} onClick={()=>void save(true)}>测试本次编辑</button><button className="primary" disabled={busy} onClick={()=>void save()}>保存并生效</button></div>
+    </Modal>
+    {discovering && selectedChannel && <DiscoveryModal channel={selectedChannel} draft={{...draft,revision}} credential={credential} onClose={()=>setDiscovering(false)} onError={onError} onSelect={selectDiscovered}/>}
+    {previewOpen&&<RoutePreview row={mergedPreview} channels={channels} onClose={()=>setPreviewOpen(false)}/>}
+    {testCandidate&&<ModelTestModal modelID="new" credential={credential} draft={{...draft,revision}} candidate={testCandidate} onClose={()=>setTestCandidate(null)} onError={onError}/>}
+    </>;
+  }
   return (
     <><Modal
       className="model-composer-dialog"
@@ -1310,6 +1310,7 @@ export function ModelEditor({
             {error}
           </div>
         )}
+        {row?.routing_incomplete && <p className="hint" role="status">{!bindings.length ? "未关联渠道：模型与定价已保留，暂不可调用。请关联渠道并保存以恢复。" : "部分协议暂无可用渠道关联，请补齐后恢复对应协议调用。"}</p>}
         <div className="composer-identity model-editor-identity">
           <label>
             对外公开模型标识（Model ID）
@@ -1420,13 +1421,14 @@ export function ModelEditor({
               );
               const patch = (v: Partial<EditableBinding>) =>
                 updateBinding(index, v);
+              const outputLimitHint = binding.remove_output_token_limit && <p className="hint association-output-hint">转发时移除 max_tokens、max_completion_tokens 和 generationConfig.maxOutputTokens；服务商自行控制输出长度，可能增加响应时间与费用。</p>;
               const outputLimitControls = <div className="association-output-option">                    <label className="checkbox-label">
                       <input type="checkbox" aria-label={`渠道${index + 1}移除输出Token上限`}
                         checked={binding.remove_output_token_limit ?? false}
                         onChange={e => patch({remove_output_token_limit:e.target.checked})}/>
                       移除输出 Token 上限（仅此模型的当前渠道）
                     </label>
-                    {binding.remove_output_token_limit && <p className="hint">转发时移除 max_tokens、max_completion_tokens 和 generationConfig.maxOutputTokens；服务商自行控制输出长度，可能增加响应时间与费用。</p>}</div>;
+                    {binding.routing_strategy === "priority" && outputLimitHint}</div>;
               return (
                 <section
                   className={`binding-card tone-${index % 4} ${binding.routes.length === 1 ? "single-target-binding" : ""} ${binding.routing_strategy === "priority" ? "priority-binding" : ""}`}
@@ -1619,17 +1621,16 @@ export function ModelEditor({
                               />
                             </td>
                             <td>
-                              <input
-                                aria-label={`渠道${index + 1}目标模型${j + 1}`}
-                                placeholder="填写下游模型名称"
+                              <ModelTargetPicker channel={ch} draft={{...draft,revision}} credential={credential}
+                                label={`渠道${index + 1}目标模型${j + 1}`}
                                 value={route.downstream_name}
-                                onChange={(e) =>
+                                onChange={(value) =>
                                   patch({
                                     routes: binding.routes.map((r, k) =>
                                       k === j
                                         ? {
                                             ...r,
-                                            downstream_name: e.target.value,
+                                            downstream_name: value,
                                           }
                                         : r,
                                     ),
@@ -1756,10 +1757,11 @@ export function ModelEditor({
                         setDiscovering(true);
                       }}
                     >
-                      <Compass size={15} /> 从下游发现选择
+                      <Compass size={15} /> 批量发现添加
                     </button>
                     {binding.routing_strategy !== "priority" && outputLimitControls}
                   </div>
+                  {binding.routing_strategy !== "priority" && outputLimitHint}
                 </section>
               );
             })}
@@ -1802,27 +1804,7 @@ export function ModelEditor({
               credential={credential}
               onClose={() => setDiscovering(false)}
               onError={onError}
-              onSelect={(items) => {
-                const existing = current.routes.filter((r) =>
-                  r.downstream_name.trim(),
-                );
-                const added = items
-                  .filter(
-                    (m) => !existing.some((r) => r.downstream_name === m.name),
-                  )
-                  .map((m) => ({
-                    target_route_id: "",
-                    downstream_name: m.name,
-                    enabled: true,
-                    weight: 1,
-                  }));
-                if (existing.length + added.length > 128) {
-                  setError("目标路由最多128条，请减少选择。");
-                  return;
-                }
-                updateBinding(active, { routes: [...existing, ...added] });
-                setDiscovering(false);
-              }}
+              onSelect={selectDiscovered}
             />
           )}
           {targetProbe && (
@@ -1850,6 +1832,12 @@ export function ModelEditor({
           <h3>
             统一对外报价 <small>USD / 百万 Token · 按次 USD / 次</small>
           </h3>
+          <label className="checkbox-label">
+            <input type="checkbox" role="switch" aria-label="配置定价" checked={pricingEnabled} onChange={e => setPricingEnabled(e.target.checked)} />
+            配置定价
+          </label>
+          {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
+          {pricingEnabled && <fieldset className="composer-pricing-fields">
           <label className="composer-billing-type">
             <span>计费方式</span>
             <select
@@ -1912,6 +1900,7 @@ export function ModelEditor({
           <p className="hint">
             保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法保存。
           </p>
+          </fieldset>}
         </section>
         <ModelRoutingPolicy
           value={routingPolicy}
@@ -2020,7 +2009,7 @@ export function RoutePreview({
                   : "美元 / 次"
               }
             >
-              {row.price.billing_type === "token"
+              {!row.pricing_enabled ? "未配置定价" : row.price.billing_type === "token"
                 ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : "$" + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : "$" + row.price.output_usd_per_million})`
                 : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : "$" + row.price.usd_per_request} / 次)`}
             </code>
@@ -2118,7 +2107,7 @@ export function RoutePreview({
           <span>
             当前配置理论比例；不调用下游。故障切换与 Key
             可用情况会影响实际结果。
-            {row.price.billing_type === "token"
+            {!row.pricing_enabled ? "未配置定价，不输出报价。" : row.price.billing_type === "token"
               ? "报价单位：USD / 百万 Token。"
               : "报价单位：USD / 次。"}
           </span>
@@ -2135,6 +2124,7 @@ export function RoutePreview({
 
 function BatchPrices({
   rows,
+  skippedUnpriced,
   revision,
   credential,
   onClose,
@@ -2142,6 +2132,7 @@ function BatchPrices({
   onError,
 }: {
   rows: ModelRow[];
+  skippedUnpriced: number;
   revision: number;
   credential: string;
   onClose: () => void;
@@ -2232,13 +2223,14 @@ function BatchPrices({
     .find((c) => !c.skipped);
   return (
     <Modal
-      title="批量定价"
+      title="批量改价"
       subtitle={`只调整从报价表中勾选的${rows.length}个模型，基于当前生效报价。`}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <div className="dialog-body batch-pricing">
+        {skippedUnpriced > 0 && <p className="hint" role="status">已跳过 {skippedUnpriced} 个未定价模型；本次仅调整 {rows.length} 个已配置定价模型，不会自动开启定价。</p>}
         <div className="batch-basis">
           <strong>调整的是对上游的报价</strong>
           <span className="badge">基于配置 {revision}</span>
@@ -2396,7 +2388,7 @@ function BatchPrices({
                         {!ids.includes(row.id)
                           ? "未选择，不修改"
                           : item?.skipped
-                            ? "计费方式不适用，不修改"
+                            ? item.skipped === "pricing_disabled" ? "未配置定价，不修改" : "计费方式不适用，不修改"
                             : "点击预览查看逐项原价、新价和变动"}
                       </td>
                     )}

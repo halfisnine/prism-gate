@@ -1,0 +1,34 @@
+import { test, expect } from "@playwright/test";
+const admin="foundation-test-admin-"+"a".repeat(32),headers={Authorization:`Bearer ${admin}`};
+
+test("新建渠道Key页签：暂存切换/文件/去重、原子保存、取消及409保留",async({page,request},info)=>{
+  const live=async()=>(await(await request.get('/api/admin/live/draft',{headers})).json()).data;
+  await page.goto('/admin/#channels');await page.getByLabel('管理员 Key',{exact:true}).fill(admin);await page.getByRole('button',{name:'登录',exact:true}).click();
+  const open=async()=>{await page.getByRole('button',{name:'新增渠道',exact:true}).click();return page.getByRole('dialog',{name:'新增下游渠道',exact:true});};
+  let editor=await open();const before=await live();
+  await editor.getByLabel('渠道名称',{exact:true}).fill('initial-ui');await editor.getByLabel('Base URL',{exact:true}).fill('https://example.test');
+  await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();
+  await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('key-a\nkey-b\nkey-a');
+  await editor.getByLabel('新渠道 Key 名称',{exact:true}).fill('初始凭据');
+  await editor.getByLabel('新渠道 Key 备注',{exact:true}).fill('暂存备注');
+  await editor.getByRole('button',{name:'基本配置',exact:true}).click();await expect(editor.getByLabel('渠道名称',{exact:true})).toHaveValue('initial-ui');
+  await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();await expect(editor.getByLabel('新渠道 Key（每行一个）',{exact:true})).toHaveValue('key-a\nkey-b\nkey-a');
+  expect(await live()).toEqual(before);
+  await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('bad key');
+  await editor.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(editor.getByRole('alert')).toContainText('ASCII');expect(await live()).toEqual(before);
+  await editor.getByLabel('新渠道 Key 文件',{exact:true}).setInputFiles({name:'keys.txt',mimeType:'text/plain',buffer:Buffer.from('key-a\nkey-b\nkey-a')});
+  await expect(editor.getByLabel('新渠道 Key（每行一个）',{exact:true})).toHaveValue('key-a\nkey-b\nkey-a');
+  await page.screenshot({path:info.outputPath('initial-keys-desktop.png')});
+  await editor.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(editor).toHaveCount(0);
+  let d=await live();const channel=d.config.channels.find((c:any)=>c.name==='initial-ui'),keys=d.config.keys.filter((k:any)=>k.channel_id===channel.id);
+  expect(keys).toHaveLength(2);expect(keys.every((k:any)=>k.name==='初始凭据'&&k.note==='暂存备注')).toBe(true);expect(JSON.stringify(d)).not.toContain('key-a');
+  editor=await open();await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('cancelled-key');
+  await editor.getByRole('button',{name:'取消',exact:true}).click();expect(await live()).toEqual(d);
+  editor=await open();await editor.getByLabel('渠道名称',{exact:true}).fill('initial-conflict');await editor.getByLabel('Base URL',{exact:true}).fill('https://example.test');
+  await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('retained-key');
+  const response=await request.post('/api/admin/live/channels',{headers,data:{draft_revision:d.revision,name:'initial-concurrent',adapter:'newapi',base_url:'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]}});expect(response.status()).toBe(200);
+  d=await live();await editor.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(editor.getByRole('alert')).toBeVisible();
+  await expect(editor.getByLabel('新渠道 Key（每行一个）',{exact:true})).toHaveValue('retained-key');expect(await live()).toEqual(d);
+  await page.setViewportSize({width:390,height:844});expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath('initial-keys-mobile.png')});
+  await editor.getByRole('button',{name:'取消',exact:true}).click();expect(await live()).toEqual(d);
+});

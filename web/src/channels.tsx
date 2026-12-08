@@ -83,8 +83,8 @@ export function ChannelsWorkspace(
   function rowFor(modelID: string): EditableModel {
     const model = draft.config.models.find((m) => m.id === modelID);
     const price = draft.config.prices.find((p) => p.model_id === modelID);
-    if (!model || !price) throw new Error("模型或报价配置缺失，请刷新后重试。");
-    return { ...model, price };
+    if (!model) throw new Error("模型配置缺失，请刷新后重试。");
+    return { ...model, pricing_enabled: !!price, price: price ?? { model_id: modelID, billing_type: "token", input_usd_per_million: null, output_usd_per_million: null, cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: null, free_confirmed: false } };
   }
   async function editMapping(modelID: string, channelID: string) {
     setModelChannel(channelID);
@@ -262,11 +262,19 @@ export function ChannelsWorkspace(
         </div>
       )}
       {
+        <>
+        <div className="channel-list-columns" aria-hidden="true">
+          <span>渠道信息</span>
+          <span>启用状态</span>
+          <span>操作</span>
+        </div>
         <div className="channel-groups">
           {shown.map((ch) => {
             const models = draft.config.models.filter((m) =>
               modelBindings(m).some((b) => b.channel_id === ch.id),
             );
+            const channelPool = pool?.key_pool_known ? pool.channels.find(c => c.id === ch.id) : undefined;
+            const keyPoolStatus = channelPool ? `${channelPool.available}/${channelPool.keys} 已确认可用${channelPool.unknown ? " · 含未知状态" : ""}` : "状态未知";
             return (
               <section className="card channel-group" key={ch.id}>
                 <div className="channel-group-head">
@@ -295,11 +303,6 @@ export function ChannelsWorkspace(
                     <div className="channel-name-line">
                       <strong>{ch.name}</strong>
                       <span className="badge">{ch.adapter}</span>
-                      <span
-                        className={`badge ${ch.enabled ? "green" : "amber"}`}
-                      >
-                        {ch.enabled ? "渠道开启" : "渠道关闭"}
-                      </span>
                       <span className="channel-protocols">
                         {ch.protocols.map((p) => protocolNames[p]).join(" / ")}
                       </span>
@@ -310,34 +313,33 @@ export function ChannelsWorkspace(
                         </span>
                       )}
                     </div>
-                    <small>
-                      <span>{ch.base_url}</span>
-                      <span>
-                        承载对外模型：<b>{models.length}</b> 个
-                      </span>
-                      <span>
-                        {ch.timeouts?.connect_seconds
-                          ? `连接超时 ${ch.timeouts.connect_seconds}s`
-                          : "超时继承全局"}{" "}
-                        · 生效配置
-                      </span>
-                    </small>
+                  </div>
+                  <div className="channel-enable-cell">
+                    <span className="channel-enable-caption">启用状态</span>
+                    <input
+                      className="channel-toggle-input"
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`渠道 ${ch.name} 启用状态`}
+                      title="控制整个渠道，影响所有关联模型；修改后立即生效"
+                      checked={ch.enabled}
+                      disabled={busy}
+                      onChange={() => void toggle(ch)}
+                    />
+                    <span className={ch.enabled ? "is-enabled" : "is-disabled"}>
+                      {ch.enabled ? "已启用" : "已停用"}
+                    </span>
                   </div>
                   <div className="row-actions">
                     <button className="button" aria-label={`测试渠道 ${ch.name}`} onClick={()=>setTestChannel(ch)}>测试</button>
                     <button
                       className="button channel-key-pill"
-                      aria-label="配置与 Key 池"
+                      aria-label="渠道设置"
+                      title={`配置渠道与管理 Key · ${keyPoolStatus}`}
                       onClick={() => openEditor(ch, "keys")}
                     >
                       <KeyRound size={13} />
-                      配置与 Key 池{" "}
-                      <span className="key-pool-summary">
-                        {pool?.key_pool_known &&
-                        pool.channels.some((c) => c.id === ch.id)
-                          ? `${pool.channels.find((c) => c.id === ch.id)!.available}/${pool.channels.find((c) => c.id === ch.id)!.keys} 已确认可用${pool.channels.find((c) => c.id === ch.id)!.unknown ? " · 含未知状态" : ""}`
-                          : "状态未知"}
-                      </span>
+                      渠道设置
                     </button>
                     <button
                       className="button"
@@ -345,13 +347,6 @@ export function ChannelsWorkspace(
                     >
                       <Link2 size={13} />
                       挂载对外模型
-                    </button>
-                    <button
-                      className="text-link"
-                      disabled={busy}
-                      onClick={() => void toggle(ch)}
-                    >
-                      {ch.enabled ? "关闭" : "开启"}
                     </button>
                     <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
                   </div>
@@ -403,12 +398,12 @@ export function ChannelsWorkspace(
                               </td>
                               <td>
                                 <span className="protocol-tag">
-                                  {price?.billing_type === "request"
+                                  {!price ? "未配置定价" : price.billing_type === "request"
                                     ? `$${price.usd_per_request ?? "未配置"} / 次`
                                     : `入 $${price?.input_usd_per_million ?? "—"} / 出 $${price?.output_usd_per_million ?? "—"}`}
                                 </span>
                                 <small className="cell-small">
-                                  {price?.billing_type === "request"
+                                  {!price ? "可正常调用 · 不输出报价" : price.billing_type === "request"
                                     ? "按次"
                                     : "USD / 百万 Token"}
                                 </small>
@@ -490,6 +485,7 @@ export function ChannelsWorkspace(
             </section>
           )}
         </div>
+        </>
       }
       <section className="card management-table-card">
         <div className="table-pagination">
@@ -610,7 +606,7 @@ function ChannelEditor(props: ChannelEditorProps) {
             ，配置及成员变更保存后生效
           </>
         ) : (
-          "先保存并生效，再管理凭据与 Key 池。"
+          "可先在 Key 页签录入凭据，与渠道一起保存并生效。"
         )
       }
       onClose={() => closeGuard.current?.()}
@@ -647,6 +643,9 @@ function ChannelEditorForm({
   const [testCandidate,setTestCandidate]=useState<ChannelWrite|null>(null);
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
+  const [initialKeyText, setInitialKeyText] = useState("");
+  const [initialKeyName, setInitialKeyName] = useState("");
+  const [initialKeyNote, setInitialKeyNote] = useState("");
   const [name, setName] = useState(row?.name || ""),
     [adapter, setAdapter] = useState(row?.adapter || "newapi"),
     [url, setURL] = useState(row?.base_url || ""),
@@ -737,6 +736,7 @@ function ChannelEditorForm({
     errorRules,
     quotaMode,
     quotaMessage,
+    initialKeyText, initialKeyName, initialKeyNote,
   ]);
   const originalFields = useRef(fields);
   const configDirty =
@@ -847,8 +847,14 @@ function ChannelEditorForm({
       addresses,
       rebind_keys: rebind,
     };
+    const initialKeys = initialKeyText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+    if (!row && (new TextEncoder().encode(initialKeyText).length > 1<<20 || initialKeys.length > 1000 || initialKeys.some(v=>v.length>8192 || /[^\x21-\x7e]/.test(v)))) {
+      setError("Key须为不含空白的可见ASCII字符，单个最多8192字节、最多1000行，总大小不超过1MiB。");
+      setTab("keys"); return;
+    }
     const body: ChannelWrite = {
       draft_revision: revision,
+      ...(!row ? {initial_keys:initialKeys.map(credential=>({credential,name:initialKeyName.trim(),note:initialKeyNote}))} : {}),
       name,
       adapter,
       base_url: url,
@@ -918,15 +924,12 @@ function ChannelEditorForm({
               busy ||
               keyDirty ||
               ruleEditing ||
-              (id === "keys" && !row && !allKeys) ||
               (allKeys && id !== "keys")
             }
             title={
               allKeys && id !== "keys"
                 ? "请选择具体渠道后编辑配置"
-                : id === "keys" && !row && !allKeys
-                  ? "请先保存渠道"
-                  : undefined
+                : undefined
             }
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
@@ -938,6 +941,19 @@ function ChannelEditorForm({
       <div
         className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
       >
+        {!row && !allKeys && <section hidden={tab !== "keys"} className="initial-channel-keys">
+          <p className="hint">Key 暂存在本次表单中，与渠道一起保存并生效；切换页签保留，取消不写入。重复 Key 自动合并。最多1000个、文件最多1MiB。</p>
+          <label>Key（每行一个）<textarea aria-label="新渠道 Key（每行一个）" autoComplete="off" spellCheck={false} rows={7} value={initialKeyText} onChange={e=>setInitialKeyText(e.target.value)}/></label>
+          <label className="button file-button">从文本文件读取<input type="file" aria-label="新渠道 Key 文件" accept=".txt,text/plain" onChange={async e=>{
+            const file=e.target.files?.[0]; if(!file)return;
+            if(file.size>1<<20){setError("Key文件不能超过1MiB。");return;}
+            try{setInitialKeyText(await file.text());setError("");}catch{setError("读取Key文件失败。");}
+            e.target.value="";
+          }}/></label>
+          <p className="hint">已填写 {new Set(initialKeyText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)).size} 个不同 Key。</p>
+          <label>Key 名称（可选，统一应用）<input aria-label="新渠道 Key 名称" value={initialKeyName} onChange={e=>setInitialKeyName(e.target.value)}/></label>
+          <label>Key 备注（可选，统一应用）<input aria-label="新渠道 Key 备注" value={initialKeyNote} onChange={e=>setInitialKeyNote(e.target.value)}/></label>
+        </section>}
         {(row || allKeys) && (
           <div hidden={tab !== "keys"}>
             <div className="key-policy-note">
@@ -1390,7 +1406,7 @@ function ChannelEditorForm({
       </div>
       <div className="dialog-footer">
         {row && <button className="text-link danger" disabled={busy || keyDirty} onClick={() => setDeleteOpen(true)}><Trash2 size={14}/>删除渠道</button>}
-        {tab === "keys" ? (
+        {tab === "keys" && (row || allKeys) ? (
           <>
             <span className="hint">
               Key 启停即时生效 · 配置及成员变更保存后生效

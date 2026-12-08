@@ -163,7 +163,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   await page
     .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
@@ -217,7 +217,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   await page
     .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })
@@ -264,7 +264,7 @@ test("渠道错误规则重读、欠费关闭例外与409保留输入", async ({
   await page
     .locator(".channel-group")
     .filter({ hasText: "browser-rules-channel" })
-    .getByRole("button", { name: "配置与 Key 池", exact: true })
+    .getByRole("button", { name: "渠道设置", exact: true })
     .click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })

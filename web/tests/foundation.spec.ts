@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 
 test("真实管理员鉴权、同标签页刷新恢复、退出清除且新标签不共享凭证", async ({
