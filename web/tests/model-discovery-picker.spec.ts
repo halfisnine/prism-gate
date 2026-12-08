@@ -1,4 +1,4 @@
-import {test, expect, type APIRequestContext, type Page} from '@playwright/test';
+import {test, expect, type APIRequestContext, type Page} from './isolated-service';
 import {createServer} from 'node:http';
 const admin = 'foundation-test-admin-'+'a'.repeat(32), headers={Authorization:`Bearer ${admin}`};
 async function live(request:APIRequestContext) {return (await(await request.get('/api/admin/live/draft',{headers})).json()).data;}
@@ -48,7 +48,7 @@ test('模型候选：全量搜索滚动、慢请求共享、会话缓存、过�
   await editor.getByRole('button',{name:'取消',exact:true}).click();await page.setViewportSize({width:1440,height:1000});
   // New setting persists, and an invalid value cannot change live configuration.
   await page.getByRole('link',{name:'系统设置',exact:true}).click();await page.getByRole('button',{name:'模型发现',exact:true}).click();
-  const ttl=page.getByLabel('下游模型发现缓存时间（分钟）',{exact:true});await expect(ttl).toHaveValue('20');await ttl.fill('0');await page.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();await ttl.fill('5');await page.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(page.getByRole('button',{name:'保存并生效',exact:true})).toBeDisabled();
+  const ttl=page.getByLabel('下游模型发现缓存时间（分钟）',{exact:true});await expect(ttl).toHaveValue('20');await ttl.fill('0');await page.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();await ttl.fill('5');const savedSetting=page.waitForResponse(r=>r.url().endsWith('/api/admin/live/draft')&&r.request().method()==='PATCH');await page.getByRole('button',{name:'保存并生效',exact:true}).click();expect((await savedSetting).status()).toBe(200);await expect.poll(async()=>(await live(request)).config.settings.model_discovery_cache_minutes).toBe(5);await expect(page.getByRole('button',{name:'保存并生效',exact:true})).toBeDisabled();
   await page.reload();await page.getByRole('button',{name:'模型发现',exact:true}).click();await expect(ttl).toHaveValue('5');
   // Age session cache by 6 minutes; no wall-clock wait or paid calls.
   await page.evaluate(()=>{for(const k of Object.keys(sessionStorage))if(k.startsWith('prismgate.discovery.v1:')){const v=JSON.parse(sessionStorage.getItem(k)!);v.fetchedAt=Date.now()-360000;sessionStorage.setItem(k,JSON.stringify(v));}});

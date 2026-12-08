@@ -464,7 +464,11 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     .filter({ hasText: "page-channel-60" });
   await expect(row).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
+  const savedChannel = page.waitForResponse(r => r.url().includes("/api/admin/live/channels/") && r.request().method() === "PATCH");
   await row.getByRole("switch", { name: "渠道 page-channel-60 启用状态", exact: true }).click();
+  expect((await savedChannel).status()).toBe(200);
+  // Saving resets pagination to the first page. Wait for that reset before advancing.
+  await expect(page.getByRole("button", { name: "上一页", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(row.getByRole("switch")).not.toBeChecked();
   await expect(row).toContainText("已停用");

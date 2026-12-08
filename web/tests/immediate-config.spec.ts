@@ -6,7 +6,7 @@ async function write(r: APIRequestContext, path: string, data: unknown, method =
 test("保存即生效、编辑内容拨测、旧草稿隔离、中文变更与恢复、390px", async ({ page, request }, info) => {
   test.setTimeout(90000);
   const seen: string[] = [];
-  const provider = createServer((req, res) => { let body = ""; req.on("data", c => body += c); req.on("end", () => { seen.push(body); res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { content: "本地测试回答" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 4 } })); }); });
+  const provider = createServer((req, res) => { if (req.method === "GET") {res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({data:[{id:"saved-target"}]})); return;} let body = ""; req.on("data", c => body += c); req.on("end", () => { seen.push(body); res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { content: "本地测试回答" }, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 4 } })); }); });
   await new Promise<void>(r => provider.listen(0, "127.0.0.1", r)); const address = provider.address(); if (!address || typeof address === "string") throw Error("listen");
   try {
     let d = await read(request, "live/draft");
