@@ -183,6 +183,31 @@
 .page-channels .channel-groups {
   gap: 10px;
 }
+.page-channels .channel-list-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 320px;
+  gap: 14px;
+  padding: 0 14px;
+  color: var(--channel-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.page-channels .channel-list-columns > :nth-child(2) { text-align: center; }
+.page-channels .channel-list-columns > :last-child { text-align: right; }
+.page-channels .channel-enable-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.page-channels .channel-enable-caption { display: none; }
+.page-channels .channel-enable-cell input { margin: 0; }
+.page-channels .channel-enable-cell input:disabled { cursor: wait; opacity: .6; }
+.page-channels .channel-enable-cell .is-enabled { color: var(--channel-primary); }
+.page-channels .channel-enable-cell .is-disabled { color: var(--channel-muted); }
 .page-channels .channel-group {
   border: 1px solid #dce5e9;
   border-radius: 8px;
@@ -1608,3 +1633,41 @@ input.channel-toggle-input {
 .initial-channel-keys .file-button { display: inline-flex; position: relative; }
 .initial-channel-keys .file-button input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .initial-channel-keys .file-button:focus-within { outline: 2px solid #6aa48d; }
+
+/* Align channel information, status and actions across the compact list. */
+.page-channels .channel-group-head {
+  display: grid;
+  grid-template-columns: 24px 30px minmax(0, 1fr) 100px 320px;
+  gap: 14px;
+}
+.page-channels .channel-group-head .row-actions {
+  width: 320px;
+  justify-content: flex-end;
+  margin: 0;
+}
+@media (max-width: 1200px) {
+  .page-channels .channel-list-columns { display: none; }
+  .page-channels .channel-group-head {
+    grid-template-columns: 24px 30px minmax(0, 1fr) 100px;
+    gap: 10px;
+  }
+  .page-channels .channel-group-head .row-actions {
+    grid-column: 3 / -1;
+    width: auto;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 760px) {
+  .page-channels .channel-group-head {
+    grid-template-columns: 24px 30px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .page-channels .channel-enable-cell {
+    grid-column: 1 / -1;
+    width: auto;
+    justify-content: flex-start;
+  }
+  .page-channels .channel-enable-caption { display: inline; color: var(--channel-muted); }
+  .page-channels .channel-group-head .row-actions { grid-column: 1 / -1; }
+}

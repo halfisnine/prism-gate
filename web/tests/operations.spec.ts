@@ -464,9 +464,10 @@ test("200渠道有界分页及真实关闭删除", async ({ page, request }) => 
     .filter({ hasText: "page-channel-60" });
   await expect(row).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
-  await row.getByRole("button", { name: "关闭", exact: true }).click();
+  await row.getByRole("switch", { name: "渠道 page-channel-60 启用状态", exact: true }).click();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
-  await expect(row).toContainText("渠道关闭");
+  await expect(row.getByRole("switch")).not.toBeChecked();
+  await expect(row).toContainText("已停用");
   await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
     .getByRole("dialog", { name: "渠道配置与凭据池", exact: true })

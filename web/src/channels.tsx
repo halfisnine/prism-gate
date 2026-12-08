@@ -262,6 +262,12 @@ export function ChannelsWorkspace(
         </div>
       )}
       {
+        <>
+        <div className="channel-list-columns" aria-hidden="true">
+          <span>渠道信息</span>
+          <span>启用状态</span>
+          <span>操作</span>
+        </div>
         <div className="channel-groups">
           {shown.map((ch) => {
             const models = draft.config.models.filter((m) =>
@@ -297,11 +303,6 @@ export function ChannelsWorkspace(
                     <div className="channel-name-line">
                       <strong>{ch.name}</strong>
                       <span className="badge">{ch.adapter}</span>
-                      <span
-                        className={`badge ${ch.enabled ? "green" : "amber"}`}
-                      >
-                        {ch.enabled ? "渠道开启" : "渠道关闭"}
-                      </span>
                       <span className="channel-protocols">
                         {ch.protocols.map((p) => protocolNames[p]).join(" / ")}
                       </span>
@@ -325,6 +326,22 @@ export function ChannelsWorkspace(
                       </span>
                     </small>
                   </div>
+                  <div className="channel-enable-cell">
+                    <span className="channel-enable-caption">启用状态</span>
+                    <input
+                      className="channel-toggle-input"
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`渠道 ${ch.name} 启用状态`}
+                      title="控制整个渠道，影响所有关联模型；修改后立即生效"
+                      checked={ch.enabled}
+                      disabled={busy}
+                      onChange={() => void toggle(ch)}
+                    />
+                    <span className={ch.enabled ? "is-enabled" : "is-disabled"}>
+                      {ch.enabled ? "已启用" : "已停用"}
+                    </span>
+                  </div>
                   <div className="row-actions">
                     <button className="button" aria-label={`测试渠道 ${ch.name}`} onClick={()=>setTestChannel(ch)}>测试</button>
                     <button
@@ -342,13 +359,6 @@ export function ChannelsWorkspace(
                     >
                       <Link2 size={13} />
                       挂载对外模型
-                    </button>
-                    <button
-                      className="text-link"
-                      disabled={busy}
-                      onClick={() => void toggle(ch)}
-                    >
-                      {ch.enabled ? "关闭" : "开启"}
                     </button>
                     <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
                   </div>
@@ -487,6 +497,7 @@ export function ChannelsWorkspace(
             </section>
           )}
         </div>
+        </>
       }
       <section className="card management-table-card">
         <div className="table-pagination">
