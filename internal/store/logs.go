@@ -139,6 +139,7 @@ func addStat(dst *domain.MinuteStat, src domain.MinuteStat) {
 	}
 }
 func (s *SQLStore) WriteLogBatch(ctx context.Context, b domain.LogBatch) error {
+	b.Events = s.namedLogEvents(ctx, b.Events)
 	if !s.Shared() && s.logsLimit > 0 && (len(b.Events) > 0 || len(b.Snapshots) > 0) {
 		n, err := s.logBudgetUsage(ctx)
 		if err != nil {
@@ -464,7 +465,15 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 		out.Items = append(out.Items, r)
 		last = id
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return out, err
+	}
+	rows.Close()
+	resolver := logNameResolver{store: s}
+	for i := range out.Items {
+		resolver.request(ctx, &out.Items[i])
+	}
+	return out, nil
 }
 func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (domain.LogDetail, error) {
 	out := domain.LogDetail{Attempts: []domain.LogAttempt{}}
@@ -505,7 +514,16 @@ func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (
 		}
 		out.Attempts = append(out.Attempts, a)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return out, err
+	}
+	rows.Close()
+	resolver := logNameResolver{store: s}
+	resolver.request(ctx, &out.Request)
+	for i := range out.Attempts {
+		resolver.attempt(ctx, &out.Attempts[i])
+	}
+	return out, nil
 }
 func (s *SQLStore) LogSnapshot(ctx context.Context, id, request string) (domain.FailureSnapshot, error) {
 	var out domain.FailureSnapshot

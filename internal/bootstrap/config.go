@@ -162,10 +162,14 @@ func (c Config) Validate() error {
 		seenID[k.ID] = true
 		credentials = append(credentials, k.Value)
 	}
-	for _, key := range credentials {
+	for i, key := range credentials {
+		minimum := 32
+		if i == 0 {
+			minimum = 6
+		}
 		digest := sha256.Sum256([]byte(key))
-		if len(key) < 32 || len(key) > 512 || strings.ContainsAny(key, "\r\n") || strings.IndexFunc(key, unicode.IsSpace) >= 0 || strings.Contains(strings.ToUpper(key), "REPLACE_") || strings.Contains(key, "sk-demo-only") {
-			return errors.New("credentials must be 32–512 bytes, without whitespace or example placeholders")
+		if len(key) < minimum || len(key) > 512 || strings.ContainsAny(key, "\r\n") || strings.IndexFunc(key, unicode.IsSpace) >= 0 || strings.Contains(strings.ToUpper(key), "REPLACE_") || strings.Contains(key, "sk-demo-only") {
+			return errors.New("admin credential must be 6–512 bytes and upstream credentials 32–512 bytes, without whitespace or example placeholders")
 		}
 		if seenKey[digest] {
 			return errors.New("admin and upstream credentials must be distinct")

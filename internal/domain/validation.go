@@ -165,6 +165,9 @@ func oneOf(value string, values ...string) bool {
 	return false
 }
 func (a AuditEvent) Validate() error {
+	if a.EntityName != "" && !ValidName(a.EntityName, 512) {
+		return errors.New("invalid audit entity name")
+	}
 	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect)) {
 		return errors.New("invalid audit event")
 	}

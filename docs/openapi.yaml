@@ -261,7 +261,7 @@ paths:
   /api/admin/logs:
     get:
       operationId: listRequestLogs
-      summary: List request logs
+      summary: List request logs with historical channel and Key names
       description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。source默认business，历史缺来源视为业务；management合并渠道/模型测试，all含全部。管理测试不进入业务聚合。采集缺口来自有界异步队列；不是计费账本。
       parameters:
         - { name: source, in: query, schema: { type: string, enum: [business, management, channel_test, model_test, all], default: business } }
@@ -1355,7 +1355,7 @@ paths:
   /api/admin/audits:
     get:
       operationId: listAudits
-      summary: List audits
+      summary: List audits with historical entity names
       parameters:
         - name: limit
           in: query

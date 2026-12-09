@@ -341,7 +341,7 @@ test("参考图排障：真实三次尝试、模型及渠道切换、报文作�
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    for (const label of ["日志协议", "日志渠道", "日志Key 标识"]) {
+    for (const label of ["日志协议", "日志渠道", "日志Key"]) {
       expect(
         (await page.getByLabel(label, { exact: true }).boundingBox())!.width,
       ).toBeGreaterThan(80);

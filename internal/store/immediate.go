@@ -126,6 +126,7 @@ func (s *SQLStore) mutateImmediate(ctx context.Context, expected domain.DraftRev
 			return out, err
 		}
 	}
+	nameAuditEvents(events, auditEntityNames(before), auditEntityNames(out.Config))
 	for _, event := range events {
 		event.VersionID = result.VersionID
 		event.DraftRevision = result.Draft.Revision

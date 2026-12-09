@@ -42,6 +42,7 @@ func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevis
 	if err != nil {
 		return d, err
 	}
+	beforeNames := auditEntityNames(d.Config)
 	events, err := mutate(&d.Config, tx)
 	if errors.Is(err, domain.ErrNoChange) {
 		return d, nil
@@ -52,6 +53,7 @@ func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevis
 	if len(events) == 0 || len(events) > domain.MaxModels+domain.MaxIPs+domain.MaxImportItems+1 {
 		return d, errors.New("draft mutation requires bounded audit events")
 	}
+	nameAuditEvents(events, beforeNames, auditEntityNames(d.Config))
 	encoded, err := json.Marshal(d.Config)
 	if err != nil {
 		return d, err
@@ -88,6 +90,9 @@ func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevis
 	return d, nil
 }
 func appendAudit(ctx context.Context, tx *dbTx, event domain.AuditEvent) error {
+	if err := nameAuditInTransaction(ctx, tx, &event); err != nil {
+		return err
+	}
 	if err := event.Validate(); err != nil {
 		return err
 	}
@@ -151,5 +156,10 @@ func (s *SQLStore) Audits(ctx context.Context, q domain.PageQuery) (domain.Audit
 		}
 		page.Items = append(page.Items, record)
 	}
-	return page, rows.Err()
+	if err := rows.Err(); err != nil {
+		return page, err
+	}
+	rows.Close()
+	s.fillHistoricalAuditNames(ctx, page.Items)
+	return page, nil
 }

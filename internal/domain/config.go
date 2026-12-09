@@ -208,6 +208,7 @@ type AuditDetails struct {
 	Invalid         int       `json:"invalid,omitempty"`
 }
 type AuditEvent struct {
+	EntityName    string        `json:"entity_name,omitempty"`
 	Action        AuditAction   `json:"action"`
 	EntityID      string        `json:"entity_id"`
 	DraftRevision DraftRevision `json:"draft_revision,omitempty"`

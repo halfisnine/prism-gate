@@ -58,6 +58,48 @@ func TestInvalidConfigurationDoesNotEchoSecret(t *testing.T) {
 	}
 }
 
+func TestAdminAndUpstreamCredentialLengthBounds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := Generate(path); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name     string
+		admin    string
+		upstream string
+		valid    bool
+	}{
+		{name: "six byte admin", admin: strings.Repeat("a", 6), valid: true},
+		{name: "short admin", admin: strings.Repeat("a", 5)},
+		{name: "maximum admin", admin: strings.Repeat("a", 512), valid: true},
+		{name: "oversized admin", admin: strings.Repeat("a", 513)},
+		{name: "admin whitespace", admin: "abc de"},
+		{name: "admin placeholder", admin: "REPLACE_WITH_ADMIN_KEY"},
+		{name: "short upstream", admin: strings.Repeat("a", 6), upstream: strings.Repeat("b", 31)},
+		{name: "minimum upstream", admin: strings.Repeat("a", 6), upstream: strings.Repeat("b", 32), valid: true},
+		{name: "oversized upstream", upstream: strings.Repeat("b", 513)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			next := c
+			next.Auth.UpstreamKeys = append([]UpstreamKey(nil), c.Auth.UpstreamKeys...)
+			if test.admin != "" {
+				next.Auth.AdminKey = test.admin
+			}
+			if test.upstream != "" {
+				next.Auth.UpstreamKeys[0].Value = test.upstream
+			}
+			err := next.Validate()
+			if (err == nil) != test.valid {
+				t.Fatalf("valid=%v, error=%v", test.valid, err)
+			}
+		})
+	}
+}
+
 func TestSSELimitsAreConfiguredAndBounded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := Generate(path); err != nil {

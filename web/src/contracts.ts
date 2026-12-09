@@ -30,6 +30,7 @@ export type AuditPage = {
 export type AuditRecord = {
   id: number;
   created_at: string;
+  entity_name?: string;
   action: AuditAction;
   entity_id: string;
   draft_revision?: DraftRevision;
@@ -283,6 +284,8 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  channel_name?: string;
+  key_name?: string;
   test_config_source?: string;
   test_base_version?: VersionID | null;
   draft_revision?: DraftRevision | null;
@@ -384,6 +387,8 @@ export type LogPage = {
   health: LogHealth;
 };
 export type LogRequest = {
+  channel_name?: string;
+  key_name?: string;
   test_config_source?: string;
   test_base_version?: VersionID | null;
   source?: string;

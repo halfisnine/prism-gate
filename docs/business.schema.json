@@ -171,6 +171,9 @@
         "entity_id": {
           "type": "string"
         },
+        "entity_name": {
+          "type": "string"
+        },
         "id": {
           "type": "integer"
         },
@@ -1367,6 +1370,9 @@
         "channel_id": {
           "type": "string"
         },
+        "channel_name": {
+          "type": "string"
+        },
         "classification_evidence": {
           "additionalProperties": {
             "type": "string"
@@ -1409,6 +1415,9 @@
           "type": "string"
         },
         "key_id": {
+          "type": "string"
+        },
+        "key_name": {
           "type": "string"
         },
         "reason": {
@@ -1817,6 +1826,9 @@
         "channel_id": {
           "type": "string"
         },
+        "channel_name": {
+          "type": "string"
+        },
         "channels_tried": {
           "anyOf": [
             {
@@ -1877,6 +1889,9 @@
           "type": "string"
         },
         "key_id": {
+          "type": "string"
+        },
+        "key_name": {
           "type": "string"
         },
         "last_attempt": {
