@@ -1,4 +1,5 @@
 import { policySummary } from "./routing-policy";
+import { auditAction, auditObject } from "./audit-presentation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -30,7 +31,7 @@ import type {
   ErrorRule,
   Error as FinalError,
 } from "./contracts";
-import { logDate, requestResult, RequestTimeline } from "./log-presentation";
+import { logDate, logChannel, logKey, upstreamLabel, requestResult, RequestTimeline } from "./log-presentation";
 import { Modal, PageActions, PageTitleMeta } from "./ui";
 import { QuotaRuleTester, type QuotaSample } from "./quota-rules";
 import { ErrorRulesEditor } from "./error-rules";
@@ -47,23 +48,7 @@ const resultNames: Record<string, string> = {
   canceled: "取消",
   timeout: "超时",
 };
-const actionNames: Record<string, string> = {
-  "config.discard": "放弃草稿",
-  "config.publish": "发布配置",
-  "config.rollback": "回滚配置",
-  "key.enable": "启用Key",
-  "key.disable": "停用Key",
-  "key.import": "导入Key",
-  "key.retire": "退役Key",
-  "key.update": "修改Key",
-  "ip.rebind": "IP换绑",
-  "channel.create": "新增渠道",
-  "channel.update": "修改渠道",
-  "channel.delete": "删除渠道",
-  "settings.update": "修改设置",
-  "model.update": "修改模型",
-  "price.update": "修改报价",
-};
+
 const captureNames: Record<string, string> = {
   stored: "已保存",
   pending: "等待刷盘",
@@ -188,10 +173,8 @@ function RequestTable({
                 </span>
               </td>
               <td>
-                {draft.config.channels.find((c) => c.id === r.channel_id)
-                  ?.name ||
-                  r.channel_id ||
-                  "—"}
+                {logChannel(r)}
+                {compact && <small className="cell-small log-key" title={r.key_id}>{logKey(r)}</small>}
               </td>
               {!compact && (
                 <td>
@@ -199,7 +182,7 @@ function RequestTable({
                     {r.target_name || "未选定目标"}
                   </code>
                   <small className="cell-small log-key" title={r.key_id}>
-                    {r.key_id || "未选定 Key"}
+                    {logKey(r)}
                   </small>
                 </td>
               )}
@@ -309,8 +292,10 @@ export function LogsWorkspace(p: Props) {
       "model",
       "protocol",
       "association_id",
+      "channel_name",
       "channel_id",
       "target_name",
+      "key_name",
       "key_id",
       "result",
       "status",
@@ -438,7 +423,6 @@ export function LogsWorkspace(p: Props) {
           {[
             ["id", "请求 ID"],
             ["model", "模型名称"],
-            ["key_id", "Key 标识"],
           ].map(([v, n]) => (
             <label key={v}>
               <span>{n}</span>
@@ -458,6 +442,16 @@ export function LogsWorkspace(p: Props) {
               <option key={m.id} value={m.public_name} />
             ))}
           </datalist>
+          <label>
+            Key
+            <select aria-label="日志Key" value={filters.key_id || ""} onChange={(e) => setFilters({ ...filters, key_id: e.target.value })}>
+              <option value="">全部 Key</option>
+              {Array.from(new Map([
+                ...p.draft.config.keys.map((k) => [k.id, `${k.name || "未命名 Key"} · ${p.draft.config.channels.find((c) => c.id === k.channel_id)?.name || "已归档渠道"}`] as const),
+                ...(data?.items || []).filter((r) => r.key_id).map((r) => [r.key_id, `${logKey(r)} · ${logChannel(r)}`] as const),
+              ])).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
           <label>
             协议
             <select
@@ -834,8 +828,9 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 {Object.entries({
                   "逻辑模型（对外）": r.model,
                   调用协议: protocolNames[r.protocol] || r.protocol,
-                  "最终渠道 ID": r.channel_id,
-                  上游槽位: r.upstream_slot,
+                  最终渠道: logChannel(r),
+                  "最终 Key": logKey(r),
+                  接入凭据: upstreamLabel(r.upstream_slot),
                   配置版本:
                     r.test_config_source === "editing" ? `本次编辑 · 基于 v${r.test_base_version}` : r.draft_revision ? `草稿修订 ${r.draft_revision}` : r.config_version === null ? "未知" : `v${r.config_version}`,
                   "实际下游模型（最终）": r.target_name,
@@ -847,7 +842,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 }).map(([k, v]) => (
                   <div
                     key={k}
-                    className={k === "最终渠道 ID" ? "full-width" : ""}
+                    className={k === "最终渠道" ? "full-width" : ""}
                   >
                     <dt>{k}</dt>
                     <dd
@@ -863,12 +858,14 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 ))}
               </dl>
               <details className="diagnostic-identities">
-                <summary>完整身份与会话信息</summary>
+                <summary>技术标识（排障时展开）</summary>
                 <dl className="log-meta">
                   {Object.entries({
-                    渠道关联: r.association_id || "历史记录未提供",
-                    Key标识: r.key_id,
-                    选中模型路由: r.target_id,
+                    "渠道 ID": r.channel_id,
+                    "渠道关联 ID": r.association_id || "历史记录未提供",
+                    "Key ID": r.key_id,
+                    "目标路由 ID": r.target_id,
+                    上游槽位标识: r.upstream_slot,
                     实例: r.instance_id || "历史记录未提供",
                   }).map(([k, v]) => (
                     <div key={k}>
@@ -878,6 +875,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   ))}
                 </dl>
               </details>
+              <p className="diagnostic-footnote">名称来自请求对应的历史配置；未记录的名称明确标示，不使用当前名称替代。</p>
             </section>
             {r.source&&r.source!=="business"&&<p className="hint">请求来源：{r.source==="channel_test"?"渠道测试":"模型测试"} · {r.test_config_source==="editing"?`本次编辑 · 基于 v${r.test_base_version}`:r.draft_revision?`草稿修订 ${r.draft_revision}`:`生效配置 v${r.config_version??"未知"}`} · 不计入业务统计</p>}
             <section className="log-section log-usage-section">
@@ -923,7 +921,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </p>
                 <p>命中规则：</p>
                 <code className="historical-rule">
-                  {r.final.rule_name || "未改写"} · {r.final.rule_id || "—"} ·{" "}
+                  <span title={r.final.rule_id}>{r.final.rule_name || "未改写"}</span> ·{" "}
                   {r.final.rule_origin || "—"} · HTTP {r.final.response_status}{" "}
                   · {r.test_config_source === "editing" ? `本次编辑 · 基于 v${r.test_base_version}` : r.draft_revision ? `草稿修订 ${r.draft_revision}` : `配置 v${r.config_version ?? "未知"}`}
                 </code>
@@ -964,6 +962,12 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 setError("");
               }}
             />
+            {selected && <details className="diagnostic-identities log-section">
+              <summary>尝试 {selected.sequence} 的技术标识（排障时展开）</summary>
+              <dl className="log-meta">
+                {Object.entries({ "渠道 ID": selected.channel_id, "Key ID": selected.key_id, "渠道关联 ID": selected.association_id, "目标路由 ID": selected.target_id, "欠费识别规则 ID": selected.classification_rule }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "未记录"}</dd></div>)}
+              </dl>
+            </details>}
             <section
               className="routing-log-policy log-section"
               aria-label="请求尝试预算"
@@ -1030,7 +1034,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
               <p className="snapshot-scope">
                 {snapshotAttempt === "final"
                   ? "整次请求的最终响应快照"
-                  : `尝试 ${attempt} · ${selected?.channel_id || "渠道未记录"} · ${selected?.target_name || "目标未记录"}`}
+                  : `尝试 ${attempt} · ${selected ? logChannel(selected) : "渠道未记录"} · ${selected?.target_name || "目标未记录"} · ${selected ? logKey(selected) : "Key 未记录"}`}
                 ；
                 {tab === "public"
                   ? "展示网关实际对上游返回的内容"
@@ -1202,6 +1206,7 @@ export function OverviewWorkspace(p: Props) {
         created_at: string;
         action: string;
         entity_id: string;
+        entity_name?: string;
       }>
     >([]),
     [error, setError] = useState(""),
@@ -1570,7 +1575,7 @@ export function OverviewWorkspace(p: Props) {
               {(allEvents ? audits : audits.slice(0, 3)).map((a) => (
                 <div className="log-event" key={a.id}>
                   <strong>
-                    {actionNames[a.action] || a.action} · {a.entity_id}
+                    {auditAction(a.action)} · {auditObject(a)}
                   </strong>
                   <small>{logDate(a.created_at)}</small>
                 </div>

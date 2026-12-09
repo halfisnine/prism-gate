@@ -1,5 +1,15 @@
 import type { Draft, LogAttempt, LogDetail, LogRequest } from "./contracts";
 
+export function logChannel(item: { channel_id: string; channel_name?: string }) {
+  return item.channel_name || (item.channel_id ? "历史渠道名称未记录" : "未选定渠道");
+}
+export function logKey(item: { key_id: string; key_name?: string }) {
+  return item.key_name || (item.key_id ? "历史 Key 名称未记录" : "未选定 Key");
+}
+export function upstreamLabel(slot: string) {
+  return ({ "upstream-a": "接入 Key A", "upstream-b": "接入 Key B", management: "管理员拨测" } as Record<string, string>)[slot] || slot || "接入凭据未记录";
+}
+
 export const logMillis = (value: number | null) =>
   value === null ? "未知" : `${value} ms`;
 export const logDate = (iso: string) =>
@@ -99,7 +109,7 @@ export function RequestTimeline({
           </div>
           <p>
             {r.model || "模型未解析"} · {r.stream ? "流式请求" : "非流式请求"} ·{" "}
-            {r.upstream_slot || "上游槽位未记录"}
+            {upstreamLabel(r.upstream_slot)}
           </p>
         </div>
         {detail.attempts.length > 0 && detail.attempts[0].sequence > 1 && (
@@ -132,17 +142,15 @@ export function RequestTimeline({
               )}
               <small>
                 <b>
-                  {draft.config.channels.find((c) => c.id === a.channel_id)
-                    ?.name || a.channel_id}
+                  {logChannel(a)}
                 </b>{" "}
                 · {a.target_name || "目标未记录"}
               </small>
               <small>
-                渠道 {a.channel_id} · Key {a.key_id || "未选定"}
+                Key：{logKey(a)}
               </small>
               <small>
-                关联 {a.association_id || "未记录"} · revision{" "}
-                {a.state_revision} · {a.draft_revision ? `草稿修订 ${a.draft_revision}` : a.config_version ? `配置 v${a.config_version}` : "配置未知"}
+                Key 状态版本 {a.state_revision} · {a.draft_revision ? `草稿修订 ${a.draft_revision}` : a.config_version ? `配置 v${a.config_version}` : "配置未知"}
               </small>
               <small>
                 {categories[a.category] || a.category} · 动作：
@@ -152,7 +160,7 @@ export function RequestTimeline({
               {a.error_code && (
                 <small>
                   下游错误码：{a.error_code} · 识别规则：
-                  {a.classification_rule || "未记录"}
+                  {a.classification_rule ? "已记录，见技术标识" : "未记录"}
                 </small>
               )}
               <small>

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { get } from "./api";
 import type { OperationsStatus, AuditPage, AuditRecord } from "./contracts";
+import { auditAction, auditObject } from "./audit-presentation";
+import "./audit.css";
 
 function size(n: number | null | undefined) { return n == null ? "未知" : `${(n / 1048576).toFixed(2)} MiB`; }
 function stamp(value: string) { return value ? new Date(value).toLocaleString("zh-CN") : "未知"; }
@@ -32,10 +34,18 @@ export function OperationsPanel({ value, credential, clustered }: { value: Opera
       {clustered && !value.nodes_known && <p className="hint">集群节点摘要未知 · 等待有效心跳采样。</p>}
       {value.nodes_known && <><h3>集群节点摘要 · {stamp(value.nodes_sampled_at)}</h3><p className="hint">最多64个节点，30秒更新；超过90秒未更新的摘要过期，不作为流量授权依据。</p><div className="table-scroll"><table><thead><tr><th>实例</th><th>采样</th><th>RSS</th><th>并发 / 队列</th></tr></thead><tbody>{(value.nodes??[]).map(n=><tr key={n.instance_id}><td>{n.instance_id}</td><td>{stamp(n.sampled_at)}</td><td>{size(n.rss_bytes)}</td><td>{n.active} / {n.queued}</td></tr>)}</tbody></table></div></>}
     </section>
-    <section className="card"><h2>操作审计</h2><p className="hint">按需读取最近20条，保留30天；不会持续刷新。</p>
-      <div className="table-pagination"><button className="button" disabled={busy} onClick={()=>void load()}>读取最近20条操作</button><button className="button" disabled={busy||!cursor} onClick={()=>void load(true)}>更早操作</button></div>
+    <section className="card audit-card" aria-label="操作审计">
+      <div className="audit-toolbar"><div><h2>操作审计</h2><p className="hint">每页20条 · 保留30天 · 按需读取</p></div>
+        <div className="audit-actions"><button className="button" aria-label="读取最近20条操作" disabled={busy} onClick={()=>void load()}>{busy ? "读取中…" : audits ? "刷新记录" : "读取记录"}</button><button className="button" aria-label="更早操作" disabled={busy||!cursor} onClick={()=>void load(true)}>更早记录</button></div>
+      </div>
       {error&&<p role="alert" className="error">{error}</p>}
-      {audits&&<div className="table-scroll"><table><thead><tr><th>时间</th><th>操作</th><th>对象</th><th>版本 / 草稿</th></tr></thead><tbody>{audits.map(a=><tr key={a.id}><td>{stamp(a.created_at)}</td><td>{a.action}</td><td>{a.entity_id}</td><td>{a.version_id||"—"} / {a.draft_revision||"—"}</td></tr>)}</tbody></table>{audits.length===0&&<p>暂无期限内操作记录。</p>}</div>}
+      {audits&&<div className="table-scroll"><table className="audit-table"><thead><tr><th>时间</th><th>操作</th><th>对象</th><th>版本</th></tr></thead><tbody>{audits.map(a=><tr key={a.id} data-audit-id={a.id}>
+        <td><time>{stamp(a.created_at)}</time></td><td><span className="audit-action">{auditAction(a.action)}</span></td>
+        <td><div className="audit-object"><span>{auditObject(a)}</span><details className="audit-identifiers"><summary>标识</summary><dl>
+          {Object.entries({"审计 ID":a.id,"对象 ID":a.entity_id,"操作代码":a.action,"配置版本":a.version_id?`v${a.version_id}`:"未记录","草稿修订":a.draft_revision||"未记录","Key 状态版本":a.state_revision||"未记录"}).map(([label,text])=><div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
+        </dl></details></div></td>
+        <td>{a.version_id?`v${a.version_id}`:a.state_revision?`Key v${a.state_revision}`:a.draft_revision?`草稿 r${a.draft_revision}`:"—"}</td>
+      </tr>)}</tbody></table>{audits.length===0&&<p className="hint">暂无期限内操作记录。</p>}</div>}
     </section>
   </>;
 }

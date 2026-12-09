@@ -1,0 +1,9 @@
+services:
+  prismgate:
+    networks:
+      - shared_dev
+
+networks:
+  shared_dev:
+    external: true
+    name: dev-shared
