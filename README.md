@@ -1,5 +1,7 @@
 # PrismGate · 棱镜网关
 
+2026-12-10 用户确认 NewAPI 批量文本替换映射及人民币参考定价：小数权重仅同类加权平均，建议价与手工正式价分离，同名逐行跳过/追加；支持来源自定义请求头并使用已确认的浏览器User-Agent；渠道与Silvermoon出口金额换算分开。当前按用户要求**先交付设计文档**，见[设计候选](docs/design/2026-12-10/batch-reference-pricing.md)及[专项清单](docs/workstreams/batch-reference-pricing.md)，尚未实现；覆盖旧“无渠道参考价格/分组折算”范围约束。
+
 2026-12-09 操作审计改为中文操作类型与历史对象名称，完整 ID 和操作代码折叠保留；标题工具栏、28px 按钮和约32px记录行同步压缩。见[专项记录](docs/workstreams/audit-entity-names.md)。
 
 2026-12-09 请求日志的列表、排障详情和执行时间线优先展示历史渠道/Key 名称，完整技术 ID 默认折叠，Key 筛选按名称选择；历史名称不随当前改名或删除变化。见[专项记录](docs/workstreams/log-entity-names.md)。

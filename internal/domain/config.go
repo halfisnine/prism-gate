@@ -40,6 +40,7 @@ type BusinessConfig struct {
 	Settings      Settings    `json:"settings"`
 }
 type Channel struct {
+	PricingSource      *PricingSource    `json:"pricing_source,omitempty"`
 	ID                 string            `json:"id"`
 	Name               string            `json:"name"`
 	Adapter            Adapter           `json:"adapter"`
@@ -76,6 +77,7 @@ type TargetRoute struct {
 	Weight         int    `json:"weight"`
 }
 type Model struct {
+	ReferencePricing *ReferencePricing `json:"reference_pricing,omitempty"`
 	// Server-owned marker permits temporarily incomplete routing after channel deletion.
 	RoutingIncomplete bool            `json:"routing_incomplete,omitempty"`
 	DisplayName       string          `json:"display_name,omitempty"`
@@ -90,14 +92,16 @@ type Model struct {
 	Routes            []TargetRoute   `json:"routes"`
 }
 type Price struct {
-	ModelID       string      `json:"model_id"`
-	BillingType   BillingType `json:"billing_type"`
-	Input         *Money      `json:"input_usd_per_million"`
-	Output        *Money      `json:"output_usd_per_million"`
-	CacheRead     *Money      `json:"cache_read_usd_per_million"`
-	CacheWrite    *Money      `json:"cache_write_usd_per_million"`
-	PerRequest    *Money      `json:"usd_per_request"`
-	FreeConfirmed bool        `json:"free_confirmed"`
+	ReferenceEvidence *ReferenceEvidence `json:"reference_evidence,omitempty"`
+	Currency          string             `json:"currency,omitempty"`
+	ModelID           string             `json:"model_id"`
+	BillingType       BillingType        `json:"billing_type"`
+	Input             *Money             `json:"input_usd_per_million"`
+	Output            *Money             `json:"output_usd_per_million"`
+	CacheRead         *Money             `json:"cache_read_usd_per_million"`
+	CacheWrite        *Money             `json:"cache_write_usd_per_million"`
+	PerRequest        *Money             `json:"usd_per_request"`
+	FreeConfirmed     bool               `json:"free_confirmed"`
 }
 type AttemptPolicy struct {
 	Mode        AttemptMode `json:"mode"`
@@ -116,10 +120,11 @@ type TimeoutOverrides struct {
 	Total   *int `json:"total_seconds,omitempty"`
 }
 type Settings struct {
-	ModelDiscoveryCacheMinutes *int          `json:"model_discovery_cache_minutes,omitempty"`
-	AttemptPolicy              AttemptPolicy `json:"attempt_policy"`
-	Timeouts                   Timeouts      `json:"timeouts"`
-	ErrorRules                 []ErrorRule   `json:"error_rules"`
+	PricingExport              *PricingExport `json:"pricing_export,omitempty"`
+	ModelDiscoveryCacheMinutes *int           `json:"model_discovery_cache_minutes,omitempty"`
+	AttemptPolicy              AttemptPolicy  `json:"attempt_policy"`
+	Timeouts                   Timeouts       `json:"timeouts"`
+	ErrorRules                 []ErrorRule    `json:"error_rules"`
 }
 type ErrorRule struct {
 	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`

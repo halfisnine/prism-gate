@@ -1,0 +1,372 @@
+package domain
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+const BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+
+type PricingSource struct {
+	Mode              string   `json:"mode"`
+	URL               string   `json:"url"`
+	Group             string   `json:"group"`
+	UnitsPerCNY       Money    `json:"units_per_cny"`
+	DisplayMultiplier Money    `json:"display_multiplier"`
+	SecretRef         string   `json:"secret_ref,omitempty"`
+	HeaderNames       []string `json:"header_names,omitempty"`
+}
+type PricingSourceWrite struct {
+	DraftRevision DraftRevision `json:"draft_revision"`
+	Source        PricingSource `json:"source"`
+	// Updates are patches: omitted/empty object preserves existing values; null deletes a header.
+	Headers      map[string]*string `json:"headers,omitempty"`
+	ClearHeaders bool               `json:"clear_headers,omitempty"`
+}
+type QuoteAmounts struct {
+	Input      *Money `json:"input"`
+	Output     *Money `json:"output"`
+	CacheRead  *Money `json:"cache_read"`
+	CacheWrite *Money `json:"cache_write"`
+	PerRequest *Money `json:"per_request"`
+}
+type FormalQuote struct {
+	BillingType BillingType `json:"billing_type"`
+	QuoteAmounts
+	FreeConfirmed bool `json:"free_confirmed"`
+}
+
+func (q FormalQuote) Price(id string) Price {
+	return Price{Currency: "CNY", ModelID: id, BillingType: q.BillingType, Input: q.Input, Output: q.Output, CacheRead: q.CacheRead, CacheWrite: q.CacheWrite, PerRequest: q.PerRequest, FreeConfirmed: q.FreeConfirmed}
+}
+func (p Price) Amounts() QuoteAmounts {
+	return QuoteAmounts{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.PerRequest}
+}
+
+type PricingExport struct {
+	Mode       string `json:"mode"`
+	CNYPerUnit Money  `json:"cny_per_unit"`
+}
+type PricingExportWrite struct {
+	DraftRevision DraftRevision  `json:"draft_revision"`
+	Export        *PricingExport `json:"export"`
+}
+
+func (e *PricingExport) Validate() error {
+	if e == nil {
+		return nil
+	}
+	if e.CNYPerUnit <= 0 || (e.Mode != "legacy_usd" && e.Mode != "cny") || (e.Mode == "cny" && e.CNYPerUnit != Money(MoneyScale)) {
+		return Invalid("pricing_export", "invalid_mode_or_unit")
+	}
+	return nil
+}
+func (c BusinessConfig) ValidatePricingExport() error {
+	if e := c.Settings.PricingExport.Validate(); e != nil {
+		return e
+	}
+	if c.Settings.PricingExport != nil && c.Settings.PricingExport.Mode == "cny" {
+		for _, p := range c.Prices {
+			if p.Currency != "CNY" {
+				return Invalid("pricing_export", "legacy_usd_requires_migration")
+			}
+		}
+	}
+	return nil
+}
+
+type SourcePrice struct {
+	ModelName   string      `json:"model_name"`
+	BillingType BillingType `json:"billing_type"`
+	QuoteAmounts
+	PagePrice *QuoteAmounts `json:"page_price,omitempty"`
+	Groups    []string      `json:"groups"`
+	Protocols []Protocol    `json:"protocols"`
+	Error     string        `json:"error,omitempty"`
+}
+type PricingResult struct {
+	Items             []SourcePrice    `json:"items"`
+	Groups            map[string]Money `json:"groups"`
+	FetchedAt         string           `json:"fetched_at"`
+	Token             string           `json:"token"`
+	SourceFingerprint string           `json:"source_fingerprint"`
+}
+type PricingFetchRequest struct {
+	DraftRevision DraftRevision       `json:"draft_revision"`
+	Candidate     *PricingSourceWrite `json:"candidate,omitempty"`
+	Content       string              `json:"content,omitempty"`
+}
+type ReferenceTarget struct {
+	AssociationID string `json:"association_id"`
+	TargetID      string `json:"target_id"`
+	Enabled       bool   `json:"enabled"`
+	Weight        Money  `json:"weight"`
+}
+type ReferencePricing struct {
+	BillingType BillingType       `json:"billing_type"`
+	Multiplier  Money             `json:"multiplier"`
+	Targets     []ReferenceTarget `json:"targets"`
+}
+type ReferenceWrite struct {
+	DraftRevision DraftRevision     `json:"draft_revision"`
+	Reference     ReferencePricing  `json:"reference"`
+	Price         *FormalQuote      `json:"price,omitempty"`
+	Snapshots     map[string]string `json:"snapshots,omitempty"`
+	Refresh       bool              `json:"refresh,omitempty"`
+}
+type ReferenceResult struct {
+	Items     []ReferenceItem   `json:"items"`
+	Reference *FormalQuote      `json:"reference,omitempty"`
+	Suggested *FormalQuote      `json:"suggested,omitempty"`
+	Snapshots map[string]string `json:"snapshots"`
+	Error     string            `json:"error,omitempty"`
+	Warning   string            `json:"warning,omitempty"`
+}
+type ReferenceItem struct {
+	ReferenceTarget
+	ChannelID      string       `json:"channel_id"`
+	ChannelName    string       `json:"channel_name"`
+	DownstreamName string       `json:"downstream_name"`
+	Price          *SourcePrice `json:"price,omitempty"`
+	Status         string       `json:"status"`
+	FetchedAt      string       `json:"fetched_at,omitempty"`
+}
+
+func (s PricingSource) Fingerprint() string {
+	raw, _ := json.Marshal(s)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+func (s PricingSource) Validate() error {
+	if s.Mode != "remote" && s.Mode != "import" {
+		return Invalid("pricing_source", "invalid_mode")
+	}
+	if s.Mode == "remote" || s.URL != "" {
+		u, e := url.Parse(s.URL)
+		if e != nil || u == nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Fragment != "" || len(s.URL) > 2048 || strings.ContainsAny(s.URL, "\r\n\t ") {
+			return Invalid("pricing_source", "invalid_url")
+		}
+		q, e := url.ParseQuery(u.RawQuery)
+		if e != nil {
+			return Invalid("pricing_source", "invalid_url")
+		}
+		for k := range q {
+			if credentialQueryName(k) {
+				return Invalid("pricing_source", "credential_query")
+			}
+		}
+	}
+	if !ValidName(s.Group, 128) || s.UnitsPerCNY <= 0 || s.DisplayMultiplier <= 0 {
+		return Invalid("pricing_source", "invalid_conversion_or_group")
+	}
+	return nil
+}
+func ValidatePricingHeaders(headers map[string]string) error {
+	if len(headers) > 32 {
+		return Invalid("pricing_headers", "too_many")
+	}
+	total := 0
+	seen := map[string]bool{}
+	for k, v := range headers {
+		total += len(k) + len(v)
+		key := strings.ToLower(k)
+		valid := len(k) > 0
+		for _, c := range k {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c)) {
+				valid = false
+			}
+		}
+		if !valid || seen[key] || strings.ContainsAny(v, "\r\n\x00") || key == "host" || key == "connection" || key == "content-length" || key == "transfer-encoding" || strings.HasPrefix(key, "proxy-") || key == "user-agent" && strings.TrimSpace(v) == "" {
+			return Invalid("pricing_headers", "invalid_or_duplicate")
+		}
+		seen[key] = true
+	}
+	if total > 16384 {
+		return Invalid("pricing_headers", "too_large")
+	}
+	return nil
+}
+func PatchPricingHeaders(old map[string]string, updates map[string]*string, clear bool) (map[string]string, error) {
+	out := map[string]string{}
+	if !clear {
+		for k, v := range old {
+			out[http.CanonicalHeaderKey(k)] = v
+		}
+	}
+	seen := map[string]bool{}
+	for k, v := range updates {
+		key := http.CanonicalHeaderKey(k)
+		if e := ValidatePricingHeaders(map[string]string{k: "placeholder"}); e != nil {
+			return nil, e
+		}
+		if seen[strings.ToLower(key)] {
+			return nil, Invalid("pricing_headers", "duplicate")
+		}
+		seen[strings.ToLower(key)] = true
+		if v == nil {
+			delete(out, key)
+		} else {
+			if e := ValidatePricingHeaders(map[string]string{k: *v}); e != nil {
+				return nil, e
+			}
+			out[key] = *v
+		}
+	}
+	return out, ValidatePricingHeaders(out)
+}
+func (r ReferencePricing) Validate(m Model) error {
+	if (r.BillingType != RequestBilling && r.BillingType != TokenBilling) || r.Multiplier < 0 || len(r.Targets) > MaxModelRoutes*MaxChannels {
+		return Invalid("reference_pricing", "invalid")
+	}
+	seen := map[string]bool{}
+	for _, t := range r.Targets {
+		key := t.AssociationID + "/" + t.TargetID
+		if seen[key] || t.Weight < 0 || t.Weight > Money(1000000*MoneyScale) || int64(t.Weight)%1000 != 0 {
+			return Invalid("reference_pricing", "invalid_weight_or_duplicate")
+		}
+		seen[key] = true
+		if _, _, ok := m.ReferenceTarget(t); !ok {
+			return Invalid("reference_pricing", "unknown_target")
+		}
+	}
+	return nil
+}
+func (m Model) ReferenceTarget(t ReferenceTarget) (ModelChannel, TargetRoute, bool) {
+	for _, b := range m.Bindings() {
+		if b.ID == t.AssociationID {
+			for _, v := range b.Routes {
+				if v.ID == t.TargetID {
+					return b, v, true
+				}
+			}
+		}
+	}
+	return ModelChannel{}, TargetRoute{}, false
+}
+func MoneyFromRat(v *big.Rat) (Money, error) {
+	if v.Sign() < 0 {
+		return 0, ErrMoney
+	}
+	n := new(big.Int).Mul(v.Num(), big.NewInt(MoneyScale))
+	q, r := new(big.Int), new(big.Int)
+	q.QuoRem(n, v.Denom(), r)
+	if new(big.Int).Lsh(r, 1).Cmp(v.Denom()) >= 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	if !q.IsInt64() {
+		return 0, ErrMoney
+	}
+	return Money(q.Int64()), nil
+}
+func MoneyRat(v Money) *big.Rat {
+	return new(big.Rat).SetFrac(big.NewInt(int64(v)), big.NewInt(MoneyScale))
+}
+func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceResult, error) {
+	out := ReferenceResult{Items: items, Snapshots: map[string]string{}}
+	sums := make([]*big.Rat, 4)
+	for i := range sums {
+		sums[i] = new(big.Rat)
+	}
+	weight := new(big.Rat)
+	missing := [2]int{}
+	present := [2]int{}
+	for _, it := range items {
+		if !it.Enabled || it.Weight == 0 || it.Status == "different_billing" {
+			continue
+		}
+		if it.Status != "included" || it.Price == nil {
+			out.Error = "参与目标缺少可用价格，请补齐或关闭参与。"
+			return out, nil
+		}
+		p := it.Price
+		values := []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite}
+		if rule.BillingType == RequestBilling {
+			values = []*Money{p.PerRequest}
+		}
+		w := MoneyRat(it.Weight)
+		weight.Add(weight, w)
+		for i, v := range values {
+			if v == nil {
+				if i < 2 {
+					out.Error = "参与目标缺少必要价格。"
+					return out, nil
+				}
+				missing[i-2]++
+				continue
+			}
+			if i >= 2 {
+				present[i-2]++
+			}
+			sums[i].Add(sums[i], new(big.Rat).Mul(MoneyRat(*v), w))
+		}
+	}
+	if weight.Sign() == 0 {
+		out.Error = "没有同类且权重大于0的参与目标。"
+		return out, nil
+	}
+	base := FormalQuote{BillingType: rule.BillingType}
+	suggested := base
+	for i := 0; i < 4; i++ {
+		if rule.BillingType == RequestBilling && i > 0 {
+			break
+		}
+		if rule.BillingType == TokenBilling && i >= 2 && missing[i-2] > 0 {
+			if present[i-2] > 0 {
+				out.Warning = "部分参与目标缺少缓存价格，该项参考不完整，请手工确定。"
+			}
+			continue
+		}
+		avg := new(big.Rat).Quo(sums[i], weight)
+		v, e := MoneyFromRat(avg)
+		if e != nil {
+			return out, e
+		}
+		scaled := new(big.Rat).Mul(avg, MoneyRat(rule.Multiplier))
+		n, e := MoneyFromRat(scaled)
+		if e != nil {
+			return out, e
+		}
+		if avg.Sign() > 0 && v == 0 || scaled.Sign() > 0 && n == 0 {
+			out.Error = "参考金额精度不足，请手动确定正式报价。"
+			return out, nil
+		}
+		bp := []**Money{&base.Input, &base.Output, &base.CacheRead, &base.CacheWrite}
+		sp := []**Money{&suggested.Input, &suggested.Output, &suggested.CacheRead, &suggested.CacheWrite}
+		if rule.BillingType == RequestBilling {
+			bp = []**Money{&base.PerRequest}
+			sp = []**Money{&suggested.PerRequest}
+		}
+		*bp[i] = &v
+		*sp[i] = &n
+	}
+	out.Reference = &base
+	out.Suggested = &suggested
+	return out, nil
+}
+func PruneReferenceTargets(m *Model) {
+	if m.ReferencePricing == nil {
+		return
+	}
+	r := *m.ReferencePricing
+	r.Targets = []ReferenceTarget{}
+	for _, t := range m.ReferencePricing.Targets {
+		if _, _, ok := m.ReferenceTarget(t); ok {
+			r.Targets = append(r.Targets, t)
+		}
+	}
+	m.ReferencePricing = &r
+}
+
+// ReferenceEvidence keeps only the selected rows used for this explicit save, never authentication or the full remote response.
+type ReferenceEvidence struct {
+	Snapshots          map[string]string `json:"snapshots"`
+	SourceFingerprints map[string]string `json:"source_fingerprints"`
+	Items              []ReferenceItem   `json:"items"`
+	Reference          *FormalQuote      `json:"reference,omitempty"`
+	Suggested          *FormalQuote      `json:"suggested,omitempty"`
+}

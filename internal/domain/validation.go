@@ -57,6 +57,9 @@ func ValidID(value string) bool {
 	return true
 }
 func (s Settings) Validate(maxSeconds int) error {
+	if e := s.PricingExport.Validate(); e != nil {
+		return e
+	}
 	e := &ValidationError{}
 	if s.ModelDiscoveryCacheMinutes != nil && (*s.ModelDiscoveryCacheMinutes < 1 || *s.ModelDiscoveryCacheMinutes > 1440) {
 		e.Fields = append(e.Fields, FieldError{"model_discovery_cache_minutes", "invalid"})

@@ -1,3 +1,4 @@
+import { PricingSourceModal } from "./reference-pricing";
 import { ConfigDeleteModal } from "./config-delete";
 import { TargetProbeModal } from "./tools";
 import { draftConversationImpact } from "./routing-policy";
@@ -62,6 +63,7 @@ export function ChannelsWorkspace(
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
+  const [pricingSource,setPricingSource]=useState<Channel|null>(null);
   const [modelEdit, setModelEdit] = useState<EditableModel | "new" | null>(
     null,
   );
@@ -348,7 +350,8 @@ export function ChannelsWorkspace(
                       <Link2 size={13} />
                       挂载对外模型
                     </button>
-                    <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
+                    {ch.adapter==="newapi"&&<button className="button" aria-label={`价格来源 ${ch.name}`} onClick={()=>setPricingSource(ch)}>价格来源</button>}
+ <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
                   </div>
                 </div>
                 {!!expanded[ch.id] && (
@@ -399,13 +402,13 @@ export function ChannelsWorkspace(
                               <td>
                                 <span className="protocol-tag">
                                   {!price ? "未配置定价" : price.billing_type === "request"
-                                    ? `$${price.usd_per_request ?? "未配置"} / 次`
-                                    : `入 $${price?.input_usd_per_million ?? "—"} / 出 $${price?.output_usd_per_million ?? "—"}`}
+                                    ? `${price.currency==="CNY"?"¥":"$"}${price.usd_per_request ?? "未配置"} / 次`
+                                    : `入 ${price.currency==="CNY"?"¥":"$"}${price?.input_usd_per_million ?? "—"} / 出 ${price.currency==="CNY"?"¥":"$"}${price?.output_usd_per_million ?? "—"}`}
                                 </span>
                                 <small className="cell-small">
                                   {!price ? "可正常调用 · 不输出报价" : price.billing_type === "request"
                                     ? "按次"
-                                    : "USD / 百万 Token"}
+                                    : `${price.currency??"USD"} / 百万 Token`}
                                 </small>
                               </td>
                               <td>
@@ -512,7 +515,8 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
-      {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
+      {pricingSource&&<PricingSourceModal channel={pricingSource} credential={credential} draft={draft} onSaved={saved} onClose={()=>setPricingSource(null)} onError={fail}/>}
+ {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (
         <ModelEditor

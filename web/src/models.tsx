@@ -1,3 +1,4 @@
+import { ReferencePricingModal, PricingExportModal } from "./reference-pricing";
 import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
@@ -95,6 +96,7 @@ export function ModelsWorkspace({
   onUnauthorized,
   onDirtyChange,
 }: Props) {
+  const [referenceModel,setReferenceModel]=useState<Model|null>(null),[exportOpen,setExportOpen]=useState(false);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
@@ -397,7 +399,7 @@ export function ModelsWorkspace({
                     />
                   </th>
                   <th>对外公开模型 (PUBLIC ID)</th>
-                  <th>计费方式 / 基准定价 (USD)</th>
+                  <th>计费方式 / 正式报价（见行内币种）</th>
                   <th>
                     下游渠道分发 &amp; 映射目标模型拓扑{" "}
                     <code>Channel → Target Model</code>
@@ -463,18 +465,18 @@ export function ModelsWorkspace({
                           <span>{!row.pricing_enabled ? "未配置定价" : mode === "token" ? "按 Token" : "按次"}</span>
                           {!row.pricing_enabled ? "可正常调用 · 不输出报价" : mode === "token" ? (
                             <>
-                              入 $
+                              入 {row.price.currency==="CNY"?"¥":"$"}
                               {e?.values.input_usd_per_million ??
                                 row.price.input_usd_per_million ??
                                 "—"}{" "}
-                              / 出 $
+                              / 出 {row.price.currency==="CNY"?"¥":"$"}
                               {e?.values.output_usd_per_million ??
                                 row.price.output_usd_per_million ??
                                 "—"}
                             </>
                           ) : (
                             <>
-                              $
+                              {row.price.currency==="CNY"?"¥":"$"}
                               {e?.values.usd_per_request ??
                                 row.price.usd_per_request ??
                                 "—"}{" "}
@@ -529,7 +531,7 @@ export function ModelsWorkspace({
                               ))}
                             </div>
                             <small>
-                              USD / {mode === "token" ? "百万 Token" : "次"} ·
+                              {row.price.currency??"USD"} / {mode === "token" ? "百万 Token" : "次"} ·
                               保存并生效
                             </small>
                           </div>
@@ -585,7 +587,8 @@ export function ModelsWorkspace({
                           >
                             <Pencil size={16} />
                           </button>
-                          <button className="model-icon-action danger" disabled={busy} aria-label={`删除模型 ${row.public_name}`} title="删除模型与报价" onClick={() => guard(() => setDeleting(row))}><Trash2 size={16}/></button>
+                          <button className="model-icon-action" title="参考定价与人民币正式报价" aria-label={`参考定价 ${row.public_name}`} onClick={()=>guard(()=>setReferenceModel(row))}><SlidersHorizontal size={16}/></button>
+ <button className="model-icon-action danger" disabled={busy} aria-label={`删除模型 ${row.public_name}`} title="删除模型与报价" onClick={() => guard(() => setDeleting(row))}><Trash2 size={16}/></button>
                         </div>
                       </td>
                     </tr>
@@ -822,7 +825,8 @@ export function ModelsWorkspace({
             </p>
           </div>
         )}
-        {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
+        <div className="reference-toolbar"><button className="button" onClick={()=>guard(()=>setExportOpen(true))}>Silvermoon金额换算</button>{!draft.config.settings.pricing_export&&draft.config.prices.some(p=>p.currency==="CNY")&&<span className="hint">人民币报价待完成出口设置，尚未同步。</span>}</div>
+ {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
           <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
             {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
           </span>
@@ -946,7 +950,9 @@ export function ModelsWorkspace({
           onError={fail}
         />
       )}
-      {syncPreview && (
+      {referenceModel&&<ReferencePricingModal model={referenceModel} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
+ {exportOpen&&<PricingExportModal credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setExportOpen(false)} onError={fail}/>}
+ {syncPreview && (
         <CatalogPreview
           credential={credential}
           onClose={() => setSyncPreview(false)}
@@ -978,6 +984,7 @@ const cachePriceFields = ["cache_read_usd_per_million", "cache_write_usd_per_mil
 const isCachePrice = (field: string): field is typeof cachePriceFields[number] =>
   cachePriceFields.some(item => item === field);
 const emptyPrice = (): PriceInput => ({
+  currency:"CNY",
   billing_type: "token",
   input_usd_per_million: null,
   output_usd_per_million: null,
@@ -1085,7 +1092,7 @@ export function ModelEditor({
   );
   const [pricingEnabled, setPricingEnabled] = useState(row?.pricing_enabled ?? false);
   const [price, setPrice] = useState<PriceInput>(
-      row ? { ...row.price } : emptyPrice(),
+      row?.pricing_enabled ? { ...row.price } : emptyPrice(),
     ),
     [discovering, setDiscovering] = useState(false),
     [error, setError] = useState(""),
@@ -1098,7 +1105,8 @@ export function ModelEditor({
   // Only editable price fields are sent; model_id is not accepted in the price input.
   function priceInput(): PriceInput {
     return {
-      billing_type: price.billing_type,
+      currency:price.currency,
+ billing_type: price.billing_type,
       input_usd_per_million: price.input_usd_per_million,
       output_usd_per_million: price.output_usd_per_million,
       cache_read_usd_per_million: cacheEnabled.cache_read_usd_per_million ? price.cache_read_usd_per_million : null,
@@ -1830,7 +1838,7 @@ export function ModelEditor({
         </section>
         <section className="composer-pricing" id="composer-pricing">
           <h3>
-            统一对外报价 <small>USD / 百万 Token · 按次 USD / 次</small>
+            统一对外报价 <small>{price.currency??"USD"} / 百万 Token · 按次 {price.currency??"USD"} / 次</small>
           </h3>
           <label className="checkbox-label">
             <input type="checkbox" role="switch" aria-label="配置定价" checked={pricingEnabled} onChange={e => setPricingEnabled(e.target.checked)} />
@@ -1850,8 +1858,8 @@ export function ModelEditor({
                 })
               }
             >
-              <option value="token">按 Token（USD / 百万 Token）</option>
-              <option value="request">按次（USD / 次）</option>
+              <option value="token">按 Token（{price.currency??"USD"} / 百万 Token）</option>
+              <option value="request">按次（{price.currency??"USD"} / 次）</option>
             </select>
           </label>
           <div className="form-grid">
@@ -2005,13 +2013,13 @@ export function RoutePreview({
               className="route-unified-price"
               title={
                 row.price.billing_type === "token"
-                  ? "美元 / 百万 Token；输入 / 输出"
-                  : "美元 / 次"
+                  ? `${row.price.currency??"USD"} / 百万 Token；输入 / 输出`
+                  : `${row.price.currency??"USD"} / 次`
               }
             >
               {!row.pricing_enabled ? "未配置定价" : row.price.billing_type === "token"
-                ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : "$" + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : "$" + row.price.output_usd_per_million})`
-                : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : "$" + row.price.usd_per_request} / 次)`}
+                ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.output_usd_per_million})`
+                : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.usd_per_request} / 次)`}
             </code>
           </header>
           {bindings.map((b, i) => {
@@ -2108,8 +2116,8 @@ export function RoutePreview({
             当前配置理论比例；不调用下游。故障切换与 Key
             可用情况会影响实际结果。
             {!row.pricing_enabled ? "未配置定价，不输出报价。" : row.price.billing_type === "token"
-              ? "报价单位：USD / 百万 Token。"
-              : "报价单位：USD / 次。"}
+              ? `报价单位：${row.price.currency??"USD"} / 百万 Token。`
+              : `报价单位：${row.price.currency??"USD"} / 次。`}
           </span>
         </div>
       </div>
@@ -2164,7 +2172,7 @@ function BatchPrices({
     [],
   );
   const fields = field === "all" ? [...moneyFields] : [field],
-    unit = field === requestField ? "USD / 次" : "USD / 百万 Token";
+    unit = field === requestField ? "各模型原币种 / 次" : "各模型原币种 / 百万 Token";
   const body: BatchPriceRequest = {
     draft_revision: revision,
     model_ids: ids,

@@ -53,6 +53,9 @@ func number(n, d int64) json.RawMessage {
 	return json.RawMessage(s)
 }
 func Build(config domain.BusinessConfig) (*Catalog, error) {
+	if e := config.ValidatePricingExport(); e != nil {
+		return nil, e
+	}
 	c := &Catalog{models: []Model{}}
 	byPrice := map[string]domain.Price{}
 	for _, p := range config.Prices {
@@ -68,13 +71,25 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 		if err := p.ValidatePublish(); err != nil {
 			return nil, err
 		}
+		if p.Currency == "CNY" && config.Settings.PricingExport == nil {
+			continue
+		}
 		row := map[string]any{"model_name": m.PublicName, "owner_by": "PrismGate", "enable_groups": []string{"default"}, "supported_endpoint_types": endpoints(m.Protocols), "billing_mode": "ratio"}
 		if p.BillingType == domain.RequestBilling {
 			row["quota_type"] = 1
-			row["model_price"] = json.RawMessage(p.PerRequest.String())
+			if p.Currency == "CNY" {
+				row["model_price"] = number(int64(*p.PerRequest), int64(config.Settings.PricingExport.CNYPerUnit))
+			} else {
+				row["model_price"] = json.RawMessage(p.PerRequest.String())
+			}
 		} else {
 			row["quota_type"] = 0
-			row["model_ratio"] = number(int64(*p.Input), 2*domain.MoneyScale)
+			if p.Currency == "CNY" {
+				ratio := new(big.Rat).SetFrac(big.NewInt(int64(*p.Input)), new(big.Int).Mul(big.NewInt(2), big.NewInt(int64(config.Settings.PricingExport.CNYPerUnit))))
+				row["model_ratio"] = json.RawMessage(ratio.FloatString(40))
+			} else {
+				row["model_ratio"] = number(int64(*p.Input), 2*domain.MoneyScale)
+			}
 			if *p.Input == 0 {
 				row["completion_ratio"] = 1
 				if p.CacheRead != nil {

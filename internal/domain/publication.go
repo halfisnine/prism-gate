@@ -52,6 +52,9 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 	if err != nil || len(raw) > MaxConfigBytes {
 		return Invalid("config", "too_large")
 	}
+	if err = c.ValidatePricingExport(); err != nil {
+		return err
+	}
 	if err = c.Settings.Validate(maxSeconds); err != nil {
 		return err
 	}
@@ -94,6 +97,11 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 			}
 			used[a] = true
 		}
+		if ch.PricingSource != nil {
+			if e := ch.PricingSource.Validate(); e != nil {
+				return e
+			}
+		}
 		channels[ch.ID] = ch
 		identities[ch.RouteIdentityID] = true
 	}
@@ -112,6 +120,11 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 	}
 	associations := map[string]bool{}
 	for _, m := range c.Models {
+		if m.ReferencePricing != nil {
+			if e := m.ReferencePricing.Validate(m); e != nil {
+				return e
+			}
+		}
 		if c.SchemaVersion >= 5 || m.RoutingPolicy != nil {
 			if err := m.RoutingPolicy.Validate(maxSeconds); err != nil {
 				return err

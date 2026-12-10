@@ -30,6 +30,7 @@ import { ReleasesWorkspace } from "./releases";
 import { SettingsWorkspace } from "./settings";
 import { LogsWorkspace, OverviewWorkspace } from "./logs";
 import "./styles.css";
+import "./reference-pricing.css";
 import "./next-ui.css";
 import "./fidelity.css";
 import "./models-design.css";

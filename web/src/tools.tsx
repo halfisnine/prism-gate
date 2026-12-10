@@ -341,7 +341,7 @@ export function CatalogPreview({
         {value ? (
           <>
             <p>生效配置 v{value.config_version}</p>
-            <p role="status">共 {value.models.data.length} 个模型 · 输出 {value.pricing.data.length} 个模型报价 · 跳过 {value.models.data.length - value.pricing.data.length} 个未定价模型</p>
+            <p role="status">共 {value.models.data.length} 个模型 · 输出 {value.pricing.data.length} 个模型报价 · 跳过 {value.models.data.length - value.pricing.data.length} 个未定价或待完成出口换算的模型</p>
             <h3>GET /v1/models（上游Key认证）</h3>
             <pre className="log-code">
               {JSON.stringify(value.models, null, 2)}

@@ -4,7 +4,9 @@ const headers = { Authorization: `Bearer ${admin}` };
 
 test("未定价模型默认关闭、真实保存、开启校验、关闭移除及同步跳过", async ({ page, request }, info) => {
   const live = async () => (await (await request.get('/api/admin/live/draft', {headers})).json()).data;
-  const d = await live();
+  let d = await live();
+  const exportConfig=await request.put("/api/admin/live/pricing-export",{headers,data:{draft_revision:d.revision,export:{mode:"legacy_usd",cny_per_unit:"1"}}});
+  expect(exportConfig.status()).toBe(200);d=(await exportConfig.json()).data;
   const ch = await request.post('/api/admin/live/channels', {headers,data:{draft_revision:d.revision,name:'optional-price-channel',adapter:'newapi',base_url:'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]}});
   expect(ch.status()).toBe(200);
   const channel = (await ch.json()).data.config.channels.at(-1).id;

@@ -403,6 +403,16 @@
         "name": {
           "type": "string"
         },
+        "pricing_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PricingSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "protocols": {
           "items": {
             "$ref": "#/$defs/Protocol"
@@ -968,6 +978,77 @@
       "required": [
         "field",
         "code"
+      ],
+      "type": "object"
+    },
+    "FormalQuote": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "cache_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "free_confirmed": {
+          "type": "boolean"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "billing_type",
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "per_request",
+        "free_confirmed"
       ],
       "type": "object"
     },
@@ -2170,6 +2251,16 @@
         "public_name": {
           "type": "string"
         },
+        "reference_pricing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePricing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/TargetRoute"
@@ -2434,6 +2525,16 @@
         "published": {
           "type": "boolean"
         },
+        "reference_pricing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePricing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/TargetRoute"
@@ -2559,7 +2660,7 @@
       "type": "object"
     },
     "Money": {
-      "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden.",
+      "description": "Decimal units in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden.",
       "maxLength": 20,
       "pattern": "^(?:(?:0|[1-9][0-9]{0,8}|[1-8][0-9]{9}|9[0-1][0-9]{8}|92[0-1][0-9]{7}|922[0-2][0-9]{6}|9223[0-2][0-9]{5}|92233[0-6][0-9]{4}|922337[0-1][0-9]{3}|92233720[0-2][0-9]{1}|922337203[0-4]|9223372035)(?:\\.[0-9]{1,9})?|9223372036(?:\\.(?:[0-7][0-9]{0,8}|8|8[0-4][0-9]{0,7}|85|85[0-3][0-9]{0,6}|854|854[0-6][0-9]{0,5}|8547|8547[0-6][0-9]{0,4}|85477|85477[0-4][0-9]{0,3}|854775|854775[0-7][0-9]{0,2}|8547758|85477580|85477580[0-6]|854775807))?)$",
       "type": "string"
@@ -2810,6 +2911,9 @@
             }
           ]
         },
+        "currency": {
+          "type": "string"
+        },
         "free_confirmed": {
           "type": "boolean"
         },
@@ -2830,6 +2934,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceEvidence"
             },
             {
               "type": "null"
@@ -2956,6 +3070,9 @@
             }
           ]
         },
+        "currency": {
+          "type": "string"
+        },
         "free_confirmed": {
           "type": "boolean"
         },
@@ -3063,6 +3180,173 @@
       "required": [
         "draft_revision",
         "items"
+      ],
+      "type": "object"
+    },
+    "PricingExport": {
+      "additionalProperties": false,
+      "properties": {
+        "cny_per_unit": {
+          "$ref": "#/$defs/Money"
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "cny_per_unit"
+      ],
+      "type": "object"
+    },
+    "PricingExportWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "export": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PricingExport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "draft_revision",
+        "export"
+      ],
+      "type": "object"
+    },
+    "PricingFetchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PricingSourceWrite"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        }
+      },
+      "required": [
+        "draft_revision"
+      ],
+      "type": "object"
+    },
+    "PricingResult": {
+      "additionalProperties": false,
+      "properties": {
+        "fetched_at": {
+          "type": "string"
+        },
+        "groups": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Money"
+          },
+          "type": "object"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SourcePrice"
+          },
+          "type": "array"
+        },
+        "source_fingerprint": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "groups",
+        "fetched_at",
+        "token",
+        "source_fingerprint"
+      ],
+      "type": "object"
+    },
+    "PricingSource": {
+      "additionalProperties": false,
+      "properties": {
+        "display_multiplier": {
+          "$ref": "#/$defs/Money"
+        },
+        "group": {
+          "type": "string"
+        },
+        "header_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "secret_ref": {
+          "type": "string"
+        },
+        "units_per_cny": {
+          "$ref": "#/$defs/Money"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "url",
+        "group",
+        "units_per_cny",
+        "display_multiplier"
+      ],
+      "type": "object"
+    },
+    "PricingSourceWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "clear_headers": {
+          "type": "boolean"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "headers": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "source": {
+          "$ref": "#/$defs/PricingSource"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "source"
       ],
       "type": "object"
     },
@@ -3452,6 +3736,301 @@
       ],
       "type": "object"
     },
+    "QuoteAmounts": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "per_request"
+      ],
+      "type": "object"
+    },
+    "ReferenceEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ReferenceItem"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "source_fingerprints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "snapshots",
+        "source_fingerprints",
+        "items"
+      ],
+      "type": "object"
+    },
+    "ReferenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "association_id": {
+          "type": "string"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "channel_name": {
+          "type": "string"
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "fetched_at": {
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourcePrice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "weight": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "association_id",
+        "target_id",
+        "enabled",
+        "weight",
+        "channel_id",
+        "channel_name",
+        "downstream_name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ReferencePricing": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "multiplier": {
+          "$ref": "#/$defs/Money"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/ReferenceTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "billing_type",
+        "multiplier",
+        "targets"
+      ],
+      "type": "object"
+    },
+    "ReferenceResult": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ReferenceItem"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "snapshots"
+      ],
+      "type": "object"
+    },
+    "ReferenceTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "association_id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "weight": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "association_id",
+        "target_id",
+        "enabled",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "ReferenceWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference": {
+          "$ref": "#/$defs/ReferencePricing"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "reference"
+      ],
+      "type": "object"
+    },
     "Release": {
       "additionalProperties": false,
       "properties": {
@@ -3815,6 +4394,16 @@
           "default": 20,
           "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."
         },
+        "pricing_export": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PricingExport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "timeouts": {
           "$ref": "#/$defs/Timeouts"
         }
@@ -3839,6 +4428,104 @@
       "required": [
         "draft_revision",
         "settings"
+      ],
+      "type": "object"
+    },
+    "SourcePrice": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "cache_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_name": {
+          "type": "string"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "page_price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAmounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "model_name",
+        "billing_type",
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "per_request",
+        "groups",
+        "protocols"
       ],
       "type": "object"
     },

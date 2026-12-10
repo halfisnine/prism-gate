@@ -26,8 +26,8 @@ func (s *Server) enterLive(w http.ResponseWriter, r *http.Request) (*http.Reques
 	cloned.URL = &u
 	ctx := store.WithImmediate(r.Context(), int(s.config.Limits.MaxRequestDuration.Seconds()), nil)
 	release := func() {}
-	mutation := r.Method != "GET" && (path == "draft" || path == "channels" || path == "models" || path == "prices" || strings.HasPrefix(path, "prices/") || strings.HasPrefix(path, "channels/") || strings.HasPrefix(path, "models/") || strings.HasPrefix(path, "keys/") || path == "keys/import" || path == "history/restore")
-	for _, suffix := range []string{"/probe", "/discover-models", "/test-config", "/state", "/candidate"} {
+	mutation := r.Method != "GET" && (path == "pricing-export" || path == "draft" || path == "channels" || path == "models" || path == "prices" || strings.HasPrefix(path, "prices/") || strings.HasPrefix(path, "channels/") || strings.HasPrefix(path, "models/") || strings.HasPrefix(path, "keys/") || path == "keys/import" || path == "history/restore")
+	for _, suffix := range []string{"/probe", "/discover-models", "/test-config", "/state", "/candidate", "/pricing-fetch", "/test", "/pricing-snapshots"} {
 		if strings.HasSuffix(path, suffix) {
 			mutation = false
 		}

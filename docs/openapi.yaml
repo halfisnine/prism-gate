@@ -2218,6 +2218,175 @@ paths:
         '200': { description: data包含version_id、config和相对上一存留版本的changes }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/admin/live/channels/{channel_id}/pricing-source:
+    put:
+      summary: 保存NewAPI价格来源及加密请求头
+      security: [{adminBearer: []}]
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/PricingSourceWrite'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/Draft'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/channels/{channel_id}/pricing-source/test:
+    post:
+      summary: 只读测试NewAPI价格获取与解析
+      security: [{adminBearer: []}]
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/PricingFetchRequest'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/PricingResult'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/channels/{channel_id}/pricing-snapshots:
+    post:
+      summary: 拉取或导入管理侧价格快照，不修改正式价
+      security: [{adminBearer: []}]
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/PricingFetchRequest'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/PricingResult'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/models/{model_id}/reference/preview:
+    post:
+      summary: 按同类目标小数权重计算人民币参考与建议价
+      security: [{adminBearer: []}]
+      parameters:
+        - name: model_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/ReferenceWrite'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/ReferenceResult'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/models/{model_id}/reference:
+    put:
+      summary: 保存参考规则及明确提供的人民币正式价
+      security: [{adminBearer: []}]
+      parameters:
+        - name: model_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/ReferenceWrite'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/Draft'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/pricing-export:
+    put:
+      summary: 保存统一Silvermoon出口单位与人民币换算
+      security: [{adminBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/PricingExportWrite'
+      responses:
+        '200':
+          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/Draft'
+        '409':
+          description: 配置版本或参与来源快照已变化，保留输入并重新预览
+        '422':
+          description: 来源、认证、价格格式、金额或权重校验失败
 components:
   securitySchemes:
     UpstreamBearer: { type: http, scheme: bearer, description: 任一固定上游槽位凭证，管理员凭证不适用 }

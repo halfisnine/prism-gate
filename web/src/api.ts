@@ -110,6 +110,11 @@ function managementMessage(error?: {
     missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
   };
   const field = error?.fields?.[0];
+  if(field?.field==="pricing_source") return "价格来源配置无效：仅支持NewAPI，请检查完整URL、来源模式、分组及大于0的金额换算。";
+  if(field?.field==="pricing_headers") return field.code==="clear_for_new_origin" ? "价格地址跨源变化，请明确清除原请求头并按需重新填写。" : "请求头无效：请检查重复名称、空User-Agent、非法字符或受保护传输头。";
+  if(field?.field==="reference_pricing") return "参考规则无效：请检查目标是否仍存在，以及价格权重为0至1000000、最多6位小数。";
+  if(field?.field==="pricing_export") return field.code==="legacy_usd_requires_migration"?"仍有旧USD报价，请先显式迁移并核对Silvermoon单位，再切换人民币接口模式。":"请检查Silvermoon出口模式与大于0的金额换算值。";
+
   if (field?.field === "model_discovery_cache_minutes")
     return "下游模型发现缓存时间请填写1至1440分钟的整数。";
   if (field?.field === "error_rules")

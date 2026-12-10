@@ -71,6 +71,7 @@ export type BusinessConfig = {
   settings: Settings;
 };
 export type Channel = {
+  pricing_source?: PricingSource | null;
   id: string;
   name: string;
   adapter: Adapter;
@@ -194,6 +195,15 @@ export type FieldDifference = {
 export type FieldError = {
   field: string;
   code: string;
+};
+export type FormalQuote = {
+  billing_type: BillingType;
+  input: Money | null;
+  output: Money | null;
+  cache_read: Money | null;
+  cache_write: Money | null;
+  per_request: Money | null;
+  free_confirmed: boolean;
 };
 export type IPInput = {
   enabled: boolean;
@@ -452,6 +462,7 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  reference_pricing?: ReferencePricing | null;
   routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
@@ -502,6 +513,7 @@ export type ModelProbeRequest = {
   max_output_tokens: number;
 };
 export type ModelRow = {
+  reference_pricing?: ReferencePricing | null;
   routing_incomplete?: boolean;
   display_name?: string;
   routing_policy: RoutingPolicy;
@@ -579,6 +591,8 @@ export type PreviewRequest = {
   quota_override: QuotaResponse | null;
 };
 export type Price = {
+  reference_evidence?: ReferenceEvidence | null;
+  currency?: string;
   model_id: string;
   billing_type: BillingType;
   input_usd_per_million: Money | null;
@@ -601,6 +615,7 @@ export type PriceFieldChange = {
   skipped?: string;
 };
 export type PriceInput = {
+  currency?: string;
   billing_type: BillingType;
   input_usd_per_million: Money | null;
   output_usd_per_million: Money | null;
@@ -618,6 +633,41 @@ export type PricePatch = {
 export type PricesWrite = {
   draft_revision: DraftRevision;
   items: Array<PricePatch>;
+};
+export type PricingExport = {
+  mode: string;
+  cny_per_unit: Money;
+};
+export type PricingExportWrite = {
+  draft_revision: DraftRevision;
+  export: PricingExport | null;
+};
+export type PricingFetchRequest = {
+  draft_revision: DraftRevision;
+  candidate?: PricingSourceWrite | null;
+  content?: string;
+};
+export type PricingResult = {
+  items: Array<SourcePrice>;
+  groups: Record<string, Money>;
+  fetched_at: string;
+  token: string;
+  source_fingerprint: string;
+};
+export type PricingSource = {
+  mode: string;
+  url: string;
+  group: string;
+  units_per_cny: Money;
+  display_multiplier: Money;
+  secret_ref?: string;
+  header_names?: Array<string>;
+};
+export type PricingSourceWrite = {
+  draft_revision: DraftRevision;
+  source: PricingSource;
+  headers?: Record<string, string | null>;
+  clear_headers?: boolean;
 };
 export type ProbeMessage = {
   role: string;
@@ -706,6 +756,58 @@ export type QuotaRule = {
   regex: boolean;
   reason: string;
 };
+export type QuoteAmounts = {
+  input: Money | null;
+  output: Money | null;
+  cache_read: Money | null;
+  cache_write: Money | null;
+  per_request: Money | null;
+};
+export type ReferenceEvidence = {
+  snapshots: Record<string, string>;
+  source_fingerprints: Record<string, string>;
+  items: Array<ReferenceItem>;
+  reference?: FormalQuote | null;
+  suggested?: FormalQuote | null;
+};
+export type ReferenceItem = {
+  association_id: string;
+  target_id: string;
+  enabled: boolean;
+  weight: Money;
+  channel_id: string;
+  channel_name: string;
+  downstream_name: string;
+  price?: SourcePrice | null;
+  status: string;
+  fetched_at?: string;
+};
+export type ReferencePricing = {
+  billing_type: BillingType;
+  multiplier: Money;
+  targets: Array<ReferenceTarget>;
+};
+export type ReferenceResult = {
+  items: Array<ReferenceItem>;
+  reference?: FormalQuote | null;
+  suggested?: FormalQuote | null;
+  snapshots: Record<string, string>;
+  error?: string;
+  warning?: string;
+};
+export type ReferenceTarget = {
+  association_id: string;
+  target_id: string;
+  enabled: boolean;
+  weight: Money;
+};
+export type ReferenceWrite = {
+  draft_revision: DraftRevision;
+  reference: ReferencePricing;
+  price?: FormalQuote | null;
+  snapshots?: Record<string, string>;
+  refresh?: boolean;
+};
 export type Release = {
   id: VersionID;
   created_at: string;
@@ -774,6 +876,7 @@ export type RuleResponse = {
   message: string;
 };
 export type Settings = {
+  pricing_export?: PricingExport | null;
   model_discovery_cache_minutes?: number | null;
   attempt_policy: AttemptPolicy;
   timeouts: Timeouts;
@@ -782,6 +885,19 @@ export type Settings = {
 export type SettingsPatch = {
   draft_revision: DraftRevision;
   settings: Settings;
+};
+export type SourcePrice = {
+  model_name: string;
+  billing_type: BillingType;
+  input: Money | null;
+  output: Money | null;
+  cache_read: Money | null;
+  cache_write: Money | null;
+  per_request: Money | null;
+  page_price?: QuoteAmounts | null;
+  groups: Array<string>;
+  protocols: Array<Protocol>;
+  error?: string;
 };
 export type StateItem = {
   key_id: string;

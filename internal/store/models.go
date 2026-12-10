@@ -128,7 +128,11 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			index = len(c.Models)
 			c.Models = append(c.Models, domain.Model{})
 		}
-		c.Models[index] = domain.Model{DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+		var reference *domain.ReferencePricing
+		if index < len(c.Models) {
+			reference = c.Models[index].ReferencePricing
+		}
+		c.Models[index] = domain.Model{ReferencePricing: reference, DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
 		if c.Models[index].ChannelStrategy == "" {
 			c.Models[index].ChannelStrategy = domain.RoundRobin
 		}
@@ -141,6 +145,7 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 			c.Models[index].Routes = bindings[0].Routes
 		}
 		c.Models[index].RoutingIncomplete = !c.Models[index].RoutingComplete(c.Channels)
+		domain.PruneReferenceTargets(&c.Models[index])
 		c.SchemaVersion = 7
 		pi := findPrice(c, id)
 		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}

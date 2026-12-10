@@ -108,6 +108,7 @@ func (s *SQLStore) DeleteChannel(ctx context.Context, id string, rev domain.Draf
 				if err := m.Input().ValidateChannels(c.Channels); err != nil {
 					return nil, err
 				}
+				domain.PruneReferenceTargets(&m)
 				c.Models[i] = m
 				events = append(events, domain.AuditEvent{Action: domain.AuditModel, EntityID: m.ID})
 			}

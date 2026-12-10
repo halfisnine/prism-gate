@@ -165,7 +165,7 @@ func CompileHeaders(protocol Protocol, incoming http.Header, channel Channel, cr
 	out := make(http.Header)
 	out.Set("Content-Type", "application/json")
 	out.Set("Accept", "application/json")
-	out.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0")
+	out.Set("User-Agent", BrowserUserAgent)
 	hop := map[string]bool{}
 	for _, v := range incoming.Values("Connection") {
 		for _, h := range strings.Split(v, ",") {
