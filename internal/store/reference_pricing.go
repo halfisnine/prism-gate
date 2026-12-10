@@ -182,82 +182,87 @@ func checkPricingSnapshots(ctx context.Context, tx *dbTx, c domain.BusinessConfi
 }
 func (s *SQLStore) WriteReference(ctx context.Context, id string, req domain.ReferenceWrite) (domain.Draft, error) {
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
-		i := findModel(c, id)
-		if i < 0 {
-			return nil, domain.ErrNotFound
-		}
-		if e := req.Reference.Validate(c.Models[i]); e != nil {
-			return nil, e
-		}
-		if e := checkPricingSnapshots(ctx, tx, *c, req.Snapshots); e != nil {
-			return nil, e
-		}
-		c.Models[i].ReferencePricing = &req.Reference
-		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
-		if req.Price != nil {
-			p := req.Price.Price(id)
-			if len(req.Snapshots) > 0 {
-				evidence := &domain.ReferenceEvidence{Snapshots: req.Snapshots, SourceFingerprints: map[string]string{}, Items: []domain.ReferenceItem{}}
-				prices := map[string]domain.PricingResult{}
-				for channel, token := range req.Snapshots {
-					var raw string
-					if e := tx.QueryRowContext(ctx, `SELECT result_json FROM pricing_snapshots WHERE channel_id=? AND token=?`, channel, token).Scan(&raw); e != nil {
-						return nil, e
-					}
-					var snap domain.PricingResult
-					if e := json.Unmarshal([]byte(raw), &snap); e != nil {
-						return nil, e
-					}
-					prices[channel] = snap
-					evidence.SourceFingerprints[channel] = snap.SourceFingerprint
-				}
-				for _, target := range req.Reference.Targets {
-					if !target.Enabled || target.Weight == 0 {
-						continue
-					}
-					binding, route, _ := c.Models[i].ReferenceTarget(target)
-					ci := findChannel(c, binding.ChannelID)
-					it := domain.ReferenceItem{ReferenceTarget: target, ChannelID: binding.ChannelID, ChannelName: c.Channels[ci].Name, DownstreamName: route.DownstreamName, Status: "missing_price"}
-					snap := prices[binding.ChannelID]
-					it.FetchedAt = snap.FetchedAt
-					for _, sourcePrice := range snap.Items {
-						if sourcePrice.ModelName == route.DownstreamName {
-							copy := sourcePrice
-							it.Price = &copy
-							it.Status = "included"
-							if sourcePrice.Error != "" {
-								it.Status = sourcePrice.Error
-							}
-							if sourcePrice.BillingType != "" && sourcePrice.BillingType != req.Reference.BillingType {
-								it.Status = "different_billing"
-							}
-							break
-						}
-					}
-					evidence.Items = append(evidence.Items, it)
-				}
-				result, e := domain.ReferenceAverage(req.Reference, evidence.Items)
-				if e != nil {
-					return nil, e
-				}
-				evidence.Reference = result.Reference
-				evidence.Suggested = result.Suggested
-				p.ReferenceEvidence = evidence
-			}
-			if e := p.ValidatePublish(); e != nil {
-				return nil, e
-			}
-			pi := findPrice(c, id)
-			if pi < 0 {
-				c.Prices = append(c.Prices, p)
-			} else {
-				c.Prices[pi] = p
-			}
-			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
-		}
-		return events, nil
+		return writeReferenceConfig(ctx, tx, c, id, req)
 	})
 }
+func writeReferenceConfig(ctx context.Context, tx *dbTx, c *domain.BusinessConfig, id string, req domain.ReferenceWrite) ([]domain.AuditEvent, error) {
+	i := findModel(c, id)
+	if i < 0 {
+		return nil, domain.ErrNotFound
+	}
+	if e := req.Reference.Validate(c.Models[i]); e != nil {
+		return nil, e
+	}
+	if e := checkPricingSnapshots(ctx, tx, *c, req.Snapshots); e != nil {
+		return nil, e
+	}
+	c.Models[i].ReferencePricing = &req.Reference
+	events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
+	if req.Price != nil {
+		p := req.Price.Price(id)
+		if len(req.Snapshots) > 0 {
+			evidence := &domain.ReferenceEvidence{Snapshots: req.Snapshots, SourceFingerprints: map[string]string{}, Items: []domain.ReferenceItem{}}
+			prices := map[string]domain.PricingResult{}
+			for channel, token := range req.Snapshots {
+				var raw string
+				if e := tx.QueryRowContext(ctx, `SELECT result_json FROM pricing_snapshots WHERE channel_id=? AND token=?`, channel, token).Scan(&raw); e != nil {
+					return nil, e
+				}
+				var snap domain.PricingResult
+				if e := json.Unmarshal([]byte(raw), &snap); e != nil {
+					return nil, e
+				}
+				prices[channel] = snap
+				evidence.SourceFingerprints[channel] = snap.SourceFingerprint
+			}
+			for _, target := range req.Reference.Targets {
+				if !target.Enabled || target.Weight == 0 {
+					continue
+				}
+				binding, route, _ := c.Models[i].ReferenceTarget(target)
+				ci := findChannel(c, binding.ChannelID)
+				it := domain.ReferenceItem{ReferenceTarget: target, ChannelID: binding.ChannelID, ChannelName: c.Channels[ci].Name, DownstreamName: route.DownstreamName, Status: "missing_price"}
+				snap := prices[binding.ChannelID]
+				it.FetchedAt = snap.FetchedAt
+				for _, sourcePrice := range snap.Items {
+					if sourcePrice.ModelName == route.DownstreamName {
+						copy := sourcePrice
+						it.Price = &copy
+						it.Status = "included"
+						if sourcePrice.Error != "" {
+							it.Status = sourcePrice.Error
+						}
+						if sourcePrice.BillingType != "" && sourcePrice.BillingType != req.Reference.BillingType {
+							it.Status = "different_billing"
+						}
+						break
+					}
+				}
+				evidence.Items = append(evidence.Items, it)
+			}
+			result, e := domain.ReferenceAverage(req.Reference, evidence.Items)
+			if e != nil {
+				return nil, e
+			}
+			evidence.Reference = result.Reference
+			evidence.Suggested = result.Suggested
+			evidence.Error = result.Error
+			p.ReferenceEvidence = evidence
+		}
+		if e := p.ValidatePublish(); e != nil {
+			return nil, e
+		}
+		pi := findPrice(c, id)
+		if pi < 0 {
+			c.Prices = append(c.Prices, p)
+		} else {
+			c.Prices[pi] = p
+		}
+		events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+	}
+	return events, nil
+}
+
 func (s *SQLStore) WritePricingExport(ctx context.Context, req domain.PricingExportWrite) (domain.Draft, error) {
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		if e := req.Export.Validate(); e != nil {

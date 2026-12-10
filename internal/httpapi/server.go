@@ -192,6 +192,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if s.managePublication(w, r) {
 		return
 	}
+	if s.manageMappingBatch(w, r) {
+		return
+	}
 	if s.manageReferencePricing(w, r) {
 		return
 	}

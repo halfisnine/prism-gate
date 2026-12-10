@@ -1,3 +1,4 @@
+import { BatchMappingModal } from "./batch-mapping";
 import { PricingSourceModal } from "./reference-pricing";
 import { ConfigDeleteModal } from "./config-delete";
 import { TargetProbeModal } from "./tools";
@@ -63,6 +64,7 @@ export function ChannelsWorkspace(
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
+  const [batchChannel,setBatchChannel]=useState<Channel|null>(null);
   const [pricingSource,setPricingSource]=useState<Channel|null>(null);
   const [modelEdit, setModelEdit] = useState<EditableModel | "new" | null>(
     null,
@@ -350,7 +352,8 @@ export function ChannelsWorkspace(
                       <Link2 size={13} />
                       挂载对外模型
                     </button>
-                    {ch.adapter==="newapi"&&<button className="button" aria-label={`价格来源 ${ch.name}`} onClick={()=>setPricingSource(ch)}>价格来源</button>}
+                    <button className="button" aria-label={`批量映射 ${ch.name}`} onClick={()=>setBatchChannel(ch)}>批量映射与定价</button>
+ {ch.adapter==="newapi"&&<button className="button" aria-label={`价格来源 ${ch.name}`} onClick={()=>setPricingSource(ch)}>价格来源</button>}
  <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
                   </div>
                 </div>
@@ -515,7 +518,8 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
-      {pricingSource&&<PricingSourceModal channel={pricingSource} credential={credential} draft={draft} onSaved={saved} onClose={()=>setPricingSource(null)} onError={fail}/>}
+      {batchChannel&&<BatchMappingModal channel={batchChannel} credential={credential} draft={draft} onSaved={saved} onClose={()=>setBatchChannel(null)} onError={fail}/>}
+ {pricingSource&&<PricingSourceModal channel={pricingSource} credential={credential} draft={draft} onSaved={saved} onClose={()=>setPricingSource(null)} onError={fail}/>}
  {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (

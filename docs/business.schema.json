@@ -981,6 +981,66 @@
       ],
       "type": "object"
     },
+    "FormalBatchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "preview_token": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/FormalBatchRow"
+          },
+          "type": "array"
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "FormalBatchRow": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selected": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model_id"
+      ],
+      "type": "object"
+    },
     "FormalQuote": {
       "additionalProperties": false,
       "properties": {
@@ -2123,6 +2183,203 @@
         "output",
         "cache_read",
         "cache_write"
+      ],
+      "type": "object"
+    },
+    "MappingBatchItem": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "current_price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Price"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "existing": {
+          "type": "boolean"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_status": {
+          "type": "string"
+        },
+        "replacements": {
+          "type": "integer"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "downstream_name",
+        "public_name",
+        "action",
+        "replacements",
+        "existing",
+        "reference_status"
+      ],
+      "type": "object"
+    },
+    "MappingBatchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "find_text": {
+          "type": "string"
+        },
+        "multiplier": {
+          "$ref": "#/$defs/Money"
+        },
+        "preview_token": {
+          "type": "string"
+        },
+        "replace_text": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/MappingRow"
+          },
+          "type": "array"
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "channel_id",
+        "find_text",
+        "replace_text",
+        "billing_type",
+        "multiplier",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "MappingBatchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "can_apply": {
+          "type": "boolean"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/MappingBatchItem"
+          },
+          "type": "array"
+        },
+        "preview_token": {
+          "type": "string"
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items",
+        "can_apply",
+        "snapshots",
+        "preview_token"
+      ],
+      "type": "object"
+    },
+    "MappingRow": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "add_reference": {
+          "type": "boolean"
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/Protocol"
+          },
+          "type": "array"
+        },
+        "public_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "downstream_name",
+        "action",
+        "protocols",
+        "add_reference"
       ],
       "type": "object"
     },
@@ -3802,6 +4059,9 @@
     "ReferenceEvidence": {
       "additionalProperties": false,
       "properties": {
+        "error": {
+          "type": "string"
+        },
         "items": {
           "items": {
             "$ref": "#/$defs/ReferenceItem"

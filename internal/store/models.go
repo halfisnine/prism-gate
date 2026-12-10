@@ -28,152 +28,162 @@ func findPrice(c *domain.BusinessConfig, id string) int {
 	return -1
 }
 func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWrite) (domain.Draft, error) {
-	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		if req.AppendOnly {
-			if id != "" {
-				return nil, domain.Invalid("append_only", "create_only")
-			}
-			for i, model := range c.Models {
-				if model.PublicName == req.PublicName {
-					return appendModelChannels(c, i, req.ModelInput)
-				}
-			}
-		}
-		index := findModel(c, id)
-		req.ModelInput = req.ModelInput.WithIncompleteRouting(index >= 0 && c.Models[index].RoutingIncomplete)
-		if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
-			return nil, err
-		}
-		if id != "" && index < 0 {
-			return nil, domain.ErrNotFound
-		}
-		for _, m := range c.Models {
-			if m.PublicName == req.PublicName && m.ID != id {
-				return nil, domain.Invalid("public_name", "duplicate")
-			}
-		}
-		policy := req.RoutingPolicy.Clone()
-		if policy == nil {
-			policy = domain.DefaultRoutingPolicy()
-			if index >= 0 {
-				policy = c.Models[index].RoutingPolicy.Clone()
-				if policy == nil {
-					policy = domain.LegacyRoutingPolicy()
-				}
-			}
-		}
-		if err := policy.Validate(0); err != nil {
-			return nil, err
-		}
-		wasCanonical := index >= 0 && len(c.Models[index].ChannelBindings) > 0
-		old := map[string]domain.ModelChannel{}
-		if index >= 0 {
-			for _, b := range c.Models[index].Bindings() {
-				old[b.ChannelID] = b
-			}
-		}
-		bindings := append([]domain.ModelChannel{}, req.ChannelBindings...)
-		if len(bindings) == 0 {
-			if index >= 0 && len(c.Models[index].Bindings()) > 1 {
-				return nil, domain.Invalid("channel_bindings", "required_for_multi_channel_model")
-			}
-			if req.ChannelID != "" || len(req.Routes) != 0 {
-				bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
-			}
-		}
-		for bi := range bindings {
-			b := &bindings[bi]
-			*b = b.Clone()
-			b.NormalizeTargetStatuses()
-			if b.RoutingStrategy == domain.Priority && policy.Mode != "failover" {
-				return nil, domain.Invalid("routing_strategy", "priority_requires_failover")
-			}
-			previous := old[b.ChannelID]
-			if b.ID == "" {
-				if len(req.ChannelBindings) == 0 && previous.ID != "" {
-					b.ID = previous.ID
-				} else {
-					b.ID = newID("assoc_")
-				}
-			} else if b.ID != previous.ID {
-				return nil, domain.Invalid("association_id", "foreign_or_unknown")
-			}
-			allowed := map[string]bool{}
-			if previous.ID == b.ID {
-				for _, r := range previous.Routes {
-					allowed[r.ID] = true
-				}
-			}
-			b.Routes = append([]domain.TargetRoute{}, b.Routes...)
-			for i := range b.Routes {
-				if b.Routes[i].ID == "" {
-					b.Routes[i].ID = newID("target_")
-				} else if !allowed[b.Routes[i].ID] {
-					return nil, domain.Invalid("target_route_id", "foreign_or_unknown")
-				}
-			}
-		}
-		displayName := ""
-		if index >= 0 {
-			displayName = c.Models[index].DisplayName
-		}
-		if req.DisplayName != nil {
-			displayName = *req.DisplayName
-		}
-		if id == "" {
-			if len(c.Models) >= domain.MaxModels {
-				return nil, domain.Invalid("models", "too_many")
-			}
-			id = newID("model_")
-			index = len(c.Models)
-			c.Models = append(c.Models, domain.Model{})
-		}
-		var reference *domain.ReferencePricing
-		if index < len(c.Models) {
-			reference = c.Models[index].ReferencePricing
-		}
-		c.Models[index] = domain.Model{ReferencePricing: reference, DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
-		if c.Models[index].ChannelStrategy == "" {
-			c.Models[index].ChannelStrategy = domain.RoundRobin
-		}
-		if len(req.ChannelBindings) == 0 && !wasCanonical && len(bindings) != 0 {
-			// Keep the legacy shape for old single-channel API clients and fixtures.
-			c.Models[index].ChannelBindings = nil
-			c.Models[index].ChannelStrategy = ""
-			c.Models[index].ChannelID = bindings[0].ChannelID
-			c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
-			c.Models[index].Routes = bindings[0].Routes
-		}
-		c.Models[index].RoutingIncomplete = !c.Models[index].RoutingComplete(c.Channels)
-		domain.PruneReferenceTargets(&c.Models[index])
-		c.SchemaVersion = 7
-		pi := findPrice(c, id)
-		events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
-		if req.PricingEnabled != nil && !*req.PricingEnabled {
-			if req.Price != nil {
-				return nil, domain.Invalid("price", "pricing_disabled")
-			}
-			if pi >= 0 {
-				c.Prices = append(c.Prices[:pi], c.Prices[pi+1:]...)
-				events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
-			}
-		} else if req.Price != nil {
-			price := domain.PriceFromInput(id, *req.Price)
-			if err := price.ValidateDraft(); err != nil {
-				return nil, err
-			}
-			if pi < 0 {
-				c.Prices = append(c.Prices, price)
-			} else {
-				c.Prices[pi] = price
-			}
-			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
-		} else if req.PricingEnabled != nil && *req.PricingEnabled && pi < 0 {
-			return nil, domain.Invalid("price", "required_when_enabled")
-		}
-		return events, nil
-	})
+	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) { return writeModelConfig(c, id, req) })
 }
+func writeModelConfig(c *domain.BusinessConfig, id string, req domain.ModelWrite) ([]domain.AuditEvent, error) {
+	if req.AppendOnly {
+		if id != "" {
+			return nil, domain.Invalid("append_only", "create_only")
+		}
+		for i, model := range c.Models {
+			if model.PublicName == req.PublicName {
+				return appendModelChannels(c, i, req.ModelInput)
+			}
+		}
+	}
+	index := findModel(c, id)
+	req.ModelInput = req.ModelInput.WithIncompleteRouting(index >= 0 && c.Models[index].RoutingIncomplete)
+	if err := req.ModelInput.ValidateChannels(c.Channels); err != nil {
+		return nil, err
+	}
+	if id != "" && index < 0 {
+		return nil, domain.ErrNotFound
+	}
+	for _, m := range c.Models {
+		if m.PublicName == req.PublicName && m.ID != id {
+			return nil, domain.Invalid("public_name", "duplicate")
+		}
+	}
+	policy := req.RoutingPolicy.Clone()
+	if policy == nil {
+		policy = domain.DefaultRoutingPolicy()
+		if index >= 0 {
+			policy = c.Models[index].RoutingPolicy.Clone()
+			if policy == nil {
+				policy = domain.LegacyRoutingPolicy()
+			}
+		}
+	}
+	if err := policy.Validate(0); err != nil {
+		return nil, err
+	}
+	wasCanonical := index >= 0 && len(c.Models[index].ChannelBindings) > 0
+	old := map[string]domain.ModelChannel{}
+	if index >= 0 {
+		for _, b := range c.Models[index].Bindings() {
+			old[b.ChannelID] = b
+		}
+	}
+	bindings := append([]domain.ModelChannel{}, req.ChannelBindings...)
+	if len(bindings) == 0 {
+		if index >= 0 && len(c.Models[index].Bindings()) > 1 {
+			return nil, domain.Invalid("channel_bindings", "required_for_multi_channel_model")
+		}
+		if req.ChannelID != "" || len(req.Routes) != 0 {
+			bindings = []domain.ModelChannel{{ChannelID: req.ChannelID, Enabled: true, Weight: 1, RoutingStrategy: req.RoutingStrategy, Routes: req.Routes}}
+		}
+	}
+	for bi := range bindings {
+		b := &bindings[bi]
+		*b = b.Clone()
+		b.NormalizeTargetStatuses()
+		if b.RoutingStrategy == domain.Priority && policy.Mode != "failover" {
+			return nil, domain.Invalid("routing_strategy", "priority_requires_failover")
+		}
+		previous := old[b.ChannelID]
+		if b.ID == "" {
+			if len(req.ChannelBindings) == 0 && previous.ID != "" {
+				b.ID = previous.ID
+			} else {
+				b.ID = newID("assoc_")
+			}
+		} else if b.ID != previous.ID {
+			return nil, domain.Invalid("association_id", "foreign_or_unknown")
+		}
+		allowed := map[string]bool{}
+		if previous.ID == b.ID {
+			for _, r := range previous.Routes {
+				allowed[r.ID] = true
+			}
+		}
+		b.Routes = append([]domain.TargetRoute{}, b.Routes...)
+		for i := range b.Routes {
+			if b.Routes[i].ID == "" {
+				b.Routes[i].ID = newID("target_")
+			} else if !allowed[b.Routes[i].ID] {
+				return nil, domain.Invalid("target_route_id", "foreign_or_unknown")
+			}
+		}
+	}
+	displayName := ""
+	if index >= 0 {
+		displayName = c.Models[index].DisplayName
+	}
+	if req.DisplayName != nil {
+		displayName = *req.DisplayName
+	}
+	if id == "" {
+		if len(c.Models) >= domain.MaxModels {
+			return nil, domain.Invalid("models", "too_many")
+		}
+		id = newID("model_")
+		index = len(c.Models)
+		c.Models = append(c.Models, domain.Model{})
+	}
+	var reference *domain.ReferencePricing
+	if index < len(c.Models) {
+		reference = c.Models[index].ReferencePricing
+	}
+	c.Models[index] = domain.Model{ReferencePricing: reference, DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+	if c.Models[index].ChannelStrategy == "" {
+		c.Models[index].ChannelStrategy = domain.RoundRobin
+	}
+	if len(req.ChannelBindings) == 0 && !wasCanonical && len(bindings) != 0 {
+		// Keep the legacy shape for old single-channel API clients and fixtures.
+		c.Models[index].ChannelBindings = nil
+		c.Models[index].ChannelStrategy = ""
+		c.Models[index].ChannelID = bindings[0].ChannelID
+		c.Models[index].RoutingStrategy = bindings[0].RoutingStrategy
+		c.Models[index].Routes = bindings[0].Routes
+	}
+	c.Models[index].RoutingIncomplete = !c.Models[index].RoutingComplete(c.Channels)
+	domain.PruneReferenceTargets(&c.Models[index])
+	c.SchemaVersion = 7
+	pi := findPrice(c, id)
+	events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
+	if req.PricingEnabled != nil && !*req.PricingEnabled {
+		if req.Price != nil {
+			return nil, domain.Invalid("price", "pricing_disabled")
+		}
+		if pi >= 0 {
+			c.Prices = append(c.Prices[:pi], c.Prices[pi+1:]...)
+			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+		}
+	} else if req.Price != nil {
+		price := domain.PriceFromInput(id, *req.Price)
+		if pi >= 0 {
+			previous := c.Prices[pi]
+			evidence := previous.ReferenceEvidence
+			previous.ReferenceEvidence = nil
+			if equalJSON(previous, price) {
+				price.ReferenceEvidence = evidence
+			}
+		}
+		if err := price.ValidateDraft(); err != nil {
+			return nil, err
+		}
+		if pi < 0 {
+			c.Prices = append(c.Prices, price)
+		} else {
+			c.Prices[pi] = price
+		}
+		events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+	} else if req.PricingEnabled != nil && *req.PricingEnabled && pi < 0 {
+		return nil, domain.Invalid("price", "required_when_enabled")
+	}
+	return events, nil
+}
+
 func (s *SQLStore) DeleteModel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
 	return s.MutateDraft(ctx, rev, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		i := findModel(c, id)

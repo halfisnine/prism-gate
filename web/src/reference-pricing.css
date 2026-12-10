@@ -118,3 +118,5 @@
     gap: 6px;
   }
 }
+
+.batch-mapping-dialog{width:min(1440px,98vw);max-width:98vw}.batch-mapping-table{min-width:1100px}.batch-mapping-table td{max-width:280px;overflow-wrap:anywhere}.batch-mapping-table td:first-child{min-width:160px}.batch-mapping-table td:nth-child(2){min-width:220px}.batch-mapping-table td:nth-child(5){min-width:220px}.batch-mapping-table .reference-formal .form-grid{grid-template-columns:1fr}.batch-mapping-table .reference-formal{max-width:260px}.batch-mapping-table details{margin-top:5px}

@@ -2221,7 +2221,7 @@ paths:
   /api/admin/live/channels/{channel_id}/pricing-source:
     put:
       summary: 保存NewAPI价格来源及加密请求头
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
           in: path
@@ -2250,7 +2250,7 @@ paths:
   /api/admin/live/channels/{channel_id}/pricing-source/test:
     post:
       summary: 只读测试NewAPI价格获取与解析
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
           in: path
@@ -2279,7 +2279,7 @@ paths:
   /api/admin/live/channels/{channel_id}/pricing-snapshots:
     post:
       summary: 拉取或导入管理侧价格快照，不修改正式价
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
           in: path
@@ -2305,10 +2305,30 @@ paths:
           description: 配置版本或参与来源快照已变化，保留输入并重新预览
         '422':
           description: 来源、认证、价格格式、金额或权重校验失败
+    get:
+      summary: 读取当前来源配置匹配的最近价格快照
+      security: [{AdminBearer: []}]
+      parameters:
+        - name: channel_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 返回快照，不触发网络请求或配置变更
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/PricingResult'
+        '404':
+          description: 尚无与当前来源匹配的快照
   /api/admin/live/models/{model_id}/reference/preview:
     post:
       summary: 按同类目标小数权重计算人民币参考与建议价
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       parameters:
         - name: model_id
           in: path
@@ -2337,7 +2357,7 @@ paths:
   /api/admin/live/models/{model_id}/reference:
     put:
       summary: 保存参考规则及明确提供的人民币正式价
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       parameters:
         - name: model_id
           in: path
@@ -2366,7 +2386,7 @@ paths:
   /api/admin/live/pricing-export:
     put:
       summary: 保存统一Silvermoon出口单位与人民币换算
-      security: [{adminBearer: []}]
+      security: [{AdminBearer: []}]
       requestBody:
         required: true
         content:
@@ -2387,6 +2407,102 @@ paths:
           description: 配置版本或参与来源快照已变化，保留输入并重新预览
         '422':
           description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/models/batch-mapping/preview:
+    post:
+      summary: 只读批量文本替换及映射报价预览
+      security: [{AdminBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/MappingBatchRequest'
+      responses:
+        '200':
+          description: 成功；预览绑定revision和来源快照，手工正式金额可继续编辑
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/MappingBatchResult'
+        '409':
+          description: 结构、配置版本或来源快照变化；输入保留并重新预览
+        '422':
+          description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
+  /api/admin/live/models/batch-mapping/apply:
+    post:
+      summary: 一次CAS事务保存选中映射及明确人民币正式价
+      security: [{AdminBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/MappingBatchRequest'
+      responses:
+        '200':
+          description: 成功；预览绑定revision和来源快照，手工正式金额可继续编辑
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/Draft'
+        '409':
+          description: 结构、配置版本或来源快照变化；输入保留并重新预览
+        '422':
+          description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
+  /api/admin/live/prices/reference-batch/preview:
+    post:
+      summary: 已有模型含未定价模型批量参考报价预览
+      security: [{AdminBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/FormalBatchRequest'
+      responses:
+        '200':
+          description: 成功；预览绑定revision和来源快照，手工正式金额可继续编辑
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/MappingBatchResult'
+        '409':
+          description: 结构、配置版本或来源快照变化；输入保留并重新预览
+        '422':
+          description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
+  /api/admin/live/prices/reference-batch/apply:
+    post:
+      summary: 一次CAS事务保存选中模型人民币正式价
+      security: [{AdminBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './business.schema.json#/$defs/FormalBatchRequest'
+      responses:
+        '200':
+          description: 成功；预览绑定revision和来源快照，手工正式金额可继续编辑
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: './business.schema.json#/$defs/Draft'
+        '409':
+          description: 结构、配置版本或来源快照变化；输入保留并重新预览
+        '422':
+          description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
 components:
   securitySchemes:
     UpstreamBearer: { type: http, scheme: bearer, description: 任一固定上游槽位凭证，管理员凭证不适用 }

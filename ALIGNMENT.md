@@ -1,6 +1,6 @@
 # 文档与静态原型对齐记录
 
-2026-12-10 用户确认 NewAPI 批量文本替换映射及人民币参考定价：小数权重仅同类加权平均，建议价与手工正式价分离，同名逐行跳过/追加；支持来源自定义请求头并使用已确认的浏览器User-Agent；渠道与Silvermoon出口金额换算分开。当前按用户要求**先交付设计文档**，见[设计候选](docs/design/2026-12-10/batch-reference-pricing.md)及[专项清单](docs/workstreams/batch-reference-pricing.md)，尚未实现；覆盖旧“无渠道参考价格/分组折算”范围约束。
+2026-12-10 用户确认 NewAPI 批量文本替换映射及人民币参考定价：小数权重仅同类加权平均，建议价与手工正式价分离，同名逐行跳过/追加；支持来源自定义请求头并使用已确认的浏览器User-Agent；渠道与Silvermoon出口金额换算分开。已按用户确认设计完成两项源码开发、自测及独立验收；预览更新状态见专项证据。见[设计文档](docs/design/2026-12-10/batch-reference-pricing.md)及[专项清单](docs/workstreams/batch-reference-pricing.md)；覆盖旧“无渠道参考价格/分组折算”范围约束。
 
 2026-12-08目标模型名称支持渠道级缓存搜索选择及手工输入；系统设置缓存默认20分钟，30项虚拟窗口可滚动全部清单，过期后台刷新并共享批量发现结果。以[MD-001](docs/workstreams/model-discovery-picker.md)为准。
 

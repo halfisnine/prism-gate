@@ -15,7 +15,7 @@ test('模型候选：全量搜索滚动、慢请求共享、会话缓存、过�
  try {
   const ch=await addChannel(request,'picker-large',`http://127.0.0.1:${a.port}`);
   await login(page);
-  const fresh=async()=>{await page.getByRole('button',{name:'新增模型',exact:true}).click();const e=page.getByRole('dialog',{name:'新增模型映射',exact:true});await e.getByLabel('绑定渠道1',{exact:true}).selectOption(ch.id);return e;};
+  const fresh=async()=>{await page.getByRole('button',{name:'新增模型',exact:true}).click();const e=page.getByRole('dialog',{name:'新增模型映射',exact:true});await expect(e).toBeVisible();await e.getByLabel('绑定渠道1',{exact:true}).selectOption(ch.id);return e;};
   let editor=await fresh();await editor.getByLabel('对外模型名称',{exact:true}).fill('picker-public');
   const field=(i=1)=>editor.getByLabel(`渠道1目标模型${i}`,{exact:true});
   await editor.getByRole('button',{name:'添加目标模型',exact:true}).click();

@@ -196,6 +196,17 @@ export type FieldError = {
   field: string;
   code: string;
 };
+export type FormalBatchRequest = {
+  draft_revision: DraftRevision;
+  rows: Array<FormalBatchRow>;
+  snapshots?: Record<string, string>;
+  preview_token?: string;
+};
+export type FormalBatchRow = {
+  selected?: boolean | null;
+  model_id: string;
+  price?: FormalQuote | null;
+};
 export type FormalQuote = {
   billing_type: BillingType;
   input: Money | null;
@@ -438,6 +449,45 @@ export type LogUsage = {
   output: number | null;
   cache_read: number | null;
   cache_write: number | null;
+};
+export type MappingBatchItem = {
+  downstream_name: string;
+  public_name: string;
+  model_id?: string;
+  action: string;
+  replacements: number;
+  existing: boolean;
+  current_price?: Price | null;
+  reference?: FormalQuote | null;
+  suggested?: FormalQuote | null;
+  reference_status: string;
+  error?: string;
+};
+export type MappingBatchRequest = {
+  draft_revision: DraftRevision;
+  channel_id: string;
+  find_text: string;
+  replace_text: string;
+  billing_type: BillingType;
+  multiplier: Money;
+  rows: Array<MappingRow>;
+  snapshots?: Record<string, string>;
+  preview_token?: string;
+};
+export type MappingBatchResult = {
+  draft_revision: DraftRevision;
+  items: Array<MappingBatchItem>;
+  can_apply: boolean;
+  snapshots: Record<string, string>;
+  preview_token: string;
+};
+export type MappingRow = {
+  downstream_name: string;
+  public_name?: string | null;
+  action: string;
+  protocols: Array<Protocol>;
+  add_reference: boolean;
+  price?: FormalQuote | null;
 };
 export type MinuteStat = {
   channel_id: string;
@@ -764,6 +814,7 @@ export type QuoteAmounts = {
   per_request: Money | null;
 };
 export type ReferenceEvidence = {
+  error?: string;
   snapshots: Record<string, string>;
   source_fingerprints: Record<string, string>;
   items: Array<ReferenceItem>;

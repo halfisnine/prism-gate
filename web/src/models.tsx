@@ -1,3 +1,4 @@
+import { BatchMappingModal } from "./batch-mapping";
 import { ReferencePricingModal, PricingExportModal } from "./reference-pricing";
 import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
@@ -96,11 +97,12 @@ export function ModelsWorkspace({
   onUnauthorized,
   onDirtyChange,
 }: Props) {
+  const [referenceBatch,setReferenceBatch]=useState(false);
   const [referenceModel,setReferenceModel]=useState<Model|null>(null),[exportOpen,setExportOpen]=useState(false);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(true);
   const [view, setView] = useState("models");
   const [expandedPrices, setExpandedPrices] = useState<Record<string, boolean>>(
     {},
@@ -830,7 +832,8 @@ export function ModelsWorkspace({
           <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
             {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
           </span>
-          <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
+          <button className="button" disabled={busy} onClick={()=>guard(()=>setReferenceBatch(true))}>批量参考定价</button>
+ <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
           <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
           {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
         </div>}
@@ -950,7 +953,8 @@ export function ModelsWorkspace({
           onError={fail}
         />
       )}
-      {referenceModel&&<ReferencePricingModal model={referenceModel} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
+      {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
+ {referenceModel&&<ReferencePricingModal model={referenceModel} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
  {exportOpen&&<PricingExportModal credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setExportOpen(false)} onError={fail}/>}
  {syncPreview && (
         <CatalogPreview
@@ -1207,6 +1211,7 @@ export function ModelEditor({
       pricing_enabled: pricingEnabled,
       price: pricingEnabled ? priceInput() : null,
     };
+    if(!test&&row&&body.public_name!==row.public_name&&!window.confirm(`将对外模型名从 ${row.public_name} 改为 ${body.public_name}。调用方需要更新请求模型名，旧名不会自动保留为别名。内部模型ID、渠道关联及其他配置保持。确认改名并保存？`))return;
     await submit(body, test);
   }
 
@@ -1340,6 +1345,7 @@ export function ModelEditor({
           </label>
           <ProtocolSelect value={protocols} options={protocolNames} onChange={setProtocols} />
         </div>
+        {row&&name.trim()!==row.public_name&&<p className="hint" role="status">公开模型名已修改：调用方需要更新请求模型名；旧名不会自动保留为别名。保存前会再次确认，内部身份与关联配置保持。</p>}
         {protocols.includes("openai_responses") && (
           <p
             role="note"

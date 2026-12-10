@@ -324,12 +324,14 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 		avg := new(big.Rat).Quo(sums[i], weight)
 		v, e := MoneyFromRat(avg)
 		if e != nil {
-			return out, e
+			out.Error = "参考计算金额超出范围，请手动填写正式报价。"
+			return out, nil
 		}
 		scaled := new(big.Rat).Mul(avg, MoneyRat(rule.Multiplier))
 		n, e := MoneyFromRat(scaled)
 		if e != nil {
-			return out, e
+			out.Error = "参考计算金额超出范围，请手动填写正式报价。"
+			return out, nil
 		}
 		if avg.Sign() > 0 && v == 0 || scaled.Sign() > 0 && n == 0 {
 			out.Error = "参考金额精度不足，请手动确定正式报价。"
@@ -364,6 +366,7 @@ func PruneReferenceTargets(m *Model) {
 
 // ReferenceEvidence keeps only the selected rows used for this explicit save, never authentication or the full remote response.
 type ReferenceEvidence struct {
+	Error              string            `json:"error,omitempty"`
 	Snapshots          map[string]string `json:"snapshots"`
 	SourceFingerprints map[string]string `json:"source_fingerprints"`
 	Items              []ReferenceItem   `json:"items"`

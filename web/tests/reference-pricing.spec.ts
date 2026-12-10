@@ -159,7 +159,8 @@ test("NewAPI来源自定义头、JSON快照、小数参考与独立正式价，�
     name: "Silvermoon金额换算",
     exact: true,
   });
-  await exp.getByLabel("接口金额单位", { exact: true }).selectOption("cny");
+  await exp.getByLabel("接口金额单位", { exact: true }).selectOption("legacy_usd");
+  await exp.getByLabel("Silvermoon金额换算值",{exact:true}).fill("1");
   page.once("dialog", (d) => d.accept());
   await exp
     .getByRole("button", { name: "确认影响并保存", exact: true })
