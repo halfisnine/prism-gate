@@ -239,7 +239,7 @@ E 未配置时，允许保存参考规则和手工人民币报价，但将人民
 
 ## 6. 数据与接口方案
 
-以下为候选契约，实施时由Go DTO统一生成TypeScript/Schema并补全OpenAPI；文档不代表接口已存在。
+以下为设计契约，已由Go DTO统一生成TypeScript/Schema并补全OpenAPI；实际接口与验证见专项证据。
 
 | 数据 | 保存位置及关键字段 |
 | --- | --- |
@@ -260,7 +260,7 @@ E 未配置时，允许保存参考规则和手工人民币报价，但将人民
 | POST channels/{id}/pricing-snapshots | 显式拉取/导入价格快照；返回时间/指纹与逐行状态，不修改正式价 |
 | POST models/{id}/reference/preview | 用确定快照及规则计算；不写正式报价 |
 | PUT models/{id}/reference | CAS保存参考规则，不覆盖正式价 |
-| PATCH prices | 显式保存手工正式报价；扩展CNY明确字段，保留旧接口兼容 |
+| PATCH prices | 沿用既有报价原币种的行内调整；新增或明确改为人民币的正式价使用models/{id}/reference中可选price（FormalQuote中性字段） |
 | PUT pricing-export | CAS保存E，返回影响预览并记录审计 |
 | POST models/batch-mapping/preview | 校验命名/冲突/协议、生成行预览，不写业务配置 |
 | POST models/batch-mapping/apply | 一次CAS事务应用选中映射及明确勾选的正式价 |
