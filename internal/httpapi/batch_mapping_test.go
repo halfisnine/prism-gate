@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"reflect"
 	"strings"
@@ -131,5 +132,31 @@ func TestBatchReferenceOverflowStillSavesManualFormal(t *testing.T) {
 	f.call("POST", "live/prices/reference-batch/apply", formal, 200, &d)
 	if d.Config.Prices[0].PerRequest.String() != "0.02" {
 		t.Fatal(d.Config.Prices)
+	}
+}
+
+func TestBatchMappingLargeCandidateListCountsSelectedRows(t *testing.T) {
+	f := entitySetup(t)
+	ch := f.channel()
+	f.publish()
+	d := f.live()
+	req := domain.MappingBatchRequest{DraftRevision: d.Revision, ChannelID: ch, FindText: "native", ReplaceText: "public", BillingType: domain.RequestBilling, Multiplier: *priceMoney(t, "1"), Rows: []domain.MappingRow{}}
+	for i := 0; i < 284; i++ {
+		action := "skip"
+		if i < 2 {
+			action = "create"
+		}
+		req.Rows = append(req.Rows, domain.MappingRow{DownstreamName: fmt.Sprintf("native-%03d", i), Action: action, Protocols: []domain.Protocol{domain.Chat}})
+	}
+	var preview domain.MappingBatchResult
+	f.call("POST", "live/models/batch-mapping/preview", req, 200, &preview)
+	if !preview.CanApply || len(preview.Items) != 284 {
+		t.Fatal(preview)
+	}
+	req.Snapshots = preview.Snapshots
+	req.PreviewToken = preview.PreviewToken
+	f.call("POST", "live/models/batch-mapping/apply", req, 200, &d)
+	if len(d.Config.Models) != 2 {
+		t.Fatal(len(d.Config.Models))
 	}
 }

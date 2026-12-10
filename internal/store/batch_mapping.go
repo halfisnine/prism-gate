@@ -134,8 +134,8 @@ func (s *SQLStore) referenceFromSnapshots(ctx context.Context, c domain.Business
 }
 func (s *SQLStore) previewMappings(ctx context.Context, c domain.BusinessConfig, req domain.MappingBatchRequest) (domain.MappingBatchResult, error) {
 	out := domain.MappingBatchResult{DraftRevision: req.DraftRevision, Items: []domain.MappingBatchItem{}, Snapshots: map[string]string{}, CanApply: true}
-	if len(req.Rows) == 0 || len(req.Rows) > domain.MaxMappingBatch {
-		return out, domain.Invalid("rows", "invalid_count")
+	if e := req.ValidateBatchSize(); e != nil {
+		return out, e
 	}
 	if _, _, e := domain.ReplaceModelText("", req.FindText, req.ReplaceText); e != nil {
 		return out, e
@@ -237,8 +237,8 @@ func (s *SQLStore) ApplyMappingBatch(ctx context.Context, req domain.MappingBatc
 		return domain.Draft{}, domain.ErrConflict
 	}
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
-		if len(req.Rows) == 0 || len(req.Rows) > domain.MaxMappingBatch {
-			return nil, domain.Invalid("rows", "invalid_count")
+		if e := req.ValidateBatchSize(); e != nil {
+			return nil, e
 		}
 		if _, _, e := domain.ReplaceModelText("", req.FindText, req.ReplaceText); e != nil {
 			return nil, e
@@ -301,8 +301,8 @@ func (s *SQLStore) ApplyMappingBatch(ctx context.Context, req domain.MappingBatc
 }
 func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatchRequest) (domain.MappingBatchResult, error) {
 	out := domain.MappingBatchResult{DraftRevision: req.DraftRevision, Items: []domain.MappingBatchItem{}, Snapshots: map[string]string{}, CanApply: true}
-	if len(req.Rows) == 0 || len(req.Rows) > domain.MaxMappingBatch {
-		return out, domain.Invalid("rows", "invalid_count")
+	if e := req.ValidateBatchSize(); e != nil {
+		return out, e
 	}
 	d, e := s.Draft(ctx)
 	if e != nil {
@@ -358,8 +358,8 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 		return domain.Draft{}, domain.ErrConflict
 	}
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
-		if len(req.Rows) == 0 || len(req.Rows) > domain.MaxMappingBatch {
-			return nil, domain.Invalid("rows", "invalid_count")
+		if e := req.ValidateBatchSize(); e != nil {
+			return nil, e
 		}
 		if e := checkPricingSnapshots(ctx, tx, *c, req.Snapshots); e != nil {
 			return nil, e

@@ -233,8 +233,8 @@ export function BatchMappingModal({
     setError("");
     const task = ++seq.current;
     try {
-      if (rows.length === 0 || rows.length > 200)
-        throw new Error("请添加1至200个模型；更多模型可分批处理。");
+      if (rows.length === 0 || rows.filter(r=>r.selected&&(!channel||r.action!=="skip")).length > 200)
+        throw new Error("每批最多操作200个已选模型；可以从更多候选中筛选并分批处理。");
       if (channel && !find)
         throw new Error("请填写查找文本，可以在名字任意位置替换。");
       if (refresh) {
@@ -765,7 +765,7 @@ export function BatchMappingModal({
             </table>
           </div>
           <p className="hint">
-            每批最多200行。仅明确选中并选择新建/追加的行写入映射；只有勾选“明确写入”的正式价才保存。旧USD报价被勾选写入时，将以本次输入的人民币金额替换，请核对。
+            每批最多操作200个已选模型，未选候选不占本批名额。仅明确选中并选择新建/追加的行写入映射；只有勾选“明确写入”的正式价才保存。旧USD报价被勾选写入时，将以本次输入的人民币金额替换，请核对。
           </p>
           <div className="reference-toolbar">
             <button

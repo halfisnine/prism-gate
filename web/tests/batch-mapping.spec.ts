@@ -97,6 +97,7 @@ test("批量文本替换、同名追加、人工正式价及已有模型批量�
             model_price: 8,
             enable_groups: ["default"],
           },
+          ...Array.from({length:281},(_,i)=>({model_name:`other-model-${i}`,quota_type:1,model_price:1,enable_groups:["default"]})),
         ],
       }),
     },

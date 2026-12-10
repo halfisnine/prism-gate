@@ -13,3 +13,21 @@ func TestReplaceModelTextLiteralAnywhereAllMatches(t *testing.T) {
 		t.Fatal("empty find accepted")
 	}
 }
+
+func TestBatchCandidateAndSelectedLimits(t *testing.T) {
+	mapping := MappingBatchRequest{}
+	formal := FormalBatchRequest{}
+	for i := 0; i < 201; i++ {
+		mapping.Rows = append(mapping.Rows, MappingRow{Action: "create"})
+		formal.Rows = append(formal.Rows, FormalBatchRow{})
+	}
+	if mapping.ValidateBatchSize() == nil || formal.ValidateBatchSize() == nil {
+		t.Fatal("selected rows above limit accepted")
+	}
+	mapping.Rows[200].Action = "skip"
+	excluded := false
+	formal.Rows[200].Selected = &excluded
+	if mapping.ValidateBatchSize() != nil || formal.ValidateBatchSize() != nil {
+		t.Fatal("excluded row consumed operation limit")
+	}
+}

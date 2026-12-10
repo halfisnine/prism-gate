@@ -62,3 +62,34 @@ type FormalBatchRequest struct {
 	Snapshots     map[string]string `json:"snapshots,omitempty"`
 	PreviewToken  string            `json:"preview_token,omitempty"`
 }
+
+func (r MappingBatchRequest) ValidateBatchSize() error {
+	if len(r.Rows) == 0 || len(r.Rows) > 10000 {
+		return Invalid("rows", "invalid_count")
+	}
+	active := 0
+	for _, row := range r.Rows {
+		if row.Action != "skip" {
+			active++
+		}
+	}
+	if active > MaxMappingBatch {
+		return Invalid("rows", "too_many_selected")
+	}
+	return nil
+}
+func (r FormalBatchRequest) ValidateBatchSize() error {
+	if len(r.Rows) == 0 || len(r.Rows) > 10000 {
+		return Invalid("rows", "invalid_count")
+	}
+	active := 0
+	for _, row := range r.Rows {
+		if row.Selected == nil || *row.Selected {
+			active++
+		}
+	}
+	if active > MaxMappingBatch {
+		return Invalid("rows", "too_many_selected")
+	}
+	return nil
+}
