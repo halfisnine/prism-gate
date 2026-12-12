@@ -35,6 +35,13 @@ async function login(page: Page, section: string) {
   await page.getByRole("button", { name: "登录", exact: true }).click();
 }
 
+async function navigate(page: Page, section: "models" | "channels") {
+  const menu = page.getByRole("button", { name: "打开导航", exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("link", { name: section === "models" ? "模型与报价" : "渠道管理", exact: true }).click();
+  await expect(page.getByLabel(section === "models" ? "搜索模型" : "搜索渠道", { exact: true })).toBeVisible();
+}
+
 test("模型列表删除：取消无变更、未保存报价保护、并发冲突、立即生效与历史保留", async ({ page, request }, info) => {
   const { ch, model } = await setup(request, "delete-model");
   const before = await read(request), pendingBase = await read(request, "draft");
@@ -109,11 +116,11 @@ test("渠道删除：一次解绑及移除Key、取消/409保护、保留未关�
   const after=await read(request),retained=after.config.models.find((m:any)=>m.id===model.id);
   expect(after.config.channels.some((c:any)=>c.id===ch.id)).toBe(false);expect(after.config.keys.some((k:any)=>k.id===key)).toBe(false);
   expect(retained.routing_incomplete).toBe(true);expect(retained.channel_bindings??[]).toHaveLength(0);expect(retained.channel_id).toBe("");expect(after.config.prices).toEqual(d.config.prices);
-  await page.goto("/admin/#models");await page.getByLabel("搜索模型",{exact:true}).fill(model.public_name);
+  await navigate(page,"models");await page.getByLabel("搜索模型",{exact:true}).fill(model.public_name);
   const row=page.locator('.pricing-workbench-table tbody tr').filter({hasText:model.public_name});await expect(row).toContainText("未关联渠道");
   await row.getByRole("button",{name:"编辑",exact:true}).click();const modelEditor=page.getByRole("dialog",{name:"编辑模型与报价",exact:true});await expect(modelEditor.getByRole("status")).toContainText("暂不可调用");
   await saveModelMapping(modelEditor);await closeModelEditor(modelEditor);
-  await page.goto("/admin/#channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.locator("section.channel-group").filter({hasText:remainingChannel.name}).getByRole("button",{name:"挂载模型",exact:true}).click();
+  await navigate(page,"channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.locator("section.channel-group").filter({hasText:remainingChannel.name}).getByRole("button",{name:"挂载模型",exact:true}).click();
   const attachment=page.getByRole("dialog",{name:"新增模型映射",exact:true});await attachment.getByLabel("对外模型名称",{exact:true}).fill(model.public_name);await attachment.getByLabel("渠道1目标模型1",{exact:true}).fill("reattached");await attachment.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(attachment).not.toBeVisible();
   d=await read(request);const reattached=d.config.models.find((m:any)=>m.id===model.id);expect(reattached.routing_incomplete??false).toBe(false);expect(reattached.channel_bindings[0].channel_id).toBe(remainingChannel.id);expect(d.config.prices).toEqual(after.config.prices);
 });
