@@ -1138,6 +1138,12 @@
             }
           ]
         },
+        "reference_targets": {
+          "items": {
+            "$ref": "#/$defs/ReferenceTargetEdit"
+          },
+          "type": "array"
+        },
         "selected": {
           "anyOf": [
             {
@@ -2507,6 +2513,12 @@
               "type": "null"
             }
           ]
+        },
+        "reference_targets": {
+          "items": {
+            "$ref": "#/$defs/ReferenceTargetEdit"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -4587,6 +4599,30 @@
       ],
       "type": "object"
     },
+    "ReferenceTargetEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "weight": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "channel_id",
+        "downstream_name",
+        "enabled",
+        "weight"
+      ],
+      "type": "object"
+    },
     "ReferenceWrite": {
       "additionalProperties": false,
       "properties": {
@@ -5069,6 +5105,9 @@
     "SourcePrice": {
       "additionalProperties": false,
       "properties": {
+        "billing_kind": {
+          "type": "string"
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -5153,7 +5192,6 @@
       },
       "required": [
         "model_name",
-        "billing_type",
         "input",
         "output",
         "cache_read",

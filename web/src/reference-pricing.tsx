@@ -60,7 +60,7 @@ export function quoteText(p: FormalQuote | undefined | null) {
 export const priceCurrencyLabel = (price: Pick<Price, "currency">) => price.currency === "CNY" ? "元" : "美元";
 export const priceUnit = (price: Pick<Price, "currency" | "billing_type">) => `${priceCurrencyLabel(price)}/${price.billing_type === "request" ? "次" : "百万 Token"}`;
 export function QuoteValues({ quote, missing = "未提供", currency = "元" }: {
-  quote?: (QuoteAmounts & { billing_type: string }) | null;
+  quote?: (QuoteAmounts & { billing_type?: string }) | null;
   missing?: string;
   currency?: string;
 }) {

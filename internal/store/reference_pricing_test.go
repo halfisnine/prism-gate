@@ -34,9 +34,13 @@ func exerciseReferenceStore(t *testing.T, s *SQLStore) {
 	if e != nil || h["Cookie"] != value {
 		t.Fatal(h, e)
 	}
-	snapshot, e := s.SavePricingSnapshot(ctx, ch, d.Revision, src.Fingerprint(), domain.PricingResult{Items: []domain.SourcePrice{{ModelName: "native", BillingType: domain.RequestBilling, QuoteAmounts: domain.QuoteAmounts{PerRequest: &one}}}, Groups: map[string]domain.Money{"default": one}, FetchedAt: "2026-12-10T00:00:00Z"})
+	snapshot, e := s.SavePricingSnapshot(ctx, ch, d.Revision, src.Fingerprint(), domain.PricingResult{Items: []domain.SourcePrice{{ModelName: "native", BillingType: domain.RequestBilling, QuoteAmounts: domain.QuoteAmounts{PerRequest: &one}}, {ModelName: "unknown", BillingKind: "unknown", Error: "未知计费类型"}}, Groups: map[string]domain.Money{"default": one}, FetchedAt: "2026-12-10T00:00:00Z"})
 	if e != nil {
 		t.Fatal(e)
+	}
+	loaded, e := s.PricingSnapshot(ctx, ch, src.Fingerprint())
+	if e != nil || len(loaded.Items) != 2 || loaded.Items[1].BillingKind != "unknown" || loaded.Items[0].PerRequest == nil {
+		t.Fatalf("unknown source item must not prevent reading other prices: %+v, %v", loaded, e)
 	}
 	b := m.Bindings()[0]
 	req := domain.ReferenceWrite{DraftRevision: d.Revision, Reference: domain.ReferencePricing{BillingType: domain.RequestBilling, Multiplier: one, Targets: []domain.ReferenceTarget{{AssociationID: b.ID, TargetID: b.Routes[0].ID, Enabled: true, Weight: one}}}, Snapshots: map[string]string{ch: snapshot.Token}, Price: &domain.FormalQuote{BillingType: domain.RequestBilling, QuoteAmounts: domain.QuoteAmounts{PerRequest: &one}}}

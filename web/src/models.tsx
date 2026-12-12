@@ -1886,7 +1886,7 @@ export function ModelEditor({
         </div>
         <div hidden={tab!=="pricing"} role="tabpanel" id="model-pricing-panel" aria-labelledby="model-pricing-tab">
           <ModelPricingWorkbench model={row} draft={draft} credential={credential} mappingDirty={mappingDirty} enabled={pricingEnabled} price={priceInput()}
-            onAdopt={q=>{setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null});}}
+            onAdopt={q=>{setPricingEnabled(true);setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null});}}
             validate={()=>{
               if(!pricingEnabled)return;
               if(price.billing_type==="token")for(const f of cachePriceFields)if(cacheEnabled[f]&&!price[f])return `请填写${priceLabels[f]}报价，或关闭该项开关。`;

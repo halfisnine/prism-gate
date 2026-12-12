@@ -36,7 +36,7 @@ test('发现全选跨页、搜索范围、取消和128上限，模型映射与�
     for (let i = 1; i <= 5; i++) await expect(editor.getByLabel(`渠道1目标模型${i}`, { exact: true })).toHaveValue('select-model-13' + (i - 1));
     page.once('dialog', dialog => dialog.accept()); await editor.getByRole('button', { name: '关闭弹窗', exact: true }).click();
     await page.getByRole('link', { name: '渠道管理', exact: true }).click(); await page.getByRole('button', { name: '批量映射 discovery-select', exact: true }).click();
-    const batch = page.getByRole('dialog', { name: '批量文本替换映射与定价', exact: true }); await batch.getByRole('button', { name: '从渠道发现选择', exact: true }).click();
+    const batch = page.getByRole('dialog', { name: '批量映射定价', exact: true }); await batch.getByRole('button', { name: '从渠道发现选择', exact: true }).click();
     await expect(modal.getByLabel('选择发现模型 select-model-000', { exact: true })).toBeVisible();
     await search.fill('no-matching-model'); await expect(selectAll).toBeDisabled();
     await search.fill('select-model-13'); await selectAll.click(); await expect(modal.getByText('已选5个', { exact: true })).toBeVisible();

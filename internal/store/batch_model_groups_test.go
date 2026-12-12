@@ -36,7 +36,7 @@ func exerciseModelGroupBatch(t *testing.T, a, b *SQLStore) {
 	}
 	name := "model-group"
 	enabled := true
-	req := domain.MappingBatchRequest{DraftRevision: d.Revision, ChannelID: ch, FindText: "native", ReplaceText: "public", BillingType: domain.RequestBilling, Multiplier: one, Rows: []domain.MappingRow{{DownstreamName: "native-a", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}, ReferenceEnabled: &enabled, ReferenceWeight: &one}, {DownstreamName: "native-b", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}, ReferenceEnabled: &enabled, ReferenceWeight: &three}}, Groups: []domain.MappingGroup{{PublicName: name, Multiplier: &two}}}
+	req := domain.MappingBatchRequest{DraftRevision: d.Revision, ChannelID: ch, FindText: "native", ReplaceText: "public", BillingType: domain.RequestBilling, Multiplier: one, Rows: []domain.MappingRow{{DownstreamName: "native-a", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}, ReferenceEnabled: &enabled, ReferenceWeight: &one}, {DownstreamName: "native-b", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}}}, Groups: []domain.MappingGroup{{PublicName: name, Multiplier: &two, ReferenceTargets: []domain.ReferenceTargetEdit{{ChannelID: ch, DownstreamName: "native-b", Enabled: true, Weight: three}}}}}
 	preview, e := a.PreviewMappingBatch(ctx, req)
 	if e != nil || !preview.CanApply || preview.Groups[0].Suggested.PerRequest.String() != "7" {
 		t.Fatal(preview, e)

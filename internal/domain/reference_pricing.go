@@ -74,14 +74,42 @@ func (c BusinessConfig) ValidatePricingExport() error {
 }
 
 type SourcePrice struct {
+	BillingKind string      `json:"billing_kind,omitempty"`
 	ModelName   string      `json:"model_name"`
-	BillingType BillingType `json:"billing_type"`
+	BillingType BillingType `json:"billing_type,omitempty"`
 	QuoteAmounts
 	PagePrice *QuoteAmounts `json:"page_price,omitempty"`
 	Groups    []string      `json:"groups"`
 	Protocols []Protocol    `json:"protocols"`
 	Error     string        `json:"error,omitempty"`
 }
+
+func (p *SourcePrice) UnmarshalJSON(raw []byte) error {
+	// Earlier snapshots serialized an empty billing_type on unsupported rows.
+	// Keep those rows readable without weakening formal quote enum validation.
+	type plain SourcePrice
+	var value struct {
+		*plain
+		Billing json.RawMessage `json:"billing_type"`
+	}
+	*p = SourcePrice{}
+	value.plain = (*plain)(p)
+	if e := json.Unmarshal(raw, &value); e != nil {
+		return e
+	}
+	if len(value.Billing) == 0 {
+		return nil
+	}
+	var kind string
+	if e := json.Unmarshal(value.Billing, &kind); e != nil {
+		return e
+	}
+	if kind == "" && p.Error != "" {
+		return nil
+	}
+	return json.Unmarshal(value.Billing, &p.BillingType)
+}
+
 type PricingResult struct {
 	Items             []SourcePrice    `json:"items"`
 	Groups            map[string]Money `json:"groups"`

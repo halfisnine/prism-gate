@@ -23,11 +23,21 @@ type BatchQuoteBasis struct {
 	Snapshots         map[string]string      `json:"snapshots"`
 }
 type MappingGroup struct {
-	PublicName  string           `json:"public_name"`
-	BillingType *BillingType     `json:"billing_type,omitempty"`
-	Multiplier  *Money           `json:"multiplier,omitempty"`
-	Price       *FormalQuote     `json:"price,omitempty"`
-	QuoteBasis  *BatchQuoteBasis `json:"quote_basis,omitempty"`
+	ReferenceTargets []ReferenceTargetEdit `json:"reference_targets,omitempty"`
+	PublicName       string                `json:"public_name"`
+	BillingType      *BillingType          `json:"billing_type,omitempty"`
+	Multiplier       *Money                `json:"multiplier,omitempty"`
+	Price            *FormalQuote          `json:"price,omitempty"`
+	QuoteBasis       *BatchQuoteBasis      `json:"quote_basis,omitempty"`
+}
+
+// ReferenceTargetEdit identifies a target within this revision's full model.
+// It only changes price participation, never mapping or routing identity.
+type ReferenceTargetEdit struct {
+	ChannelID      string `json:"channel_id"`
+	DownstreamName string `json:"downstream_name"`
+	Enabled        bool   `json:"enabled"`
+	Weight         Money  `json:"weight"`
 }
 type MappingGroupResult struct {
 	Warning     string           `json:"warning,omitempty"`
@@ -88,19 +98,23 @@ type MappingBatchResult struct {
 }
 
 func ReplaceModelText(name, find, replacement string) (string, int, error) {
-	if find == "" || len(find) > 256 || len(replacement) > 256 {
+	if len(find) > 256 || len(replacement) > 256 {
 		return "", 0, Invalid("find_text", "required_or_too_long")
+	}
+	if find == "" {
+		return name, 0, nil
 	}
 	return strings.ReplaceAll(name, find, replacement), strings.Count(name, find), nil
 }
 
 type FormalBatchRow struct {
-	BillingType *BillingType     `json:"billing_type,omitempty"`
-	Multiplier  *Money           `json:"multiplier,omitempty"`
-	QuoteBasis  *BatchQuoteBasis `json:"quote_basis,omitempty"`
-	Selected    *bool            `json:"selected,omitempty"`
-	ModelID     string           `json:"model_id"`
-	Price       *FormalQuote     `json:"price,omitempty"`
+	ReferenceTargets []ReferenceTargetEdit `json:"reference_targets,omitempty"`
+	BillingType      *BillingType          `json:"billing_type,omitempty"`
+	Multiplier       *Money                `json:"multiplier,omitempty"`
+	QuoteBasis       *BatchQuoteBasis      `json:"quote_basis,omitempty"`
+	Selected         *bool                 `json:"selected,omitempty"`
+	ModelID          string                `json:"model_id"`
+	Price            *FormalQuote          `json:"price,omitempty"`
 }
 type FormalBatchRequest struct {
 	DraftRevision DraftRevision     `json:"draft_revision"`

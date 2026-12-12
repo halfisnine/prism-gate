@@ -81,6 +81,34 @@ func sameProtocols(a, b []domain.Protocol) bool {
 	return reflect.DeepEqual(a, b)
 }
 
+func editBatchReferenceTargets(m domain.Model, rule *domain.ReferencePricing, edits []domain.ReferenceTargetEdit) error {
+	if len(edits) > targetCount(m) {
+		return domain.Invalid("reference_targets", "invalid_count")
+	}
+	seen := map[string]bool{}
+	for _, edit := range edits {
+		b, target, ok := batchTarget(m, edit.ChannelID, edit.DownstreamName)
+		key := edit.ChannelID + "\x00" + edit.DownstreamName
+		if !ok || seen[key] {
+			return domain.Invalid("reference_targets", "invalid_reference_or_duplicate")
+		}
+		seen[key] = true
+		next := domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: edit.Enabled, Weight: edit.Weight}
+		found := false
+		for i, old := range rule.Targets {
+			if old.AssociationID == b.ID && old.TargetID == target.ID {
+				rule.Targets[i] = next
+				found = true
+				break
+			}
+		}
+		if !found {
+			rule.Targets = append(rule.Targets, next)
+		}
+	}
+	return rule.Validate(m)
+}
+
 // Merge every active row before classification, reference calculation, or price writes.
 func prepareMappings(c domain.BusinessConfig, req domain.MappingBatchRequest) (mappingPlan, error) {
 	p := mappingPlan{config: cloneBusiness(c), items: []domain.MappingBatchItem{}, groups: []domain.MappingGroup{}, events: []domain.AuditEvent{}}
@@ -184,7 +212,7 @@ func prepareMappings(c domain.BusinessConfig, req domain.MappingBatchRequest) (m
 		if g.Multiplier != nil {
 			r.Multiplier = *g.Multiplier
 		}
-		touched := g.BillingType != nil || g.Multiplier != nil
+		touched := g.BillingType != nil || g.Multiplier != nil || len(g.ReferenceTargets) > 0
 		for i, row := range req.Rows {
 			if row.Action == "skip" || p.items[i].PublicName != g.PublicName {
 				continue
@@ -220,6 +248,22 @@ func prepareMappings(c domain.BusinessConfig, req domain.MappingBatchRequest) (m
 					r.Targets[ri].Weight = *row.ReferenceWeight
 				}
 				touched = true
+			}
+		}
+		// Skipped current-channel rows cannot be changed through the group editor.
+		for _, edit := range g.ReferenceTargets {
+			if edit.ChannelID != req.ChannelID {
+				continue
+			}
+			for i, row := range req.Rows {
+				if row.Action == "skip" && p.items[i].PublicName == g.PublicName && row.DownstreamName == edit.DownstreamName {
+					return p, domain.Invalid("reference_targets", "inactive_target")
+				}
+			}
+		}
+		if len(g.ReferenceTargets) > 0 {
+			if e := editBatchReferenceTargets(*m, &r, g.ReferenceTargets); e != nil {
+				return p, e
 			}
 		}
 		if touched || m.ReferencePricing != nil || g.Price != nil {
@@ -349,13 +393,13 @@ func mappingIdentity(req domain.MappingBatchRequest) any {
 func formalIdentity(req domain.FormalBatchRequest) any {
 	ids := []any{}
 	for _, r := range req.Rows {
-		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected, r.BillingType, r.Multiplier})
+		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected, r.BillingType, r.Multiplier, r.ReferenceTargets})
 	}
 	return ids
 }
 func (s *SQLStore) referenceFromSnapshots(ctx context.Context, c domain.BusinessConfig, m domain.Model, cache map[string]domain.PricingResult) (domain.ReferenceResult, error) {
 	if m.ReferencePricing == nil {
-		return domain.ReferenceResult{Error: "尚未配置参考规则，可手动填写正式价。", Snapshots: map[string]string{}}, nil
+		return domain.ReferenceResult{Items: []domain.ReferenceItem{}, Error: "尚未配置参考规则，可手动填写正式价。", Snapshots: map[string]string{}}, nil
 	}
 	items := []domain.ReferenceItem{}
 	tokens := map[string]string{}
@@ -550,7 +594,10 @@ func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatc
 		if row.Multiplier != nil {
 			rule.Multiplier = *row.Multiplier
 		}
-		if row.BillingType != nil || row.Multiplier != nil {
+		if row.BillingType != nil || row.Multiplier != nil || len(row.ReferenceTargets) > 0 {
+			if e := editBatchReferenceTargets(m, &rule, row.ReferenceTargets); e != nil {
+				return out, e
+			}
 			if e := rule.Validate(m); e != nil {
 				return out, e
 			}
@@ -608,7 +655,7 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 				return nil, domain.Invalid("model_ids", "missing_or_duplicate")
 			}
 			seen[r.ModelID] = true
-			if r.Price == nil && r.BillingType == nil && r.Multiplier == nil {
+			if r.Price == nil && r.BillingType == nil && r.Multiplier == nil && len(r.ReferenceTargets) == 0 {
 				continue
 			}
 			m := c.Models[mi]
@@ -622,6 +669,9 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 			}
 			if r.Multiplier != nil {
 				rule.Multiplier = *r.Multiplier
+			}
+			if e := editBatchReferenceTargets(m, &rule, r.ReferenceTargets); e != nil {
+				return nil, e
 			}
 			write, e := batchReferenceWrite(m, rule, r.Price, r.QuoteBasis, req.Snapshots, req.DraftRevision)
 			if e != nil {

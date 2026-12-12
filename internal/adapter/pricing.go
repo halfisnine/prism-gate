@@ -185,6 +185,22 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			p.BillingType = domain.TokenBilling
 		}
 		isExpression := r.Mode == "tiered_expr" || r.Expr != ""
+		// Classification describes the source syntax, independently of the
+		// selected group or whether its monetary amounts can be used here.
+		p.BillingKind = "unknown"
+		if special {
+			p.BillingKind = "complex"
+		} else if r.Mode == "" || r.Mode == "ratio" || r.Mode == "tiered_expr" {
+			if isExpression {
+				if parsed, err := parsePricingExpression(r.Expr); err == nil {
+					p.BillingKind = string(parsed.billing)
+				} else {
+					p.BillingKind = "complex"
+				}
+			} else if p.BillingType != "" {
+				p.BillingKind = string(p.BillingType)
+			}
+		}
 		if !isExpression && p.BillingType == "" && p.Error == "" {
 			p.Error = "未知计费类型"
 		}

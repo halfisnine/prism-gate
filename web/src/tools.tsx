@@ -16,6 +16,7 @@ import type {
   KeyPage,
 } from "./contracts";
 import { Modal } from "./ui";
+import { billingLabels, sourceBilling, useSourcePrices, type BillingKind } from "./source-prices";
 const names: Record<Protocol, string> = {
   openai_chat: "OpenAI Chat",
   openai_responses: "Responses",
@@ -44,8 +45,11 @@ export function DiscoveryModal({
     [selected, setSelected] = useState<Record<string, DiscoveredModel>>({}),
     [selectionNotice, setSelectionNotice] = useState(""),
     [query, setQuery] = useState(""),
+    [billingFilter, setBillingFilter] = useState<BillingKind | "">(""),
     [page, setPage] = useState(0);
   const {result, error, busy, refresh} = useModelDiscovery(channel, draft, credential, !!onSelect);
+  const prices = useSourcePrices([channel], draft, credential);
+  const sourceFor = (name: string) => prices.snapshots[channel.id]?.items.find(p => p.model_name === name);
   async function discover() {
     setSelected({});
     setSelectionNotice("");
@@ -53,7 +57,7 @@ export function DiscoveryModal({
     setPage(0);
   }
   const rows = (result?.items || []).filter((m) =>
-      m.name.toLowerCase().includes(query.toLowerCase()),
+      m.name.toLowerCase().includes(query.toLowerCase()) && (!billingFilter || sourceBilling(sourceFor(m.name)) === billingFilter),
     ),
     picked = Object.values(selected);
   const selectionLimit = 128;
@@ -76,7 +80,7 @@ export function DiscoveryModal({
     >
       <div className="dialog-body">
         <p className="hint">
-          同一渠道共用缓存清单，协议和Key用于下次刷新。读取模型不拉取价格、不自动保存；失败保留旧清单，仍可手工填写。
+          模型按渠道发现；计费方式按本渠道价格目录匹配，未知不影响选择。读取已有价格不访问外部来源，获取价格需点击下方按钮。
         </p>
         <div className="form-grid">
           <label>
@@ -129,6 +133,13 @@ export function DiscoveryModal({
             {error}
           </div>
         )}
+        <div className="discovery-selection-toolbar">
+          <label>计费方式<select aria-label="发现计费方式" value={billingFilter} onChange={e => {setBillingFilter(e.target.value as BillingKind | ""); setPage(0); setSelectionNotice("");}}>
+            <option value="">全部计费方式</option>{Object.entries(billingLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <button className="button" disabled={prices.loading || !channel.pricing_source} onClick={() => void prices.refresh()}>{prices.loading ? "正在读取价格…" : "获取价格信息"}</button>
+          <span className="hint">{!channel.pricing_source ? '未配置价格来源，计费方式显示未知。' : prices.errors[channel.id] ? `价格读取失败：${prices.errors[channel.id]}；仍可选择模型。` : prices.snapshots[channel.id] ? `价格获取时间：${prices.snapshots[channel.id].fetched_at}` : '尚无价格信息，仍可选择模型。'}</span>
+        </div>
         {result && (
           <>
             <p className="hint">
@@ -158,6 +169,7 @@ export function DiscoveryModal({
                   <tr>
                     <th>选择</th>
                     <th>下游模型名称</th>
+                    <th>计费方式</th>
                     <th>协议能力</th>
                   </tr>
                 </thead>
@@ -182,6 +194,7 @@ export function DiscoveryModal({
                         />
                       </td>
                       <td>{m.name}</td>
+                      <td title={sourceFor(m.name)?.error || (sourceFor(m.name) ? '来自本渠道价格目录' : '价格目录尚未提供可确认的计费方式')}>{billingLabels[sourceBilling(sourceFor(m.name))]}</td>
                       <td>
                         {m.protocols.map((p) => names[p]).join(" / ")}
                         {!m.reported_capabilities && "（待验证）"}

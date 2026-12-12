@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, send } from "./api";
-import type { Draft, FormalQuote, Model, PriceInput, PricingResult, ReferencePricing, ReferenceResult } from "./contracts";
+import type { Draft, FormalQuote, Model, PriceInput, ReferencePricing, ReferenceResult } from "./contracts";
 import { modelBindings } from "./model-bindings";
 import { QuoteValues } from "./reference-pricing";
+import { billingLabels, sourceBilling, SourcePriceValue, useSourcePrices } from "./source-prices";
 export const repricingHint = "目标映射已变化，请重新核对价格参与项和权重，并重新计算。当前正式报价保持不变。";
 function calculationFormula(result: ReferenceResult, multiplier: string): string {
     if (!result.reference || !result.suggested || result.error) return "";
@@ -42,8 +43,7 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
     children: ReactNode;
     initialWeighted?: boolean;
 }) {
-    const [weighted, setWeighted] = useState(initialWeighted), [rule, setRule] = useState(() => initialRule(model, draft.config.prices.find(p => p.model_id === model?.id)?.billing_type ?? "request"));
-    const [displaySnapshots,setDisplaySnapshots]=useState<Record<string,PricingResult>>({});
+    const [weighted, setWeighted] = useState(initialWeighted), [ruleEdited,setRuleEdited]=useState(false), [rule, setRule] = useState(() => initialRule(model, draft.config.prices.find(p => p.model_id === model?.id)?.billing_type ?? "request"));
     const [result, setResult] = useState<ReferenceResult | null>(null), [error, setError] = useState(""), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(""), [busy, setBusy] = useState(false);
     const [basis, setBasis] = useState<{
         rule: ReferencePricing;
@@ -77,18 +77,9 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
         seq.current++;
         setResult(null);
     } }, [mappingDirty]);
-    const displayChannels=model?modelBindings(model).map(b=>b.channel_id).filter((id,i,ids)=>ids.indexOf(id)===i&&draft.config.channels.find(c=>c.id===id)?.pricing_source):[];
-    const displayKey=JSON.stringify(displayChannels.map(id=>[id,draft.config.channels.find(c=>c.id===id)?.pricing_source]));
-    useEffect(()=>{
-        let active=true;
-        // Read only stored snapshots on editor open or a saved mapping/source
-        // change. View switches never fetch a source or calculate a quote.
-        void Promise.all(displayChannels.map(async id=>{
-            try{return [id,await get<PricingResult>(`channels/${id}/pricing-snapshots`,credential)] as const;}catch{return null;}
-        })).then(values=>{if(active)setDisplaySnapshots(Object.fromEntries(values.filter((v):v is readonly [string,PricingResult]=>v!==null)));});
-        return ()=>{active=false;};
-    },[displayKey,credential]);
-    function update(next: ReferencePricing) { seq.current++; setRule(next); setResult(null); setNotice("参考设置已修改，待重新计算。已填写的正式报价保持不变。"); }
+    const displayChannels=draft.config.channels.filter(c=>model&&modelBindings(model).some(b=>b.channel_id===c.id));
+    const sourceCatalog=useSourcePrices(displayChannels,draft,credential), displaySnapshots=sourceCatalog.snapshots;
+    function update(next: ReferencePricing) { setRuleEdited(true); seq.current++; setRule(next); setResult(null); setNotice("参考设置已修改，待重新计算。已填写的正式报价保持不变。"); }
     function report(e: unknown) {
         setError(e instanceof ApiError && e.status === 409 ? "配置或来源已变化，输入已保留。请核对最新配置后重新打开；不会自动覆盖。" : e instanceof Error ? e.message : "保存失败");
         onError(e);
@@ -124,6 +115,30 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
         finally {
             setBusy(false);
         }
+    }
+    async function generate(){
+        if(!model||mappingDirty){setError("请先保存目标映射；定价输入已保留。");return;}
+        setBusy(true);setError("");setNotice("");
+        const task=++seq.current;
+        try{
+            const catalog=await sourceCatalog.ensure();
+            if(task!==seq.current||!catalog)return;
+            let next=structuredClone(rule);
+            if(!model.reference_pricing?.targets.length&&!ruleEdited){
+                if(next.targets.length!==1){setWeighted(true);setNotice("此模型有多个目标，请先在下方选择参考目标及权重，再生成报价。");return;}
+                const t=next.targets[0],b=modelBindings(model).find(b=>b.association_id===t.association_id),target=b?.routes.find(v=>v.target_route_id===t.target_id);
+                const kind=sourceBilling(catalog.snapshots[b?.channel_id??""]?.items.find(p=>p.model_name===target?.downstream_name));
+                if(kind!=="token"&&kind!=="request")throw new Error("来源未提供可用的计费方式和价格，可刷新来源或手动填写报价。");
+                next={...next,billing_type:kind,targets:[{...t,enabled:true,weight:"1"}]};
+            }
+            const out=await send<ReferenceResult>(`models/${model.id}/reference/preview`,credential,"POST",{draft_revision:draft.revision,reference:next,refresh:false},35000);
+            if(task!==seq.current)return;
+            if(!out.suggested||out.error||out.warning){setResult(out);setWeighted(true);throw new Error(out.error||out.warning||"请核对参与目标、计费类型及来源价格。");}
+            if(JSON.stringify(price)!==JSON.stringify(JSON.parse(savedSignature).price)&&!window.confirm("生成报价将覆盖当前已编辑的报价，是否继续？")){setNotice("已保留原有报价输入。");return;}
+            setRule(next);setResult(out);onAdopt({...out.suggested,free_confirmed:false});
+            setBasis({rule:structuredClone(next),snapshots:{...out.snapshots},mapping:out.mapping_fingerprint??""});
+            setNotice("报价已填入下方，可继续修改，保存定价后生效。");
+        }catch(e){if(task===seq.current)report(e);}finally{setBusy(false);}
     }
     function adopt() {
         if (!result?.suggested || result.warning || !enabled)
@@ -196,28 +211,32 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
       <button className={!weighted ? "active" : ""} aria-pressed={!weighted} onClick={() => setWeighted(false)}>手动填价</button>
       <button className={weighted ? "active" : ""} aria-pressed={weighted} onClick={() => setWeighted(true)}>权重定价</button>
     </div>
-    <div hidden={!weighted}>
-      <div className="pricing-rule-toolbar">
+    <div className="reference-toolbar pricing-main-actions">
+      <button className="primary" disabled={busy||sourceCatalog.loading||!model||mappingDirty} onClick={()=>void generate()}>按来源生成报价</button>
+      <button className="button" disabled={busy||sourceCatalog.loading||!displayChannels.some(c=>c.pricing_source)} onClick={async()=>{const value=await sourceCatalog.refresh();if(!value)return;setNotice(value.failed?"部分来源刷新失败，原有价格和报价输入已保留。":"来源价格已刷新，报价输入保持不变。");}}>刷新来源价格</button>
+    </div>
+    <div>
+      <div hidden={!weighted} className="pricing-rule-toolbar">
         <label><span>参考计费类型</span><select aria-label="参考计费类型" disabled={busy} value={rule.billing_type} onChange={e => update({ ...rule, billing_type: e.target.value as "request" | "token" })}><option value="request">按次</option><option value="token">按量</option></select></label>
         <label><span>建议定价系数</span><input aria-label="建议定价系数" disabled={busy} inputMode="decimal" value={rule.multiplier} onChange={e => update({ ...rule, multiplier: e.target.value })}/></label>
       </div>
-      <p className="hint">价格权重支持6位小数，与请求调度权重独立。所有渠道的同类参与目标一起计算。</p>
+      <p hidden={!weighted} className="hint">价格权重支持6位小数，与请求调度权重独立。所有渠道的同类参与目标一起计算。</p>
       <div className="table-scroll model-pricing-ledger" tabIndex={0} aria-label="全部目标价格明细">
-        <table><thead><tr>{["渠道", "目标模型", "来源计费类型", "目标来源价（人民币）", "参与", "价格权重", "计算占比", "状态"].map(t => <th key={t}>{t}</th>)}</tr></thead>
+        <table><thead><tr>{["渠道", "目标模型", "来源计费类型", "目标来源价（人民币）", "参与", "价格权重", "计算占比", "状态"].map((t,i) => <th hidden={!weighted&&i>3} key={t}>{t}</th>)}</tr></thead>
         <tbody>{rule.targets.map((t, index) => {
-            const b = model && modelBindings(model).find(b => b.association_id === t.association_id), target = b?.routes.find(r => r.target_route_id === t.target_id), ch = draft.config.channels.find(c => c.id === b?.channel_id), item = result?.items.find(i => i.association_id === t.association_id && i.target_id === t.target_id), source=item?.price??displaySnapshots[b?.channel_id??""]?.items.find(p=>p.model_name===target?.downstream_name);
+            const b = model && modelBindings(model).find(b => b.association_id === t.association_id), target = b?.routes.find(r => r.target_route_id === t.target_id), ch = draft.config.channels.find(c => c.id === b?.channel_id), item = result?.items.find(i => i.association_id === t.association_id && i.target_id === t.target_id), source=displaySnapshots[b?.channel_id??""]?.items.find(p=>p.model_name===target?.downstream_name)??item?.price;
             return <tr key={`${t.association_id}/${t.target_id}`}><td title={ch?.name}>{ch?.name ?? "—"}</td><td title={target?.downstream_name}>{target?.downstream_name ?? "—"}</td>
-            <td>{source?.billing_type === "request" ? "按次" : source?.billing_type === "token" ? "按量" : "未知"}</td><td>{source ? <QuoteValues quote={source}/> : "待计算"}</td>
-            <td><input type="checkbox" aria-label={`参与 ${target?.downstream_name}`} disabled={busy} checked={t.enabled} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, enabled: e.target.checked } : v) })}/></td>
-            <td><input aria-label={`价格权重 ${target?.downstream_name}`} disabled={busy} inputMode="decimal" value={t.weight} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, weight: e.target.value } : v) })}/></td>
-            <td>{result && total && item?.status === "included" ? `${(Number(t.weight) / total * 100).toFixed(2)}%` : "—"}</td>
-            <td title={item?.status}>{!target?.enabled || !b?.enabled ? "路由已关闭 · " : ""}{item?.status === "included" ? "参与计算" : item?.status === "different_billing" ? "计费类型不同" : item?.status === "excluded" ? "未参与" : item?.status ?? (t.enabled ? "待计算" : "未参与")}</td></tr>;
+            <td>{billingLabels[sourceBilling(source)]}</td><td><SourcePriceValue price={source} channel={ch} snapshot={displaySnapshots[b?.channel_id??""]} error={sourceCatalog.errors[b?.channel_id??""]}/></td>
+            <td hidden={!weighted}><input type="checkbox" aria-label={`参与 ${target?.downstream_name}`} disabled={busy} checked={t.enabled} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, enabled: e.target.checked } : v) })}/></td>
+            <td hidden={!weighted}><input aria-label={`价格权重 ${target?.downstream_name}`} disabled={busy} inputMode="decimal" value={t.weight} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, weight: e.target.value } : v) })}/></td>
+            <td hidden={!weighted}>{result && total && item?.status === "included" ? `${(Number(t.weight) / total * 100).toFixed(2)}%` : "—"}</td>
+            <td hidden={!weighted} title={item?.status}>{!target?.enabled || !b?.enabled ? "路由已关闭 · " : ""}{item?.status === "included" ? "参与计算" : item?.status === "different_billing" ? "计费类型不同" : item?.status === "excluded" ? "未参与" : item?.status ?? (t.enabled ? "待计算" : "未参与")}</td></tr>;
         })}</tbody></table>
       </div>
       {!result&&<p className="hint">{Object.entries(displaySnapshots).map(([id,s])=>`${draft.config.channels.find(c=>c.id===id)?.name}：${s.fetched_at}`).join("；")}</p>}
       {result && <p className="hint">{[...new Set(result.items.filter(i => i.fetched_at).map(i => `${i.channel_name}：${i.fetched_at}`))].join("；")}</p>}
-      <div className="reference-toolbar"><button className="button" disabled={busy} onClick={() => update({ ...rule, targets: rule.targets.map(t => ({ ...t, enabled: true })) })}>全选参与</button><button className="button" disabled={busy} onClick={() => void calculate(false)}>使用已有快照重新计算</button><button className="button" disabled={busy} onClick={() => void calculate(true)}>拉取最新价格并计算</button></div>
-      {result && <div className="reference-summary" tabIndex={0} aria-label="参考计算结果"><p>加权参考价：<QuoteValues quote={result.reference}/></p><p>建议报价：<QuoteValues quote={result.suggested}/></p>{formula && <p className="pricing-calculation-formula" title="先按价格权重计算加权均值，再乘定价系数；结果按最多9位小数四舍五入。">公式：{formula}</p>}{result.error && <p className="error">{result.error}</p>}{result.warning && <p>{result.warning}</p>}<button className="button" disabled={busy || !result.suggested || !!result.warning || !enabled} onClick={adopt}>采用到正式报价</button></div>}
+      <div hidden={!weighted} className="reference-toolbar"><button className="button" disabled={busy} onClick={() => update({ ...rule, targets: rule.targets.map(t => ({ ...t, enabled: true })) })}>全选参与</button><button className="button" disabled={busy} onClick={() => void calculate(false)}>使用已有快照重新计算</button></div>
+      {weighted && result && <div className="reference-summary" tabIndex={0} aria-label="参考计算结果"><p>加权参考价：<QuoteValues quote={result.reference}/></p><p>建议报价：<QuoteValues quote={result.suggested}/></p>{formula && <p className="pricing-calculation-formula" title="先按价格权重计算加权均值，再乘定价系数；结果按最多9位小数四舍五入。">公式：{formula}</p>}{result.error && <p className="error">{result.error}</p>}{result.warning && <p>{result.warning}</p>}<button className="button" disabled={busy || !result.suggested || !!result.warning || !enabled} onClick={adopt}>采用到正式报价</button></div>}
     </div>
     {children}
     {basis && <p className="hint">正式输入保留已采用建议的来源校验；切换视图或微调金额不会移除该依据。</p>}

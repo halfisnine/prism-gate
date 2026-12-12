@@ -222,6 +222,7 @@ export type FormalBatchRequest = {
   preview_token?: string;
 };
 export type FormalBatchRow = {
+  reference_targets?: Array<ReferenceTargetEdit>;
   billing_type?: BillingType | null;
   multiplier?: Money | null;
   quote_basis?: BatchQuoteBasis | null;
@@ -506,6 +507,7 @@ export type MappingBatchResult = {
   preview_token: string;
 };
 export type MappingGroup = {
+  reference_targets?: Array<ReferenceTargetEdit>;
   public_name: string;
   billing_type?: BillingType | null;
   multiplier?: Money | null;
@@ -914,6 +916,12 @@ export type ReferenceTarget = {
   enabled: boolean;
   weight: Money;
 };
+export type ReferenceTargetEdit = {
+  channel_id: string;
+  downstream_name: string;
+  enabled: boolean;
+  weight: Money;
+};
 export type ReferenceWrite = {
   quote_mapping?: string;
   review_snapshots?: Record<string, string>;
@@ -1007,8 +1015,9 @@ export type SettingsPatch = {
   settings: Settings;
 };
 export type SourcePrice = {
+  billing_kind?: string;
   model_name: string;
-  billing_type: BillingType;
+  billing_type?: BillingType;
   input: Money | null;
   output: Money | null;
   cache_read: Money | null;

@@ -9,8 +9,8 @@ func TestReplaceModelTextLiteralAnywhereAllMatches(t *testing.T) {
 			t.Fatal(x, got, e)
 		}
 	}
-	if _, _, e := ReplaceModelText("model", "", "x"); e == nil {
-		t.Fatal("empty find accepted")
+	if name, count, e := ReplaceModelText("model", "", "x"); e != nil || name != "model" || count != 0 {
+		t.Fatal("optional replacement must preserve original name", name, count, e)
 	}
 }
 
