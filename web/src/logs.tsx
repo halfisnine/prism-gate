@@ -1,3 +1,4 @@
+import { RequestTrend } from "./request-trend";
 import { policySummary } from "./routing-policy";
 import { auditAction, auditObject } from "./audit-presentation";
 import { useEffect, useRef, useState } from "react";
@@ -125,7 +126,7 @@ function RequestTable({
       >
         <thead>
           <tr>
-            <th>时间 / 请求 ID</th>
+            <th>{compact ? "时间" : "时间 / 请求 ID"}</th>
             <th>{compact ? "模型" : "逻辑模型"}</th>
             <th>协议</th>
             <th>最终渠道</th>
@@ -161,11 +162,11 @@ function RequestTable({
                       hour12: false,
                     })}
                   </span>
-                  <small>{r.id}</small>
+                  {!compact && <small>{r.id}</small>}
                 </div>
               </td>
               <td>
-                <strong>{r.model || "未解析"}</strong>{r.source&&r.source!=="business"&&<small className="cell-small">{r.source==="channel_test"?"渠道测试":"模型测试"}</small>}
+                <strong className={compact ? "compact-request-model" : undefined} title={r.model || "未解析"}>{r.model || "未解析"}</strong>{r.source&&r.source!=="business"&&<small className="cell-small">{r.source==="channel_test"?"渠道测试":"模型测试"}</small>}
               </td>
               <td>
                 <span className="protocol-tag">
@@ -173,7 +174,7 @@ function RequestTable({
                 </span>
               </td>
               <td>
-                {logChannel(r)}
+                <span className={compact ? "compact-request-channel" : undefined} title={compact ? logChannel(r) : undefined}>{logChannel(r)}</span>
                 {compact && <small className="cell-small log-key" title={r.key_id}>{logKey(r)}</small>}
               </td>
               {!compact && (
@@ -965,7 +966,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
             {selected && <details className="diagnostic-identities log-section">
               <summary>尝试 {selected.sequence} 的技术标识（排障时展开）</summary>
               <dl className="log-meta">
-                {Object.entries({ "渠道 ID": selected.channel_id, "Key ID": selected.key_id, "渠道关联 ID": selected.association_id, "目标路由 ID": selected.target_id, "欠费识别规则 ID": selected.classification_rule }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "未记录"}</dd></div>)}
+                {Object.entries({ "渠道 ID": selected.channel_id, "Key ID": selected.key_id, "渠道关联 ID": selected.association_id, "目标路由 ID": selected.target_id, "欠费识别来源": selected.classification_rule?.startsWith("global.") ? "全局规则" : selected.classification_rule?.startsWith("channel.") ? "本渠道规则" : "", "欠费识别规则 ID": selected.classification_rule }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "未记录"}</dd></div>)}
               </dl>
             </details>}
             <section
@@ -1148,6 +1149,8 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   credential={p.credential}
                   adapter={quotaSeed.channel.adapter}
                   rules={quotaSeed.channel.quota_rules}
+                  quotaMode={quotaSeed.channel.quota_mode}
+                  globalRules={p.draft.config.settings.global_quota_rules?.[quotaSeed.channel.adapter] || []}
                   seed={quotaSeed.sample}
                 />
               </section>
@@ -1216,8 +1219,7 @@ export function OverviewWorkspace(p: Props) {
     [range, setRange] = useState("24h"),
     [automatic, setAutomatic] = useState(false),
     [reload, setReload] = useState(0),
-    [loading, setLoading] = useState(false),
-    [updated, setUpdated] = useState("");
+    [loading, setLoading] = useState(false);
   const [activeChannel, setActiveChannel] = useState("");
   const [allEvents, setAllEvents] = useState(false);
   const channelRef = useRef(activeChannel);
@@ -1287,7 +1289,6 @@ export function OverviewWorkspace(p: Props) {
         const [overview, requests, activity] = results;
         if (overview.status === "fulfilled") {
           setData(overview.value);
-          setUpdated(logDate(new Date().toISOString()));
           setError("");
         } else
           setError(
@@ -1347,15 +1348,8 @@ export function OverviewWorkspace(p: Props) {
       }
     }
   }
-  const max = Math.max(1, ...(data?.minutes.map((m) => m.requests) || []));
   return (
     <div className="overview-workspace">
-      <div className="overview-toolbar">
-        <div className="hint">
-          {updated ? `最近读取 ${updated}` : "尚未读取统计"} ·
-          基于实例内已落库记录
-          {error && data ? " · 旧数据，刷新失败" : ""}
-        </div>
         <PageActions>
           <div className="segmented" role="group" aria-label="概览时间范围">
             {[
@@ -1369,7 +1363,6 @@ export function OverviewWorkspace(p: Props) {
                 onClick={() => {
                   if (range !== value) {
                     setData(null);
-                    setUpdated("");
                     setError("");
                     setRange(value);
                   }
@@ -1396,7 +1389,6 @@ export function OverviewWorkspace(p: Props) {
             {loading ? "读取中…" : "刷新概览"}
           </button>
         </PageActions>
-      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -1484,7 +1476,7 @@ export function OverviewWorkspace(p: Props) {
               <div className="section-heading">
                 <h2>请求趋势</h2>
                 <span className="hint chart-bucket">
-                  每柱 {data.window_seconds / 3600} 小时
+                  每点 {data.window_seconds / 3600} 小时
                 </span>
                 <span className="chart-window">
                   {logDate(data.from)} ~ {logDate(data.to)} · 总计{" "}
@@ -1494,67 +1486,8 @@ export function OverviewWorkspace(p: Props) {
               {totals!.requests === 0 ? (
                 <p className="empty">暂无请求数据。</p>
               ) : (
-                <div
-                  className="traffic-chart"
-                  role="img"
-                  aria-label="所选范围真实请求趋势"
-                >
-                  {data.minutes.map((m, i) => (
-                    <div
-                      key={m.minute}
-                      title={`${logDate(m.minute)} · 请求 ${m.requests} / 成功 ${m.success} / 未成功 ${m.requests - m.success}`}
-                    >
-                      <div
-                        className="traffic-stack"
-                        style={{ height: `${(m.requests / max) * 100}%` }}
-                      >
-                        <i
-                          className="traffic-failed"
-                          style={{ flex: m.requests - m.success }}
-                        />
-                        <i
-                          className="traffic-success"
-                          style={{ flex: m.success }}
-                        />
-                      </div>
-                      <small>
-                        {i % (data.window_seconds === 3600 ? 3 : 4) === 0
-                          ? new Date(m.minute).toLocaleString(
-                              [],
-                              data.window_seconds === 3600
-                                ? {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: false,
-                                  }
-                                : { month: "numeric", day: "numeric" },
-                            )
-                          : ""}
-                      </small>
-                    </div>
-                  ))}
-                </div>
+                <RequestTrend key={`${data.from}:${data.to}`} data={data} />
               )}
-              <div className="chart-legend">
-                <span>
-                  <i />
-                  成功
-                </span>
-                <span>
-                  <i className="failed" />
-                  未成功（含拒绝/取消/超时）
-                </span>
-                <small>
-                  峰值 {max === 1 && totals!.requests === 0 ? 0 : max}
-                </small>
-              </div>
-              <p className="hint chart-range">
-                {logDate(data.from)} — {logDate(data.to)}
-              </p>
-              <p className="hint usage-summary">
-                仅统计已落库记录（{totals!.known_usage} 条有用量） ·
-                隐藏页面时暂停自动刷新。
-              </p>
             </section>
             <section className="card overview-activity">
               <div className="section-heading">
@@ -1572,14 +1505,16 @@ export function OverviewWorkspace(p: Props) {
                   {auditError}
                 </p>
               )}
-              {(allEvents ? audits : audits.slice(0, 3)).map((a) => (
-                <div className="log-event" key={a.id}>
-                  <strong>
-                    {auditAction(a.action)} · {auditObject(a)}
-                  </strong>
-                  <small>{logDate(a.created_at)}</small>
-                </div>
-              ))}
+              <div className="overview-event-list">
+                {(allEvents ? audits : audits.slice(0, 6)).map((a) => (
+                  <div className="log-event" key={a.id}>
+                    <strong title={`${auditAction(a.action)} · ${auditObject(a)}`}>
+                      {auditAction(a.action)} · {auditObject(a)}
+                    </strong>
+                    <time dateTime={a.created_at}>{logDate(a.created_at)}</time>
+                  </div>
+                ))}
+              </div>
               {!auditError && !audits.length && (
                 <p className="empty">暂无动态。</p>
               )}
@@ -1591,7 +1526,7 @@ export function OverviewWorkspace(p: Props) {
                 <h2>
                   渠道统计 <small>点击行筛选右侧请求</small>
                 </h2>
-                <span className="hint">
+                <span className="hint" title="请求归属最终渠道 · 尝试归属实际渠道 · 当前 Key 池 · 非在线探测">
                   请求归属最终渠道 · 尝试归属实际渠道 · 当前 Key 池 · 非在线探测
                 </span>
               </div>
@@ -1628,7 +1563,7 @@ export function OverviewWorkspace(p: Props) {
                           }
                         }}
                       >
-                        <td>{c.name || c.id}</td>
+                        <td><span className="overview-channel-name" title={c.name || c.id}>{c.name || c.id}</span></td>
                         <td>
                           {data.key_pool_known
                             ? `${c.available} / ${c.keys}${c.unknown > 0 ? `（${c.unknown} 未确认）` : ""}`
@@ -1678,9 +1613,10 @@ export function OverviewWorkspace(p: Props) {
                       className="filter-chip"
                       onClick={() => setActiveChannel("")}
                     >
-                      {data.channels.find((c) => c.id === activeChannel)
-                        ?.name ?? activeChannel}{" "}
-                      ×
+                      <span className="overview-filter-name" title={data.channels.find((c) => c.id === activeChannel)?.name ?? activeChannel}>
+                        {data.channels.find((c) => c.id === activeChannel)?.name ?? activeChannel}
+                      </span>
+                      <span aria-hidden="true">×</span>
                     </button>
                   )}
                 </h2>

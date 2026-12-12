@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/domain"
+	"reflect"
+	"sort"
 )
 
 func cloneBusiness(c domain.BusinessConfig) domain.BusinessConfig {
@@ -23,33 +25,301 @@ func byPublicName(c *domain.BusinessConfig, name string) int {
 	}
 	return -1
 }
-func mergeBatchReference(m *domain.Model, ch, name string, billing domain.BillingType, multiplier domain.Money) {
-	rule := m.ReferencePricing
-	if rule == nil {
-		rule = &domain.ReferencePricing{BillingType: billing, Multiplier: multiplier, Targets: []domain.ReferenceTarget{}}
-	} else {
-		copy := *rule
-		copy.Targets = append([]domain.ReferenceTarget{}, rule.Targets...)
-		rule = &copy
-	}
+
+type mappingPlan struct {
+	config  domain.BusinessConfig
+	items   []domain.MappingBatchItem
+	groups  []domain.MappingGroup
+	indices []int
+	events  []domain.AuditEvent
+}
+
+func batchTarget(m domain.Model, ch, name string) (domain.ModelChannel, domain.TargetRoute, bool) {
 	for _, b := range m.Bindings() {
-		if b.ChannelID != ch {
+		if b.ChannelID == ch {
+			for _, t := range b.Routes {
+				if t.DownstreamName == name {
+					return b, t, true
+				}
+			}
+		}
+	}
+	return domain.ModelChannel{}, domain.TargetRoute{}, false
+}
+func batchRule(m domain.Model, billing domain.BillingType, multiplier domain.Money) domain.ReferencePricing {
+	if m.ReferencePricing != nil {
+		r := *m.ReferencePricing
+		r.Targets = append([]domain.ReferenceTarget{}, r.Targets...)
+		return r
+	}
+	return domain.ReferencePricing{BillingType: billing, Multiplier: multiplier, Targets: []domain.ReferenceTarget{}}
+}
+func targetCount(m domain.Model) int {
+	n := 0
+	for _, b := range m.Bindings() {
+		n += len(b.Routes)
+	}
+	return n
+}
+func batchAction(original *domain.Model, ch, name string, count int) string {
+	if original == nil {
+		return "create"
+	}
+	if _, _, ok := batchTarget(*original, ch, name); !ok {
+		return "append"
+	}
+	if count == 1 {
+		return "modify"
+	}
+	return "weighted"
+}
+func sameProtocols(a, b []domain.Protocol) bool {
+	a = append([]domain.Protocol{}, a...)
+	b = append([]domain.Protocol{}, b...)
+	sort.Slice(a, func(i, j int) bool { return a[i] < a[j] })
+	sort.Slice(b, func(i, j int) bool { return b[i] < b[j] })
+	return reflect.DeepEqual(a, b)
+}
+
+// Merge every active row before classification, reference calculation, or price writes.
+func prepareMappings(c domain.BusinessConfig, req domain.MappingBatchRequest) (mappingPlan, error) {
+	p := mappingPlan{config: cloneBusiness(c), items: []domain.MappingBatchItem{}, groups: []domain.MappingGroup{}, events: []domain.AuditEvent{}}
+	if e := req.ValidateBatchSize(); e != nil {
+		return p, e
+	}
+	if _, _, e := domain.ReplaceModelText("", req.FindText, req.ReplaceText); e != nil {
+		return p, e
+	}
+	if findChannel(&c, req.ChannelID) < 0 {
+		return p, domain.ErrNotFound
+	}
+	if req.Multiplier < 0 || (req.BillingType != domain.TokenBilling && req.BillingType != domain.RequestBilling) {
+		return p, domain.Invalid("reference_pricing", "invalid")
+	}
+	settings := map[string]domain.MappingGroup{}
+	for _, g := range req.Groups {
+		if _, ok := settings[g.PublicName]; ok {
+			return p, domain.Invalid("groups", "duplicate")
+		}
+		settings[g.PublicName] = g
+	}
+	seen := map[string]bool{}
+	groupAt := map[string]int{}
+	newProtocols := map[string][]domain.Protocol{}
+	for _, row := range req.Rows {
+		name, count, _ := domain.ReplaceModelText(row.DownstreamName, req.FindText, req.ReplaceText)
+		if row.PublicName != nil {
+			name = *row.PublicName
+		}
+		it := domain.MappingBatchItem{DownstreamName: row.DownstreamName, PublicName: name, Action: row.Action, Replacements: count, ReferenceStatus: "未计算"}
+		old := byPublicName(&c, name)
+		if old >= 0 {
+			it.Existing = true
+			it.ModelID = c.Models[old].ID
+			if pi := findPrice(&c, it.ModelID); pi >= 0 {
+				v := c.Prices[pi]
+				it.CurrentPrice = &v
+			}
+		}
+		p.items = append(p.items, it)
+		if row.Action == "skip" {
 			continue
 		}
-		for _, target := range b.Routes {
-			if target.DownstreamName != name {
-				continue
+		if !domain.ValidName(name, 256) || !domain.ValidName(row.DownstreamName, 256) {
+			return p, domain.Invalid("rows", "invalid_name")
+		}
+		identity := name + "\x00" + req.ChannelID + "\x00" + row.DownstreamName
+		if seen[identity] {
+			return p, domain.Invalid("rows", "duplicate_target")
+		}
+		seen[identity] = true
+		gi, ok := groupAt[name]
+		if !ok {
+			gi = len(p.groups)
+			groupAt[name] = gi
+			g, exists := settings[name]
+			if !exists {
+				g = domain.MappingGroup{PublicName: name}
 			}
-			found := false
-			for _, t := range rule.Targets {
-				found = found || t.AssociationID == b.ID && t.TargetID == target.ID
+			p.groups = append(p.groups, g)
+		}
+		if row.Price != nil {
+			if p.groups[gi].Price != nil && !reflect.DeepEqual(p.groups[gi].Price, row.Price) {
+				return p, domain.Invalid("price", "conflicting_model_group_prices")
 			}
-			if !found {
-				rule.Targets = append(rule.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: true, Weight: domain.Money(domain.MoneyScale)})
+			p.groups[gi].Price = row.Price
+		}
+		mi := byPublicName(&p.config, name)
+		if old < 0 {
+			if protocols, found := newProtocols[name]; found && !sameProtocols(protocols, row.Protocols) {
+				return p, domain.Invalid("protocols", "conflicting_model_group_protocols")
 			}
+			newProtocols[name] = row.Protocols
+		}
+		exists := false
+		if mi >= 0 {
+			_, _, exists = batchTarget(p.config.Models[mi], req.ChannelID, row.DownstreamName)
+		}
+		if !exists {
+			more, e := writeModelConfig(&p.config, "", domain.ModelWrite{AppendOnly: mi >= 0, MappingOnly: true, ModelInput: domain.ModelInput{PublicName: name, ChannelID: req.ChannelID, Protocols: row.Protocols, RoutingStrategy: domain.RoundRobin, RoutingPolicy: domain.DefaultRoutingPolicy(), Routes: []domain.TargetRoute{{DownstreamName: row.DownstreamName, Enabled: true, Weight: 1}}}})
+			if e != nil && !errors.Is(e, domain.ErrNoChange) {
+				return p, e
+			}
+			p.events = append(p.events, more...)
 		}
 	}
-	m.ReferencePricing = rule
+	for name := range settings {
+		if _, ok := groupAt[name]; !ok {
+			return p, domain.Invalid("groups", "inactive_model")
+		}
+	}
+	for gi, g := range p.groups {
+		mi := byPublicName(&p.config, g.PublicName)
+		p.indices = append(p.indices, mi)
+		m := &p.config.Models[mi]
+		r := batchRule(*m, req.BillingType, req.Multiplier)
+		if g.BillingType != nil {
+			r.BillingType = *g.BillingType
+		}
+		if g.Multiplier != nil {
+			r.Multiplier = *g.Multiplier
+		}
+		touched := g.BillingType != nil || g.Multiplier != nil
+		for i, row := range req.Rows {
+			if row.Action == "skip" || p.items[i].PublicName != g.PublicName {
+				continue
+			}
+			oi := byPublicName(&c, g.PublicName)
+			var original *domain.Model
+			if oi >= 0 {
+				original = &c.Models[oi]
+			}
+			action := batchAction(original, req.ChannelID, row.DownstreamName, targetCount(*m))
+			p.items[i].Action = action
+			if row.Action != action && row.Action != "auto" {
+				return p, domain.Invalid("action", "inconsistent_mapping_identity")
+			}
+			// Explicit fields edit existing targets; legacy add_reference only adds absent rules.
+			b, t, _ := batchTarget(*m, req.ChannelID, row.DownstreamName)
+			ri := -1
+			for j, v := range r.Targets {
+				if v.AssociationID == b.ID && v.TargetID == t.ID {
+					ri = j
+					break
+				}
+			}
+			if row.ReferenceEnabled != nil || row.ReferenceWeight != nil || row.AddReference && ri < 0 {
+				if ri < 0 {
+					ri = len(r.Targets)
+					r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: t.ID, Enabled: row.AddReference, Weight: domain.Money(domain.MoneyScale)})
+				}
+				if row.ReferenceEnabled != nil {
+					r.Targets[ri].Enabled = *row.ReferenceEnabled
+				}
+				if row.ReferenceWeight != nil {
+					r.Targets[ri].Weight = *row.ReferenceWeight
+				}
+				touched = true
+			}
+		}
+		if touched || m.ReferencePricing != nil || g.Price != nil {
+			if e := r.Validate(*m); e != nil {
+				return p, e
+			}
+			m.ReferencePricing = &r
+		}
+		if touched {
+			p.events = append(p.events, domain.AuditEvent{Action: domain.AuditModel, EntityID: m.ID})
+		}
+		p.groups[gi] = g
+	}
+	return p, nil
+}
+func batchOriginal(c domain.BusinessConfig, name string) *domain.Model {
+	if i := byPublicName(&c, name); i >= 0 {
+		return &c.Models[i]
+	}
+	return nil
+}
+func batchBasis(m domain.Model, snapshots map[string]string, original *domain.Model, revision domain.DraftRevision) *domain.BatchQuoteBasis {
+	if m.ReferencePricing == nil {
+		return nil
+	}
+	r := m.ReferencePricing
+	out := &domain.BatchQuoteBasis{BillingType: r.BillingType, Multiplier: r.Multiplier, Targets: []domain.BatchReferenceTarget{}, Snapshots: snapshots}
+	if original != nil {
+		out.ModelID = original.ID
+	}
+	for _, b := range m.Bindings() {
+		for _, t := range b.Routes {
+			v := domain.BatchReferenceTarget{Candidate: true, ChannelID: b.ChannelID, DownstreamName: t.DownstreamName, Weight: domain.Money(domain.MoneyScale)}
+			if original != nil {
+				if oldBinding, oldTarget, ok := batchTarget(*original, b.ChannelID, t.DownstreamName); ok {
+					v.Candidate = false
+					v.AssociationID = oldBinding.ID
+					v.TargetID = oldTarget.ID
+				}
+			}
+			if v.Candidate {
+				out.CandidateRevision = revision
+			}
+			for _, rt := range r.Targets {
+				if rt.AssociationID == b.ID && rt.TargetID == t.ID {
+					v.Enabled = rt.Enabled
+					v.Weight = rt.Weight
+					break
+				}
+			}
+			out.Targets = append(out.Targets, v)
+		}
+	}
+	return out
+}
+func resolveBatchBasis(m domain.Model, basis *domain.BatchQuoteBasis, revision domain.DraftRevision) (domain.ReferencePricing, error) {
+	r := domain.ReferencePricing{BillingType: basis.BillingType, Multiplier: basis.Multiplier, Targets: []domain.ReferenceTarget{}}
+	if basis.ModelID != "" && basis.ModelID != m.ID {
+		return r, domain.ErrConflict
+	}
+	if len(basis.Targets) != targetCount(m) {
+		return r, domain.ErrConflict
+	}
+	seen := map[string]bool{}
+	for _, t := range basis.Targets {
+		key := t.ChannelID + "\x00" + t.DownstreamName
+		b, route, ok := batchTarget(m, t.ChannelID, t.DownstreamName)
+		if !ok || seen[key] {
+			return r, domain.ErrConflict
+		}
+		if t.Candidate {
+			if basis.CandidateRevision != revision || t.AssociationID != "" || t.TargetID != "" {
+				return r, domain.ErrConflict
+			}
+		} else if basis.ModelID == "" || t.AssociationID != b.ID || t.TargetID != route.ID {
+			return r, domain.ErrConflict
+		}
+		seen[key] = true
+		r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: route.ID, Enabled: t.Enabled, Weight: t.Weight})
+	}
+	return r, r.Validate(m)
+}
+func batchReferenceWrite(m domain.Model, rule domain.ReferencePricing, price *domain.FormalQuote, basis *domain.BatchQuoteBasis, legacySnapshots map[string]string, revision domain.DraftRevision) (domain.ReferenceWrite, error) {
+	req := domain.ReferenceWrite{Reference: rule, Price: price, Snapshots: legacySnapshots}
+	if basis != nil {
+		if len(basis.Snapshots) == 0 {
+			return req, domain.Invalid("quote_basis", "incomplete_quote_basis")
+		}
+		if price == nil {
+			return req, domain.Invalid("quote_basis", "requires_price")
+		}
+		r, e := resolveBatchBasis(m, basis, revision)
+		if e != nil {
+			return req, e
+		}
+		req.QuoteReference = &r
+		req.QuoteMapping = m.ReferenceMappingFingerprint()
+		req.Snapshots = basis.Snapshots
+	}
+	return req, nil
 }
 func previewDigest(rev domain.DraftRevision, snapshots map[string]string, identity any) string {
 	if snapshots == nil {
@@ -65,6 +335,11 @@ func mappingIdentity(req domain.MappingBatchRequest) any {
 	copy := req
 	copy.Snapshots = nil
 	copy.PreviewToken = ""
+	copy.Groups = append([]domain.MappingGroup{}, req.Groups...)
+	for i := range copy.Groups {
+		copy.Groups[i].Price = nil
+		copy.Groups[i].QuoteBasis = nil
+	}
 	copy.Rows = append([]domain.MappingRow{}, req.Rows...)
 	for i := range copy.Rows {
 		copy.Rows[i].Price = nil
@@ -74,7 +349,7 @@ func mappingIdentity(req domain.MappingBatchRequest) any {
 func formalIdentity(req domain.FormalBatchRequest) any {
 	ids := []any{}
 	for _, r := range req.Rows {
-		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected})
+		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected, r.BillingType, r.Multiplier})
 	}
 	return ids
 }
@@ -133,91 +408,50 @@ func (s *SQLStore) referenceFromSnapshots(ctx context.Context, c domain.Business
 	return out, e
 }
 func (s *SQLStore) previewMappings(ctx context.Context, c domain.BusinessConfig, req domain.MappingBatchRequest) (domain.MappingBatchResult, error) {
-	out := domain.MappingBatchResult{DraftRevision: req.DraftRevision, Items: []domain.MappingBatchItem{}, Snapshots: map[string]string{}, CanApply: true}
-	if e := req.ValidateBatchSize(); e != nil {
+	out := domain.MappingBatchResult{DraftRevision: req.DraftRevision, Items: []domain.MappingBatchItem{}, Groups: []domain.MappingGroupResult{}, Snapshots: map[string]string{}, CanApply: true}
+	p, e := prepareMappings(c, req)
+	if e != nil {
 		return out, e
 	}
-	if _, _, e := domain.ReplaceModelText("", req.FindText, req.ReplaceText); e != nil {
-		return out, e
-	}
-	ci := findChannel(&c, req.ChannelID)
-	if ci < 0 {
-		return out, domain.ErrNotFound
-	}
-	if req.Multiplier < 0 || (req.BillingType != domain.TokenBilling && req.BillingType != domain.RequestBilling) {
-		return out, domain.Invalid("reference_pricing", "invalid")
-	}
-	working := cloneBusiness(c)
-	names := map[string]bool{}
+	out.Items = p.items
 	cache := map[string]domain.PricingResult{}
-	for _, row := range req.Rows {
-		name, count, _ := domain.ReplaceModelText(row.DownstreamName, req.FindText, req.ReplaceText)
-		if row.PublicName != nil {
-			name = *row.PublicName
+	for gi, g := range p.groups {
+		m := p.config.Models[p.indices[gi]]
+		ref, e := s.referenceFromSnapshots(ctx, p.config, m, cache)
+		if e != nil {
+			return out, e
 		}
-		item := domain.MappingBatchItem{DownstreamName: row.DownstreamName, PublicName: name, Action: row.Action, Replacements: count, ReferenceStatus: "未计算"}
-		existing := byPublicName(&c, name)
-		if existing >= 0 {
-			item.Existing = true
-			item.ModelID = c.Models[existing].ID
-			if pi := findPrice(&c, item.ModelID); pi >= 0 {
-				copy := c.Prices[pi]
-				item.CurrentPrice = &copy
+		status := ref.Error
+		if status == "" {
+			status = ref.Warning
+		}
+		if status == "" {
+			status = "参考计算完成"
+		}
+		gr := domain.MappingGroupResult{PublicName: g.PublicName, ModelID: m.ID, TargetCount: targetCount(m), BillingType: req.BillingType, Multiplier: req.Multiplier, Items: ref.Items, Reference: ref.Reference, Suggested: ref.Suggested, Status: status, Warning: ref.Warning, Basis: batchBasis(m, ref.Snapshots, batchOriginal(c, g.PublicName), req.DraftRevision)}
+		if m.ReferencePricing != nil {
+			gr.BillingType = m.ReferencePricing.BillingType
+			gr.Multiplier = m.ReferencePricing.Multiplier
+		}
+		if g.Price != nil {
+			if e := g.Price.Price(m.ID).ValidatePublish(); e != nil {
+				gr.Error = "正式价不完整或无效，请检查金额及免费确认"
+				out.CanApply = false
 			}
 		}
-		if row.Action == "skip" {
-			out.Items = append(out.Items, item)
-			continue
-		}
-		switch {
-		case !domain.ValidName(name, 256) || !domain.ValidName(row.DownstreamName, 256):
-			item.Error = "模型名字无效或为空"
-		case names[name] && !item.Existing:
-			item.Error = "批量生成的对外名字重复"
-		case row.Action != "create" && row.Action != "append":
-			item.Error = "请选择新建、追加或跳过"
-		case existing >= 0 && row.Action != "append":
-			item.Error = "同名模型已存在，请逐行选择跳过或追加"
-		case existing < 0 && row.Action == "append":
-			item.Error = "未找到同名模型，请选择新建"
-		}
-		names[name] = true
-		if item.Error == "" {
-			_, e := writeModelConfig(&working, "", domain.ModelWrite{AppendOnly: row.Action == "append", ModelInput: domain.ModelInput{PublicName: name, ChannelID: req.ChannelID, Protocols: row.Protocols, RoutingStrategy: domain.RoundRobin, RoutingPolicy: domain.DefaultRoutingPolicy(), Routes: []domain.TargetRoute{{DownstreamName: row.DownstreamName, Enabled: true, Weight: 1}}}})
-			if e != nil && !errors.Is(e, domain.ErrNoChange) {
-				item.Error = "映射校验失败：请检查协议、目标及现有模型配置"
-			} else {
-				mi := byPublicName(&working, name)
-				if row.AddReference {
-					mergeBatchReference(&working.Models[mi], req.ChannelID, row.DownstreamName, req.BillingType, req.Multiplier)
-				}
-				ref, e := s.referenceFromSnapshots(ctx, working, working.Models[mi], cache)
-				if e != nil {
-					return out, e
-				}
-				item.Reference = ref.Reference
-				item.Suggested = ref.Suggested
-				item.ReferenceStatus = ref.Error
-				if item.ReferenceStatus == "" {
-					item.ReferenceStatus = ref.Warning
-				}
-				if item.ReferenceStatus == "" {
-					item.ReferenceStatus = "参考计算完成"
-				}
-				for channel, token := range ref.Snapshots {
-					out.Snapshots[channel] = token
-				}
-				if row.Price != nil {
-					if e := row.Price.Price(working.Models[mi].ID).ValidatePublish(); e != nil {
-						item.Error = "正式价不完整或无效，请检查金额、免费确认和零输入限制"
-					}
-				}
+
+		out.Groups = append(out.Groups, gr)
+		for i := range out.Items {
+			if out.Items[i].PublicName == g.PublicName && out.Items[i].Action != "skip" {
+				out.Items[i].Reference = ref.Reference
+				out.Items[i].Suggested = ref.Suggested
+				out.Items[i].ReferenceStatus = status
+				out.Items[i].Error = gr.Error
 			}
 		}
-		if item.Error != "" {
-			out.CanApply = false
+		for ch, token := range ref.Snapshots {
+			out.Snapshots[ch] = token
 		}
-		out.Items = append(out.Items, item)
 	}
 	out.PreviewToken = previewDigest(req.DraftRevision, out.Snapshots, mappingIdentity(req))
 	return out, nil
@@ -237,66 +471,51 @@ func (s *SQLStore) ApplyMappingBatch(ctx context.Context, req domain.MappingBatc
 		return domain.Draft{}, domain.ErrConflict
 	}
 	return s.mutateDraftTx(ctx, req.DraftRevision, func(c *domain.BusinessConfig, tx *dbTx) ([]domain.AuditEvent, error) {
-		if e := req.ValidateBatchSize(); e != nil {
-			return nil, e
-		}
-		if _, _, e := domain.ReplaceModelText("", req.FindText, req.ReplaceText); e != nil {
-			return nil, e
-		}
 		if e := checkPricingSnapshots(ctx, tx, *c, req.Snapshots); e != nil {
 			return nil, e
 		}
-		if findChannel(c, req.ChannelID) < 0 {
-			return nil, domain.ErrNotFound
+		p, e := prepareMappings(*c, req)
+		if e != nil {
+			return nil, e
 		}
-		if req.Multiplier < 0 || (req.BillingType != domain.TokenBilling && req.BillingType != domain.RequestBilling) {
-			return nil, domain.Invalid("reference_pricing", "invalid")
-		}
-		events := []domain.AuditEvent{}
-		names := map[string]bool{}
-		originalNames := map[string]bool{}
-		for _, m := range c.Models {
-			originalNames[m.PublicName] = true
-		}
-		for _, row := range req.Rows {
-			if row.Action == "skip" {
+		*c = p.config
+		for gi, g := range p.groups {
+			m := c.Models[p.indices[gi]]
+			if m.ReferencePricing == nil {
 				continue
 			}
-			name, _, _ := domain.ReplaceModelText(row.DownstreamName, req.FindText, req.ReplaceText)
-			if row.PublicName != nil {
-				name = *row.PublicName
+			var legacy map[string]string
+			if len(req.Groups) == 0 {
+				legacy = req.Snapshots
 			}
-			mi := byPublicName(c, name)
-			if row.Action != "create" && row.Action != "append" || mi >= 0 && row.Action != "append" || names[name] && !originalNames[name] || !originalNames[name] && row.Action == "append" {
-				return nil, domain.Invalid("rows", "duplicate_or_invalid_action")
-			}
-			names[name] = true
-			more, e := writeModelConfig(c, "", domain.ModelWrite{AppendOnly: row.Action == "append", ModelInput: domain.ModelInput{PublicName: name, ChannelID: req.ChannelID, Protocols: row.Protocols, RoutingStrategy: domain.RoundRobin, RoutingPolicy: domain.DefaultRoutingPolicy(), Routes: []domain.TargetRoute{{DownstreamName: row.DownstreamName, Enabled: true, Weight: 1}}}})
-			if e != nil && !errors.Is(e, domain.ErrNoChange) {
+			write, e := batchReferenceWrite(m, *m.ReferencePricing, g.Price, g.QuoteBasis, legacy, req.DraftRevision)
+			if e != nil {
 				return nil, e
 			}
-			events = append(events, more...)
-			mi = byPublicName(c, name)
-			if row.AddReference {
-				mergeBatchReference(&c.Models[mi], req.ChannelID, row.DownstreamName, req.BillingType, req.Multiplier)
-				events = append(events, domain.AuditEvent{Action: domain.AuditModel, EntityID: c.Models[mi].ID})
-			}
-			if row.Price != nil {
-				rule := c.Models[mi].ReferencePricing
-				if rule == nil {
-					rule = &domain.ReferencePricing{BillingType: req.BillingType, Multiplier: req.Multiplier, Targets: []domain.ReferenceTarget{}}
+			if len(req.Groups) > 0 {
+				evidence, err := referenceEvidence(ctx, tx, *c, m, write.Reference, req.Snapshots)
+				if err != nil {
+					return nil, err
 				}
-				more, e = writeReferenceConfig(ctx, tx, c, c.Models[mi].ID, domain.ReferenceWrite{Reference: *rule, Price: row.Price, Snapshots: req.Snapshots})
-				if e != nil {
-					return nil, e
+				if evidence.Error == "" && evidence.Warning == "" && evidence.Suggested != nil {
+					write.ReviewMode = "calculated"
+					write.ReviewedMapping = m.ReferenceMappingFingerprint()
+					write.ReviewSnapshots = req.Snapshots
+				} else if write.Price != nil && write.QuoteReference == nil {
+					write.ReviewMode = "manual"
+					write.ReviewedMapping = m.ReferenceMappingFingerprint()
 				}
-				events = append(events, more...)
 			}
+			more, e := writeReferenceConfig(ctx, tx, c, m.ID, write)
+			if e != nil {
+				return nil, e
+			}
+			p.events = append(p.events, more...)
 		}
-		if len(events) == 0 {
+		if len(p.events) == 0 {
 			return nil, domain.ErrNoChange
 		}
-		return events, nil
+		return p.events, nil
 	})
 }
 func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatchRequest) (domain.MappingBatchResult, error) {
@@ -324,6 +543,19 @@ func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatc
 		}
 		seen[row.ModelID] = true
 		m := d.Config.Models[mi]
+		rule := batchRule(m, domain.RequestBilling, domain.Money(domain.MoneyScale))
+		if row.BillingType != nil {
+			rule.BillingType = *row.BillingType
+		}
+		if row.Multiplier != nil {
+			rule.Multiplier = *row.Multiplier
+		}
+		if row.BillingType != nil || row.Multiplier != nil {
+			if e := rule.Validate(m); e != nil {
+				return out, e
+			}
+			m.ReferencePricing = &rule
+		}
 		item := domain.MappingBatchItem{ModelID: m.ID, PublicName: m.PublicName, Existing: true, Action: "price"}
 		if pi := findPrice(&d.Config, m.ID); pi >= 0 {
 			copy := d.Config.Prices[pi]
@@ -348,6 +580,7 @@ func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatc
 				out.CanApply = false
 			}
 		}
+		out.Groups = append(out.Groups, domain.MappingGroupResult{PublicName: m.PublicName, ModelID: m.ID, TargetCount: targetCount(m), BillingType: rule.BillingType, Multiplier: rule.Multiplier, Items: result.Items, Reference: result.Reference, Suggested: result.Suggested, Status: item.ReferenceStatus, Warning: result.Warning, Basis: batchBasis(m, result.Snapshots, &m, req.DraftRevision), Error: item.Error})
 		out.Items = append(out.Items, item)
 	}
 	out.PreviewToken = previewDigest(req.DraftRevision, out.Snapshots, formalIdentity(req))
@@ -375,14 +608,26 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 				return nil, domain.Invalid("model_ids", "missing_or_duplicate")
 			}
 			seen[r.ModelID] = true
-			if r.Price == nil {
+			if r.Price == nil && r.BillingType == nil && r.Multiplier == nil {
 				continue
 			}
-			rule := c.Models[mi].ReferencePricing
-			if rule == nil {
-				rule = &domain.ReferencePricing{BillingType: r.Price.BillingType, Multiplier: domain.Money(domain.MoneyScale), Targets: []domain.ReferenceTarget{}}
+			m := c.Models[mi]
+			billing := domain.RequestBilling
+			if r.Price != nil {
+				billing = r.Price.BillingType
 			}
-			more, e := writeReferenceConfig(ctx, tx, c, r.ModelID, domain.ReferenceWrite{Reference: *rule, Price: r.Price, Snapshots: req.Snapshots})
+			rule := batchRule(m, billing, domain.Money(domain.MoneyScale))
+			if r.BillingType != nil {
+				rule.BillingType = *r.BillingType
+			}
+			if r.Multiplier != nil {
+				rule.Multiplier = *r.Multiplier
+			}
+			write, e := batchReferenceWrite(m, rule, r.Price, r.QuoteBasis, req.Snapshots, req.DraftRevision)
+			if e != nil {
+				return nil, e
+			}
+			more, e := writeReferenceConfig(ctx, tx, c, r.ModelID, write)
 			if e != nil {
 				return nil, e
 			}

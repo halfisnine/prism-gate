@@ -28,7 +28,7 @@ export async function send<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
       : AbortSignal.timeout(timeoutMS),
   }).catch((e: unknown) => {
-    const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|history\/restore$)/.test(path);
+    const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+(?:\/reference)?)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|models\/batch-mapping\/apply$|prices\/reference-batch\/apply$|history\/restore$)/.test(path);
     if (mutation) throw new Error("保存结果暂未确认，输入已保留。请刷新并核对当前生效配置，再决定是否重新提交。");
     throw e;
   });
@@ -87,8 +87,6 @@ function managementMessage(error?: {
     missing_price: "报价不完整，请在模型与报价中补齐所有适用价格后再保存。",
     confirmation_required:
       "免费报价尚未确认，请在模型与报价中明确确认后再保存。",
-    zero_input_nonzero_output:
-      "输入价为零而其他价格非零，无法向上游同步，请调整报价。",
     invalid_reference_or_duplicate:
       "模型引用不存在或重复，请检查渠道与模型配置。",
     not_found: "配置引用的凭证不存在，请检查Key成员或历史版本。",
@@ -99,6 +97,12 @@ function managementMessage(error?: {
     reserved_by_other_key: "该IP仍由另一个Key占用，请使用其他地址。",
     invalid_or_protected: "请求头名称无效或属于认证、传输、IP专用字段。",
     duplicate: "名称或凭证重复，请检查后重试。",
+    incomplete_quote_basis:"建议报价的来源依据不完整，请重新计算采用，或恢复后明确填写人工报价。",
+    inconsistent_mapping_identity:"目标映射已变化，请核对处理方式后重新预览。",
+    duplicate_target:"同一模型组含重复的渠道目标，请移除重复候选。",
+    conflicting_model_group_prices:"同一对外模型只能保存一份正式报价，请统一模型组金额。",
+    conflicting_model_group_protocols:"同名新模型的协议配置不一致，请统一后保存。",
+    inactive_model:"模型组没有实际操作行，请核对选择和跳过状态。",
     duplicate_or_invalid_target: "目标模型名称无效或重复，请检查目标路由。",
     duplicate_or_invalid_id: "目标路由标识重复，请刷新后重新编辑。",
     foreign_or_unknown: "目标路由不属于当前模型和渠道，请重新添加目标。",
@@ -112,19 +116,26 @@ function managementMessage(error?: {
   const field = error?.fields?.[0];
   if(field?.field==="pricing_source") return "价格来源配置无效：仅支持NewAPI，请检查完整URL、来源模式、分组及大于0的金额换算。";
   if(field?.field==="pricing_headers") return field.code==="clear_for_new_origin" ? "价格地址跨源变化，请明确清除原请求头并按需重新填写。" : "请求头无效：请检查重复名称、空User-Agent、非法字符或受保护传输头。";
-  if(field?.field==="reference_pricing") return "参考规则无效：请检查目标是否仍存在，以及价格权重为0至1000000、最多6位小数。";
-  if(field?.field==="pricing_export") return field.code==="legacy_usd_requires_migration"?"仍有旧USD报价，请先显式迁移并核对Silvermoon单位，再切换人民币接口模式。":"请检查Silvermoon出口模式与大于0的金额换算值。";
+  if(field?.field==="reference_pricing") {
+    if(field.code==="unknown_target") return "定价目标与当前映射不一致。请重新打开模型，核对目标映射后再计算；当前正式报价保持不变。";
+    if(field.code==="invalid_weight_or_duplicate") return "价格权重须为0至1000000、最多6位小数，且同一目标不能重复参与定价。";
+    return "参考规则无效，请检查计费方式、定价系数和参与定价的目标。";
+  }
+  if(field?.field==="pricing_export") return field.code==="legacy_usd_requires_migration"?"旧换算设置已停用，正式报价直接同步银月。":"旧换算设置已停用，正式报价直接同步银月。";
 
   if (field?.field === "model_discovery_cache_minutes")
     return "下游模型发现缓存时间请填写1至1440分钟的整数。";
   if (field?.field === "error_rules")
     return "错误规则配置无效：请保留唯一内置欠费规则，填写明确条件和消息，并检查64条、每列16值及消息1024字节限制。";
+  if (field?.field === "quota_mode") return "请选择全局＋本渠道、仅本渠道或关闭识别。";
+  if (field?.field === "global_quota_rules") return "全局欠费规则仅支持 NewAPI、Sub2API 和 OpenAI 兼容三种渠道类型。";
   if (field?.field === "quota_rules") {
     const quotaMessages: Record<string, string> = {
-      too_many: "每个渠道最多32条欠费识别规则（包含预置项）。",
+      too_many: "每个规则范围最多32条欠费识别规则（包含预置项）。",
       invalid:
-        "欠费识别规则无效：消息需12至256字节，状态/错误码列表最多8项，ID不能重复。",
-      invalid_capture: "正整数捕获组必须是受限正则中存在的命名组。",
+        "欠费识别规则无效：消息填写时需12至256字节，状态/错误码列表最多8项，ID不能重复。",
+      missing_evidence: "请填写已确认的欠费业务错误码或明确欠费信息，不能仅凭HTTP状态码确认欠费。",
+      invalid_capture: "正整数捕获组需要非空消息，且必须是受限正则中存在的命名组。",
       invalid_reason: "请选择余额不足、Key额度耗尽或明确预扣不足。",
       invalid_status: "欠费识别状态仅支持200或400至599。",
       invalid_code: "欠费识别错误码无效或过长。",

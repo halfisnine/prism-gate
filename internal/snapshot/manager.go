@@ -114,7 +114,12 @@ func (s *Snapshot) ChannelKeyCount(channel string) int { return len(s.channelKey
 func (s *Snapshot) ChannelKeys(channel string) []domain.KeyConfig {
 	return append([]domain.KeyConfig{}, s.channelKeys[channel]...)
 }
-func (s *Snapshot) Settings() domain.Settings { v := s.config.Settings; v.ErrorRules = nil; return v }
+func (s *Snapshot) Settings() domain.Settings {
+	v := s.config.Settings
+	v.ErrorRules = nil
+	v.GlobalQuotaRules = nil
+	return v
+}
 func (s *Snapshot) EntityIDs() ([]string, []string) {
 	models := make([]string, 0, len(s.models))
 	channels := make([]string, 0, len(s.channels))
@@ -216,7 +221,7 @@ func (m *Manager) handleLocked(e *entry) *Handle {
 
 // Estimate reserves raw bytes, decoded objects, public catalog, indexes, and conservative allocation overhead.
 func Estimate(raw string) int64 {
-	return int64(len(raw))*6 + 8192 + int64(strings.Count(raw, `"regex"`))*32768
+	return int64(len(raw))*6 + 8192 + int64(strings.Count(raw, `"regex"`))*32768 + int64(strings.Count(raw, `"quota_mode"`))*32*256
 }
 func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	size := Estimate(raw)
@@ -239,7 +244,8 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = domain.ValidateConfig(c, m.maxSeconds); err != nil {
+	globalQuota, err := domain.ValidateConfigWithQuota(c, m.maxSeconds)
+	if err != nil {
 		return nil, err
 	}
 	s := &Snapshot{config: c, raw: raw, size: size, keys: map[string]bool{}, models: map[string]int{}, channels: map[string]int{}, channelKeys: map[string][]domain.KeyConfig{}}
@@ -259,7 +265,10 @@ func (m *Manager) prepare(raw string) (*Snapshot, error) {
 		if s.quotaRules == nil {
 			s.quotaRules = map[string][]domain.CompiledQuotaRule{}
 		}
-		s.quotaRules[ch.ID], _ = domain.CompileQuotaRules(ch.QuotaRules)
+		s.quotaRules[ch.ID], err = domain.MergeQuotaRules(ch, globalQuota[ch.Adapter])
+		if err != nil {
+			return nil, err
+		}
 	}
 	for i, model := range c.Models {
 		s.models[model.PublicName] = i

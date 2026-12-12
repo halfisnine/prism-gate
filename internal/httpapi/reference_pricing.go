@@ -58,16 +58,7 @@ func (s *Server) manageReferencePricing(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	if exportRoute {
-		var req domain.PricingExportWrite
-		if !readPricingJSON(w, r, &req) {
-			return true
-		}
-		d, e := s.repo.WritePricingExport(ctx, req)
-		if e != nil {
-			s.managementError(w, e)
-		} else {
-			data(w, d)
-		}
+		writeError(w, http.StatusGone, "pricing_export_retired", "金额换算设置已停用，正式报价会直接同步银月，无需额外设置。")
 		return true
 	}
 	if sourceRoute && parts[2] == "pricing-source" && len(parts) == 3 {
@@ -232,6 +223,7 @@ func (s *Server) fetchChannelPrices(ctx context.Context, ch domain.Channel, req 
 }
 func (s *Server) referencePreview(ctx context.Context, d domain.Draft, m domain.Model, req domain.ReferenceWrite) (domain.ReferenceResult, error) {
 	results := map[string]domain.PricingResult{}
+	displayResults := map[string]domain.PricingResult{}
 	failures := map[string]string{}
 	tokens := map[string]string{}
 	items := []domain.ReferenceItem{}
@@ -286,10 +278,27 @@ func (s *Server) referencePreview(ctx context.Context, d domain.Draft, m domain.
 					}
 				}
 			}
+		} else if ch.PricingSource != nil {
+			// Display existing quotes even for excluded targets, without fetching
+			// remote sources or binding unused rows to the calculation's evidence.
+			res, found := displayResults[ch.ID]
+			if !found {
+				res, _ = s.repo.PricingSnapshot(ctx, ch.ID, ch.PricingSource.Fingerprint())
+				displayResults[ch.ID] = res
+			}
+			it.FetchedAt = res.FetchedAt
+			for _, p := range res.Items {
+				if p.ModelName == t.DownstreamName {
+					copy := p
+					it.Price = &copy
+					break
+				}
+			}
 		}
 		items = append(items, it)
 	}
 	out, e := domain.ReferenceAverage(req.Reference, items)
 	out.Snapshots = tokens
+	out.MappingFingerprint = m.ReferenceMappingFingerprint()
 	return out, e
 }

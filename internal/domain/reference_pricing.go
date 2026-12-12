@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 )
 
@@ -66,18 +67,10 @@ func (e *PricingExport) Validate() error {
 	}
 	return nil
 }
+
+// Historical export settings remain decodable but do not affect direct pricing.
 func (c BusinessConfig) ValidatePricingExport() error {
-	if e := c.Settings.PricingExport.Validate(); e != nil {
-		return e
-	}
-	if c.Settings.PricingExport != nil && c.Settings.PricingExport.Mode == "cny" {
-		for _, p := range c.Prices {
-			if p.Currency != "CNY" {
-				return Invalid("pricing_export", "legacy_usd_requires_migration")
-			}
-		}
-	}
-	return nil
+	return c.Settings.PricingExport.Validate()
 }
 
 type SourcePrice struct {
@@ -113,19 +106,26 @@ type ReferencePricing struct {
 	Targets     []ReferenceTarget `json:"targets"`
 }
 type ReferenceWrite struct {
-	DraftRevision DraftRevision     `json:"draft_revision"`
-	Reference     ReferencePricing  `json:"reference"`
-	Price         *FormalQuote      `json:"price,omitempty"`
-	Snapshots     map[string]string `json:"snapshots,omitempty"`
-	Refresh       bool              `json:"refresh,omitempty"`
+	QuoteMapping    string            `json:"quote_mapping,omitempty"`
+	ReviewSnapshots map[string]string `json:"review_snapshots,omitempty"`
+	PricingEnabled  *bool             `json:"pricing_enabled,omitempty"`
+	ReviewedMapping string            `json:"reviewed_mapping,omitempty"`
+	ReviewMode      string            `json:"review_mode,omitempty"`
+	QuoteReference  *ReferencePricing `json:"quote_reference,omitempty"`
+	DraftRevision   DraftRevision     `json:"draft_revision"`
+	Reference       ReferencePricing  `json:"reference"`
+	Price           *FormalQuote      `json:"price,omitempty"`
+	Snapshots       map[string]string `json:"snapshots,omitempty"`
+	Refresh         bool              `json:"refresh,omitempty"`
 }
 type ReferenceResult struct {
-	Items     []ReferenceItem   `json:"items"`
-	Reference *FormalQuote      `json:"reference,omitempty"`
-	Suggested *FormalQuote      `json:"suggested,omitempty"`
-	Snapshots map[string]string `json:"snapshots"`
-	Error     string            `json:"error,omitempty"`
-	Warning   string            `json:"warning,omitempty"`
+	MappingFingerprint string            `json:"mapping_fingerprint,omitempty"`
+	Items              []ReferenceItem   `json:"items"`
+	Reference          *FormalQuote      `json:"reference,omitempty"`
+	Suggested          *FormalQuote      `json:"suggested,omitempty"`
+	Snapshots          map[string]string `json:"snapshots"`
+	Error              string            `json:"error,omitempty"`
+	Warning            string            `json:"warning,omitempty"`
 }
 type ReferenceItem struct {
 	ReferenceTarget
@@ -366,10 +366,54 @@ func PruneReferenceTargets(m *Model) {
 
 // ReferenceEvidence keeps only the selected rows used for this explicit save, never authentication or the full remote response.
 type ReferenceEvidence struct {
+	Warning            string            `json:"warning,omitempty"`
+	MappingFingerprint string            `json:"mapping_fingerprint,omitempty"`
+	Rule               *ReferencePricing `json:"rule,omitempty"`
 	Error              string            `json:"error,omitempty"`
 	Snapshots          map[string]string `json:"snapshots"`
 	SourceFingerprints map[string]string `json:"source_fingerprints"`
 	Items              []ReferenceItem   `json:"items"`
 	Reference          *FormalQuote      `json:"reference,omitempty"`
 	Suggested          *FormalQuote      `json:"suggested,omitempty"`
+}
+
+// ReferenceMappingFingerprint excludes routing order, weights, enable flags and
+// display aliases: none of these alter the identity used for reference prices.
+func (m Model) ReferenceMappingFingerprint() string {
+	rows := []string{}
+	for _, b := range m.Bindings() {
+		for _, t := range b.Routes {
+			raw, _ := json.Marshal([]string{b.ID, b.ChannelID, t.ID, t.DownstreamName})
+			rows = append(rows, string(raw))
+		}
+	}
+	sort.Strings(rows)
+	raw, _ := json.Marshal(rows)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// ReconcilePricingReview is called inside every configuration transaction, so
+// channel deletion, append and imports obey the same persistent reminder rule.
+func ReconcilePricingReview(before, after *BusinessConfig) {
+	old := map[string]Model{}
+	evidence := map[string]bool{}
+	for _, m := range before.Models {
+		old[m.ID] = m
+	}
+	for _, p := range before.Prices {
+		evidence[p.ModelID] = p.ReferenceEvidence != nil
+	}
+	for i := range after.Models {
+		m := &after.Models[i]
+		m.refreshLegacyAssociationID()
+		previous, exists := old[m.ID]
+		current := m.ReferenceMappingFingerprint()
+		needsReview := exists && (previous.RepricingRequired || (previous.ReferencePricing != nil || evidence[m.ID]) && previous.ReferenceMappingFingerprint() != current)
+		if needsReview && m.PricingReviewedMapping != current {
+			m.RepricingRequired = true
+		}
+		m.PricingReviewedMapping = ""
+		m.PricingMappingFingerprint = current
+	}
 }

@@ -338,10 +338,10 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
   await page.clock.runFor(60001);
   expect(overviewCalls).toBe(before);
   await page.getByRole("button", { name: "最近 7 天", exact: true }).click();
-  await expect(page.getByText("每柱 6 小时", { exact: true })).toBeVisible();
-  await expect(page.locator(".traffic-chart > div")).toHaveCount(28);
+  await expect(page.getByText("每点 6 小时", { exact: true })).toBeVisible();
+  await expect(page.locator(".request-trend-chart .trend-bucket")).toHaveCount(28);
   await page.getByRole("button", { name: "最近 24 小时", exact: true }).click();
-  await expect(page.getByText("每柱 1 小时", { exact: true })).toBeVisible();
+  await expect(page.getByText("每点 1 小时", { exact: true })).toBeVisible();
   await expect(refresh).toBeEnabled();
   await page.getByLabel("每 60 秒刷新").check();
   const automaticCount = overviewCalls;
@@ -367,7 +367,7 @@ test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败",
   });
   await expect.poll(() => overviewCalls).toBeGreaterThan(hiddenCount);
   await expect(refresh).toBeEnabled();
-  await expect(page.locator(".traffic-chart")).toBeVisible();
+  await expect(page.locator(".request-trend-chart")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: info.outputPath("overview-desktop.png"),

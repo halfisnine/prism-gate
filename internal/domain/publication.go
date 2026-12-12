@@ -45,6 +45,19 @@ type DraftDifference struct {
 }
 
 func ValidateConfig(c BusinessConfig, maxSeconds int) error {
+	_, err := ValidateConfigWithQuota(c, maxSeconds)
+	return err
+}
+
+// ValidateConfigWithQuota returns the validated global patterns for reuse by the
+// snapshot. They are compiled once per adapter, independent of channel count.
+func ValidateConfigWithQuota(c BusinessConfig, maxSeconds int) (map[Adapter][]CompiledQuotaRule, error) {
+	var global map[Adapter][]CompiledQuotaRule
+	err := validateConfig(c, maxSeconds, &global)
+	return global, err
+}
+
+func validateConfig(c BusinessConfig, maxSeconds int, global *map[Adapter][]CompiledQuotaRule) error {
 	if c.SchemaVersion != 1 && c.SchemaVersion != 2 && c.SchemaVersion != 3 && c.SchemaVersion != 4 && c.SchemaVersion != 5 && c.SchemaVersion != 6 && c.SchemaVersion != 7 {
 		return Invalid("schema_version", "unsupported")
 	}
@@ -55,7 +68,11 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 	if err = c.ValidatePricingExport(); err != nil {
 		return err
 	}
-	if err = c.Settings.Validate(maxSeconds); err != nil {
+	*global, err = CompileGlobalQuotaRules(c.Settings.GlobalQuotaRules)
+	if err != nil {
+		return err
+	}
+	if err = c.Settings.validateWithoutGlobalQuota(maxSeconds); err != nil {
 		return err
 	}
 	if len(c.Channels) > MaxChannels || len(c.Models) > MaxModels {
@@ -69,11 +86,14 @@ func ValidateConfig(c BusinessConfig, maxSeconds int) error {
 	routes := map[string]bool{}
 	prices := map[string]bool{}
 	for _, ch := range c.Channels {
+		if !ValidQuotaMode(ch.QuotaMode) {
+			return Invalid("quota_mode", "invalid")
+		}
 		if !ValidID(ch.ID) || channels[ch.ID].ID != "" || !ValidID(ch.RouteIdentityID) || identities[ch.RouteIdentityID] {
 			return Invalid("channels", "duplicate_or_invalid_id")
 		}
 		in := ChannelInput{Name: ch.Name, Adapter: ch.Adapter, BaseURL: ch.BaseURL, Enabled: ch.Enabled, Protocols: ch.Protocols, AttemptPolicy: ch.AttemptPolicy, Timeouts: ch.Timeouts, ErrorRules: ch.ErrorRules, QuotaErrorResponse: ch.QuotaErrorResponse, QuotaRules: ch.QuotaRules}
-		if err = in.Validate(c.Settings, maxSeconds); err != nil {
+		if err = in.validateWithKnownGlobalQuota(c.Settings, maxSeconds); err != nil {
 			return err
 		}
 		if _, _, err = NormalizeHeaderRules(ch.HeaderSet, ch.HeaderRemove); err != nil {
@@ -210,6 +230,10 @@ func differences(before, after BusinessConfig, values bool) []ConfigDifference {
 		for _, id := range ordered {
 			a, aok := old[id]
 			b, bok := new[id]
+			delete(a, "pricing_mapping_fingerprint")
+			delete(b, "pricing_mapping_fingerprint")
+			delete(a, "legacy_association_id")
+			delete(b, "legacy_association_id")
 			if reflect.DeepEqual(a, b) {
 				continue
 			}

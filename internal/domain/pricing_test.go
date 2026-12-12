@@ -32,8 +32,8 @@ func TestPrecisePriceOperationsAndPublishGate(t *testing.T) {
 		t.Fatal("inexact ratio")
 	}
 	p.Input = moneyPtr(t, "0")
-	if e := p.ValidatePublish(); e == nil {
-		t.Fatal("unrepresentable zero input allowed")
+	if e := p.ValidatePublish(); e != nil {
+		t.Fatal("absolute output price with zero input rejected", e)
 	}
 	if _, e := PriceRatio(1, 0); e == nil {
 		t.Fatal("division by zero allowed")
@@ -95,7 +95,7 @@ func TestCachePricesAreOptionalAndZeroIsEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.CacheRead = moneyPtr(t, "1")
-	if p.ValidatePublish() == nil {
-		t.Fatal("nonzero cache with zero input accepted")
+	if err := p.ValidatePublish(); err != nil {
+		t.Fatal("absolute cache price with zero input rejected", err)
 	}
 }

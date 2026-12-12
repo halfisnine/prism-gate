@@ -36,6 +36,7 @@ type PriceInput struct {
 	FreeConfirmed bool        `json:"free_confirmed"`
 }
 type ModelWrite struct {
+	MappingOnly   bool          `json:"mapping_only,omitempty"`
 	DraftRevision DraftRevision `json:"draft_revision"`
 	ModelInput
 	// Channel attachment creates a model or appends to an exact public-name match.
@@ -158,9 +159,6 @@ func (p Price) ValidatePublish() error {
 		if *v != 0 {
 			allZero = false
 		}
-	}
-	if p.BillingType == TokenBilling && p.Input != nil && *p.Input == 0 && !allZero {
-		return Invalid("input_usd_per_million", "zero_input_nonzero_output")
 	}
 	if allZero && !p.FreeConfirmed {
 		return Invalid("free_confirmed", "confirmation_required")

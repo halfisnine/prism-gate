@@ -3,17 +3,13 @@ import type {
   Channel,
   Draft,
   FormalQuote,
-  Model,
   PricingResult,
   PricingSource,
   PricingSourceWrite,
-  ReferencePricing,
-  ReferenceResult,
   Price,
-  PricingExport,
+  QuoteAmounts,
 } from "./contracts";
 import { ApiError, send } from "./api";
-import { modelBindings } from "./model-bindings";
 import { Modal } from "./ui";
 
 const browserUA =
@@ -57,7 +53,24 @@ export function quoteText(p: FormalQuote | undefined | null) {
   if (!p) return "未生成";
   return p.billing_type === "request"
     ? `${p.per_request ?? "—"} 元/次`
-    : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} 元/百万Token`;
+    : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} / 缓存读 ${p.cache_read ?? "未提供"} / 缓存写 ${p.cache_write ?? "未提供"} 元/百万Token`;
+}
+// Currency codes stay in the API contract; the management UI uses familiar units.
+// Historical USD amounts retain their actual unit until explicitly migrated.
+export const priceCurrencyLabel = (price: Pick<Price, "currency">) => price.currency === "CNY" ? "元" : "美元";
+export const priceUnit = (price: Pick<Price, "currency" | "billing_type">) => `${priceCurrencyLabel(price)}/${price.billing_type === "request" ? "次" : "百万 Token"}`;
+export function QuoteValues({ quote, missing = "未提供", currency = "元" }: {
+  quote?: (QuoteAmounts & { billing_type: string }) | null;
+  missing?: string;
+  currency?: string;
+}) {
+  if (!quote) return <span>未生成</span>;
+  if (quote.billing_type === "request") return <span>{quote.per_request ?? missing} {currency}/次</span>;
+  return <span className="quote-values">
+    {([['input', '输入'], ['output', '输出'], ['cache_read', '缓存读'], ['cache_write', '缓存写']] as const).map(([field, label]) =>
+      <span className={`quote-value${quote[field] == null ? " is-missing" : ""}`} key={field} data-price-field={field} title={quote[field] == null ? "此项价格未提供，不能视为0。" : undefined}><span>{label}</span><b>{quote[field] ?? missing}</b></span>)}
+    <span className="quote-unit">{currency}/百万Token</span>
+  </span>;
 }
 export function FormalFields({
   value,
@@ -134,15 +147,26 @@ type HeaderRow = {
   name: string;
   value: string;
   remove: boolean;
+  preset?: boolean;
+  editing?: boolean;
 };
-export function PricingSourceModal({
+function emptyCookiePreset(h: HeaderRow) {
+  return h.preset && !h.original && !h.remove && h.value === "" && h.name.trim().toLowerCase() === "cookie";
+}
+function withCookiePreset(rows: HeaderRow[], mode: string): HeaderRow[] {
+  if (mode !== "remote") return rows.filter((h) => !emptyCookiePreset(h));
+  if (rows.some((h) => h.name.trim().toLowerCase() === "cookie")) return rows;
+  return [...rows, { original: "", name: "Cookie", value: "", remove: false, preset: true }];
+}
+export function PricingSourcePanel({
   channel,
   credential,
   draft,
   onSaved,
   onClose,
   onError,
-}: BaseProps & { channel: Channel }) {
+  onStateChange,
+}: BaseProps & { channel: Channel; onStateChange: (state: {dirty: boolean; busy: boolean}) => void }) {
   const [current, setCurrent] = useState(draft),
     [source, setSource] = useState<PricingSource>(
       () =>
@@ -155,22 +179,27 @@ export function PricingSourceModal({
         },
     );
   const [headers, setHeaders] = useState<HeaderRow[]>(
-      () =>
+      () => withCookiePreset(
         channel.pricing_source?.header_names?.map((name) => ({
           original: name,
           name,
           value: "",
           remove: false,
-        })) ?? [],
+        })) ?? [], channel.pricing_source?.mode ?? "remote",
+      ),
     ),
     [clear, setClear] = useState(false),
     [content, setContent] = useState(""),
+    [storedContent, setStoredContent] = useState(""),
     [result, setResult] = useState<PricingResult | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [query, setQuery] = useState(""),
     [page, setPage] = useState(0);
+  // Track edits against what this editor opened with, independently of the
+  // page's configuration snapshot used for revision checks.
+  const [sourceBaseline, setSourceBaseline] = useState(() => JSON.stringify(source));
   const seq = useRef(0);
   useEffect(
     () => () => {
@@ -182,26 +211,26 @@ export function PricingSourceModal({
     (c) => c.id === channel.id,
   )?.pricing_source;
   const dirty =
-    JSON.stringify(source) !==
-      JSON.stringify(
-        persisted ?? {
-          mode: "remote",
-          url: channel.base_url.replace(/\/$/, "") + "/api/pricing",
-          group: "default",
-          units_per_cny: "1",
-          display_multiplier: "1",
-        },
-      ) ||
+    JSON.stringify(source) !== sourceBaseline ||
     clear ||
-    headers.some((h) => h.remove || h.value || h.original !== h.name);
+    headers.some((h) => !emptyCookiePreset(h) && (h.remove || h.value || h.original !== h.name));
+  const unsavedInput = dirty || (content.trim() !== "" && content !== storedContent);
+  useEffect(() => onStateChange({dirty: unsavedInput, busy}), [unsavedInput, busy, onStateChange]);
+  // Only the editor's explicitly accepted revision is passed here. Advance after
+  // Key-only saves, but keep the original CAS basis if the source changed.
+  useEffect(() => {
+    const next = draft.config.channels.find(c => c.id === channel.id)?.pricing_source;
+    if (draft.revision > current.revision && JSON.stringify(next) === JSON.stringify(persisted))
+      setCurrent(draft);
+  }, [draft, current.revision, persisted, channel.id]);
   function close() {
-    if (!busy && (!dirty || window.confirm("放弃尚未保存的价格来源设置？")))
-      onClose();
+    if (!busy) onClose();
   }
   function request(): PricingSourceWrite {
     const updates: Record<string, string | null> = {},
       seen = new Set<string>();
     for (const h of headers) {
+      if (emptyCookiePreset(h)) continue;
       const name = h.name.trim();
       if (!name) throw new Error("请填写请求头名称，或移除空行。");
       const key = name.toLowerCase();
@@ -239,13 +268,14 @@ export function PricingSourceModal({
         (c) => c.id === channel.id,
       )!.pricing_source!;
       setSource(saved);
+      setSourceBaseline(JSON.stringify(saved));
       setHeaders(
-        saved.header_names?.map((name) => ({
+        withCookiePreset(saved.header_names?.map((name) => ({
           original: name,
           name,
           value: "",
           remove: false,
-        })) ?? [],
+        })) ?? [], saved.mode),
       );
       setClear(false);
       setNotice("价格来源已保存；正式报价保持不变。");
@@ -277,6 +307,7 @@ export function PricingSourceModal({
       );
       if (task !== seq.current) return;
       setResult(out);
+      if (store) setStoredContent(content);
       setPage(0);
       setNotice(
         store
@@ -296,20 +327,20 @@ export function PricingSourceModal({
     p.model_name.toLowerCase().includes(query.toLowerCase()),
   );
   return (
-    <Modal
-      title="NewAPI价格来源"
-      subtitle={channel.name}
-      onClose={close}
-      className="reference-dialog"
-    >
+    <>
       <div className="dialog-body reference-pricing">
+        <p className="hint">配置渠道参考价格的获取方式，保存来源及快照不会修改对外模型报价。</p>
         <div className="form-grid">
           <label>
             来源模式
             <select
               value={source.mode}
               aria-label="价格来源模式"
-              onChange={(e) => setSource({ ...source, mode: e.target.value })}
+              onChange={(e) => {
+                const mode = e.target.value;
+                setSource({ ...source, mode });
+                setHeaders((rows) => withCookiePreset(rows, mode));
+              }}
             >
               <option value="remote">在线获取</option>
               <option value="import">手动导入NewAPI JSON</option>
@@ -394,10 +425,13 @@ export function PricingSourceModal({
                     />
                   </td>
                   <td>
-                    <input
+                    {/* Mount secret inputs only after an explicit edit action;
+                        password managers can ignore autocomplete="off". */}
+                    {h.editing ? <input
                       aria-label={`请求头值${i + 1}`}
                       type="password"
-                      autoComplete="off"
+                      autoComplete="new-password"
+                      autoFocus
                       placeholder={
                         h.original ? "已配置，留空保留" : "填写请求头值"
                       }
@@ -409,7 +443,15 @@ export function PricingSourceModal({
                           ),
                         )
                       }
-                    />
+                    /> : <div className="source-header-value">
+                      <span className="hint">{h.original ? "已配置，留空保留" : "未填写"}</span>
+                      <button
+                        className="text-link"
+                        aria-label={`${h.original ? "修改" : "填写"}请求头值${i + 1}`}
+                        disabled={busy || h.remove}
+                        onClick={() => setHeaders(headers.map((v, n) => n === i ? {...v, editing: true} : v))}
+                      >{h.original ? "修改" : "填写"}</button>
+                    </div>}
                   </td>
                   <td>
                     {h.original ? (
@@ -446,7 +488,7 @@ export function PricingSourceModal({
           onClick={() =>
             setHeaders([
               ...headers,
-              { original: "", name: "", value: "", remove: false },
+              { original: "", name: "", value: "", remove: false, editing: true },
             ])
           }
         >
@@ -546,14 +588,10 @@ export function PricingSourceModal({
                       <td>{p.model_name}</td>
                       <td>{p.billing_type === "request" ? "按次" : "按量"}</td>
                       <td>
-                        {p.billing_type === "request"
-                          ? p.page_price?.per_request
-                          : `${p.page_price?.input ?? "—"} / ${p.page_price?.output ?? "—"}`}
+                        <QuoteValues quote={p.page_price ? {...p.page_price, billing_type: p.billing_type} : null} currency="渠道单位"/>
                       </td>
                       <td>
-                        {p.billing_type === "request"
-                          ? p.per_request
-                          : `${p.input ?? "—"} / ${p.output ?? "—"}`}
+                        <QuoteValues quote={p}/>
                       </td>
                       <td>{p.error || "可用"}</td>
                     </tr>
@@ -591,485 +629,6 @@ export function PricingSourceModal({
           保存来源配置
         </button>
       </div>
-    </Modal>
-  );
-}
-
-export function ReferencePricingModal({
-  model,
-  credential,
-  draft,
-  onSaved,
-  onClose,
-  onError,
-}: BaseProps & { model: Model }) {
-  const old = draft.config.prices.find((p) => p.model_id === model.id),
-    [current, setCurrent] = useState(draft),
-    [rule, setRule] = useState<ReferencePricing>(() => ({
-      billing_type:model.reference_pricing?.billing_type??old?.billing_type??"request",
-      multiplier:model.reference_pricing?.multiplier??"1",
-      targets:modelBindings(model).flatMap(b=>b.routes.map(t=>model.reference_pricing?.targets.find(saved=>saved.association_id===b.association_id&&saved.target_id===t.target_route_id)??{association_id:b.association_id,target_id:t.target_route_id,enabled:false,weight:"1"}))
-    })),
-    [formal, setFormal] = useState<FormalQuote>(() =>
-      old ? formalFromPrice(old) : emptyFormal(),
-    ),
-    [result, setResult] = useState<ReferenceResult | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState(""),
-    [adopted, setAdopted] = useState(false),
-    [changed, setChanged] = useState(false);
-  const seq = useRef(0);
-  useEffect(
-    () => () => {
-      seq.current++;
-    },
-    [],
-  );
-  const isLegacy = !!old && old.currency !== "CNY";
-  const [convert, setConvert] = useState(!isLegacy);
-  function close() {
-    if (
-      !busy &&
-      (!changed || window.confirm("放弃尚未保存的参考规则或正式报价？"))
-    )
-      onClose();
-  }
-  function update(v: ReferencePricing) {
-    seq.current++;
-    setRule(v);
-    setResult(null);
-    setAdopted(false);
-    setChanged(true);
-  }
-  async function calculate(refresh: boolean) {
-    setBusy(true);
-    setError("");
-    const task = ++seq.current;
-    try {
-      const out = await send<ReferenceResult>(
-        `models/${model.id}/reference/preview`,
-        credential,
-        "POST",
-        { draft_revision: current.revision, reference: rule, refresh },
-        35000,
-      );
-      if (task === seq.current) {
-        setResult(out);
-        setNotice("参考计算完成；正式报价输入保持不变。");
-        setAdopted(false);
-      }
-    } catch (e) {
-      if (task === seq.current) {
-        setError(errorMessage(e));
-        onError(e);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function save(writePrice: boolean) {
-    setBusy(true);
-    setError("");
-    try {
-      if (writePrice && !convert)
-        throw new Error(
-          "旧报价以USD保存，请先明确选择转为人民币并核对正式数值。",
-        );
-      const d = await send<Draft>(
-        `models/${model.id}/reference`,
-        credential,
-        "PUT",
-        {
-          draft_revision: current.revision,
-          reference: rule,
-          ...(writePrice ? { price: formal } : {}),
-          ...(adopted && result ? { snapshots: result.snapshots } : {}),
-        },
-      );
-      setCurrent(d);
-      if (writePrice) setChanged(false);
-      setNotice(
-        writePrice
-          ? "人民币正式报价已保存。"
-          : "参考规则已保存；正式报价保持不变。",
-      );
-      await onSaved(d);
-      if (writePrice) onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      title="参考定价与正式报价"
-      subtitle={model.public_name}
-      onClose={close}
-      className="reference-dialog"
-    >
-      <div className="dialog-body reference-pricing">
-        <div className="form-grid">
-          <label>
-            参考计费类型
-            <select
-              aria-label="参考计费类型"
-              disabled={busy}
-              value={rule.billing_type}
-              onChange={(e) =>
-                update({
-                  ...rule,
-                  billing_type: e.target.value as "request" | "token",
-                })
-              }
-            >
-              <option value="request">按次</option>
-              <option value="token">按量</option>
-            </select>
-          </label>
-          <label>
-            建议定价系数
-            <input
-              aria-label="建议定价系数"
-              disabled={busy}
-              inputMode="decimal"
-              value={rule.multiplier}
-              onChange={(e) => update({ ...rule, multiplier: e.target.value })}
-            />
-          </label>
-        </div>
-        <p className="hint">
-          只将同计费类型、参与开启且权重大于0的目标纳入加权平均。价格权重支持6位小数，与请求分流权重独立。
-        </p>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>参与</th>
-                <th>渠道 / 目标</th>
-                <th>价格权重</th>
-                <th>人民币价格 / 快照时间</th>
-                <th>状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rule.targets.map((t, i) => {
-                const b = modelBindings(model).find(
-                    (b) => b.association_id === t.association_id,
-                  ),
-                  target = b?.routes.find(
-                    (r) => r.target_route_id === t.target_id,
-                  ),
-                  ch = current.config.channels.find(
-                    (c) => c.id === b?.channel_id,
-                  ),
-                  item = result?.items.find(
-                    (r) =>
-                      r.association_id === t.association_id &&
-                      r.target_id === t.target_id,
-                  );
-                return (
-                  <tr key={`${t.association_id}/${t.target_id}`}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`参与价格计算${i + 1}`}
-                        disabled={busy}
-                        checked={t.enabled}
-                        onChange={(e) =>
-                          update({
-                            ...rule,
-                            targets: rule.targets.map((v, n) =>
-                              n === i ? { ...v, enabled: e.target.checked } : v,
-                            ),
-                          })
-                        }
-                      />
-                    </td>
-                    <td>
-                      {ch?.name}
-                      <br />
-                      {target?.downstream_name}
-                    </td>
-                    <td>
-                      <input
-                        aria-label={`价格权重${i + 1}`}
-                        disabled={busy || !t.enabled}
-                        inputMode="decimal"
-                        value={t.weight}
-                        onChange={(e) =>
-                          update({
-                            ...rule,
-                            targets: rule.targets.map((v, n) =>
-                              n === i ? { ...v, weight: e.target.value } : v,
-                            ),
-                          })
-                        }
-                      />
-                    </td>
-                    <td>
-                      {item?.price
-                        ? quoteText({
-                            ...emptyFormal(item.price.billing_type),
-                            ...item.price,
-                          })
-                        : "—"}
-                      <small>{item?.fetched_at}</small>
-                    </td>
-                    <td>
-                      {item?.status === "included"
-                        ? "参与计算"
-                        : item?.status === "different_billing"
-                          ? "计费类型不同，不参与"
-                          : item?.status === "excluded"
-                            ? "未参与"
-                            : (item?.status ?? "待计算")}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="reference-toolbar">
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() =>
-              update({
-                ...rule,
-                targets: rule.targets.map((t) => ({ ...t, enabled: true })),
-              })
-            }
-          >
-            全选参与
-          </button>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => void calculate(true)}
-          >
-            拉取最新价格并计算
-          </button>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => void calculate(false)}
-          >
-            使用已有快照重新计算
-          </button>
-        </div>
-        {result && (
-          <div className="reference-summary">
-            <p>
-              加权参考价：<strong>{quoteText(result.reference)}</strong>
-            </p>
-            <p>
-              建议报价：<strong>{quoteText(result.suggested)}</strong>
-            </p>
-            {result.error && <p className="error">{result.error}</p>}
-            {result.warning && <p>{result.warning}</p>}
-            <button
-              className="button"
-              disabled={busy || !result.suggested || !convert}
-              onClick={() => {
-                if (result.suggested) {
-                  setFormal({ ...result.suggested });
-                  setAdopted(true);
-                  setChanged(true);
-                }
-              }}
-            >
-              采用建议价
-            </button>
-          </div>
-        )}
-        <h3>手动正式报价</h3>
-        <p>
-          当前正式价：
-          {old
-            ? `${old.currency ?? "USD"} · ${quoteText(formalFromPrice(old)).replaceAll("元/", `${old.currency ?? "USD"}/`)}`
-            : "未配置"}
-        </p>
-        {isLegacy && (
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={convert}
-              onChange={(e) => {
-                setConvert(e.target.checked);
-                if (e.target.checked) setFormal(emptyFormal(old.billing_type));
-                setChanged(true);
-              }}
-            />
-            将本模型旧USD报价明确改为人民币，请重新填写并核对金额
-          </label>
-        )}
-        <FormalFields
-          disabled={busy || !convert}
-          value={formal}
-          onChange={(v) => {
-            setFormal(v);
-            setChanged(true);
-          }}
-        />
-        {!current.config.settings.pricing_export && (
-          <p className="hint">
-            尚未配置Silvermoon金额换算。人民币正式价可以保存，完成出口设置前不会对外同步；旧报价继续原规则。
-          </p>
-        )}
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-        {notice && <p role="status">{notice}</p>}
-      </div>
-      <div className="dialog-footer">
-        <button className="button" disabled={busy} onClick={close}>
-          取消
-        </button>
-        <button
-          className="button"
-          disabled={busy}
-          onClick={() => void save(false)}
-        >
-          保存参考规则
-        </button>
-        <button
-          className="primary"
-          disabled={busy || !convert}
-          onClick={() => void save(true)}
-        >
-          保存正式报价
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-export function PricingExportModal({
-  credential,
-  draft,
-  onSaved,
-  onClose,
-  onError,
-}: BaseProps) {
-  const [mode, setMode] = useState(
-      draft.config.settings.pricing_export?.mode ?? "legacy_usd",
-    ),
-    [unit, setUnit] = useState(
-      draft.config.settings.pricing_export?.cny_per_unit ?? "",
-    ),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const cny = draft.config.prices.filter((p) => p.currency === "CNY"),
-    legacy = draft.config.prices.filter((p) => p.currency !== "CNY");
-  async function save() {
-    if (
-      !window.confirm(
-        `此设置将影响${cny.length}个人民币报价的接口输出数值。请确认已核对Silvermoon接收单位；正式人民币金额保持不变。`,
-      )
-    )
-      return;
-    setBusy(true);
-    setError("");
-    try {
-      const settings: PricingExport = {
-        mode,
-        cny_per_unit: mode === "cny" ? "1" : unit,
-      };
-      const d = await send<Draft>("pricing-export", credential, "PUT", {
-        draft_revision: draft.revision,
-        export: settings,
-      });
-      await onSaved(d);
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      title="Silvermoon金额换算"
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
-      <div className="dialog-body reference-pricing">
-        <p>
-          人民币正式价与接口金额单位分开设置；不自动采用站点显示汇率。当前人民币报价
-          {cny.length}个，旧USD报价{legacy.length}个。
-        </p>
-        <label>
-          接口金额单位
-          <select
-            aria-label="接口金额单位"
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value);
-              if (e.target.value === "cny") setUnit("1");
-            }}
-          >
-            <option value="legacy_usd">沿用旧接口单位</option>
-            <option value="cny">接口数值直接表示人民币</option>
-          </select>
-        </label>
-        <label>
-          一个接口金额单位折合人民币多少元
-          <input
-            aria-label="Silvermoon金额换算值"
-            value={mode === "cny" ? "1" : unit}
-            disabled={mode === "cny"}
-            inputMode="decimal"
-            onChange={(e) => setUnit(e.target.value)}
-          />
-        </label>
-        <p className="hint">
-          按次输出=人民币正式价÷此值；按量输入倍率=人民币输入价÷(2×此值)。存在旧USD报价时，先显式迁移并核对接收端，才能切直接人民币模式。
-        </p>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>模型</th>
-                <th>人民币正式价</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cny.slice(0, 20).map((p) => (
-                <tr key={p.model_id}>
-                  <td>
-                    {
-                      draft.config.models.find((m) => m.id === p.model_id)
-                        ?.public_name
-                    }
-                  </td>
-                  <td>{quoteText(formalFromPrice(p))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-      </div>
-      <div className="dialog-footer">
-        <button className="button" disabled={busy} onClick={onClose}>
-          取消
-        </button>
-        <button className="primary" disabled={busy} onClick={() => void save()}>
-          确认影响并保存
-        </button>
-      </div>
-    </Modal>
+    </>
   );
 }

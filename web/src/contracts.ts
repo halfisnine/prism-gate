@@ -61,6 +61,23 @@ export type BatchPriceResult = {
   changed_fields: number;
   no_changes: boolean;
 };
+export type BatchQuoteBasis = {
+  model_id?: string;
+  candidate_revision?: DraftRevision;
+  billing_type: BillingType;
+  multiplier: Money;
+  targets: Array<BatchReferenceTarget>;
+  snapshots: Record<string, string>;
+};
+export type BatchReferenceTarget = {
+  association_id?: string;
+  target_id?: string;
+  candidate: boolean;
+  channel_id: string;
+  downstream_name: string;
+  enabled: boolean;
+  weight: Money;
+};
 export type BillingType = "token" | "request";
 export type BusinessConfig = {
   schema_version: number;
@@ -71,6 +88,7 @@ export type BusinessConfig = {
   settings: Settings;
 };
 export type Channel = {
+  quota_mode?: string;
   pricing_source?: PricingSource | null;
   id: string;
   name: string;
@@ -95,6 +113,7 @@ export type ChannelPage = {
 };
 export type ChannelWrite = {
   draft_revision: DraftRevision;
+  quota_mode?: string | null;
   header_set?: Record<string, string> | null;
   header_remove?: Array<string> | null;
   ip_rewrite?: IPInput | null;
@@ -203,6 +222,9 @@ export type FormalBatchRequest = {
   preview_token?: string;
 };
 export type FormalBatchRow = {
+  billing_type?: BillingType | null;
+  multiplier?: Money | null;
+  quote_basis?: BatchQuoteBasis | null;
   selected?: boolean | null;
   model_id: string;
   price?: FormalQuote | null;
@@ -464,6 +486,7 @@ export type MappingBatchItem = {
   error?: string;
 };
 export type MappingBatchRequest = {
+  groups?: Array<MappingGroup>;
   draft_revision: DraftRevision;
   channel_id: string;
   find_text: string;
@@ -475,13 +498,37 @@ export type MappingBatchRequest = {
   preview_token?: string;
 };
 export type MappingBatchResult = {
+  groups: Array<MappingGroupResult>;
   draft_revision: DraftRevision;
   items: Array<MappingBatchItem>;
   can_apply: boolean;
   snapshots: Record<string, string>;
   preview_token: string;
 };
+export type MappingGroup = {
+  public_name: string;
+  billing_type?: BillingType | null;
+  multiplier?: Money | null;
+  price?: FormalQuote | null;
+  quote_basis?: BatchQuoteBasis | null;
+};
+export type MappingGroupResult = {
+  warning?: string;
+  public_name: string;
+  model_id?: string;
+  target_count: number;
+  billing_type: BillingType;
+  multiplier: Money;
+  items: Array<ReferenceItem>;
+  reference?: FormalQuote | null;
+  suggested?: FormalQuote | null;
+  basis?: BatchQuoteBasis | null;
+  status: string;
+  error?: string;
+};
 export type MappingRow = {
+  reference_enabled?: boolean | null;
+  reference_weight?: Money | null;
   downstream_name: string;
   public_name?: string | null;
   action: string;
@@ -512,6 +559,9 @@ export type MinuteStat = {
   buckets: Array<number>;
 };
 export type Model = {
+  legacy_association_id?: string;
+  pricing_mapping_fingerprint?: string;
+  repricing_required?: boolean;
   reference_pricing?: ReferencePricing | null;
   routing_incomplete?: boolean;
   display_name?: string;
@@ -563,6 +613,9 @@ export type ModelProbeRequest = {
   max_output_tokens: number;
 };
 export type ModelRow = {
+  legacy_association_id?: string;
+  pricing_mapping_fingerprint?: string;
+  repricing_required?: boolean;
   reference_pricing?: ReferencePricing | null;
   routing_incomplete?: boolean;
   display_name?: string;
@@ -581,6 +634,7 @@ export type ModelRow = {
   publish_errors: Array<FieldError>;
 };
 export type ModelWrite = {
+  mapping_only?: boolean;
   draft_revision: DraftRevision;
   display_name?: string | null;
   routing_policy?: RoutingPolicy;
@@ -775,6 +829,9 @@ export type QuotaDefaultsRequest = {
   adapter: Adapter;
 };
 export type QuotaPreviewRequest = {
+  scope?: string;
+  quota_mode?: string;
+  global_rules?: Array<QuotaRule>;
   adapter: Adapter;
   status: number;
   body: string;
@@ -782,6 +839,7 @@ export type QuotaPreviewRequest = {
   rules: Array<QuotaRule>;
 };
 export type QuotaPreviewResult = {
+  rule_scope?: string;
   matched: boolean;
   rule_id: string;
   rule_name: string;
@@ -814,6 +872,9 @@ export type QuoteAmounts = {
   per_request: Money | null;
 };
 export type ReferenceEvidence = {
+  warning?: string;
+  mapping_fingerprint?: string;
+  rule?: ReferencePricing | null;
   error?: string;
   snapshots: Record<string, string>;
   source_fingerprints: Record<string, string>;
@@ -839,6 +900,7 @@ export type ReferencePricing = {
   targets: Array<ReferenceTarget>;
 };
 export type ReferenceResult = {
+  mapping_fingerprint?: string;
   items: Array<ReferenceItem>;
   reference?: FormalQuote | null;
   suggested?: FormalQuote | null;
@@ -853,6 +915,12 @@ export type ReferenceTarget = {
   weight: Money;
 };
 export type ReferenceWrite = {
+  quote_mapping?: string;
+  review_snapshots?: Record<string, string>;
+  pricing_enabled?: boolean | null;
+  reviewed_mapping?: string;
+  review_mode?: string;
+  quote_reference?: ReferencePricing | null;
   draft_revision: DraftRevision;
   reference: ReferencePricing;
   price?: FormalQuote | null;
@@ -927,6 +995,7 @@ export type RuleResponse = {
   message: string;
 };
 export type Settings = {
+  global_quota_rules?: Record<string, Array<QuotaRule>>;
   pricing_export?: PricingExport | null;
   model_discovery_cache_minutes?: number | null;
   attempt_policy: AttemptPolicy;

@@ -31,6 +31,9 @@ func (s *SQLStore) WriteModel(ctx context.Context, id string, req domain.ModelWr
 	return s.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) { return writeModelConfig(c, id, req) })
 }
 func writeModelConfig(c *domain.BusinessConfig, id string, req domain.ModelWrite) ([]domain.AuditEvent, error) {
+	if req.MappingOnly && (req.Price != nil || req.PricingEnabled != nil) {
+		return nil, domain.Invalid("mapping_only", "pricing_fields_forbidden")
+	}
 	if req.AppendOnly {
 		if id != "" {
 			return nil, domain.Invalid("append_only", "create_only")
@@ -134,7 +137,8 @@ func writeModelConfig(c *domain.BusinessConfig, id string, req domain.ModelWrite
 	if index < len(c.Models) {
 		reference = c.Models[index].ReferencePricing
 	}
-	c.Models[index] = domain.Model{ReferencePricing: reference, DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
+	pending := c.Models[index].RepricingRequired
+	c.Models[index] = domain.Model{RepricingRequired: pending, ReferencePricing: reference, DisplayName: displayName, RoutingPolicy: policy, ID: id, PublicName: req.PublicName, Protocols: req.Protocols, ChannelBindings: bindings, ChannelStrategy: req.ChannelStrategy, Routes: []domain.TargetRoute{}}
 	if c.Models[index].ChannelStrategy == "" {
 		c.Models[index].ChannelStrategy = domain.RoundRobin
 	}

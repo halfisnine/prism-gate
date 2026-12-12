@@ -65,13 +65,12 @@ func TestReferenceSourceSnapshotManualFormalAndCAS(t *testing.T) {
 		t.Fatal(d.Config.Prices)
 	}
 	public, _ := f.publicGet("/api/pricing", nil, 200)
-	if strings.Contains(string(public), "reference-public") {
-		t.Fatal("unconfigured CNY export leaked")
-	}
-	f.call("PUT", "live/pricing-export", domain.PricingExportWrite{DraftRevision: d.Revision, Export: &domain.PricingExport{Mode: "cny", CNYPerUnit: *priceMoney(t, "1")}}, 200, &d)
-	public, _ = f.publicGet("/api/pricing", nil, 200)
-	if !strings.Contains(string(public), `"model_price":0.01`) {
+	if !strings.Contains(string(public), `fixed(0.01)`) || !strings.Contains(string(public), `"billing_mode":"tiered_expr"`) {
 		t.Fatal(string(public))
+	}
+	f.call("PUT", "live/pricing-export", domain.PricingExportWrite{DraftRevision: d.Revision, Export: &domain.PricingExport{Mode: "cny", CNYPerUnit: *priceMoney(t, "1")}}, 410, nil)
+	if f.live().Revision != d.Revision {
+		t.Fatal("retired export endpoint mutated configuration")
 	}
 	request.DraftRevision = d.Revision
 	request.Price = nil

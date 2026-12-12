@@ -5,7 +5,7 @@ export function modelBindings(model: Model): ModelChannel[] {
     : model.channel_id
       ? [
           {
-            association_id: "",
+            association_id: model.legacy_association_id ?? "",
             channel_id: model.channel_id,
             enabled: true,
             weight: 1,

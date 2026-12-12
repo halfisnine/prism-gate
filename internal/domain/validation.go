@@ -57,6 +57,15 @@ func ValidID(value string) bool {
 	return true
 }
 func (s Settings) Validate(maxSeconds int) error {
+	if _, err := CompileGlobalQuotaRules(s.GlobalQuotaRules); err != nil {
+		return err
+	}
+	return s.validateWithoutGlobalQuota(maxSeconds)
+}
+
+// Global quota compilation is owned by the enclosing config validation. Channel
+// policy/timeout overrides do not change those rules and must not recompile them.
+func (s Settings) validateWithoutGlobalQuota(maxSeconds int) error {
 	if e := s.PricingExport.Validate(); e != nil {
 		return e
 	}
@@ -282,6 +291,10 @@ func DecodeConfig(raw []byte) (BusinessConfig, error) {
 		}
 	}
 	c.SchemaVersion = 7
+	for i := range c.Models {
+		c.Models[i].refreshLegacyAssociationID()
+		c.Models[i].PricingMappingFingerprint = c.Models[i].ReferenceMappingFingerprint()
+	}
 	for i := range c.Models {
 		if doc.SchemaVersion < 5 {
 			if c.Models[i].RoutingPolicy != nil && c.Models[i].RoutingPolicy.Mode != "legacy" {

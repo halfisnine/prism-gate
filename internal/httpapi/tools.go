@@ -153,6 +153,12 @@ func (s *Server) manageTools(w http.ResponseWriter, r *http.Request) bool {
 		if stream {
 			ctx = adapter.WithProbeDelta(ctx, events.delta)
 		}
+		effective, compileErr := domain.CompileEffectiveQuotaRules(channel, d.Config.Settings)
+		if compileErr != nil {
+			s.managementError(w, compileErr)
+			return true
+		}
+		ctx = adapter.WithQuotaRules(ctx, effective)
 		result, trace, err := s.toolClient.ProbeConversation(ctx, channel, protocol, keyID, secret, model, messages, maximum, stream)
 		if stream {
 			result.RequestID = events.id

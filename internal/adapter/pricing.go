@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -30,7 +31,19 @@ func pricingNumber(raw json.RawMessage) (*big.Rat, error) {
 	if len(s) > 64 || !priceNumber.MatchString(s) {
 		return nil, errors.New("invalid_number")
 	}
-	r, ok := new(big.Rat).SetString(s)
+	// API strings and expr literals use decimal integers. Rat.SetString alone
+	// treats a leading zero as octal ("012" would incorrectly become 10).
+	var r *big.Rat
+	var ok bool
+	if !strings.ContainsAny(s, ".eE") {
+		var n *big.Int
+		n, ok = new(big.Int).SetString(s, 10)
+		if ok {
+			r = new(big.Rat).SetInt(n)
+		}
+	} else {
+		r, ok = new(big.Rat).SetString(s)
+	}
 	if !ok || r.Sign() < 0 {
 		return nil, errors.New("invalid_number")
 	}
@@ -155,12 +168,10 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			eligible = eligible || g == source.Group
 		}
 		switch {
-		case r.QuotaType == nil || (*r.QuotaType != 0 && *r.QuotaType != 1):
-			p.Error = "未知计费类型"
 		case special:
 			p.Error = "存在图像、音频或额外计费维度，请手动核对定价"
-		case r.Expr != "" || (r.Mode != "" && r.Mode != "ratio"):
-			p.Error = "暂不支持此计费表达式，请手动定价"
+		case r.Mode != "" && r.Mode != "ratio" && r.Mode != "tiered_expr":
+			p.Error = "未知定价格式，请手动定价"
 		case !eligible:
 			p.Error = "模型不属于所选价格分组"
 		case !groupExists || groupErr != nil:
@@ -172,6 +183,10 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			p.BillingType = domain.RequestBilling
 		} else {
 			p.BillingType = domain.TokenBilling
+		}
+		isExpression := r.Mode == "tiered_expr" || r.Expr != ""
+		if !isExpression && p.BillingType == "" && p.Error == "" {
+			p.Error = "未知计费类型"
 		}
 		if p.Error == "" {
 			factor := new(big.Rat).Mul(groupRatio, domain.MoneyRat(source.DisplayMultiplier))
@@ -187,7 +202,23 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 				}
 				return &m, nil
 			}
-			if p.BillingType == domain.RequestBilling {
+			if isExpression {
+				prices, err := parsePricingExpression(r.Expr)
+				if err != nil {
+					p.Error = err.Error()
+				} else {
+					p.BillingType = prices.billing
+					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "per_request": &p.PerRequest} {
+						if value, ok := prices.values[name]; ok {
+							*dest, err = convert(value)
+							if err != nil {
+								p.Error = "表达式价格无效或超出精度范围，请手动定价"
+								break
+							}
+						}
+					}
+				}
+			} else if p.BillingType == domain.RequestBilling {
 				v, e := pricingNumber(r.ModelPrice)
 				if e == nil {
 					p.PerRequest, e = convert(v)
@@ -246,6 +277,10 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 				}
 			}
 			p.PagePrice = &page
+		}
+		if p.Error != "" {
+			p.QuoteAmounts = domain.QuoteAmounts{}
+			p.PagePrice = nil
 		}
 		out.Items = append(out.Items, p)
 	}

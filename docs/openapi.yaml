@@ -8,6 +8,7 @@ info:
 
     已实现管理员鉴权、业务 DTO、草稿设置更新、事务审计与只读管理查询。
     已实现渠道/Key草稿管理、加密导入及退役；模型映射和精确报价已开放；请求头/IP配置、即时启停及配置发布/回滚已开放；Chat非流式与明确欠费有限重试已开放；最终错误规则、正式编辑器与无副作用预览已开放；请求日志、失败快照和轻量运行概览已开放；Chat、Responses、Messages、Gemini原生JSON/SSE已开放，Responses已实现共享持久续接；模型发现、公开模型/报价与显式Key拨测已开放；已开放共享PostgreSQL、每请求活动版本确认、每尝试状态授权、维护窗口凭证轮换和旧资源保留回收。
+    schema7可选扩展：settings.global_quota_rules按newapi/sub2api/openai_compatible分组，每组最多32条；channel.quota_mode为空/local仅本渠道（旧行为），inherit本渠道优先后全局，disabled关闭识别且保留规则。编辑省略模式保留；不自动迁移或启用全局继承。命中来源channel.ID/global.ID写入实际尝试日志，纯preview返回rule_scope；preview可携带quota_mode/global_rules或scope=global。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
     业务schema7：ModelChannel.routing_strategy增加priority（要求模型failover预算模式），routes数组顺序即目标优先级；target_failover_statuses支持400–599并去重，省略/null默认429/500/502/503/504，[]关闭HTTP换目标。remove_output_token_limit默认false，只作用于此模型与渠道关联。明确欠费优先；HTTP换目标复用Key，预算不重置，SSE提交和Responses续接不切换。成功JSON/SSE仅改明确模型标识，日志保留实际下游身份与原文。
     settings.model_discovery_cache_minutes可选，省略/null使用20分钟，显式值1–1440；仅控制管理浏览器会话的渠道模型清单缓存，不改变发现协议或转发策略。
@@ -110,7 +111,7 @@ paths:
     get:
       operationId: getPublicPricing
       summary: Get public pricing
-      description: 默认公开供silvermoon拉价；仅活动报价，USD每百万Token输入除2为model_ratio，输出和缓存除输入为倍率；按次quota_type=1及model_price。无下游价格。缓存读/写为null时分别关闭，省略cache_ratio/create_cache_ratio；已填写0仍输出零倍率。输入/输出仍必填；免费零输入时其余启用价格必须零，已启用项倍率取1。数字倍率最多40位小数，接收方silvermoon使用float64。
+      description: 默认公开供银月拉价，仅输出活动正式报价，统一billing_mode=tiered_expr及billing_expr。按次为tier("request", fixed(金额))；按量以p/c/cr/cc/cc1h/cc12h分别携带每百万Token绝对价格。按用户当前银月人民币展示及比例1，元报价数值直接对应表达式内部金额；历史USD价格保持原值。缓存null省略，零值明确输出；缓存写适用所有TTL且单价一致。未定价跳过；输入零允许其他维度非零，全免费仍需确认。历史pricing_export不参与生成。金额使用精确十进制文本，银月接收后按自身精度结算。
       security: []
       parameters:
         - { name: If-None-Match, in: header, schema: { type: string } }
@@ -360,7 +361,7 @@ paths:
     post:
       operationId: forwardChat
       summary: Forward chat
-      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：状态/错误码/消息AND匹配，消息完整相等或有界RE2；草稿保存后发布生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
+      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：已填状态/错误码/消息AND匹配；至少配置业务错误码或有效消息，配置业务码时消息可为空以跳过消息匹配，禁止仅HTTP状态确认欠费；非空消息完整相等或有界RE2，positive_capture必须依附非空正则。保存并生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -2356,7 +2357,14 @@ paths:
           description: 来源、认证、价格格式、金额或权重校验失败
   /api/admin/live/models/{model_id}/reference:
     put:
-      summary: 保存参考规则及明确提供的人民币正式价
+      summary: 保存定价Tab的参考规则、定价启停及明确提供的人民币正式价
+      description: >-
+        不修改基本信息、路由或请求权重。pricing_enabled省略保留，false移除正式价。
+        review_mode为manual时须提交合法正式价，为calculated时须提交有效review_snapshots；
+        reviewed_mapping必须匹配当前模型pricing_mapping_fingerprint，且仍受draft_revision CAS保护。
+        quote_reference和snapshots独立保留已采用建议的原计算规则及来源依据。
+        映射改变后repricing_required持久保留，合法当前依据确认成功才清除。
+        模型映射写入可使用mapping_only=true明确禁止夹带price/pricing_enabled。
       security: [{AdminBearer: []}]
       parameters:
         - name: model_id
@@ -2385,31 +2393,23 @@ paths:
           description: 来源、认证、价格格式、金额或权重校验失败
   /api/admin/live/pricing-export:
     put:
-      summary: 保存统一Silvermoon出口单位与人民币换算
+      deprecated: true
+      summary: 旧出口换算接口已停用
+      description: 正式报价直接同步银月，此接口不再写入配置。
       security: [{AdminBearer: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: './business.schema.json#/$defs/PricingExportWrite'
       responses:
-        '200':
-          description: 成功；配置写入采用revision/CAS，快照写入不激活业务报价
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    $ref: './business.schema.json#/$defs/Draft'
-        '409':
-          description: 配置版本或参与来源快照已变化，保留输入并重新预览
-        '422':
-          description: 来源、认证、价格格式、金额或权重校验失败
+        '410':
+          description: pricing_export_retired；正式报价直接同步，无需换算设置
   /api/admin/live/models/batch-mapping/preview:
     post:
-      summary: 只读批量文本替换及映射报价预览
+      summary: 只读五种处理识别及完整模型组报价预览
+      description: >-
+        action 为 create/append/modify/weighted/skip，或 auto 由服务端识别。
+        先合并本批全部实际操作目标，再按对外模型归组计算；modify/weighted 依据整个模型目标数。
+        groups 每个 public_name 至多一项，显式 billing_type/multiplier 更新该模型参考参数，
+        每个模型组只有一份可选 price。行级 reference_enabled/reference_weight 按精确渠道和目标更新，
+        skip 不提交该行修改，已有参与项继续属于全模型计算。重复目标和冲突协议/报价拒绝。
+        basis 保留已有模型/关联/目标稳定ID及来源快照；未保存候选显式标记candidate并绑定candidate_revision，正式ID在应用事务内解析。同名重建或候选基础版本变化时旧basis不能重绑定。
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2433,7 +2433,11 @@ paths:
           description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
   /api/admin/live/models/batch-mapping/apply:
     post:
-      summary: 一次CAS事务保存选中映射及明确人民币正式价
+      summary: 一次CAS事务合并映射、参考权重及模型组唯一人民币报价
+      description: >-
+        整批按预览结构、revision及来源快照保护，任何模型组校验或并发失败全部回滚。
+        quote_basis 独立保留原建议的规则与快照，当前系数修改或重新预览不能替换旧报价依据。
+        兼容旧行级 price，但同模型组不同金额拒绝，不按最后一行覆盖。
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2457,7 +2461,8 @@ paths:
           description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
   /api/admin/live/prices/reference-batch/preview:
     post:
-      summary: 已有模型含未定价模型批量参考报价预览
+      summary: 已有模型按本次明确参考类型及系数批量报价预览
+      description: 行中省略 billing_type/multiplier 保留原值；显式值作用于本次计算及保存，selected=false 不提交。
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2481,7 +2486,7 @@ paths:
           description: 名字、冲突处理、协议或正式报价校验失败，事务不部分写入
   /api/admin/live/prices/reference-batch/apply:
     post:
-      summary: 一次CAS事务保存选中模型人民币正式价
+      summary: 一次CAS事务保存选中模型参考参数及唯一人民币正式价
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2657,6 +2662,8 @@ components:
       description: 后续 Key 即时状态更新独立于草稿，不受版本回滚影响
 
 # N:M 模型契约：ModelWrite.channel_bindings[].{association_id,channel_id,enabled,weight,routing_strategy,routes}
+# Model/ModelRow.legacy_association_id 为服务端按模型与渠道派生的只读标识，仅旧单渠道结构返回；
+# 定价引用及转为 channel_bindings 时沿用该标识，ModelWrite 不接受此只读字段。
 # 与 model.channel_strategy 分层；旧 channel_id/routes/routing_strategy 只用于单渠道兼容。
 # 定义由 docs/business.schema.json 生成；兼容/调度见 docs/MULTI-CHANNEL-PLAN.md。
 

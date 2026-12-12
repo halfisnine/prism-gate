@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -47,11 +46,6 @@ func has(ps []domain.Protocol, p domain.Protocol) bool {
 	}
 	return false
 }
-func number(n, d int64) json.RawMessage {
-	s := new(big.Rat).SetFrac(big.NewInt(n), big.NewInt(d)).FloatString(40)
-	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
-	return json.RawMessage(s)
-}
 func Build(config domain.BusinessConfig) (*Catalog, error) {
 	if e := config.ValidatePricingExport(); e != nil {
 		return nil, e
@@ -71,42 +65,25 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 		if err := p.ValidatePublish(); err != nil {
 			return nil, err
 		}
-		if p.Currency == "CNY" && config.Settings.PricingExport == nil {
-			continue
-		}
-		row := map[string]any{"model_name": m.PublicName, "owner_by": "PrismGate", "enable_groups": []string{"default"}, "supported_endpoint_types": endpoints(m.Protocols), "billing_mode": "ratio"}
+		// The user's Silvermoon site uses CNY display with a site rate of 1.
+		// Export exact absolute prices; never encode them as legacy ratios.
+		row := map[string]any{"model_name": m.PublicName, "owner_by": "PrismGate", "enable_groups": []string{"default"}, "supported_endpoint_types": endpoints(m.Protocols), "billing_mode": "tiered_expr"}
 		if p.BillingType == domain.RequestBilling {
 			row["quota_type"] = 1
-			if p.Currency == "CNY" {
-				row["model_price"] = number(int64(*p.PerRequest), int64(config.Settings.PricingExport.CNYPerUnit))
-			} else {
-				row["model_price"] = json.RawMessage(p.PerRequest.String())
-			}
+			row["billing_expr"] = `tier("request", fixed(` + p.PerRequest.String() + `))`
 		} else {
 			row["quota_type"] = 0
-			if p.Currency == "CNY" {
-				ratio := new(big.Rat).SetFrac(big.NewInt(int64(*p.Input)), new(big.Int).Mul(big.NewInt(2), big.NewInt(int64(config.Settings.PricingExport.CNYPerUnit))))
-				row["model_ratio"] = json.RawMessage(ratio.FloatString(40))
-			} else {
-				row["model_ratio"] = number(int64(*p.Input), 2*domain.MoneyScale)
+			expr := `tier("base", p * ` + p.Input.String() + ` + c * ` + p.Output.String()
+			if p.CacheRead != nil {
+				expr += ` + cr * ` + p.CacheRead.String()
 			}
-			if *p.Input == 0 {
-				row["completion_ratio"] = 1
-				if p.CacheRead != nil {
-					row["cache_ratio"] = 1
-				}
-				if p.CacheWrite != nil {
-					row["create_cache_ratio"] = 1
-				}
-			} else {
-				row["completion_ratio"] = number(int64(*p.Output), int64(*p.Input))
-				if p.CacheRead != nil {
-					row["cache_ratio"] = number(int64(*p.CacheRead), int64(*p.Input))
-				}
-				if p.CacheWrite != nil {
-					row["create_cache_ratio"] = number(int64(*p.CacheWrite), int64(*p.Input))
+			if p.CacheWrite != nil {
+				// The UI has one cache-write price, shared by every TTL.
+				for _, variable := range []string{"cc", "cc1h", "cc12h"} {
+					expr += ` + ` + variable + ` * ` + p.CacheWrite.String()
 				}
 			}
+			row["billing_expr"] = expr + `)`
 		}
 		prices = append(prices, row)
 	}

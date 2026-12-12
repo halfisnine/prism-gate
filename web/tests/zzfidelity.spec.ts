@@ -257,7 +257,9 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
     await page.setViewportSize({ width: 390, height: 844 });
     await capture("06-editor-mobile");
     const before = (await read(request, "draft")).revision;
+    page.once("dialog", dialog => dialog.accept());
     await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(editor).toBeHidden();
     expect((await read(request, "draft")).revision).toBe(before);
     await capture("07-models-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });

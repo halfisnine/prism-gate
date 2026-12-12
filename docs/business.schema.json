@@ -303,6 +303,76 @@
       ],
       "type": "object"
     },
+    "BatchQuoteBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "candidate_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "multiplier": {
+          "$ref": "#/$defs/Money"
+        },
+        "snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/BatchReferenceTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "billing_type",
+        "multiplier",
+        "targets",
+        "snapshots"
+      ],
+      "type": "object"
+    },
+    "BatchReferenceTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "association_id": {
+          "type": "string"
+        },
+        "candidate": {
+          "type": "boolean"
+        },
+        "channel_id": {
+          "type": "string"
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "weight": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "candidate",
+        "channel_id",
+        "downstream_name",
+        "enabled",
+        "weight"
+      ],
+      "type": "object"
+    },
     "BillingType": {
       "enum": [
         "token",
@@ -428,6 +498,9 @@
               "type": "null"
             }
           ]
+        },
+        "quota_mode": {
+          "type": "string"
         },
         "quota_rules": {
           "items": {
@@ -574,6 +647,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/QuotaResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quota_mode": {
+          "anyOf": [
+            {
+              "type": "string"
             },
             {
               "type": "null"
@@ -1012,13 +1095,43 @@
     "FormalBatchRow": {
       "additionalProperties": false,
       "properties": {
+        "billing_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BillingType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "model_id": {
           "type": "string"
+        },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "price": {
           "anyOf": [
             {
               "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BatchQuoteBasis"
             },
             {
               "type": "null"
@@ -2269,6 +2382,12 @@
         "find_text": {
           "type": "string"
         },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/MappingGroup"
+          },
+          "type": "array"
+        },
         "multiplier": {
           "$ref": "#/$defs/Money"
         },
@@ -2311,6 +2430,12 @@
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
         },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/MappingGroupResult"
+          },
+          "type": "array"
+        },
         "items": {
           "items": {
             "$ref": "#/$defs/MappingBatchItem"
@@ -2328,11 +2453,138 @@
         }
       },
       "required": [
+        "groups",
         "draft_revision",
         "items",
         "can_apply",
         "snapshots",
         "preview_token"
+      ],
+      "type": "object"
+    },
+    "MappingGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "billing_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BillingType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "quote_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BatchQuoteBasis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "public_name"
+      ],
+      "type": "object"
+    },
+    "MappingGroupResult": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BatchQuoteBasis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "billing_type": {
+          "$ref": "#/$defs/BillingType"
+        },
+        "error": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ReferenceItem"
+          },
+          "type": "array"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "multiplier": {
+          "$ref": "#/$defs/Money"
+        },
+        "public_name": {
+          "type": "string"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_count": {
+          "type": "integer"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "public_name",
+        "target_count",
+        "billing_type",
+        "multiplier",
+        "items",
+        "status"
       ],
       "type": "object"
     },
@@ -2368,6 +2620,26 @@
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_weight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
             },
             {
               "type": "null"
@@ -2499,6 +2771,14 @@
         "id": {
           "type": "string"
         },
+        "legacy_association_id": {
+          "description": "Server-derived association identity for legacy single-channel models; absent for canonical channel_bindings. Not accepted in ModelWrite.",
+          "readOnly": true,
+          "type": "string"
+        },
+        "pricing_mapping_fingerprint": {
+          "type": "string"
+        },
         "protocols": {
           "items": {
             "$ref": "#/$defs/Protocol"
@@ -2517,6 +2797,9 @@
               "type": "null"
             }
           ]
+        },
+        "repricing_required": {
+          "type": "boolean"
         },
         "routes": {
           "items": {
@@ -2758,11 +3041,19 @@
         "id": {
           "type": "string"
         },
+        "legacy_association_id": {
+          "description": "Server-derived association identity for legacy single-channel models; absent for canonical channel_bindings. Not accepted in ModelWrite.",
+          "readOnly": true,
+          "type": "string"
+        },
         "price": {
           "$ref": "#/$defs/Price"
         },
         "pricing_enabled": {
           "type": "boolean"
+        },
+        "pricing_mapping_fingerprint": {
+          "type": "string"
         },
         "protocols": {
           "items": {
@@ -2791,6 +3082,9 @@
               "type": "null"
             }
           ]
+        },
+        "repricing_required": {
+          "type": "boolean"
         },
         "routes": {
           "items": {
@@ -2860,6 +3154,9 @@
         },
         "draft_revision": {
           "$ref": "#/$defs/DraftRevision"
+        },
+        "mapping_only": {
+          "type": "boolean"
         },
         "price": {
           "anyOf": [
@@ -3869,14 +4166,26 @@
         "body": {
           "type": "string"
         },
+        "global_rules": {
+          "items": {
+            "$ref": "#/$defs/QuotaRule"
+          },
+          "type": "array"
+        },
         "incomplete": {
           "type": "boolean"
+        },
+        "quota_mode": {
+          "type": "string"
         },
         "rules": {
           "items": {
             "$ref": "#/$defs/QuotaRule"
           },
           "type": "array"
+        },
+        "scope": {
+          "type": "string"
         },
         "status": {
           "type": "integer"
@@ -3913,6 +4222,9 @@
           "type": "string"
         },
         "rule_name": {
+          "type": "string"
+        },
+        "rule_scope": {
           "type": "string"
         }
       },
@@ -4068,10 +4380,23 @@
           },
           "type": "array"
         },
+        "mapping_fingerprint": {
+          "type": "string"
+        },
         "reference": {
           "anyOf": [
             {
               "$ref": "#/$defs/FormalQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePricing"
             },
             {
               "type": "null"
@@ -4099,6 +4424,9 @@
               "type": "null"
             }
           ]
+        },
+        "warning": {
+          "type": "string"
         }
       },
       "required": [
@@ -4196,6 +4524,9 @@
           },
           "type": "array"
         },
+        "mapping_fingerprint": {
+          "type": "string"
+        },
         "reference": {
           "anyOf": [
             {
@@ -4272,11 +4603,46 @@
             }
           ]
         },
+        "pricing_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote_mapping": {
+          "type": "string"
+        },
+        "quote_reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePricing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "reference": {
           "$ref": "#/$defs/ReferencePricing"
         },
         "refresh": {
           "type": "boolean"
+        },
+        "review_mode": {
+          "type": "string"
+        },
+        "review_snapshots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "reviewed_mapping": {
+          "type": "string"
         },
         "snapshots": {
           "additionalProperties": {
@@ -4639,6 +5005,15 @@
             "$ref": "#/$defs/ErrorRule"
           },
           "type": "array"
+        },
+        "global_quota_rules": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/QuotaRule"
+            },
+            "type": "array"
+          },
+          "type": "object"
         },
         "model_discovery_cache_minutes": {
           "anyOf": [

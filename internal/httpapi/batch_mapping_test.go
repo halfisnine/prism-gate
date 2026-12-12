@@ -41,6 +41,7 @@ func TestBatchMappingAtomicManualPricesAndAppendIdentity(t *testing.T) {
 	f.call("POST", "live/models/batch-mapping/apply", req, 409, nil)
 	req.DraftRevision = d.Revision
 	req.Rows = req.Rows[:1]
+	req.Rows[0].Action = "weighted"
 	f.call("POST", "live/models/batch-mapping/preview", req, 200, &preview)
 	req.PreviewToken = preview.PreviewToken
 	req.Snapshots = preview.Snapshots

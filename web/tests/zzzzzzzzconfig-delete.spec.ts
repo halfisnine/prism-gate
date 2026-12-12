@@ -1,3 +1,4 @@
+import {saveModelMapping,closeModelEditor} from "./model-editor-helpers";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 // The shared test server starts empty for foundation.spec.ts. Keep destructive
 // configuration scenarios after the baseline and other management suites.
@@ -112,8 +113,8 @@ test("渠道删除：一次解绑及移除Key、取消/409保护、保留未关�
   await page.goto("/admin/#models");await page.getByLabel("搜索模型",{exact:true}).fill(model.public_name);
   const row=page.locator('.pricing-workbench-table tbody tr').filter({hasText:model.public_name});await expect(row).toContainText("未关联渠道");
   await row.getByRole("button",{name:"编辑",exact:true}).click();const modelEditor=page.getByRole("dialog",{name:"编辑模型与报价",exact:true});await expect(modelEditor.getByRole("status")).toContainText("暂不可调用");
-  await modelEditor.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(modelEditor).not.toBeVisible();
-  await page.goto("/admin/#channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.locator("section.channel-group").filter({hasText:remainingChannel.name}).getByRole("button",{name:"挂载对外模型",exact:true}).click();
+  await saveModelMapping(modelEditor);await closeModelEditor(modelEditor);
+  await page.goto("/admin/#channels");await page.getByLabel("搜索渠道",{exact:true}).fill(remainingChannel.name);await page.locator("section.channel-group").filter({hasText:remainingChannel.name}).getByRole("button",{name:"挂载模型",exact:true}).click();
   const attachment=page.getByRole("dialog",{name:"新增模型映射",exact:true});await attachment.getByLabel("对外模型名称",{exact:true}).fill(model.public_name);await attachment.getByLabel("渠道1目标模型1",{exact:true}).fill("reattached");await attachment.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(attachment).not.toBeVisible();
   d=await read(request);const reattached=d.config.models.find((m:any)=>m.id===model.id);expect(reattached.routing_incomplete??false).toBe(false);expect(reattached.channel_bindings[0].channel_id).toBe(remainingChannel.id);expect(d.config.prices).toEqual(after.config.prices);
 });

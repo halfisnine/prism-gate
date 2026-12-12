@@ -119,3 +119,45 @@ func TestQuotaPreviewIsPureAndRejectsIncompleteEvidence(t *testing.T) {
 		}
 	}
 }
+
+func TestQuotaCodeOnlyPreviewAndLivePersistence(t *testing.T) {
+	f := entitySetup(t)
+	ch := f.channel()
+	f.publish()
+	before := f.live()
+	rule := domain.QuotaRule{ID: "trusted_billing", Enabled: true, Codes: []string{"wallet_empty"}, Reason: "balance"}
+	req := domain.QuotaPreviewRequest{Adapter: domain.NewAPI, Status: 403, Body: `{"error":{"code":"wallet_empty"}}`, Rules: []domain.QuotaRule{rule}}
+	var result domain.QuotaPreviewResult
+	f.call("POST", "live/quota-rules/preview", req, 200, &result)
+	if !result.Matched || result.RuleID != rule.ID {
+		t.Fatal(result)
+	}
+	req.Incomplete = true
+	f.call("POST", "live/quota-rules/preview", req, 200, &result)
+	if result.Matched {
+		t.Fatal("incomplete evidence classified")
+	}
+	req.Incomplete = false
+	req.Rules[0].Codes = nil
+	raw := f.call("POST", "live/quota-rules/preview", req, 422, nil)
+	if !strings.Contains(raw, "missing_evidence") {
+		t.Fatal(raw)
+	}
+	if f.live().Revision != before.Revision {
+		t.Fatal("preview changed config")
+	}
+	in := channelInput()
+	in.QuotaRules = []domain.QuotaRule{rule}
+	f.call("PATCH", "live/channels/"+ch, domain.ChannelWrite{DraftRevision: before.Revision, ChannelInput: in}, 200, nil)
+	saved := f.live().Config.Channels[0].QuotaRules
+	if len(saved) != 1 || len(saved[0].Codes) != 1 || saved[0].Codes[0] != "wallet_empty" || saved[0].Message != "" {
+		t.Fatal(saved)
+	}
+	in.QuotaRules[0].Codes = nil
+	in.QuotaRules[0].Statuses = []int{403}
+	rev := f.live().Revision
+	f.call("PATCH", "live/channels/"+ch, domain.ChannelWrite{DraftRevision: rev, ChannelInput: in}, 422, nil)
+	if f.live().Revision != rev {
+		t.Fatal("invalid write changed config")
+	}
+}

@@ -68,8 +68,8 @@ func TestPricingHeadersPatchAndExportGuard(t *testing.T) {
 	c := EmptyConfig()
 	c.Settings.PricingExport = &PricingExport{Mode: "cny", CNYPerUnit: *referenceMoney("1")}
 	c.Prices = []Price{{Currency: "USD"}}
-	if c.ValidatePricingExport() == nil {
-		t.Fatal("mixed unit allowed")
+	if err := c.ValidatePricingExport(); err != nil {
+		t.Fatal("historical export settings blocked independent prices", err)
 	}
 	c.Prices[0].Currency = "CNY"
 	if e := c.ValidatePricingExport(); e != nil {

@@ -1210,6 +1210,42 @@ input[type="radio"] {
   width: 100%;
   margin: 7px 0 14px;
 }
+.page-settings .settings-discovery-field {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.page-settings .settings-discovery-field > input {
+  width: 160px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.page-settings .settings-inline-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+.page-settings .settings-inline-field > span {
+  flex: none;
+  white-space: nowrap;
+}
+.page-settings .settings-inline-field > select {
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.page-settings .settings-message-field {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 640px;
+  margin: 12px 0 18px;
+}
 .settings-content h2:not(:first-child) {
   margin-top: 22px;
 }

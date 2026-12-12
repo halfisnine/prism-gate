@@ -26,7 +26,10 @@ func writeQuota(w http.ResponseWriter, body string) {
 }
 
 func TestQuotaRetriesKeepTargetVersionAndRegenerateIdentity(t *testing.T) {
-	for _, tc := range []struct{ name, body, reason string }{{"balance", walletError, "balance"}, {"preconsume", preconsumeError, "preconsume"}} {
+	for _, tc := range []struct {
+		name, body, reason string
+		codeOnly           bool
+	}{{"balance", walletError, "balance", false}, {"preconsume", preconsumeError, "preconsume", false}, {"code-only-message-missing", `{"error":{"code":"wallet_empty"}}`, "balance", true}, {"code-only-message-changed", `{"error":{"code":"wallet_empty","message":"New provider wording"}}`, "balance", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			type call struct{ auth, ip, model string }
 			var mu sync.Mutex
@@ -47,6 +50,9 @@ func TestQuotaRetriesKeepTargetVersionAndRegenerateIdentity(t *testing.T) {
 			defer down.Close()
 			f := setupEngine(t, down.URL, nil)
 			in := f.channelInput()
+			if tc.codeOnly {
+				in.QuotaRules = []domain.QuotaRule{{ID: "trusted_billing", Enabled: true, Statuses: []int{403}, Codes: []string{"wallet_empty"}, Reason: "balance"}}
+			}
 			in.IPRewrite = &domain.IPInput{Enabled: true, Headers: []string{"X-Real-IP"}, Addresses: []string{"192.0.2.1", "192.0.2.2"}}
 			f.changeChannel(in)
 			f.publish()

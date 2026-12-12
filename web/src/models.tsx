@@ -1,5 +1,6 @@
+import { ModelPricingWorkbench, repricingHint } from "./model-pricing-workbench";
 import { BatchMappingModal } from "./batch-mapping";
-import { ReferencePricingModal, PricingExportModal } from "./reference-pricing";
+import { priceUnit } from "./reference-pricing";
 import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
@@ -98,7 +99,7 @@ export function ModelsWorkspace({
   onDirtyChange,
 }: Props) {
   const [referenceBatch,setReferenceBatch]=useState(false);
-  const [referenceModel,setReferenceModel]=useState<Model|null>(null),[exportOpen,setExportOpen]=useState(false);
+  const [referenceModel,setReferenceModel]=useState<EditableModel|null>(null);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
@@ -401,7 +402,7 @@ export function ModelsWorkspace({
                     />
                   </th>
                   <th>对外公开模型 (PUBLIC ID)</th>
-                  <th>计费方式 / 正式报价（见行内币种）</th>
+                  <th>计费方式 / 正式报价</th>
                   <th>
                     下游渠道分发 &amp; 映射目标模型拓扑{" "}
                     <code>Channel → Target Model</code>
@@ -464,26 +465,10 @@ export function ModelsWorkspace({
                             })) : guard(() => setEditing(row))
                           }
                         >
-                          <span>{!row.pricing_enabled ? "未配置定价" : mode === "token" ? "按 Token" : "按次"}</span>
-                          {!row.pricing_enabled ? "可正常调用 · 不输出报价" : mode === "token" ? (
-                            <>
-                              入 {row.price.currency==="CNY"?"¥":"$"}
-                              {e?.values.input_usd_per_million ??
-                                row.price.input_usd_per_million ??
-                                "—"}{" "}
-                              / 出 {row.price.currency==="CNY"?"¥":"$"}
-                              {e?.values.output_usd_per_million ??
-                                row.price.output_usd_per_million ??
-                                "—"}
-                            </>
+                          {!row.pricing_enabled ? <><span>未配置定价</span>可正常调用 · 不输出报价</> : mode === "token" ? (
+                            <>输入 {e?.values.input_usd_per_million ?? row.price.input_usd_per_million ?? "—"} / 输出 {e?.values.output_usd_per_million ?? row.price.output_usd_per_million ?? "—"} {priceUnit({...row.price, billing_type: mode})}</>
                           ) : (
-                            <>
-                              {row.price.currency==="CNY"?"¥":"$"}
-                              {e?.values.usd_per_request ??
-                                row.price.usd_per_request ??
-                                "—"}{" "}
-                              / 次
-                            </>
+                            <>{e?.values.usd_per_request ?? row.price.usd_per_request ?? "—"} {priceUnit({...row.price, billing_type: mode})}</>
                           )}
                         </button>
                         {row.pricing_enabled && expandedPrices[row.id] && (
@@ -513,7 +498,7 @@ export function ModelsWorkspace({
                                 : [requestField]
                               ).map((f) => (
                                 <label className="inline-price" key={f}>
-                                  <span>{priceLabels[f]}</span>
+                                  {f !== requestField && <span>{priceLabels[f]}</span>}
                                   <input
                                     aria-label={`${row.public_name} ${priceLabels[f]}报价`}
                                     inputMode="decimal"
@@ -533,7 +518,7 @@ export function ModelsWorkspace({
                               ))}
                             </div>
                             <small>
-                              {row.price.currency??"USD"} / {mode === "token" ? "百万 Token" : "次"} ·
+                              {priceUnit({...row.price, billing_type: mode})} ·
                               保存并生效
                             </small>
                           </div>
@@ -664,7 +649,7 @@ export function ModelsWorkspace({
                       <div>
                         <strong>{ch.name}</strong>
                         <span className="inspection-adapter">{ch.adapter}</span>
-                        <code>{ch.base_url}</code>
+                        <code title={ch.base_url}>{ch.base_url}</code>
                       </div>
                     </div>
                     <div className="inspection-key-status">
@@ -681,8 +666,8 @@ export function ModelsWorkspace({
                       </small>
                     </div>
                     <div className="inspection-model-chips">
-                      {models.map((m) => (
-                        <span key={m.id}>
+                      {models.slice(0, 2).map((m) => (
+                        <span key={m.id} title={`${m.public_name} · ${bindingShare(m, ch.id, draft.config.channels).toFixed(1)}% 配置比例（非实时流量）`}>
                           <b>{m.public_name}</b>
                           <strong>
                             {bindingShare(
@@ -690,10 +675,17 @@ export function ModelsWorkspace({
                               ch.id,
                               draft.config.channels,
                             ).toFixed(1)}
-                            % 配置比例
+                            %
                           </strong>
                         </span>
                       ))}
+                      {models.length > 0 && <button
+                        className="text-link inspection-model-expand"
+                        aria-label={`查看渠道 ${ch.name} 的本页 ${models.length} 个模型`}
+                        aria-expanded={!!expandedChannels[ch.id]}
+                        title="展开或收起当前模型分页中此渠道的完整关联明细"
+                        onClick={() => setExpandedChannels(v => ({...v, [ch.id]: !v[ch.id]}))}
+                      >{expandedChannels[ch.id] ? "收起" : "展开"} · 本页 {models.length} 个</button>}
                       {!models.length && <small>本页无关联模型</small>}
                     </div>
                     <div className="inspection-health">
@@ -827,7 +819,6 @@ export function ModelsWorkspace({
             </p>
           </div>
         )}
-        <div className="reference-toolbar"><button className="button" onClick={()=>guard(()=>setExportOpen(true))}>Silvermoon金额换算</button>{!draft.config.settings.pricing_export&&draft.config.prices.some(p=>p.currency==="CNY")&&<span className="hint">人民币报价待完成出口设置，尚未同步。</span>}</div>
  {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
           <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
             {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
@@ -949,13 +940,12 @@ export function ModelsWorkspace({
           revision={page?.draft_revision ?? draft.revision}
           credential={credential}
           onClose={() => setEditing(null)}
-          onSave={saved}
+          onSave={async d=>{onDraft(d);await load();}}
           onError={fail}
         />
       )}
       {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
- {referenceModel&&<ReferencePricingModal model={referenceModel} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
- {exportOpen&&<PricingExportModal credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setExportOpen(false)} onError={fail}/>}
+ {referenceModel&&<ModelEditor row={referenceModel} initialPricing draft={draft} channels={draft.config.channels} revision={draft.revision} credential={credential} onSave={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
  {syncPreview && (
         <CatalogPreview
           credential={credential}
@@ -1013,8 +1003,8 @@ function priorityPosition(b: ModelChannel, index: number) {
 }
 export type EditableModel = Model & { price: Price; pricing_enabled: boolean };
 export function ModelEditor({
-  draft,
-  row,
+  draft: initialDraft,
+  row: initialRow,
   channels,
   revision: initialRevision,
   credential,
@@ -1022,7 +1012,9 @@ export function ModelEditor({
   onSave,
   onError,
   initialChannel,
+  initialPricing=false,
 }: {
+  initialPricing?: boolean;
   initialChannel?: string;
   draft: Draft;
   row?: EditableModel;
@@ -1034,7 +1026,10 @@ export function ModelEditor({
   onError: (e: unknown) => void;
 }) {
   // Form values and their CAS version must stay on the same snapshot.
-  const [revision] = useState(initialRevision);
+  const [revision,setRevision] = useState(initialRevision);
+  const [draft,setDraft]=useState(initialDraft),[row,setRow]=useState(initialRow);
+  const [tab,setTab]=useState<"mapping"|"pricing">(initialPricing?"pricing":"mapping");
+  const [pricingError,setPricingError]=useState(false),[pricingDirty,setPricingDirty]=useState(false),[pricingBusy,setPricingBusy]=useState(false),[mappingNotice,setMappingNotice]=useState(""),[conflictNotice,setConflictNotice]=useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [testCandidate,setTestCandidate]=useState<ModelWrite|null>(null);
   const [routingPolicy, setRoutingPolicy] = useState(() =>
@@ -1119,13 +1114,42 @@ export function ModelEditor({
       free_confirmed: price.free_confirmed,
     };
   }
+  const mappingSignature=JSON.stringify({name,displayName,protocols,bindings,channelStrategy,routingPolicy});
+  const [mappingBaseline,setMappingBaseline]=useState(mappingSignature);
+  // New forms have an initial baseline too; creation status is not a user edit.
+  const mappingDirty=mappingSignature!==mappingBaseline;
+  const referenceIdentity=(items:ModelChannel[])=>JSON.stringify(items.flatMap(b=>b.routes.map(t=>[b.association_id,b.channel_id,t.target_route_id,t.downstream_name])).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+  const referenceObjectsChanged=!!row&&referenceIdentity(bindings)!==referenceIdentity(modelBindings(row));
+  function close(){if(!busy&&!pricingBusy&&(!(mappingDirty||pricingDirty)||window.confirm("放弃尚未保存的目标映射或定价输入？已保存内容不会回滚。")))onClose();}
+  async function pricingSaved(d:Draft){
+    const saved=d.config.models.find(m=>m.id===row?.id);
+    setDraft(d);setRevision(d.revision);
+    if(saved)setRow({...saved,price:d.config.prices.find(p=>p.model_id===saved.id)??{...emptyPrice(),model_id:saved.id},pricing_enabled:d.config.prices.some(p=>p.model_id===saved.id)});
+    await onSave(d);
+  }
   async function submit(body: ModelWrite, test: boolean) {
     if (test) { setTestCandidate(body); return; }
     setBusy(true);
     try {
       const d = await send<Draft>(row ? `models/${row.id}` : "models", credential, row ? "PATCH" : "POST", body);
+      const saved=d.config.models.find(m=>m.id===row?.id)??d.config.models.find(m=>m.public_name===body.public_name);
+      if(saved){
+        const nextBindings=modelBindings(saved).map(b=>({...b,routes:b.routes.map(r=>({...r}))}));
+        const nextPolicy=saved.routing_policy??defaultRoutingPolicy();
+        setBindings(nextBindings);setName(saved.public_name);setDisplayName(saved.display_name??"");setProtocols(saved.protocols);setChannelStrategy(saved.channel_strategy??"round_robin");setRoutingPolicy(nextPolicy);
+        setMappingBaseline(JSON.stringify({name:saved.public_name,displayName:saved.display_name??"",protocols:saved.protocols,bindings:nextBindings,channelStrategy:saved.channel_strategy??"round_robin",routingPolicy:nextPolicy}));
+        setRow({...saved,price:d.config.prices.find(p=>p.model_id===saved.id)??{...emptyPrice(),model_id:saved.id},pricing_enabled:d.config.prices.some(p=>p.model_id===saved.id)});
+      }
+      setDraft(d);setRevision(d.revision);setMappingNotice("目标映射已保存并生效，正式报价保持原配置。");
       await onSave(d);
-    } catch (e) { setError(errorText(e)); onError(e); }
+      if(mergeModel)onClose();
+    } catch (e) {
+      setError(errorText(e)); onError(e);
+      if(e instanceof ApiError&&e.status===409)try{
+        const latest=await get<Draft>("draft",credential),remote=latest.config.models.find(m=>m.id===row?.id);
+        setConflictNotice(!remote?"最新配置中未找到此模型；当前输入已保留，请核对模型名称或删除情况。":`最新配置 ${latest.revision}（编辑依据 ${revision}）：基本信息${remote.public_name===row?.public_name&&remote.display_name===row?.display_name&&JSON.stringify(remote.protocols)===JSON.stringify(row?.protocols)?"未变化":"已变化"}；目标与路由${JSON.stringify(modelBindings(remote))===JSON.stringify(row&&modelBindings(row))?"未变化":"已变化"}。请保留所需输入并重新打开核对，不会自动覆盖。`);
+      }catch{setConflictNotice("暂时无法读取最新配置；输入已保留，请稍后核对。");}
+    }
     finally { setBusy(false); }
   }
   async function save(test=false) {
@@ -1138,27 +1162,6 @@ export function ModelEditor({
         protocols: mergeModel.protocols, channel_id: "", routes: [],
         channel_bindings: bindings.map(b => ({association_id:"", channel_id:b.channel_id, enabled:true, weight:1,
           routing_strategy:"round_robin", routes:b.routes.map(r => ({...r,target_route_id:"",downstream_name:r.downstream_name.trim(),weight:1}))}))}, test);
-      return;
-    }
-    if (pricingEnabled && price.billing_type === "token") {
-      for (const field of cachePriceFields) {
-        if (cacheEnabled[field] && !price[field]) {
-          setError(`请填写${priceLabels[field]}报价，或关闭该项开关。`);
-          return;
-        }
-      }
-    }
-    const submittedPrice = priceInput();
-    const invalid = pricingEnabled && checkMoney(
-      Object.fromEntries(
-        [...moneyFields, requestField].map((f) => [
-          f,
-          submittedPrice[f as keyof PriceInput] as string | null,
-        ]),
-      ),
-    );
-    if (invalid) {
-      setError(invalid);
       return;
     }
     if (
@@ -1200,6 +1203,7 @@ export function ModelEditor({
     const body: ModelWrite = {
       draft_revision: revision,
       append_only: appendOnly,
+      mapping_only: true,
       public_name: name.trim(),
       display_name: displayName.trim(),
       channel_id: "",
@@ -1208,8 +1212,7 @@ export function ModelEditor({
       channel_strategy: channelStrategy,
       routing_policy: routingPolicy,
       channel_bindings: submittedBindings,
-      pricing_enabled: pricingEnabled,
-      price: pricingEnabled ? priceInput() : null,
+
     };
     if(!test&&row&&body.public_name!==row.public_name&&!window.confirm(`将对外模型名从 ${row.public_name} 改为 ${body.public_name}。调用方需要更新请求模型名，旧名不会自动保留为别名。内部模型ID、渠道关联及其他配置保持。确认改名并保存？`))return;
     await submit(body, test);
@@ -1313,16 +1316,16 @@ export function ModelEditor({
       }
       title={row ? "编辑模型与报价" : "新增模型映射"}
       subtitle="统一对外计费口径，渠道内目标支持轮询、按权重或按优先级调度。"
-      onClose={() => {
-        if (!busy) onClose();
-      }}
+      onClose={close}
     >
       <div className="dialog-body">
+        <fieldset disabled={busy||pricingBusy} className="model-editor-save-lock">
         {error && (
           <div className="error" role="alert">
             {error}
           </div>
         )}
+        {conflictNotice&&<p className="repricing-notice" role="status">{conflictNotice}</p>}
         {row?.routing_incomplete && <p className="hint" role="status">{!bindings.length ? "未关联渠道：模型与定价已保留，暂不可调用。请关联渠道并保存以恢复。" : "部分协议暂无可用渠道关联，请补齐后恢复对应协议调用。"}</p>}
         <div className="composer-identity model-editor-identity">
           <label>
@@ -1345,6 +1348,13 @@ export function ModelEditor({
           </label>
           <ProtocolSelect value={protocols} options={protocolNames} onChange={setProtocols} />
         </div>
+        <div className="model-workbench-tabs" role="tablist" aria-label="模型配置区域">
+          <button role="tab" id="model-mapping-tab" aria-controls="model-mapping-panel" disabled={busy||pricingBusy} aria-selected={tab==="mapping"} onClick={()=>setTab("mapping")}>目标映射{mappingDirty?" · 未保存":""}</button>
+          <button role="tab" id="model-pricing-tab" aria-controls="model-pricing-panel" disabled={busy||pricingBusy} aria-selected={tab==="pricing"} onClick={()=>setTab("pricing")}>定价{pricingError?" · 有错误":""}{pricingDirty?" · 未保存":""}{row?.repricing_required?" · 待重新定价":""}</button>
+        </div>
+        <div hidden={tab!=="mapping"} role="tabpanel" id="model-mapping-panel" aria-labelledby="model-mapping-tab">
+        {(row?.repricing_required||referenceObjectsChanged&&!!row?.reference_pricing)&&<p className="repricing-notice" role="status">{repricingHint}</p>}
+        {mappingNotice&&<p role="status">{mappingNotice} <button className="text-link" onClick={()=>setTab("pricing")}>前往定价</button></p>}
         {row&&name.trim()!==row.public_name&&<p className="hint" role="status">公开模型名已修改：调用方需要更新请求模型名；旧名不会自动保留为别名。保存前会再次确认，内部身份与关联配置保持。</p>}
         {protocols.includes("openai_responses") && (
           <p
@@ -1842,16 +1852,58 @@ export function ModelEditor({
             />
           )}
         </section>
+        <ModelRoutingPolicy
+          value={routingPolicy}
+          onChange={p => {
+            if (p.mode === "legacy" && bindings.some(b => b.routing_strategy === "priority")) {
+              setError("请先将所有按优先级的渠道改为轮询或按权重，再选择兼容原策略。"); return;
+            }
+            setRoutingPolicy(p);
+          }}
+          responses={false}
+          targetPriority={bindings.some(b => b.routing_strategy === "priority")}
+          maxSeconds={maxSeconds}
+        />
+      <div className="dialog-footer">
+        {row && (
+          <button
+            className="text-link danger"
+            disabled={busy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 size={14} />
+            删除模型
+          </button>
+        )}
+        <button className="button" disabled={busy} onClick={close}>
+          取消
+        </button>
+        <button className="button" disabled={busy} onClick={() => void save(true)}>测试本次编辑</button>
+        <button className="primary" disabled={busy} onClick={() => void save()}>
+          保存并生效
+        </button>
+      </div>
+        </div>
+        <div hidden={tab!=="pricing"} role="tabpanel" id="model-pricing-panel" aria-labelledby="model-pricing-tab">
+          <ModelPricingWorkbench model={row} draft={draft} credential={credential} mappingDirty={mappingDirty} enabled={pricingEnabled} price={priceInput()}
+            onAdopt={q=>{setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null});}}
+            validate={()=>{
+              if(!pricingEnabled)return;
+              if(price.billing_type==="token")for(const f of cachePriceFields)if(cacheEnabled[f]&&!price[f])return `请填写${priceLabels[f]}报价，或关闭该项开关。`;
+              return checkMoney(Object.fromEntries([...moneyFields,requestField].map(f=>[f,priceInput()[f as keyof PriceInput] as string|null])))||undefined;
+            }}
+            onIssue={hasError=>{setPricingError(hasError);if(hasError)setTab("pricing");}} onSaved={pricingSaved} onDirty={setPricingDirty} onBusy={setPricingBusy} onError={onError} onClose={close} initialWeighted={initialPricing}>
         <section className="composer-pricing" id="composer-pricing">
           <h3>
-            统一对外报价 <small>{price.currency??"USD"} / 百万 Token · 按次 {price.currency??"USD"} / 次</small>
+            统一对外报价 <small>{priceUnit(price)}</small>
           </h3>
           <label className="checkbox-label">
             <input type="checkbox" role="switch" aria-label="配置定价" checked={pricingEnabled} onChange={e => setPricingEnabled(e.target.checked)} />
             配置定价
           </label>
           {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
-          {pricingEnabled && <fieldset className="composer-pricing-fields">
+          {pricingEnabled&&price.currency!=="CNY"&&<label className="checkbox-label"><input type="checkbox" aria-label="将旧USD报价转换为人民币" onChange={()=>{setPrice({...emptyPrice(),billing_type:price.billing_type});setCacheEnabled({cache_read_usd_per_million:false,cache_write_usd_per_million:false});}}/>将旧USD报价明确改为人民币，请重新填写并核对金额</label>}
+          {pricingEnabled && <fieldset disabled={price.currency!=="CNY"} className="composer-pricing-fields">
           <label className="composer-billing-type">
             <span>计费方式</span>
             <select
@@ -1864,8 +1916,8 @@ export function ModelEditor({
                 })
               }
             >
-              <option value="token">按 Token（{price.currency??"USD"} / 百万 Token）</option>
-              <option value="request">按次（{price.currency??"USD"} / 次）</option>
+              <option value="token">按量</option>
+              <option value="request">按次</option>
             </select>
           </label>
           <div className="form-grid">
@@ -1875,7 +1927,7 @@ export function ModelEditor({
             ).map((f) => (
               <div className="composer-price-field" key={f}>
                 <div className="composer-price-label">
-                  <label htmlFor={`${priceFieldID}-${f}`}>{priceLabels[f]}报价</label>
+                  <label htmlFor={`${priceFieldID}-${f}`}>{f === requestField ? "报价" : `${priceLabels[f]}报价`}</label>
                   {isCachePrice(f) && (
                     <input type="checkbox" role="switch" className="cache-price-toggle"
                       aria-label={`启用${priceLabels[f]}报价`}
@@ -1912,44 +1964,16 @@ export function ModelEditor({
             明确确认为免费报价（仅适用于所有适用价格为0）
           </label>
           <p className="hint">
-            保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。输入价为0且其他启用价格非0时无法保存。
+            保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。
           </p>
           </fieldset>}
         </section>
-        <ModelRoutingPolicy
-          value={routingPolicy}
-          onChange={p => {
-            if (p.mode === "legacy" && bindings.some(b => b.routing_strategy === "priority")) {
-              setError("请先将所有按优先级的渠道改为轮询或按权重，再选择兼容原策略。"); return;
-            }
-            setRoutingPolicy(p);
-          }}
-          responses={false}
-          targetPriority={bindings.some(b => b.routing_strategy === "priority")}
-          maxSeconds={maxSeconds}
-        />
-      </div>
-      <div className="dialog-footer">
-        {row && (
-          <button
-            className="text-link danger"
-            disabled={busy}
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 size={14} />
-            删除模型
-          </button>
-        )}
-        <button className="button" disabled={busy} onClick={onClose}>
-          取消
-        </button>
-        <button className="button" disabled={busy} onClick={() => void save(true)}>测试本次编辑</button>
-        <button className="primary" disabled={busy} onClick={() => void save()}>
-          保存并生效
-        </button>
+          </ModelPricingWorkbench>
+        </div>
+        </fieldset>
       </div>
     </Modal>
-    {deleteOpen && row && <ConfigDeleteModal entity={{kind:"model",id:row.id,name:row.public_name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={onSave} onError={onError}/>}
+    {deleteOpen && row && <ConfigDeleteModal entity={{kind:"model",id:row.id,name:row.public_name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={async d=>{await onSave(d);onClose();}} onError={onError}/>}
     {testCandidate && <ModelTestModal modelID={row?.id || "new"} credential={credential} draft={{...draft,revision}} candidate={testCandidate} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>
   );
@@ -2017,15 +2041,11 @@ export function RoutePreview({
             </div>
             <code
               className="route-unified-price"
-              title={
-                row.price.billing_type === "token"
-                  ? `${row.price.currency??"USD"} / 百万 Token；输入 / 输出`
-                  : `${row.price.currency??"USD"} / 次`
-              }
+              title={priceUnit(row.price)}
             >
               {!row.pricing_enabled ? "未配置定价" : row.price.billing_type === "token"
-                ? `Unified Token Pricing (${row.price.input_usd_per_million === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.input_usd_per_million} / ${row.price.output_usd_per_million === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.output_usd_per_million})`
-                : `Unified Request Pricing (${row.price.usd_per_request === null ? "未设置" : (row.price.currency==="CNY"?"¥":"$") + row.price.usd_per_request} / 次)`}
+                ? `输入 ${row.price.input_usd_per_million ?? "未设置"} / 输出 ${row.price.output_usd_per_million ?? "未设置"} ${priceUnit(row.price)}`
+                : `${row.price.usd_per_request ?? "未设置"} ${priceUnit(row.price)}`}
             </code>
           </header>
           {bindings.map((b, i) => {
@@ -2121,9 +2141,7 @@ export function RoutePreview({
           <span>
             当前配置理论比例；不调用下游。故障切换与 Key
             可用情况会影响实际结果。
-            {!row.pricing_enabled ? "未配置定价，不输出报价。" : row.price.billing_type === "token"
-              ? `报价单位：${row.price.currency??"USD"} / 百万 Token。`
-              : `报价单位：${row.price.currency??"USD"} / 次。`}
+            {!row.pricing_enabled ? "未配置定价，不输出报价。" : ""}
           </span>
         </div>
       </div>

@@ -22,6 +22,13 @@ func LegacyAssociationID(model, channel string) string {
 	return fmt.Sprintf("assoc_%x", h[:16])
 }
 
+func (m *Model) refreshLegacyAssociationID() {
+	m.LegacyAssociationID = ""
+	if len(m.ChannelBindings) == 0 && m.ChannelID != "" {
+		m.LegacyAssociationID = LegacyAssociationID(m.ID, m.ChannelID)
+	}
+}
+
 // Bindings is also the read-time migration for immutable pre-N:M releases.
 func (m Model) Bindings() []ModelChannel {
 	if len(m.ChannelBindings) > 0 {

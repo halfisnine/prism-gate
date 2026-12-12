@@ -190,77 +190,135 @@ func writeReferenceConfig(ctx context.Context, tx *dbTx, c *domain.BusinessConfi
 	if i < 0 {
 		return nil, domain.ErrNotFound
 	}
-	if e := req.Reference.Validate(c.Models[i]); e != nil {
+	m := &c.Models[i]
+	if e := req.Reference.Validate(*m); e != nil {
 		return nil, e
+	}
+	if req.PricingEnabled != nil && !*req.PricingEnabled && req.Price != nil {
+		return nil, domain.Invalid("price", "pricing_disabled")
+	}
+	if req.ReviewMode != "" && req.ReviewMode != "manual" && req.ReviewMode != "calculated" {
+		return nil, domain.Invalid("review_mode", "invalid")
+	}
+	if req.QuoteReference != nil && req.QuoteMapping != m.ReferenceMappingFingerprint() {
+		return nil, domain.ErrConflict
+	}
+	if req.ReviewMode != "" && req.ReviewedMapping != m.ReferenceMappingFingerprint() {
+		return nil, domain.ErrConflict
 	}
 	if e := checkPricingSnapshots(ctx, tx, *c, req.Snapshots); e != nil {
 		return nil, e
 	}
-	c.Models[i].ReferencePricing = &req.Reference
+	if req.ReviewMode == "manual" && req.Price == nil {
+		return nil, domain.Invalid("price", "manual_review_requires_price")
+	}
+	if e := checkPricingSnapshots(ctx, tx, *c, req.ReviewSnapshots); e != nil {
+		return nil, e
+	}
+	if req.ReviewMode == "calculated" {
+		evidence, e := referenceEvidence(ctx, tx, *c, *m, req.Reference, req.ReviewSnapshots)
+		if e != nil {
+			return nil, e
+		}
+		if evidence.Error != "" || evidence.Warning != "" || evidence.Suggested == nil {
+			return nil, domain.Invalid("reference_pricing", "review_requires_valid_calculation")
+		}
+	}
+	m.ReferencePricing = &req.Reference
 	events := []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}}
-	if req.Price != nil {
+	pi := findPrice(c, id)
+	if req.PricingEnabled != nil && !*req.PricingEnabled {
+		if pi >= 0 {
+			c.Prices = append(c.Prices[:pi], c.Prices[pi+1:]...)
+			events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+		}
+	} else if req.Price != nil {
 		p := req.Price.Price(id)
 		if len(req.Snapshots) > 0 {
-			evidence := &domain.ReferenceEvidence{Snapshots: req.Snapshots, SourceFingerprints: map[string]string{}, Items: []domain.ReferenceItem{}}
-			prices := map[string]domain.PricingResult{}
-			for channel, token := range req.Snapshots {
-				var raw string
-				if e := tx.QueryRowContext(ctx, `SELECT result_json FROM pricing_snapshots WHERE channel_id=? AND token=?`, channel, token).Scan(&raw); e != nil {
-					return nil, e
-				}
-				var snap domain.PricingResult
-				if e := json.Unmarshal([]byte(raw), &snap); e != nil {
-					return nil, e
-				}
-				prices[channel] = snap
-				evidence.SourceFingerprints[channel] = snap.SourceFingerprint
+			basis := req.Reference
+			if req.QuoteReference != nil {
+				basis = *req.QuoteReference
 			}
-			for _, target := range req.Reference.Targets {
-				if !target.Enabled || target.Weight == 0 {
-					continue
-				}
-				binding, route, _ := c.Models[i].ReferenceTarget(target)
-				ci := findChannel(c, binding.ChannelID)
-				it := domain.ReferenceItem{ReferenceTarget: target, ChannelID: binding.ChannelID, ChannelName: c.Channels[ci].Name, DownstreamName: route.DownstreamName, Status: "missing_price"}
-				snap := prices[binding.ChannelID]
-				it.FetchedAt = snap.FetchedAt
-				for _, sourcePrice := range snap.Items {
-					if sourcePrice.ModelName == route.DownstreamName {
-						copy := sourcePrice
-						it.Price = &copy
-						it.Status = "included"
-						if sourcePrice.Error != "" {
-							it.Status = sourcePrice.Error
-						}
-						if sourcePrice.BillingType != "" && sourcePrice.BillingType != req.Reference.BillingType {
-							it.Status = "different_billing"
-						}
-						break
-					}
-				}
-				evidence.Items = append(evidence.Items, it)
+			if e := basis.Validate(*m); e != nil {
+				return nil, e
 			}
-			result, e := domain.ReferenceAverage(req.Reference, evidence.Items)
+			evidence, e := referenceEvidence(ctx, tx, *c, *m, basis, req.Snapshots)
 			if e != nil {
 				return nil, e
 			}
-			evidence.Reference = result.Reference
-			evidence.Suggested = result.Suggested
-			evidence.Error = result.Error
+			if req.QuoteReference != nil && (evidence.Error != "" || evidence.Suggested == nil) {
+				return nil, domain.Invalid("snapshots", "incomplete_quote_basis")
+			}
 			p.ReferenceEvidence = evidence
 		}
 		if e := p.ValidatePublish(); e != nil {
 			return nil, e
 		}
-		pi := findPrice(c, id)
 		if pi < 0 {
 			c.Prices = append(c.Prices, p)
 		} else {
 			c.Prices[pi] = p
 		}
 		events = append(events, domain.AuditEvent{Action: domain.AuditPrice, EntityID: id})
+	} else if req.PricingEnabled != nil && *req.PricingEnabled && pi < 0 {
+		return nil, domain.Invalid("price", "required_when_enabled")
+	}
+	if req.ReviewMode != "" {
+		m.RepricingRequired = false
+		m.PricingReviewedMapping = m.ReferenceMappingFingerprint()
 	}
 	return events, nil
+}
+
+func referenceEvidence(ctx context.Context, tx *dbTx, c domain.BusinessConfig, m domain.Model, rule domain.ReferencePricing, snapshots map[string]string) (*domain.ReferenceEvidence, error) {
+	evidence := &domain.ReferenceEvidence{MappingFingerprint: m.ReferenceMappingFingerprint(), Rule: &rule, Snapshots: snapshots, SourceFingerprints: map[string]string{}, Items: []domain.ReferenceItem{}}
+	prices := map[string]domain.PricingResult{}
+	for channel, token := range snapshots {
+		var raw string
+		if e := tx.QueryRowContext(ctx, `SELECT result_json FROM pricing_snapshots WHERE channel_id=? AND token=?`, channel, token).Scan(&raw); e != nil {
+			return nil, e
+		}
+		var snap domain.PricingResult
+		if e := json.Unmarshal([]byte(raw), &snap); e != nil {
+			return nil, e
+		}
+		prices[channel] = snap
+		evidence.SourceFingerprints[channel] = snap.SourceFingerprint
+	}
+	for _, target := range rule.Targets {
+		if !target.Enabled || target.Weight == 0 {
+			continue
+		}
+		binding, route, _ := m.ReferenceTarget(target)
+		ci := findChannel(&c, binding.ChannelID)
+		it := domain.ReferenceItem{ReferenceTarget: target, ChannelID: binding.ChannelID, ChannelName: c.Channels[ci].Name, DownstreamName: route.DownstreamName, Status: "missing_price"}
+		snap := prices[binding.ChannelID]
+		it.FetchedAt = snap.FetchedAt
+		for _, sourcePrice := range snap.Items {
+			if sourcePrice.ModelName == route.DownstreamName {
+				copy := sourcePrice
+				it.Price = &copy
+				it.Status = "included"
+				if sourcePrice.Error != "" {
+					it.Status = sourcePrice.Error
+				}
+				if sourcePrice.BillingType != "" && sourcePrice.BillingType != rule.BillingType {
+					it.Status = "different_billing"
+				}
+				break
+			}
+		}
+		evidence.Items = append(evidence.Items, it)
+	}
+	result, e := domain.ReferenceAverage(rule, evidence.Items)
+	if e != nil {
+		return nil, e
+	}
+	evidence.Reference = result.Reference
+	evidence.Suggested = result.Suggested
+	evidence.Error = result.Error
+	evidence.Warning = result.Warning
+	return evidence, nil
 }
 
 func (s *SQLStore) WritePricingExport(ctx context.Context, req domain.PricingExportWrite) (domain.Draft, error) {

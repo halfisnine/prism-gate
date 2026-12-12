@@ -81,6 +81,7 @@ func (s *SQLStore) mutateImmediate(ctx context.Context, expected domain.DraftRev
 		return out, errors.New("immediate edit requires bounded audit events")
 	}
 	domain.AssignRouteIdentities(&out.Config, before, active)
+	domain.ReconcilePricingReview(&before, &out.Config)
 	if err = domain.ValidateConfig(out.Config, scope.maximum); err != nil {
 		return out, err
 	}

@@ -145,8 +145,8 @@
   gap: 16px;
 }
 .page-overview .overview-stats .overview-metric {
-  padding: 18px;
-  min-height: 130px;
+  padding: 10px 14px;
+  min-height: 0;
   gap: 0;
   display: block;
 }
@@ -171,11 +171,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 8px 0;
+  margin: 4px 0;
 }
 .page-overview .overview-metric .metric-value strong {
-  font-size: 30px;
-  line-height: 40px;
+  font-size: 28px;
+  line-height: 34px;
   font-weight: 600;
   margin: 0;
   color: var(--observe-ink);
@@ -245,47 +245,6 @@
   color: var(--observe-muted);
   font-family: PrismMono, monospace;
 }
-.page-overview .overview-trend .traffic-chart {
-  height: 242px;
-  padding: 15px 12px 28px;
-  gap: 18px;
-  margin: 0;
-}
-.page-overview .traffic-chart > div {
-  min-width: 0;
-}
-.page-overview .traffic-chart > div::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: #dce9ff;
-  border-radius: 2px;
-}
-.page-overview .traffic-chart .traffic-stack {
-  z-index: 1;
-}
-.page-overview .traffic-chart .traffic-stack i {
-  min-height: 0;
-  border-radius: 2px 2px 0 0;
-}
-.page-overview .traffic-chart .traffic-success {
-  background: #00523d;
-}
-.page-overview .traffic-chart .traffic-failed {
-  background: #c94449;
-}
-.page-overview .traffic-chart small {
-  bottom: -23px;
-  font-family: PrismMono, monospace;
-  font-size: 12px;
-  color: var(--observe-muted);
-  white-space: nowrap;
-  left: 50%;
-  transform: translateX(-50%);
-}
 .page-overview .chart-legend {
   margin: 12px 0 0;
   gap: 14px;
@@ -305,12 +264,22 @@
   color: var(--observe-muted);
 }
 .page-overview .overview-activity {
-  max-height: 390px;
+  max-height: none;
+  align-self: stretch;
+}
+.page-overview .overview-event-list {
+  max-height: 260px;
+  overflow: auto;
 }
 .page-overview .overview-activity .log-event {
   position: relative;
-  padding: 9px 14px 9px 26px;
-  margin-top: 9px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 24px;
+  margin-top: 6px;
+  white-space: nowrap;
   background: #f4f7ff;
   border: 0;
   font-size: 14px;
@@ -320,7 +289,8 @@
   content: "";
   position: absolute;
   left: 10px;
-  top: 16px;
+  top: 50%;
+  transform: translateY(-50%);
   background: #00523d;
   width: 7px;
   height: 7px;
@@ -328,17 +298,41 @@
 }
 .page-overview .log-event strong {
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.page-overview .overview-activity .log-event small {
+.page-overview .overview-activity .log-event time {
   font-family: PrismMono, monospace;
   font-size: 12px;
   line-height: 20px;
   color: var(--observe-muted);
-  margin: 3px 0 0;
+  margin: 0;
 }
 .page-overview .overview-bottom {
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 16px;
+}
+.page-overview .overview-bottom > .card {
+  padding: 12px 14px;
+}
+.page-overview .overview-bottom > .card > .section-heading {
+  padding: 0 0 8px;
+  margin: 0 0 8px;
+  flex-wrap: nowrap;
+}
+.page-overview .overview-bottom .section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.page-overview .overview-bottom .section-heading > .text-link {
+  flex: none;
+}
+.page-overview .overview-bottom .table-scroll {
+  margin-top: 0;
 }
 .page-overview .overview-bottom .section-heading .hint,
 .page-overview .overview-bottom h2 > small {
@@ -348,6 +342,29 @@
 }
 .page-overview .overview-channels .section-heading > .hint {
   font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-overview .overview-channels .section-heading h2 {
+  flex-shrink: 0;
+}
+.page-overview .overview-channels table {
+  min-width: 720px;
+  table-layout: auto;
+}
+.page-overview .overview-channels th,
+.page-overview .overview-channels td {
+  width: auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.page-overview .overview-channels .overview-channel-name {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .page-overview .overview-bottom th {
   font-size: 12px;
@@ -372,17 +389,40 @@
   background: #a3f3d3;
   color: #00523d;
 }
-.page-overview .request-id span {
-  font-size: 13px;
+.page-overview .overview-requests th,
+.page-overview .overview-requests td,
+.page-overview .overview-channels th,
+.page-overview .overview-channels td {
+  padding: 6px 8px;
+  white-space: nowrap;
 }
-.page-overview .request-id small {
-  font-size: 12px;
-  margin-top: 2px;
-  color: var(--observe-muted);
+.page-overview .overview-requests { align-self: stretch; }
+.page-overview .overview-requests .request-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
-.page-overview .compact-request-table {
-  min-width: 700px;
+.page-overview .overview-requests .request-id span { font-size: 13px; }
+.page-overview .overview-requests .compact-request-model,
+.page-overview .overview-requests .compact-request-channel {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
 }
+.page-overview .overview-requests .cell-small {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 0 0 6px;
+  line-height: 20px;
+}
+.page-overview .overview-requests td .text-link { min-height: 24px; padding: 0 2px; }
+.page-overview .compact-request-table { min-width: 740px; }
 .page-overview .overview-requests .text-link {
   font-size: 12px;
   font-weight: 500;
@@ -394,6 +434,22 @@
   font-size: 12px;
   padding: 1px 8px;
   border-radius: 20px;
+}
+.page-overview .overview-bottom .filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 240px;
+  min-height: 24px;
+  line-height: 22px;
+  padding: 0 8px;
+}
+.page-overview .overview-filter-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .page-logs .notice {
   background: #fcebdd;
@@ -1209,10 +1265,12 @@
   background: #146c53;
   color: white;
 }
-@media (max-width: 1500px) {
+@media (max-width: 1700px) {
   .page-overview .overview-bottom {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 1500px) {
   .page-logs .page-head {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1311,14 +1369,6 @@
   .page-overview .overview-bottom > .card {
     padding: 12px;
   }
-  .page-overview .overview-trend .traffic-chart {
-    gap: 5px;
-    padding-left: 5px;
-    padding-right: 5px;
-  }
-  .page-overview .traffic-chart small {
-    font-size: 9px;
-  }
   .page-overview .chart-window {
     font-size: 10px;
     margin-left: 0;
@@ -1407,3 +1457,49 @@
 /* Keep the timing/token summary compact without changing other detail sections. */
 .request-log-drawer .log-usage-section { padding: 10px 12px; }
 .log-usage-section .diagnostic-section-heading { margin-bottom: 6px; }
+
+/* Native SVG lines; bucket controls keep hover, keyboard and touch values identical. */
+.page-overview .request-trend-chart { padding: 20px 6px 28px 38px; }
+.page-overview .request-trend-plot { height: 180px; position: relative; }
+.page-overview .request-trend-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.page-overview .trend-grid { stroke: #e3e9ef; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.page-overview .trend-line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.page-overview .trend-total { --trend-color: #3269ca; }
+.page-overview .trend-success { --trend-color: #005d46; }
+.page-overview .trend-failed { --trend-color: #c94449; }
+.page-overview .trend-line, .page-overview .trend-point { stroke: var(--trend-color); }
+.page-overview .trend-line.trend-total { stroke-width: 3; }
+.page-overview .trend-line.trend-failed { stroke-dasharray: 5 4; }
+.page-overview .trend-point { fill: white; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.page-overview .trend-crosshair { stroke: #8997aa; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.page-overview .trend-unit, .page-overview .trend-y-tick, .page-overview .trend-x-tick {
+  position: absolute; color: var(--observe-muted); font: 11px PrismMono, monospace; white-space: nowrap;
+}
+.page-overview .trend-unit { left: -30px; top: -24px; }
+.page-overview .trend-y-tick { right: calc(100% + 8px); transform: translateY(-50%); }
+.page-overview .request-trend-plot .trend-bucket {
+  position: absolute; top: 0; bottom: 0; min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; color: inherit; cursor: crosshair;
+}
+.page-overview .trend-bucket:focus-visible { outline: 2px solid #3269ca; outline-offset: -2px; }
+.page-overview .trend-x-tick { top: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+.page-overview .trend-tooltip {
+  position: absolute; top: 10px; z-index: 2; width: 220px; box-sizing: border-box;
+  padding: 10px 12px; border: 1px solid #d7e0ed; border-radius: 6px;
+  background: #fff; box-shadow: 0 3px 14px #152e4d26; pointer-events: none;
+  font-size: 12px; color: var(--observe-ink);
+}
+.page-overview .trend-tooltip strong { display: block; font-size: 12px; white-space: nowrap; }
+.page-overview .trend-tooltip > small { display: block; margin: 2px 0 6px; color: var(--observe-muted); white-space: nowrap; }
+.page-overview .trend-tooltip > div { display: flex; justify-content: space-between; line-height: 22px; }
+.page-overview .trend-tooltip span { display: flex; align-items: center; gap: 6px; }
+.page-overview .trend-tooltip .trend-swatch, .page-overview .trend-legend .trend-swatch {
+  display: inline-block; width: 14px; height: 3px; border-radius: 0; background: var(--trend-color);
+}
+
+@media (max-width: 600px) {
+  .page-overview .trend-x-tick-secondary { display: none; }
+  .page-overview .overview-activity .log-event { gap: 6px; font-size: 13px; }
+  .page-overview .overview-activity .log-event time { font-size: 11px; }
+}

@@ -40,6 +40,7 @@ type BusinessConfig struct {
 	Settings      Settings    `json:"settings"`
 }
 type Channel struct {
+	QuotaMode          string            `json:"quota_mode,omitempty"`
 	PricingSource      *PricingSource    `json:"pricing_source,omitempty"`
 	ID                 string            `json:"id"`
 	Name               string            `json:"name"`
@@ -77,7 +78,13 @@ type TargetRoute struct {
 	Weight         int    `json:"weight"`
 }
 type Model struct {
-	ReferencePricing *ReferencePricing `json:"reference_pricing,omitempty"`
+	// Derived read-only identity for the immutable legacy single-channel shape.
+	LegacyAssociationID string `json:"legacy_association_id,omitempty"`
+	// Transaction-local acknowledgment; never accepted from JSON or persisted.
+	PricingReviewedMapping    string            `json:"-"`
+	PricingMappingFingerprint string            `json:"pricing_mapping_fingerprint,omitempty"`
+	RepricingRequired         bool              `json:"repricing_required,omitempty"`
+	ReferencePricing          *ReferencePricing `json:"reference_pricing,omitempty"`
 	// Server-owned marker permits temporarily incomplete routing after channel deletion.
 	RoutingIncomplete bool            `json:"routing_incomplete,omitempty"`
 	DisplayName       string          `json:"display_name,omitempty"`
@@ -120,11 +127,12 @@ type TimeoutOverrides struct {
 	Total   *int `json:"total_seconds,omitempty"`
 }
 type Settings struct {
-	PricingExport              *PricingExport `json:"pricing_export,omitempty"`
-	ModelDiscoveryCacheMinutes *int           `json:"model_discovery_cache_minutes,omitempty"`
-	AttemptPolicy              AttemptPolicy  `json:"attempt_policy"`
-	Timeouts                   Timeouts       `json:"timeouts"`
-	ErrorRules                 []ErrorRule    `json:"error_rules"`
+	GlobalQuotaRules           map[Adapter][]QuotaRule `json:"global_quota_rules,omitempty"`
+	PricingExport              *PricingExport          `json:"pricing_export,omitempty"`
+	ModelDiscoveryCacheMinutes *int                    `json:"model_discovery_cache_minutes,omitempty"`
+	AttemptPolicy              AttemptPolicy           `json:"attempt_policy"`
+	Timeouts                   Timeouts                `json:"timeouts"`
+	ErrorRules                 []ErrorRule             `json:"error_rules"`
 }
 type ErrorRule struct {
 	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`

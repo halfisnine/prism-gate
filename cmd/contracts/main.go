@@ -87,6 +87,9 @@ func (g *generator) underlying(t reflect.Type) any {
 		required := []string{}
 		g.fields(t, func(f reflect.StructField, name string, optional bool) {
 			props[name] = g.schema(f.Type)
+			if name == "legacy_association_id" {
+				props[name] = map[string]any{"type": "string", "readOnly": true, "description": "Server-derived association identity for legacy single-channel models; absent for canonical channel_bindings. Not accepted in ModelWrite."}
+			}
 			if name == "model_discovery_cache_minutes" {
 				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "integer", "minimum": 1, "maximum": 1440}, map[string]any{"type": "null"}}, "default": 20, "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."}
 			}

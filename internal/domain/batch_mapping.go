@@ -4,15 +4,57 @@ import "strings"
 
 const MaxMappingBatch = 200
 
+// Batch identities remain channel/name pairs until resolved inside the transaction.
+type BatchReferenceTarget struct {
+	AssociationID  string `json:"association_id,omitempty"`
+	TargetID       string `json:"target_id,omitempty"`
+	Candidate      bool   `json:"candidate"`
+	ChannelID      string `json:"channel_id"`
+	DownstreamName string `json:"downstream_name"`
+	Enabled        bool   `json:"enabled"`
+	Weight         Money  `json:"weight"`
+}
+type BatchQuoteBasis struct {
+	ModelID           string                 `json:"model_id,omitempty"`
+	CandidateRevision DraftRevision          `json:"candidate_revision,omitempty"`
+	BillingType       BillingType            `json:"billing_type"`
+	Multiplier        Money                  `json:"multiplier"`
+	Targets           []BatchReferenceTarget `json:"targets"`
+	Snapshots         map[string]string      `json:"snapshots"`
+}
+type MappingGroup struct {
+	PublicName  string           `json:"public_name"`
+	BillingType *BillingType     `json:"billing_type,omitempty"`
+	Multiplier  *Money           `json:"multiplier,omitempty"`
+	Price       *FormalQuote     `json:"price,omitempty"`
+	QuoteBasis  *BatchQuoteBasis `json:"quote_basis,omitempty"`
+}
+type MappingGroupResult struct {
+	Warning     string           `json:"warning,omitempty"`
+	PublicName  string           `json:"public_name"`
+	ModelID     string           `json:"model_id,omitempty"`
+	TargetCount int              `json:"target_count"`
+	BillingType BillingType      `json:"billing_type"`
+	Multiplier  Money            `json:"multiplier"`
+	Items       []ReferenceItem  `json:"items"`
+	Reference   *FormalQuote     `json:"reference,omitempty"`
+	Suggested   *FormalQuote     `json:"suggested,omitempty"`
+	Basis       *BatchQuoteBasis `json:"basis,omitempty"`
+	Status      string           `json:"status"`
+	Error       string           `json:"error,omitempty"`
+}
 type MappingRow struct {
-	DownstreamName string       `json:"downstream_name"`
-	PublicName     *string      `json:"public_name,omitempty"`
-	Action         string       `json:"action"`
-	Protocols      []Protocol   `json:"protocols"`
-	AddReference   bool         `json:"add_reference"`
-	Price          *FormalQuote `json:"price,omitempty"`
+	ReferenceEnabled *bool        `json:"reference_enabled,omitempty"`
+	ReferenceWeight  *Money       `json:"reference_weight,omitempty"`
+	DownstreamName   string       `json:"downstream_name"`
+	PublicName       *string      `json:"public_name,omitempty"`
+	Action           string       `json:"action"`
+	Protocols        []Protocol   `json:"protocols"`
+	AddReference     bool         `json:"add_reference"`
+	Price            *FormalQuote `json:"price,omitempty"`
 }
 type MappingBatchRequest struct {
+	Groups        []MappingGroup    `json:"groups,omitempty"`
 	DraftRevision DraftRevision     `json:"draft_revision"`
 	ChannelID     string            `json:"channel_id"`
 	FindText      string            `json:"find_text"`
@@ -37,11 +79,12 @@ type MappingBatchItem struct {
 	Error           string       `json:"error,omitempty"`
 }
 type MappingBatchResult struct {
-	DraftRevision DraftRevision      `json:"draft_revision"`
-	Items         []MappingBatchItem `json:"items"`
-	CanApply      bool               `json:"can_apply"`
-	Snapshots     map[string]string  `json:"snapshots"`
-	PreviewToken  string             `json:"preview_token"`
+	Groups        []MappingGroupResult `json:"groups"`
+	DraftRevision DraftRevision        `json:"draft_revision"`
+	Items         []MappingBatchItem   `json:"items"`
+	CanApply      bool                 `json:"can_apply"`
+	Snapshots     map[string]string    `json:"snapshots"`
+	PreviewToken  string               `json:"preview_token"`
 }
 
 func ReplaceModelText(name, find, replacement string) (string, int, error) {
@@ -52,9 +95,12 @@ func ReplaceModelText(name, find, replacement string) (string, int, error) {
 }
 
 type FormalBatchRow struct {
-	Selected *bool        `json:"selected,omitempty"`
-	ModelID  string       `json:"model_id"`
-	Price    *FormalQuote `json:"price,omitempty"`
+	BillingType *BillingType     `json:"billing_type,omitempty"`
+	Multiplier  *Money           `json:"multiplier,omitempty"`
+	QuoteBasis  *BatchQuoteBasis `json:"quote_basis,omitempty"`
+	Selected    *bool            `json:"selected,omitempty"`
+	ModelID     string           `json:"model_id"`
+	Price       *FormalQuote     `json:"price,omitempty"`
 }
 type FormalBatchRequest struct {
 	DraftRevision DraftRevision     `json:"draft_revision"`
