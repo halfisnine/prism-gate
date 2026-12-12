@@ -43,6 +43,10 @@ func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevis
 		return d, err
 	}
 	beforeNames := auditEntityNames(d.Config)
+	before, err := domain.DecodeConfig([]byte(raw))
+	if err != nil {
+		return d, err
+	}
 	events, err := mutate(&d.Config, tx)
 	if errors.Is(err, domain.ErrNoChange) {
 		return d, nil
@@ -53,6 +57,7 @@ func (s *SQLStore) mutateDraftTx(ctx context.Context, expected domain.DraftRevis
 	if len(events) == 0 || len(events) > domain.MaxModels+domain.MaxIPs+domain.MaxImportItems+1 {
 		return d, errors.New("draft mutation requires bounded audit events")
 	}
+	domain.ReconcilePricingReview(&before, &d.Config)
 	nameAuditEvents(events, beforeNames, auditEntityNames(d.Config))
 	encoded, err := json.Marshal(d.Config)
 	if err != nil {

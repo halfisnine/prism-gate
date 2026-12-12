@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Money stores USD in billionths. JSON always uses a decimal string, never a float.
+// Money stores decimal amounts in billionths; the containing DTO defines units. JSON always uses a decimal string, never a float.
 // Inputs with more than nine fractional digits are rejected. Arithmetic rounds
 // half up to the nearest billionth; overflow is an error, not saturation.
 type Money int64

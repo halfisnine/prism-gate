@@ -26,6 +26,7 @@ type ModelInput struct {
 	Routes          []TargetRoute   `json:"routes"`
 }
 type PriceInput struct {
+	Currency      string      `json:"currency,omitempty"`
 	BillingType   BillingType `json:"billing_type"`
 	Input         *Money      `json:"input_usd_per_million"`
 	Output        *Money      `json:"output_usd_per_million"`
@@ -35,6 +36,7 @@ type PriceInput struct {
 	FreeConfirmed bool        `json:"free_confirmed"`
 }
 type ModelWrite struct {
+	MappingOnly   bool          `json:"mapping_only,omitempty"`
 	DraftRevision DraftRevision `json:"draft_revision"`
 	ModelInput
 	// Channel attachment creates a model or appends to an exact public-name match.
@@ -99,7 +101,7 @@ type ModelPage struct {
 }
 
 func PriceFromInput(id string, p PriceInput) Price {
-	return Price{ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
+	return Price{Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
 }
 func (p *Price) Field(name string) **Money {
 	switch name {
@@ -131,6 +133,9 @@ func (p Price) ApplicableFields() []string {
 	return fields
 }
 func (p Price) ValidateDraft() error {
+	if p.Currency != "" && p.Currency != "USD" && p.Currency != "CNY" {
+		return Invalid("currency", "invalid")
+	}
 	if p.BillingType != TokenBilling && p.BillingType != RequestBilling {
 		return Invalid("billing_type", "invalid")
 	}
@@ -154,9 +159,6 @@ func (p Price) ValidatePublish() error {
 		if *v != 0 {
 			allZero = false
 		}
-	}
-	if p.BillingType == TokenBilling && p.Input != nil && *p.Input == 0 && !allZero {
-		return Invalid("input_usd_per_million", "zero_input_nonzero_output")
 	}
 	if allZero && !p.FreeConfirmed {
 		return Invalid("free_confirmed", "confirmation_required")

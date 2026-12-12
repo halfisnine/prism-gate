@@ -1,5 +1,6 @@
+import { saveModelMapping, closeModelEditor } from "./model-editor-helpers";
 import { createServer } from "node:http";
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32), headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path = "live/draft") {
   const response = await r.get(`/api/admin/${path}`, { headers });
@@ -74,7 +75,7 @@ test("目标优先级：编辑候选与生效拨测、顺序/状态/关联参数
     await page.screenshot({path:info.outputPath("priority-attempt-log.png")});
     await detail.getByRole("button",{name:"关闭弹窗",exact:true}).click();
     await probe.getByRole("button",{name:"关闭",exact:true}).click();
-    await editor.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(editor).not.toBeVisible();
+    await saveModelMapping(editor);await closeModelEditor(editor);
     const after=await read(request), saved=after.config.models.find((m:any)=>m.id===model.id);
     expect(saved.channel_bindings[0].routing_strategy).toBe("priority");
     expect(saved.channel_bindings[0].target_failover_statuses).toEqual([418,500]);
@@ -110,12 +111,12 @@ test("优先级配置校验、默认/显式空、顺序保存重读、取消与C
     await expect(editor.getByRole("alert")).toContainText("400–599");expect((await read(request)).revision).toBe(before.revision);
   }
   await first.getByRole("button",{name:"恢复默认状态码",exact:true}).click();
-  await editor.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await closeModelEditor(editor);
   let d=await read(request);expect(d.config.models.find((m:any)=>m.id===model.id).channel_bindings[0].target_failover_statuses).toEqual([429,500,502,503,504]);
   await page.getByRole("button",{name:"编辑",exact:true}).click();
   await first.getByLabel("渠道1切换状态码",{exact:true}).fill("");
   await first.getByRole("button",{name:"上移 渠道1目标模型2",exact:true}).click();
-  await editor.getByRole("button",{name:"保存并生效",exact:true}).click();await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await closeModelEditor(editor);
   d=await read(request);const saved=d.config.models.find((m:any)=>m.id===model.id);
   expect(saved.channel_bindings[0].target_failover_statuses).toEqual([]);
   expect(saved.channel_bindings[0].routes.map((r:any)=>r.target_route_id)).toEqual([model.channel_bindings[0].routes[1].target_route_id,model.channel_bindings[0].routes[0].target_route_id,model.channel_bindings[0].routes[2].target_route_id]);

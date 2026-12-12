@@ -24,11 +24,15 @@ export function QuotaRuleTester({
   adapter,
   rules,
   seed,
+  scope, quotaMode, globalRules,
 }: {
   credential: string;
   adapter: Adapter;
   rules: QuotaRule[];
   seed?: QuotaSample;
+  scope?: "global";
+  quotaMode?: string;
+  globalRules?: QuotaRule[];
 }) {
   const [status, setStatus] = useState(seed?.status ?? 403);
   const [body, setBody] = useState(
@@ -46,7 +50,7 @@ export function QuotaRuleTester({
   const [result, setResult] = useState<QuotaPreviewResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const revision = JSON.stringify([adapter, rules, status, body, incomplete]);
+  const revision = JSON.stringify([adapter, rules, scope, quotaMode, globalRules, status, body, incomplete]);
   const current = useRef(revision);
   current.current = revision;
   const active = useRef(true);
@@ -70,7 +74,7 @@ export function QuotaRuleTester({
         "quota-rules/preview",
         credential,
         "POST",
-        { adapter, rules, status, body, incomplete },
+        { adapter, rules, status, body, incomplete, scope, quota_mode: quotaMode, global_rules: globalRules },
       );
       if (active.current && current.current === requested) setResult(r);
     } catch (e) {
@@ -130,7 +134,7 @@ export function QuotaRuleTester({
           <p>{result.explanation}</p>
           {result.matched && (
             <p>
-              命中规则：{result.rule_name} · {result.rule_id}
+              命中规则：{result.rule_name} · {result.rule_id}（{result.rule_scope === "global" ? "来自全局" : "来自本渠道"}）
             </p>
           )}
           {!!Object.keys(result.evidence).length && (
@@ -151,12 +155,16 @@ export function QuotaRulesEditor({
   value,
   onChange,
   onEditingChange,
+  scope, quotaMode, globalRules,
 }: {
   credential: string;
   adapter: Adapter;
   value: QuotaRule[];
   onChange: (rules: QuotaRule[]) => void;
   onEditingChange?: (editing: boolean) => void;
+  scope?: "global";
+  quotaMode?: string;
+  globalRules?: QuotaRule[];
 }) {
   const [testOpen, setTestOpen] = useState(false);
   const [error, setError] = useState("");
@@ -277,7 +285,7 @@ export function QuotaRulesEditor({
       </div>
       <p className="hint">
         仅明确欠费才停用当前
-        Key；是否继续尝试由模型策略和请求状态决定。关闭或删除规则后不再按该规则识别。所有修改需保存并生效。
+        Key；是否继续尝试由模型策略和请求状态决定。所有修改需保存并生效。
       </p>
       {error && !editing && (
         <p className="error" role="alert">
@@ -286,7 +294,7 @@ export function QuotaRulesEditor({
       )}
       {!value.length && (
         <p className="hint">
-          尚无欠费识别规则，此渠道不会因欠费识别自动停用 Key。
+          {scope === "global" ? "尚无此类型的全局欠费规则。" : quotaMode === "inherit" ? "尚无本渠道规则，将使用下方的全局规则。" : "尚无本渠道规则，此渠道不会因欠费识别自动停用 Key。"}
         </p>
       )}
       {value.map((r, i) => (
@@ -305,7 +313,7 @@ export function QuotaRulesEditor({
                 业务码 {(r.codes || []).join(" / ") || "不限"}
               </p>
               <p className="quota-message">
-                {r.regex ? "正则" : "完整匹配"}：{r.message}
+                {r.message ? `${r.regex ? "正则" : "完整匹配"}：${r.message}` : "消息：不匹配（按已配置的业务错误码识别）"}
               </p>
             </div>
             <div className="inline-actions">
@@ -439,13 +447,15 @@ export function QuotaRulesEditor({
                       onChange={(e) => setCodes(e.target.value)}
                     />
                   </label>
+                  <p className="hint">仅填写已确认专用于欠费的业务错误码。填写后可将消息留空；仅凭 HTTP 状态码不能确认欠费。</p>
                   <label>
-                    明确欠费信息
+                    明确欠费信息（已填业务错误码时可留空）
                     <input
                       aria-label={`规则${i + 1}消息`}
                       value={r.message}
+                      placeholder="留空时不匹配消息，需配置明确欠费业务错误码"
                       maxLength={256}
-                      onChange={(e) => patch({ message: e.target.value })}
+                      onChange={(e) => patch({ message: e.target.value, ...(!e.target.value ? { positive_capture: undefined } : {}) })}
                     />
                   </label>
                   <div className="form-grid">
@@ -454,6 +464,7 @@ export function QuotaRulesEditor({
                       <select
                         aria-label={`规则${i + 1}匹配方式`}
                         value={r.regex ? "regex" : "exact"}
+                        disabled={!r.message}
                         onChange={(e) =>
                           patch({
                             regex: e.target.value === "regex",
@@ -473,6 +484,7 @@ export function QuotaRulesEditor({
                         aria-label={`规则${i + 1}忽略大小写`}
                         type="checkbox"
                         checked={r.ignore_case || false}
+                        disabled={!r.message}
                         onChange={(e) =>
                           patch({ ignore_case: e.target.checked })
                         }
@@ -480,7 +492,7 @@ export function QuotaRulesEditor({
                       忽略错误信息大小写
                     </label>
                   </div>
-                  {r.regex && (
+                  {r.regex && !!r.message && (
                     <>
                       <p className="hint">
                         正则以 ^
@@ -507,7 +519,7 @@ export function QuotaRulesEditor({
                   )}
                   <p className="hint">
                     命中后的固定动作：确认欠费并按状态版本保护停用当前
-                    Key。HTTP、业务错误码及信息同时满足；同字段多值任一满足。规则
+                    Key。已填写的 HTTP、业务错误码及消息条件同时满足；消息留空时不参与匹配，同字段多值任一满足。规则
                     ID：
                     {r.id}
                   </p>
@@ -547,8 +559,39 @@ export function QuotaRulesEditor({
           credential={credential}
           adapter={adapter}
           rules={value}
+          scope={scope} quotaMode={quotaMode} globalRules={globalRules}
         />
       )}
     </section>
   );
+}
+
+
+export function ChannelQuotaRulesEditor({ mode, onModeChange, globalRules, ...props }: {
+  credential: string; adapter: Adapter; value: QuotaRule[];
+  onChange: (rules: QuotaRule[]) => void;
+  onEditingChange?: (editing: boolean) => void;
+  mode?: string; onModeChange: (mode: string) => void; globalRules: QuotaRule[];
+}) {
+  return <>
+    <label>欠费识别方式
+      <select aria-label="欠费识别方式" value={mode || "local"} onChange={e => onModeChange(e.target.value)}>
+        <option value="inherit">全局＋本渠道</option>
+        <option value="local">仅本渠道</option>
+        <option value="disabled">关闭识别</option>
+      </select>
+    </label>
+    <p className="hint">{mode === "inherit" ? "先匹配本渠道规则，再匹配同类型全局规则。关闭本渠道某条规则不会屏蔽独立的全局规则；停止继承请选“仅本渠道”。" : mode === "disabled" ? "当前渠道不进行欠费识别，规则仍保留；不会因此自动停用 Key。" : "仅使用本渠道规则，不使用全局规则。现有渠道默认保持此方式。"}</p>
+    <QuotaRulesEditor {...props} quotaMode={mode} globalRules={globalRules}/>
+    {mode === "inherit" && <details className="quota-inherited" open>
+      <summary>来自全局（{globalRules.length}条，只读）</summary>
+      <p className="hint">按当前渠道类型继承；编辑请前往“系统设置 → 错误处理 → 全局规则”。</p>
+      {!globalRules.length && <p className="hint">此类型尚无全局欠费规则。</p>}
+      {globalRules.map(r => <article className="quota-rule-card" key={r.id}>
+        <strong>{r.name || r.id}</strong> · {r.enabled ? "启用" : "已关闭"} · 来自全局
+        <p>HTTP {(r.statuses || []).join(" / ") || "不限"} · 业务码 {(r.codes || []).join(" / ") || "不限"} · {names[r.reason]}</p>
+        <p className="quota-message">{r.message ? `${r.regex ? "正则" : "完整匹配"}：${r.message}` : "消息不参与匹配"}</p>
+      </article>)}
+    </details>}
+  </>;
 }

@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32), headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path: string) { const response = await r.get(`/api/admin/live/${path}`, { headers }); expect(response.status()).toBe(200); return (await response.json()).data; }

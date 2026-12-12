@@ -165,15 +165,15 @@ func TestActualPublicPricingUsesFixedSilvermoonParser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]float64{"model_ratio": 1, "completion_ratio": 5, "cache_ratio": 0.1, "create_cache_ratio": 1.25}
-	for field, value := range want {
-		values := converted[field].(map[string]any)
-		if values["priced"] != value {
-			t.Fatal(field, values)
+	expressions := converted["billing_expr"].(map[string]any)
+	want := map[string]string{"priced": `tier("base", p * 2 + c * 10 + cr * 0.2 + cc * 2.5 + cc1h * 2.5 + cc12h * 2.5)`, "per-call": `tier("request", fixed(0.012345678))`, "free": `tier("base", p * 0 + c * 0 + cr * 0 + cc * 0 + cc1h * 0 + cc12h * 0)`}
+	for name, expr := range want {
+		if expressions[name] != expr {
+			t.Fatal(name, converted)
 		}
 	}
-	if converted["model_price"].(map[string]any)["per-call"] != 0.012345678 || converted["model_ratio"].(map[string]any)["free"] != float64(0) {
-		t.Fatal(converted)
+	if len(converted) != 2 {
+		t.Fatal("legacy pricing leaked", converted)
 	}
 	if strings.Contains(string(raw), "never-called") || strings.Contains(string(raw), "target-") {
 		t.Fatal(string(raw))
@@ -206,7 +206,7 @@ func TestActualPublicPricingUsesFixedSilvermoonParser(t *testing.T) {
 	if string(same) != string(raw) {
 		t.Fatal("missing draft price replaced published price")
 	}
-	// Restore a complete price, then reject zero input with nonzero output via real publication.
+	// Expression pricing can publish a zero input with an independent positive output.
 	d = f.draft()
 	_, err = f.repo.MutateDraft(context.Background(), d.Revision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
 		z, one := domain.Money(0), domain.Money(domain.MoneyScale)
@@ -219,10 +219,10 @@ func TestActualPublicPricingUsesFixedSilvermoonParser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.call("POST", "draft/publish", domain.PublishRequest{ExpectedDraftRevision: f.draft().Revision, ExpectedActiveVersion: domain.VersionID(active)}, 422, nil)
+	f.call("POST", "draft/publish", domain.PublishRequest{ExpectedDraftRevision: f.draft().Revision, ExpectedActiveVersion: domain.VersionID(active)}, 200, nil)
 	same, _ = f.publicGet("/api/pricing", nil, 200)
-	if string(same) != string(raw) {
-		t.Fatal("zero input invalid price replaced active pricing")
+	if !strings.Contains(string(same), `p * 0 + c * 1`) {
+		t.Fatal("zero input positive output not exported", string(same))
 	}
 
 }
@@ -374,14 +374,14 @@ func TestOptionalCachePricesPublishAndSyncIndependently(t *testing.T) {
 			if err := json.Unmarshal(raw, &body); err != nil {
 				t.Fatal(err)
 			}
-			for field, enabled := range map[string]bool{"cache_ratio": readOn, "create_cache_ratio": writeOn} {
-				value, present := body.Data[0][field]
-				if present != enabled {
+			expr := string(body.Data[0]["billing_expr"])
+			for field, enabled := range map[string]bool{"cr": readOn, "cc": writeOn, "cc1h": writeOn, "cc12h": writeOn} {
+				if strings.Contains(expr, " + "+field+" * ") != enabled {
 					t.Fatalf("%s enabled=%v: %s", field, enabled, raw)
 				}
-				if field == "cache_ratio" && readOn && string(value) != "0" {
-					t.Fatal("zero cache read lost", string(raw))
-				}
+			}
+			if readOn && !strings.Contains(expr, "cr * 0") {
+				t.Fatal("explicit zero cache lost", expr)
 			}
 			data, err := json.Marshal(body.Data)
 			if err != nil {
@@ -391,11 +391,8 @@ func TestOptionalCachePricesPublishAndSyncIndependently(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for field, enabled := range map[string]bool{"cache_ratio": readOn, "create_cache_ratio": writeOn} {
-				_, present := converted[field]
-				if present != enabled {
-					t.Fatalf("silvermoon parser %s enabled=%v", field, enabled)
-				}
+			if converted["billing_mode"].(map[string]any)["optional-cache"] != "tiered_expr" || converted["billing_expr"].(map[string]any)["optional-cache"] == "" {
+				t.Fatal(converted)
 			}
 		}
 	}

@@ -1,5 +1,6 @@
+import {saveModelMapping,closeModelEditor} from "./model-editor-helpers";
 import { createServer } from "node:http";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, p: string) {
@@ -114,7 +115,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   );
   await expect(
     row.getByRole("button", { name: "编辑报价 reference-gpt-4o", exact: true }),
-  ).toContainText("$2.5");
+  ).toContainText("输入 2.5 / 输出 10 美元/百万 Token");
   await capture("01-public-models-desktop");
   await row.getByRole("button", { name: "编辑", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "编辑模型与报价" });
@@ -140,14 +141,16 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
     expect((await button.boundingBox())!.height).toBe(30);
   }
   expect((await editor.getByRole("button", { name: "关联另一个渠道", exact: true }).boundingBox())!.height).toBeLessThanOrEqual(34);
-  expect((await editor.locator(":scope > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
+  expect((await editor.locator("#model-mapping-panel > .dialog-footer").boundingBox())!.height).toBeLessThanOrEqual(50);
   const centers = await firstCard.locator(".binding-card-head > *").evaluateAll(nodes => nodes.map(n => { const r=n.getBoundingClientRect(); return r.y + r.height/2; }));
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+  await editor.getByRole("tab",{name:/^定价/}).click();
   const billing = editor.locator(".composer-billing-type");
   const labelBox = (await billing.locator("span").boundingBox())!;
   const selectBox = (await billing.locator("select").boundingBox())!;
   expect(selectBox.x - labelBox.x - labelBox.width).toBeGreaterThanOrEqual(8);
   expect(Math.abs(selectBox.y + selectBox.height/2 - labelBox.y - labelBox.height/2)).toBeLessThanOrEqual(1);
+  await editor.getByRole("tab",{name:/^目标映射/}).click();
   await capture("02-model-composer-desktop");
   await editor
     .getByRole("button", { name: "拨测 渠道1目标模型1", exact: true })
@@ -184,10 +187,7 @@ test("三图视觉基线：模型摘要、宽弹窗及渠道拓扑，真实别�
   await firstCard.scrollIntoViewIfNeeded();
   expect(await firstCard.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   await capture("04b-model-channels-mobile");
-  await editor
-    .getByRole("button", { name: "保存并生效", exact: true })
-    .click();
-  await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await closeModelEditor(editor);
   d = await read(request, "draft");
   const saved = d.config.models.find((m: any) => m.public_name === "reference-gpt-4o");
   expect(saved.display_name).toBe("GPT-4o 新别名");
@@ -340,7 +340,7 @@ test("模型编排目标拨测：明确选Key、真实结果、失败不改状�
     await expect(
       editor.getByLabel("渠道1目标模型1", { exact: true }),
     ).toHaveValue("unsaved-probe-target");
-    await editor.getByRole("button", { name: "取消", exact: true }).click();
+    page.once("dialog",d=>d.accept());await editor.getByRole("button", { name: "取消", exact: true }).click();
     expect((await read(request, "draft")).revision).toBe(before.revision);
     const keyAfter = await read(request, `keys?channel_id=${ch}`);
     expect(

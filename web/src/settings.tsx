@@ -1,10 +1,10 @@
 import { responsesRestriction } from "./routing-policy";
 import { useEffect, useState } from "react";
 import { CheckCheck } from "lucide-react";
-import { QuotaRulesEditor } from "./quota-rules";
+import { QuotaRulesEditor, ChannelQuotaRulesEditor } from "./quota-rules";
 import { ErrorRulesEditor } from "./error-rules";
 import { ApiError, get, send } from "./api";
-import type { Channel, Draft, Settings, Timeouts } from "./contracts";
+import type { Adapter, Channel, ChannelWrite, Draft, Settings, Timeouts } from "./contracts";
 import { managementError, type ManagementProps } from "./channels";
 const timeoutNames: Record<keyof Timeouts, string> = {
   connect_seconds: "连接超时",
@@ -42,6 +42,7 @@ export function SettingsWorkspace({
   const [channelBaseline, setChannelBaseline] = useState(
     JSON.stringify(draft.config.channels[0] || null),
   );
+  const [globalAdapter, setGlobalAdapter] = useState<Adapter>("newapi");
   const channelDirty = JSON.stringify(channelForm) !== channelBaseline;
   const channelScope = tab === "errors" && !!channelForm;
   const activeDirty = channelScope ? channelDirty : dirty;
@@ -114,17 +115,24 @@ export function SettingsWorkspace({
     try {
       let d: Draft;
       if (channelScope && channelForm) {
-        // Network/IP fields are preserved by omission; no address rebind is requested here.
-        const {
-          id,
-          route_identity_id: _identity,
-          ip_rewrite: _ip,
-          ...body
-        } = channelForm;
-        d = await send<Draft>(`channels/${id}`, credential, "PATCH", {
-          ...body,
+        // Submit only writable channel fields. Pricing sources and network/IP
+        // settings are preserved by omission, without resending read-only data.
+        const id = channelForm.id;
+        const body: ChannelWrite = {
           draft_revision: revision,
-        });
+          name: channelForm.name,
+          adapter: channelForm.adapter,
+          base_url: channelForm.base_url,
+          enabled: channelForm.enabled,
+          protocols: channelForm.protocols,
+          attempt_policy: channelForm.attempt_policy,
+          timeouts: channelForm.timeouts,
+          error_rules: channelForm.error_rules,
+          quota_rules: channelForm.quota_rules,
+          quota_mode: channelForm.quota_mode,
+          quota_error_response: channelForm.quota_error_response,
+        };
+        d = await send<Draft>(`channels/${id}`, credential, "PATCH", body);
         const channel = d.config.channels.find((c) => c.id === id) || null;
         setChannelForm(structuredClone(channel));
         setChannelBaseline(JSON.stringify(channel));
@@ -261,7 +269,7 @@ export function SettingsWorkspace({
           )}
           {tab === "discovery" && <>
             <h2>下游模型发现</h2>
-            <label>下游模型发现缓存时间（分钟）
+            <label className="settings-discovery-field"><span>下游模型发现缓存时间（分钟）</span>
               <input aria-label="下游模型发现缓存时间（分钟）" type="number" min="1" max="1440"
                 value={form.model_discovery_cache_minutes ?? 20}
                 onChange={e => setForm({...form, model_discovery_cache_minutes: Number(e.target.value)})}/>
@@ -287,7 +295,7 @@ export function SettingsWorkspace({
                   onClick={() =>
                     changeContext(
                       "quota",
-                      channelID || draft.config.channels[0]?.id || "",
+                      channelID,
                     )
                   }
                 >
@@ -304,20 +312,14 @@ export function SettingsWorkspace({
                 </button>
               </div>
               <label className="error-scope-picker">
-                {errorSection === "quota" ? "选择渠道" : "配置范围"}
+                配置范围
                 <select
                   aria-label="错误处理配置范围"
                   value={channelID}
                   disabled={busy || ruleEditing}
                   onChange={(e) => changeContext(errorSection, e.target.value)}
                 >
-                  {errorSection === "messages" && (
-                    <option value="">全局默认</option>
-                  )}
-                  {!draft.config.channels.length &&
-                    errorSection === "quota" && (
-                      <option value="">暂无渠道</option>
-                    )}
+                  <option value="">{errorSection === "quota" ? "全局规则" : "全局默认"}</option>
                   {draft.config.channels.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} · {c.adapter}
@@ -327,8 +329,11 @@ export function SettingsWorkspace({
               </label>
               {errorSection === "quota" ? (
                 channelForm ? (
-                  <QuotaRulesEditor
+                  <ChannelQuotaRulesEditor
                     key={`quota-${channelID}`}
+                    mode={channelForm.quota_mode}
+                    onModeChange={quota_mode => setChannelForm({...channelForm, quota_mode})}
+                    globalRules={form.global_quota_rules?.[channelForm.adapter] || []}
                     credential={credential}
                     adapter={channelForm.adapter}
                     value={channelForm.quota_rules}
@@ -338,9 +343,23 @@ export function SettingsWorkspace({
                     onEditingChange={setRuleEditing}
                   />
                 ) : (
-                  <p className="hint">
-                    请先在渠道管理中新增渠道，再配置欠费识别。
-                  </p>
+                  <div>
+                    <label className="settings-inline-field"><span>渠道类型</span>
+                      <select aria-label="全局欠费规则渠道类型" value={globalAdapter} disabled={busy || ruleEditing}
+                        onChange={e => {
+                          if (dirty && !window.confirm("当前有未保存的修改，放弃修改并切换渠道类型？")) return;
+                          if (dirty) reset();
+                          setGlobalAdapter(e.target.value as Adapter);
+                        }}>
+                        <option value="newapi">NewAPI</option><option value="sub2api">Sub2API</option><option value="openai_compatible">OpenAI 兼容</option>
+                      </select>
+                    </label>
+                    <p className="hint">保存后影响 {draft.config.channels.filter(c => c.adapter === globalAdapter && c.quota_mode === "inherit").length} 个采用“全局＋本渠道”的渠道；其他渠道保持原设置。</p>
+                    <QuotaRulesEditor key={`global-quota-${globalAdapter}`} credential={credential} adapter={globalAdapter} scope="global"
+                      value={form.global_quota_rules?.[globalAdapter] || []}
+                      onChange={rules => setForm({...form, global_quota_rules: {...form.global_quota_rules, [globalAdapter]: rules}})}
+                      onEditingChange={setRuleEditing}/>
+                  </div>
                 )
               ) : channelForm ? (
                 <div key={`messages-${channelID}`}>
@@ -348,8 +367,8 @@ export function SettingsWorkspace({
                   <p className="hint">
                     优先匹配本渠道规则，未命中时使用全局规则。模型路由不可用只使用全局规则。
                   </p>
-                  <label>
-                    欠费最终失败消息
+                  <label className="settings-inline-field">
+                    <span>欠费最终失败消息</span>
                     <select
                       aria-label="渠道欠费响应方式"
                       value={
@@ -380,8 +399,8 @@ export function SettingsWorkspace({
                     </select>
                   </label>
                   {channelForm.quota_error_response?.enabled && (
-                    <label>
-                      自定义消息
+                    <label className="settings-message-field">
+                      <span>自定义消息</span>
                       <textarea
                         aria-label="渠道欠费消息"
                         rows={3}

@@ -1,0 +1,434 @@
+.reference-dialog {
+  width: min(1100px, 96vw);
+  max-width: 96vw;
+}
+.reference-pricing {
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reference-pricing h3 {
+  font-size: 14px;
+  margin: 6px 0;
+}
+.reference-pricing p {
+  margin: 3px 0;
+}
+.reference-pricing input:not([type="checkbox"]):not([type="file"]),
+.reference-pricing select {
+  min-height: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.pricing-source-dialog .reference-pricing > * { flex-shrink: 0; }
+.pricing-source-dialog .reference-pricing select {
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  line-height: 20px;
+}
+.reference-pricing textarea {
+  width: 100%;
+  font-size: 12px;
+}
+.reference-pricing .button,
+.reference-pricing ~ .dialog-footer button {
+  min-height: 28px;
+  padding: 4px 10px;
+}
+.reference-pricing table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.reference-pricing th,
+.reference-pricing td {
+  padding: 5px 7px;
+  border-bottom: 1px solid var(--border, #dce5e0);
+  text-align: left;
+  vertical-align: middle;
+}
+.reference-pricing td small {
+  display: block;
+  font-size: 11px;
+  color: #64746e;
+}
+.reference-pricing td input:not([type="checkbox"]) {
+  min-width: 100px;
+  width: 100%;
+}
+.reference-pricing .table-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.source-header-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.reference-result {
+  max-height: 360px;
+}
+.reference-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.reference-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 10px;
+  border: 1px solid #d3e7dd;
+  border-radius: 8px;
+  background: #f1f9f5;
+}
+.reference-summary > * { flex: none; white-space: nowrap; }
+.pricing-calculation-formula { font-size: 12px; color: #586b61; }
+.quote-values { display: inline-flex; align-items: baseline; flex-wrap: nowrap; gap: 10px; white-space: nowrap; }
+.quote-value { display: inline-flex; align-items: baseline; flex: none; gap: 4px; font-variant-numeric: tabular-nums; }
+.quote-value > span, .quote-unit { color: #64746e; font-size: 11px; }
+.quote-value > b { font-weight: 600; }
+.quote-value.is-missing > b { color: #7a8580; font-weight: 400; }
+.batch-quote-comparison { white-space: nowrap; }
+.batch-source-price { background: #f8faf9; }
+.reference-result th, .reference-result td { white-space: nowrap; }
+.discovery-selection-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.discovery-selection-toolbar .hint { margin: 0; }
+.discovery-model-table th, .discovery-model-table td { white-space: nowrap; }
+.reference-formal {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.reference-formal .form-grid {
+  margin: 8px 0;
+}
+.reference-ua {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 11px;
+  padding: 8px;
+}
+.reference-pricing .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.reference-pricing label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.reference-pricing label.checkbox-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.reference-pricing fieldset:disabled {
+  opacity: 0.65;
+}
+@media (max-width: 600px) {
+  .reference-dialog .dialog-body {
+    padding: 12px;
+  }
+  .reference-pricing .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .reference-pricing table {
+    min-width: 640px;
+  }
+  .reference-dialog .dialog-footer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+dialog.management-dialog.batch-mapping-dialog {
+  width: min(1440px, 98vw);
+  max-width: 98vw;
+}
+.batch-mapping-dialog .reference-pricing > * { flex-shrink: 0; }
+.batch-mapping-dialog .reference-pricing select { padding: 4px 8px; line-height: 20px; }
+.batch-inline-fields > label {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.batch-inline-fields > label > input,
+.batch-inline-fields > label > select { margin-top: 0; min-width: 0; }
+.batch-filter-toolbar > input {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+}
+.batch-filter-toolbar > button { flex: none; white-space: nowrap; }
+.batch-filter-toolbar > .checkbox-label { margin: 0; }
+.reference-pricing .batch-replacement-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.batch-replacement-toolbar > label { flex: 1 1 260px; min-width: 0; }
+.batch-replacement-toolbar > button { flex: none; white-space: nowrap; }
+.batch-name-preview {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #f3f7f5;
+  font-size: 12px;
+}
+.batch-name-preview > span { flex: none; color: #586b61; }
+.batch-name-pair {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.batch-name-pair strong { color: var(--green); font-weight: 600; }
+.batch-name-pair small { color: #64746e; white-space: nowrap; }
+.reference-pricing .batch-defaults-toolbar {
+  grid-template-columns: minmax(200px, 1fr) minmax(150px, .65fr) minmax(360px, 500px);
+  align-items: center;
+  gap: 10px 18px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f7f9f8;
+}
+.batch-protocol-template { min-width: 0; }
+.batch-protocol-template > .model-protocol-select {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.batch-protocol-template .model-protocol-select > .protocol-label {
+  margin: 0;
+  white-space: nowrap;
+}
+.batch-protocol-template .model-protocol-options { left: auto; width: min(100%, 360px); }
+.batch-selection-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 10px;
+  border: 1px solid #d3e7dd;
+  border-radius: 6px;
+  background: #f1f9f5;
+}
+.batch-selection-bar p { margin-right: auto; }
+.batch-selection-bar strong { color: var(--green); }
+.reference-pricing .batch-table-scroll {
+  max-height: min(560px, 65dvh);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.reference-pricing .batch-mapping-table { min-width: 1100px; }
+.reference-pricing .batch-channel-table { min-width: 1400px; }
+.batch-mapping-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f7f6;
+  white-space: nowrap;
+}
+.batch-mapping-table .batch-row td {
+  max-width: 280px;
+  padding: 10px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.batch-mapping-table .batch-row.is-selected { background: #f3faf6; }
+.batch-mapping-table .batch-row.is-selected td:first-child {
+  box-shadow: inset 3px 0 var(--green);
+}
+.batch-mapping-table .batch-row td:first-child { min-width: 170px; }
+.batch-mapping-table .batch-row td:nth-child(2) { min-width: 240px; }
+.batch-mapping-table .batch-row .batch-write-price-cell { min-width: 150px; }
+.batch-mapping-table .batch-row td:last-child { min-width: 130px; }
+.batch-channel-table .batch-row td:nth-child(2) { min-width: 200px; }
+.batch-channel-table .batch-row .batch-action-cell { min-width: 112px; }
+.batch-channel-table .batch-row .batch-protocol-cell { min-width: 190px; }
+.batch-channel-table .batch-row .batch-reference-cell { min-width: 116px; }
+.batch-protocol-cell .model-protocol-select > .protocol-label { display: none; }
+.batch-mapping-table .batch-protocol-cell .model-protocol-select { margin: 0; }
+.batch-model-name { overflow-wrap: anywhere; line-height: 1.6; }
+.batch-mapping-table .checkbox-label { align-items: flex-start; gap: 7px; }
+.batch-mapping-table .checkbox-label input { margin-top: 4px; }
+.batch-mapping-table details { margin-top: 6px; }
+.batch-mapping-table summary { cursor: pointer; color: #586b61; font-size: 12px; }
+.batch-mapping-table .model-protocol-select { margin: 8px 0; }
+.batch-mapping-table .model-protocol-options { position: static; margin-top: 4px; }
+.batch-mapping-table .batch-price-row > td {
+  padding: 0 10px 10px;
+  background: #f3faf6;
+  white-space: normal;
+}
+.batch-price-editor {
+  width: min(100%, 1320px);
+  padding: 12px;
+  border: 1px solid #d3e7dd;
+  border-radius: 6px;
+  background: #fff;
+}
+.batch-price-heading { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
+.batch-price-heading strong { color: var(--green); }
+.batch-price-editor .reference-formal > label:first-child { max-width: 240px; }
+.batch-price-editor .reference-formal .form-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.batch-empty { padding: 24px 12px; text-align: center; color: #64746e; }
+@media (max-width: 700px) {
+  .batch-mapping-dialog .batch-inline-fields { grid-template-columns: minmax(0, 1fr); }
+  .batch-protocol-template { grid-template-columns: minmax(0, 1fr); }
+  .batch-protocol-template > .model-protocol-select { grid-template-columns: minmax(0, 1fr); }
+  .batch-price-editor { width: min(100%, calc(98vw - 48px)); }
+  .batch-price-editor .reference-formal .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .reference-pricing .batch-defaults-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .batch-defaults-toolbar .batch-protocol-template { grid-column: 1 / -1; }
+}
+
+/* Full-screen batch pricing: tools stay outside the table's scroll region. */
+dialog.management-dialog.batch-mapping-dialog {
+  width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh;
+  margin: 0; border-radius: 0;
+}
+.batch-mapping-dialog > .dialog-heading { flex: none; padding: 10px 16px; }
+.batch-mapping-dialog > .dialog-body.reference-pricing {
+  flex: 1 1 auto; min-height: 0; max-height: none; overflow: hidden; padding: 10px 16px; gap: 8px;
+}
+.batch-mapping-dialog .batch-config-area {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: 32dvh; overflow: auto; min-height: 0; flex-shrink: 1;
+}
+.batch-config-area > * { flex-shrink: 0; }
+.batch-mapping-dialog .batch-price-toolbar { flex: none; }
+.batch-mapping-dialog .batch-table-scroll {
+  flex: 1 1 180px; min-height: 120px; max-height: none;
+  position: relative; scroll-padding-top: 38px;
+}
+.batch-mapping-dialog .batch-mapping-table { width: max-content; min-width: 0; border-collapse: separate; border-spacing: 0; }
+.batch-mapping-dialog .batch-channel-table { min-width: 0; }
+.batch-mapping-dialog .batch-mapping-table th:first-child,
+.batch-mapping-dialog .batch-mapping-table td:first-child {
+  position: sticky; left: 0; width: 180px; min-width: 180px; max-width: 180px;
+  z-index: 2; background: #fff; box-shadow: 1px 0 var(--border);
+}
+.batch-mapping-dialog .batch-mapping-table .is-selected td:first-child { background: #f3faf6; }
+.batch-mapping-dialog .batch-mapping-table th { z-index: 3; }
+.batch-mapping-dialog .batch-mapping-table th:first-child { z-index: 4; background: #f5f7f6; }
+.batch-mapping-dialog .batch-mapping-table .batch-billing-cell { min-width: 90px; }
+.batch-mapping-dialog .batch-mapping-table .batch-write-price-cell { min-width: 0; max-width: none; }
+.batch-mapping-dialog .batch-price-editor { border: 0; padding: 0; background: transparent; width: 100%; }
+.batch-inline-price-fields { border: 0; padding: 0; margin: 0 0 6px; min-width: 0; }
+.batch-amounts { display: flex; align-items: flex-start; gap: 8px; }
+.batch-amount { flex: 1 1 110px; min-width: 110px; max-width: 150px; }
+.batch-amount > span { display: flex; align-items: center; gap: 4px; min-height: 20px; }
+.batch-amount > span input { margin: 0; }
+.batch-mapping-dialog .batch-inline-price-fields .checkbox-label { margin: 4px 0; }
+.batch-mapping-dialog td small.error { color: var(--red, #b42318); }
+.batch-mapping-dialog .batch-settings {
+  display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap;
+  padding: 8px; border: 1px solid var(--border); background: #f1f9f5;
+  max-height: 25dvh; overflow: auto;
+}
+.batch-settings > label { max-width: 220px; }
+.batch-settings > select { width: 100px; }
+.batch-settings .batch-inline-price-fields { flex: 1 1 440px; }
+.batch-mapping-dialog .dialog-body > .hint { font-size: 11px; }
+.batch-mapping-dialog .dialog-body > [role="alert"],
+.batch-mapping-dialog .dialog-body > [role="status"] { max-height: 70px; overflow: auto; }
+.batch-mapping-dialog > .dialog-footer { flex: none; padding: 8px 16px; }
+@media (max-width: 700px) {
+  .batch-mapping-dialog > .dialog-body.reference-pricing { padding: 8px; gap: 6px; }
+  .batch-mapping-dialog .batch-config-area { max-height: 22dvh; }
+  .batch-mapping-dialog .batch-selection-bar { padding: 4px 6px; gap: 4px 8px; }
+  .batch-mapping-dialog .batch-selection-bar p { font-size: 11px; }
+  .batch-mapping-dialog .batch-mapping-table th:first-child,
+  .batch-mapping-dialog .batch-mapping-table td:first-child { position: static; min-width: 150px; max-width: 150px; }
+  .batch-mapping-dialog .batch-mapping-table th:first-child { position: sticky; left: auto; }
+  .batch-mapping-dialog .batch-mapping-table .batch-write-price-cell { min-width: 0; }
+  .batch-mapping-dialog .batch-price-editor { width: 280px; max-width: 280px; }
+  .batch-mapping-dialog .batch-amounts { display: grid; grid-template-columns: repeat(2, minmax(110px, 1fr)); }
+  .batch-mapping-dialog .batch-amount { max-width: none; }
+  .batch-mapping-dialog > .dialog-footer { padding: 6px 8px; }
+  .batch-mapping-dialog .dialog-body > .batch-save-hint { display: none; }
+}
+
+/* Every batch model stays on one line, including on narrow screens. */
+.batch-mapping-dialog .batch-mapping-table .batch-row > td {
+  white-space: nowrap; overflow-wrap: normal; vertical-align: middle;
+  max-width: none; padding: 6px 10px;
+}
+.batch-mapping-dialog .batch-mapping-table .batch-row td small {
+  display: inline; margin-right: 8px; white-space: nowrap;
+}
+.batch-mapping-dialog .batch-mapping-table .batch-row .checkbox-label {
+  flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap;
+}
+.batch-mapping-dialog .batch-mapping-table .batch-row .checkbox-label input { margin: 0; }
+.batch-mapping-dialog .batch-mapping-table .batch-model-name {
+  display: block; white-space: nowrap; overflow-wrap: normal;
+}
+.batch-mapping-dialog .batch-mapping-table td:first-child .batch-model-name {
+  overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+}
+.batch-mapping-dialog .batch-mapping-table .batch-protocol-cell .model-protocol-select { margin: 0; }
+.batch-mapping-dialog .batch-price-editor {
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: none;
+}
+.batch-mapping-dialog .batch-inline-price-fields {
+  display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0;
+}
+.batch-mapping-dialog .batch-amounts {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px;
+}
+.batch-mapping-dialog .batch-amount {
+  display: flex; flex-direction: row; align-items: center; flex: none; gap: 5px;
+  min-width: 0; max-width: none; white-space: nowrap;
+}
+.batch-mapping-dialog .batch-amount input:not([type="checkbox"]) { width: 80px; min-width: 80px; }
+.batch-mapping-dialog .batch-inline-price-fields > small,
+.batch-mapping-dialog .batch-price-editor > button { flex: none; white-space: nowrap; }
+.batch-mapping-dialog .batch-mapping-table .model-protocol-values { flex-wrap: nowrap; }
+.batch-mapping-dialog .batch-mapping-table .model-protocol-options { text-align: left; }
+.batch-mapping-dialog .batch-mapping-table .model-protocol-options label { white-space: nowrap; }
+
+.batch-mapping-dialog .batch-snapshot-times { max-height: 48px; overflow: auto; }
+
+.batch-mapping-dialog .batch-mapping-table .batch-weight-cell input { width: 56px; min-width: 56px; padding-inline: 6px; }
+.batch-model-groups { display: grid; gap: 8px; margin-top: 12px; }
+.batch-model-groups details { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.batch-model-groups summary { cursor: pointer; }
+.batch-model-groups .table-scroll { max-height: 270px; }
+.batch-model-groups th, .batch-model-groups td { white-space: nowrap; }
+.batch-model-groups .reference-toolbar label { display: flex; align-items: center; gap: 8px; }
+.batch-model-groups .reference-toolbar input { width: 100px; }
+
+.batch-group-container { flex: none; max-height: 28dvh; overflow: auto; }
+.batch-group-container > summary { cursor: pointer; font-size: 12px; }

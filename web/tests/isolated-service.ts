@@ -3,10 +3,10 @@ import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 export { expect } from '@playwright/test';
-export type { APIRequestContext, Page } from '@playwright/test';
+export type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-// These tests require pristine state or change global settings. Give each test a
-// real service and disposable database, independent of spec ordering or retries.
+// All console tests use a real service and a disposable database per test.
+// A failed capacity or destructive case cannot contaminate later tests.
 export const test = base.extend({
   baseURL: async ({}, use, info) => {
     const socket = createServer();

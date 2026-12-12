@@ -130,6 +130,12 @@ func (s *SQLStore) publishConfigTx(ctxTx *dbTx, ctx context.Context, req domain.
 	}
 	domain.AssignRouteIdentities(&expected, activeConfig, active)
 	domain.AssignRouteIdentities(&candidate, activeConfig, active)
+	if Immediate(ctx) && req.SourceVersion != 0 {
+		// Immediate restore reconciles derived pricing review state against the
+		// active mapping. Compare the historical source using the same derivation
+		// without rewriting that source or relaxing revision checks.
+		domain.ReconcilePricingReview(&activeConfig, &expected)
+	}
 	encoded, err := json.Marshal(candidate)
 	if err != nil {
 		return result, err

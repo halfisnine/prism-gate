@@ -23,6 +23,7 @@ type QuotaRule struct {
 	Reason          string   `json:"reason"`
 }
 type CompiledQuotaRule struct {
+	Origin  string
 	Rule    QuotaRule
 	Pattern *regexp.Regexp
 }
@@ -34,8 +35,13 @@ func CompileQuotaRules(rules []QuotaRule) ([]CompiledQuotaRule, error) {
 	out := make([]CompiledQuotaRule, 0, len(rules))
 	seen := map[string]bool{}
 	for _, r := range rules {
-		if (r.Name != "" && !ValidName(r.Name, 80)) || !ValidID(r.ID) || seen[r.ID] || len(r.Message) < 12 || len(r.Message) > 256 || strings.TrimSpace(r.Message) != r.Message || len(r.Codes) > 8 || len(r.Statuses) > 8 {
+		if (r.Name != "" && !ValidName(r.Name, 80)) || !ValidID(r.ID) || seen[r.ID] || (r.Message != "" && len(r.Message) < 12) || len(r.Message) > 256 || strings.TrimSpace(r.Message) != r.Message || len(r.Codes) > 8 || len(r.Statuses) > 8 {
 			return nil, Invalid("quota_rules", "invalid")
+		}
+		// An explicitly configured business code can be the quota evidence.
+		// HTTP status alone must never authorize automatic Key disablement.
+		if r.Message == "" && len(r.Codes) == 0 {
+			return nil, Invalid("quota_rules", "missing_evidence")
 		}
 		if r.Reason != "balance" && r.Reason != "key_quota" && r.Reason != "preconsume" {
 			return nil, Invalid("quota_rules", "invalid_reason")
@@ -52,10 +58,10 @@ func CompileQuotaRules(rules []QuotaRule) ([]CompiledQuotaRule, error) {
 			}
 		}
 		c := CompiledQuotaRule{Rule: r}
-		if !r.Regex && r.PositiveCapture != "" {
+		if (!r.Regex || r.Message == "") && r.PositiveCapture != "" {
 			return nil, Invalid("quota_rules", "invalid_capture")
 		}
-		if r.Regex {
+		if r.Regex && r.Message != "" {
 			// Anchored, bounded RE2 with a meaningful literal prefix. Disallow broad
 			// catch-alls such as quota/balance or .* and all executable expressions.
 			if !strings.HasPrefix(r.Message, "^") {
@@ -143,6 +149,11 @@ func mandatoryLiteralBytes(r *syntax.Regexp) int {
 }
 
 func (c CompiledQuotaRule) MatchesMessage(message string) bool {
+	// Codes/statuses have already been checked by the adapter. Empty messages
+	// only skip this condition for a valid code-constrained rule.
+	if c.Rule.Message == "" {
+		return len(c.Rule.Codes) > 0 && c.Rule.PositiveCapture == ""
+	}
 	if c.Rule.IgnoreCase {
 		message = strings.ToLower(message)
 	}

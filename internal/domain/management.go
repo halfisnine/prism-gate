@@ -10,6 +10,7 @@ const MaxImportItems = 1000
 const MaxCredentialBytes = 8192
 
 type ChannelInput struct {
+	QuotaMode          *string            `json:"quota_mode,omitempty"`
 	HeaderSet          *map[string]string `json:"header_set,omitempty"`
 	HeaderRemove       *[]string          `json:"header_remove,omitempty"`
 	IPRewrite          *IPInput           `json:"ip_rewrite,omitempty"`
@@ -124,6 +125,13 @@ func ValidCredential(value string) bool {
 	return true
 }
 func (c ChannelInput) Validate(settings Settings, maxSeconds int) error {
+	if _, err := CompileGlobalQuotaRules(settings.GlobalQuotaRules); err != nil {
+		return err
+	}
+	return c.validateWithKnownGlobalQuota(settings, maxSeconds)
+}
+
+func (c ChannelInput) validateWithKnownGlobalQuota(settings Settings, maxSeconds int) error {
 	if !ValidName(c.Name, 128) {
 		return Invalid("name", "invalid")
 	}
@@ -163,8 +171,11 @@ func (c ChannelInput) Validate(settings Settings, maxSeconds int) error {
 	if err := ValidateChannelErrorRules(c.ErrorRules); err != nil {
 		return err
 	}
-	if err := settings.Validate(maxSeconds); err != nil {
+	if err := settings.validateWithoutGlobalQuota(maxSeconds); err != nil {
 		return err
+	}
+	if c.QuotaMode != nil && !ValidQuotaMode(*c.QuotaMode) {
+		return Invalid("quota_mode", "invalid")
 	}
 	if _, err := CompileQuotaRules(c.QuotaRules); err != nil {
 		return err
@@ -193,6 +204,9 @@ func (o TimeoutOverrides) Resolve(t Timeouts) Timeouts {
 	return t
 }
 func (c ChannelInput) Apply(dst *Channel) {
+	if c.QuotaMode != nil {
+		dst.QuotaMode = *c.QuotaMode
+	}
 	if c.QuotaRules != nil {
 		dst.QuotaRules = c.QuotaRules
 	} else if dst.Name == "" {

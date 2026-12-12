@@ -191,7 +191,7 @@
   color: var(--channel-ink);
 }
 .page-channels .channel-groups {
-  gap: 10px;
+  gap: 6px;
   margin-bottom: 0;
 }
 .page-channels .channel-list-columns {
@@ -230,8 +230,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 56px;
-  padding: 10px 14px;
+  min-height: 44px;
+  padding: 4px 14px;
   flex-wrap: nowrap;
   background: #f4f7ff;
 }
@@ -302,9 +302,14 @@
   padding: 2px 5px;
   font-size: 12px;
   color: var(--channel-ink);
-  font-family: PrismMono, "Microsoft YaHei", "Noto Sans CJK SC", monospace;
+  font-family: inherit;
   font-weight: 400;
   line-height: 18px;
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .page-channels .channel-identity small {
   display: flex;
@@ -372,6 +377,40 @@
   font-weight: 400;
   line-height: 20px;
   color: var(--channel-ink);
+}
+.page-channels .channel-mapping-table th,
+.page-channels .channel-mapping-table td {
+  white-space: nowrap;
+}
+.page-channels .channel-mapping-table td {
+  height: 44px;
+  padding: 8px 12px;
+}
+.page-channels .channel-mapping-table .row-actions {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.channel-model-identity,
+.channel-price-summary,
+.channel-routing-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  white-space: nowrap;
+}
+.channel-routing-summary > span + span::before {
+  content: "·";
+  color: var(--channel-muted);
+  margin-right: 10px;
+}
+.channel-price-summary {
+  align-items: baseline;
+}
+.channel-price-summary > span {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
 .page-channels > .management-table-card {
   border: 0;
@@ -922,7 +961,7 @@
 @media (max-width: 1200px) {
   .page-channels .channel-group-head {
     gap: 10px;
-    padding: 10px 14px;
+    padding: 4px 14px;
     flex-wrap: wrap;
   }
   .page-channels .channel-group-head .row-actions {
@@ -978,7 +1017,7 @@
     flex-wrap: wrap;
   }
   .page-channels .channel-group-head {
-    padding: 12px 10px;
+    padding: 6px 10px;
     gap: 8px;
   }
   .page-channels .channel-group-head .channel-identity {
@@ -1671,6 +1710,7 @@ input.channel-toggle-input {
   width: 320px;
   justify-content: flex-start;
   margin: 0;
+  flex-wrap: wrap;
 }
 @media (max-width: 1200px) {
   .page-channels .channel-list-columns { display: none; }
@@ -1698,3 +1738,12 @@ input.channel-toggle-input {
   .page-channels .channel-enable-caption { display: inline; color: var(--channel-muted); }
   .page-channels .channel-group-head .row-actions { grid-column: 1 / -1; }
 }
+
+/* Price source is a full channel-settings tab, with its own scroll and actions. */
+.channel-pricing-tab { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
+.channel-pricing-tab[hidden] { display: none; }
+.channel-pricing-tab > .dialog-body { min-width: 0; }
+.channel-pricing-tab .reference-pricing th,
+.channel-pricing-tab .reference-pricing td { white-space: nowrap; }
+.management-dialog.channel-config-drawer > .channel-tabs { overflow-x: auto; }
+.management-dialog.channel-config-drawer > .channel-tabs > button { flex-shrink: 0; }

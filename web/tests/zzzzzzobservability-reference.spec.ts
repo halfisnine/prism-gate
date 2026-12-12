@@ -3,7 +3,7 @@ import {
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 import { writeFile } from "node:fs/promises";
 const admin = "foundation-test-admin-" + "a".repeat(32);

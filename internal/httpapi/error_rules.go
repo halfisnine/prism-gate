@@ -36,7 +36,18 @@ func (s *Server) manageErrorRules(w http.ResponseWriter, r *http.Request) bool {
 			s.managementError(w, domain.Invalid("quota_preview", "invalid"))
 			return true
 		}
-		rules, err := domain.CompileQuotaRules(req.Rules)
+		if req.Scope != "" && req.Scope != "global" {
+			s.managementError(w, domain.Invalid("quota_preview", "invalid"))
+			return true
+		}
+		channel := domain.Channel{Adapter: req.Adapter, QuotaRules: req.Rules, QuotaMode: req.QuotaMode}
+		globals := req.GlobalRules
+		if req.Scope == "global" {
+			channel.QuotaRules = nil
+			channel.QuotaMode = "inherit"
+			globals = req.Rules
+		}
+		rules, err := domain.CompileEffectiveQuotaRules(channel, domain.Settings{GlobalQuotaRules: map[domain.Adapter][]domain.QuotaRule{req.Adapter: globals}})
 		if err != nil {
 			s.managementError(w, err)
 			return true
@@ -53,10 +64,11 @@ func (s *Server) manageErrorRules(w http.ResponseWriter, r *http.Request) bool {
 		}
 		if classification.Category == "quota_insufficient" {
 			result.Matched = true
-			result.RuleID = strings.TrimPrefix(classification.RuleID, "channel.")
+			result.RuleScope, result.RuleID, _ = strings.Cut(classification.RuleID, ".")
 			result.Reason = classification.Reason
-			for _, rule := range req.Rules {
-				if rule.ID == result.RuleID {
+			for _, compiled := range rules {
+				rule := compiled.Rule
+				if rule.ID == result.RuleID && compiled.Origin == result.RuleScope {
 					result.RuleName = rule.Name
 					if result.RuleName == "" {
 						result.RuleName = rule.ID

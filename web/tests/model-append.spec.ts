@@ -1,5 +1,6 @@
+import {saveModelMapping,closeModelEditor} from "./model-editor-helpers";
 import { createServer } from "node:http";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
@@ -41,21 +42,22 @@ test("渠道同名追加：首次未定价、公共配置保留、候选拨测�
     await page.getByRole("button", { name: "登录", exact: true }).click();
     const card = (name: string) => page.locator("section.channel-group").filter({ hasText: name });
     const attach = async (channel: string) => {
-      await card(channel).getByRole("button", { name: "挂载对外模型", exact: true }).click();
+      await card(channel).getByRole("button", { name: "挂载模型", exact: true }).click();
       return page.getByRole("dialog", { name: "新增模型映射", exact: true });
     };
     let editor = await attach("append-ui-A");
+    await editor.getByRole("tab",{name:/^定价/}).click();
     await expect(editor.getByRole("switch", { name: "配置定价", exact: true })).not.toBeChecked();
+    await editor.getByRole("tab",{name:/^目标映射/}).click();
     await editor.getByLabel("对外模型名称", { exact: true }).fill("append-ui-public");
     await editor.getByLabel("渠道1目标模型1", { exact: true }).fill("target-a");
-    await editor.getByRole("button", { name: "保存并生效", exact: true }).click();
-    await expect(editor).toHaveCount(0);
+    await saveModelMapping(editor);await closeModelEditor(editor);
     d = await live(request);
     const first = d.config.models.find((m: any) => m.public_name === "append-ui-public");
     expect(d.config.prices.some((p: any) => p.model_id === first.id)).toBe(false);
     // Establish first shared settings and a disabled target. A different last model guards candidate identity.
     const price = { billing_type: "token", input_usd_per_million: "1.25", output_usd_per_million: "5", cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: null, free_confirmed: false };
-    const { id: _modelID, ...firstInput } = first;
+    const { id: _modelID, legacy_association_id:_legacy, pricing_mapping_fingerprint:_fingerprint, repricing_required:_review, ...firstInput } = first;
     d = await write(request, `models/${first.id}`, { ...firstInput, draft_revision: d.revision, display_name: "首次配置", channel_strategy: "weighted", pricing_enabled: true, price, channel_bindings: first.channel_bindings.map((b: any) => ({ ...b, weight: 7, routing_strategy: "priority", routes: [...b.routes, { target_route_id: "", downstream_name: "disabled-target", enabled: false, weight: 9 }] })) }, "PATCH");
     d = await write(request, "models", { draft_revision: d.revision, public_name: "append-unrelated-last", protocols: ["openai_chat"], channel_id: channels[0], routing_strategy: "round_robin", routes: [{ downstream_name: "wrong-last", weight: 1, enabled: true }] });
     const original = d.config.models.find((m: any) => m.id === first.id);
@@ -94,7 +96,7 @@ test("渠道同名追加：首次未定价、公共配置保留、候选拨测�
     d = await live(request);
     let merged = d.config.models.find((m: any) => m.id === first.id);
     expect(d.config.models.filter((m: any) => m.public_name === first.public_name)).toHaveLength(1);
-    expect({ ...merged, channel_bindings: original.channel_bindings }).toEqual(original);
+    expect({ ...merged, pricing_mapping_fingerprint:original.pricing_mapping_fingerprint, channel_bindings: original.channel_bindings }).toEqual(original);
     expect(merged.channel_bindings[0]).toEqual(original.channel_bindings[0]);
     expect(merged.channel_bindings[1]).toMatchObject({ channel_id: channels[1], weight: 1, routing_strategy: "round_robin", routes: [{ downstream_name: "target-b", weight: 1 }] });
     expect(d.config.prices).toEqual(beforeProbe.config.prices);

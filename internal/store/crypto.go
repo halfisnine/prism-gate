@@ -61,6 +61,8 @@ func (s *SQLStore) fingerprint(channel, value string) []byte {
 }
 func (s *SQLStore) migrateSecrets(ctx context.Context, tx *dbTx) error {
 	for _, stmt := range []string{
+		`CREATE TABLE IF NOT EXISTS pricing_snapshots (channel_id TEXT PRIMARY KEY, token TEXT NOT NULL, source_fingerprint TEXT NOT NULL, result_json TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS pricing_secrets (id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS crypto_meta (id INTEGER PRIMARY KEY CHECK(id=1), key_version INTEGER NOT NULL, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS key_secrets (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, channel_id TEXT NOT NULL, secret_ref TEXT NOT NULL UNIQUE, key_version INTEGER NOT NULL, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL, fingerprint BLOB NOT NULL, created_at TEXT NOT NULL, UNIQUE(channel_id,fingerprint))`,
 		`CREATE TABLE IF NOT EXISTS key_states (key_id TEXT PRIMARY KEY REFERENCES key_secrets(id), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision INTEGER NOT NULL CHECK(revision>0), reason TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`,

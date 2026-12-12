@@ -50,7 +50,7 @@ func (g *generator) schema(t reflect.Type) any {
 			var schema any
 			switch {
 			case t == moneyType:
-				schema = map[string]any{"type": "string", "pattern": domain.MoneyJSONPattern(), "maxLength": 20, "description": "USD in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden."}
+				schema = map[string]any{"type": "string", "pattern": domain.MoneyJSONPattern(), "maxLength": 20, "description": "Decimal units in billionths; maximum 9223372036.854775807. Reject excess precision; arithmetic rounds half up. JSON numbers are forbidden."}
 			case enums[t] != nil:
 				schema = map[string]any{"type": "string", "enum": enums[t]}
 			case t.Name() == "DraftRevision" || t.Name() == "StateRevision" || t.Name() == "VersionID":
@@ -87,6 +87,9 @@ func (g *generator) underlying(t reflect.Type) any {
 		required := []string{}
 		g.fields(t, func(f reflect.StructField, name string, optional bool) {
 			props[name] = g.schema(f.Type)
+			if name == "legacy_association_id" {
+				props[name] = map[string]any{"type": "string", "readOnly": true, "description": "Server-derived association identity for legacy single-channel models; absent for canonical channel_bindings. Not accepted in ModelWrite."}
+			}
 			if name == "model_discovery_cache_minutes" {
 				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "integer", "minimum": 1, "maximum": 1440}, map[string]any{"type": "null"}}, "default": 20, "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."}
 			}
@@ -165,7 +168,7 @@ func (g *generator) tsUnderlying(t reflect.Type) string {
 }
 func generated() map[string][]byte {
 	g := &generator{definitions: map[string]any{}, types: map[string]reflect.Type{}}
-	for _, v := range []any{domain.QuotaDefaultsRequest{}, domain.QuotaPreviewRequest{}, domain.QuotaPreviewResult{}, domain.OperationsStatus{}, domain.ResourceCollection{}, domain.VersionLifetime{}, domain.IPReservation{}, domain.DiscoveryRequest{}, domain.DiscoveryResult{}, domain.ModelProbeConfig{}, domain.ModelProbeRequest{}, domain.ProbeRequest{}, domain.ProbeResult{}, domain.LogPage{}, domain.LogDetail{}, domain.FailureSnapshot{}, domain.LogOverview{}, finalerror.Error{}, finalerror.Result{}, finalerror.PreviewRequest{}, domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
+	for _, v := range []any{domain.MappingBatchRequest{}, domain.MappingBatchResult{}, domain.FormalBatchRequest{}, domain.PricingExportWrite{}, domain.FormalQuote{}, domain.PricingSourceWrite{}, domain.PricingFetchRequest{}, domain.PricingResult{}, domain.ReferenceWrite{}, domain.ReferenceResult{}, domain.QuotaDefaultsRequest{}, domain.QuotaPreviewRequest{}, domain.QuotaPreviewResult{}, domain.OperationsStatus{}, domain.ResourceCollection{}, domain.VersionLifetime{}, domain.IPReservation{}, domain.DiscoveryRequest{}, domain.DiscoveryResult{}, domain.ModelProbeConfig{}, domain.ModelProbeRequest{}, domain.ProbeRequest{}, domain.ProbeResult{}, domain.LogPage{}, domain.LogDetail{}, domain.FailureSnapshot{}, domain.LogOverview{}, finalerror.Error{}, finalerror.Result{}, finalerror.PreviewRequest{}, domain.Draft{}, domain.ReleasePage{}, domain.AuditPage{}, domain.SettingsPatch{}, domain.PriceChange{}, domain.ModelWrite{}, domain.ModelPage{}, domain.PricesWrite{}, domain.BatchPriceRequest{}, domain.BatchPriceResult{}, domain.IPInput{}, domain.KeyState{}, domain.StateWrite{}, domain.StateResults{}, domain.PublishRequest{}, domain.DiscardRequest{}, domain.PublicationResult{}, domain.DraftDifference{}, domain.ChannelWrite{}, domain.ChannelPage{}, domain.RevisionRequest{}, domain.KeyImport{}, domain.ImportResult{}, domain.KeyEdit{}, domain.KeyReplace{}, domain.RetirementResult{}, domain.ReplacementResult{}, domain.KeyPage{}, domain.ValidationError{}} {
 		g.schema(reflect.TypeOf(v))
 	}
 	schema, _ := json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": g.definitions}, "", "  ")

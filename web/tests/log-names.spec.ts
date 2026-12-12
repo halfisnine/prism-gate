@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 import { createServer } from "node:http";
 
 const admin = "foundation-test-admin-" + "a".repeat(32);

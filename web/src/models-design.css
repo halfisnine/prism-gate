@@ -760,7 +760,7 @@ dialog.management-dialog.model-composer-dialog {
   max-height: none;
   flex: 1;
 }
-.model-composer-dialog > .dialog-footer {
+.model-composer-dialog .dialog-footer {
   background: #eff4ff;
   border-top: 1px solid #dce3ef;
   padding: 8px 20px;
@@ -1437,7 +1437,7 @@ dialog.management-dialog.model-composer-dialog {
   .model-composer-dialog > .dialog-body {
     padding: 14px;
   }
-  .model-composer-dialog > .dialog-footer {
+  .model-composer-dialog .dialog-footer {
     padding: 10px 12px;
   }
   .model-composer-dialog .model-editor-identity.composer-identity {
@@ -2037,7 +2037,7 @@ dialog.management-dialog.model-composer-dialog {
   line-height: 18px;
   margin-bottom: 6px;
 }
-.model-composer-dialog .model-protocol-trigger {
+.model-protocol-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2089,7 +2089,7 @@ dialog.management-dialog.model-composer-dialog {
   background: #fff;
   box-shadow: 0 5px 16px #0b1c301a;
 }
-.composer-identity .model-protocol-options label {
+.model-protocol-select .model-protocol-options label {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -2102,7 +2102,7 @@ dialog.management-dialog.model-composer-dialog {
   border-radius: 4px;
 }
 .model-protocol-options label:hover, .model-protocol-options label:focus-within { background: #eff4ff; }
-.model-composer-dialog .model-protocol-options input[type="checkbox"] {
+.model-protocol-options input[type="checkbox"] {
   width: 14px;
   height: 14px;
   min-height: 14px;
@@ -2138,7 +2138,7 @@ dialog.management-dialog.model-composer-dialog {
 @media (max-width: 700px) {
   .model-composer-dialog > .dialog-heading,
   .model-composer-dialog > .dialog-body { padding: 12px; }
-  .model-composer-dialog > .dialog-footer { padding: 8px 12px; }
+  .model-composer-dialog .dialog-footer { padding: 8px 12px; }
   .model-composer-dialog .model-editor-identity.composer-identity { padding: 10px; }
 }
 
@@ -2152,6 +2152,7 @@ dialog.management-dialog.model-composer-dialog {
 /* Align labels and controls in compact billing and channel rows. */
 .model-composer-dialog .composer-billing-type {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
   margin: 0;
@@ -2283,3 +2284,39 @@ dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content
 .model-append-dialog .append-target-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .model-append-dialog .append-target-actions > .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; min-height: 30px; margin: 0; padding: 4px 10px; }
 .model-append-dialog .append-preview-actions { margin-top: 12px; }
+
+.model-workbench-tabs { display:flex; gap:8px; border-bottom:1px solid var(--border); margin:16px 0; }
+.model-workbench-tabs button { border:0; border-bottom:3px solid transparent; padding:10px 16px; background:transparent; font-weight:600; }
+.model-workbench-tabs button[aria-selected="true"] { color:#16805d; border-bottom-color:#16805d; }
+.repricing-notice { padding:10px 12px; background:#fff7e6; color:#825500; border:1px solid #f4d590; border-radius:8px; }
+.model-composer-dialog [hidden] { display:none !important; }
+.model-pricing-workbench { min-width:0; }
+.model-pricing-ledger { max-height:300px; overflow:auto; margin:12px 0; }
+.model-pricing-ledger table { width:max-content; min-width:100%; }
+.model-pricing-ledger th { position:sticky; top:0; background:#f5f7f6; z-index:1; }
+.model-pricing-ledger td, .model-pricing-ledger th { white-space:nowrap; overflow-wrap:normal; vertical-align:middle; }
+.model-pricing-ledger td input:not([type="checkbox"]) { width:100px; min-width:100px; }
+.model-pricing-ledger td:nth-child(1), .model-pricing-ledger td:nth-child(2) { max-width:240px; overflow:hidden; text-overflow:ellipsis; }
+.model-pricing-workbench > .segmented { display:flex; width:max-content; }
+@media(max-width:700px) { .model-workbench-tabs button { padding:10px 8px; font-size:12px; } }
+
+.model-editor-save-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Price and its unit form one readable value in each model row. */
+.pricing-workbench-table .model-price-summary { flex-wrap: nowrap; white-space: nowrap; }
+
+/* Keep channel summaries bounded even when a channel carries many models. */
+.inspection-channel-identity code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inspection-model-chips { min-width: 0; flex-wrap: nowrap; overflow: hidden; align-items: center; }
+.inspection-model-chips > span { flex: 0 1 220px; min-width: 0; max-width: 220px; flex-wrap: nowrap; }
+.inspection-model-chips b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspection-model-chips strong { flex: none; white-space: nowrap; }
+.inspection-model-chips .inspection-model-expand { flex: none; white-space: nowrap; font-size: 11px; padding: 2px 4px; }
+.inspection-channel-detail { max-height: min(460px, 60dvh); overflow: auto; }
+
+/* Compact reference controls: text and native control share a baseline. */
+.model-pricing-workbench .pricing-rule-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.model-pricing-workbench .pricing-rule-toolbar > label { flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.model-pricing-workbench .pricing-rule-toolbar > label > span { flex: none; white-space: nowrap; }
+.model-composer-dialog .model-pricing-workbench .pricing-rule-toolbar select,
+.model-composer-dialog .model-pricing-workbench .pricing-rule-toolbar input { box-sizing: border-box; flex: none; width: 120px; height: 34px; min-height: 34px; padding: 4px 8px; line-height: 20px; }

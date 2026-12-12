@@ -43,7 +43,6 @@ func TestPublicationConfigValidation(t *testing.T) {
 		{"incomplete-enabled-price", func(c *BusinessConfig) { c.Prices[0].Input = nil }},
 		{"duplicate-price", func(c *BusinessConfig) { c.Prices = append(c.Prices, c.Prices[0]) }},
 		{"dangling-price", func(c *BusinessConfig) { c.Prices[0].ModelID = "unknown" }},
-		{"zero-input-nonzero-output", func(c *BusinessConfig) { zero := Money(0); c.Prices[0].Input = &zero }},
 		{"protected-header", func(c *BusinessConfig) { c.Channels[0].HeaderSet = map[string]string{"Authorization": "forbidden"} }},
 		{"invalid-ip", func(c *BusinessConfig) { c.Channels[0].IPRewrite.Addresses = []string{"bad"} }},
 		{"non-normalized-ip", func(c *BusinessConfig) { c.Channels[0].IPRewrite.Addresses = []string{"::ffff:192.0.2.1"} }},
@@ -61,6 +60,10 @@ func TestPublicationConfigValidation(t *testing.T) {
 		})
 	}
 	c := publishableConfig()
+	c.Prices[0].Input = moneyPtr(t, "0")
+	if err := ValidateConfig(c, 7200); err != nil {
+		t.Fatal("zero input positive output rejected", err)
+	}
 	c.Prices = nil
 	if err := ValidateConfig(c, 7200); err != nil {
 		t.Fatal("unpriced model rejected", err)

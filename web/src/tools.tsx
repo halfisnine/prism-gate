@@ -42,11 +42,13 @@ export function DiscoveryModal({
   const [protocol, setProtocol] = useState<Protocol>(channel.protocols[0]),
     [key, setKey] = useState(""),
     [selected, setSelected] = useState<Record<string, DiscoveredModel>>({}),
+    [selectionNotice, setSelectionNotice] = useState(""),
     [query, setQuery] = useState(""),
     [page, setPage] = useState(0);
   const {result, error, busy, refresh} = useModelDiscovery(channel, draft, credential, !!onSelect);
   async function discover() {
     setSelected({});
+    setSelectionNotice("");
     await refresh(protocol, key);
     setPage(0);
   }
@@ -54,6 +56,17 @@ export function DiscoveryModal({
       m.name.toLowerCase().includes(query.toLowerCase()),
     ),
     picked = Object.values(selected);
+  const selectionLimit = 128;
+  function selectAll() {
+    const next = { ...selected };
+    for (const model of rows) {
+      if (Object.keys(next).length >= selectionLimit) break;
+      next[model.name] = model;
+    }
+    const remaining = rows.filter(model => !next[model.name]).length;
+    setSelected(next);
+    setSelectionNotice(remaining ? `已达到单次${selectionLimit}个上限，当前筛选还有${remaining}个未选；可分批添加。` : "");
+  }
   return (
     <Modal
       drawer
@@ -75,6 +88,7 @@ export function DiscoveryModal({
               onChange={(e) => {
                 setProtocol(e.target.value as Protocol);
                 setSelected({});
+                setSelectionNotice("");
               }}
             >
               {channel.protocols.map((p) => (
@@ -129,10 +143,17 @@ export function DiscoveryModal({
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(0);
+                setSelectionNotice("");
               }}
             />
+            <div className="discovery-selection-toolbar">
+              <button className="button" disabled={busy || !rows.length || rows.every(model => !!selected[model.name]) || picked.length >= selectionLimit} onClick={selectAll}>全选</button>
+              <button className="button" disabled={busy || !picked.length} onClick={() => { setSelected({}); setSelectionNotice(""); }}>取消全选</button>
+              <span className="hint">全选当前筛选结果（含其他页），单次最多{selectionLimit}个。</span>
+            </div>
+            {selectionNotice && <p className="hint" role="status">{selectionNotice}</p>}
             <div className="table-scroll">
-              <table>
+              <table className="discovery-model-table">
                 <thead>
                   <tr>
                     <th>选择</th>
@@ -148,15 +169,16 @@ export function DiscoveryModal({
                           type="checkbox"
                           aria-label={`选择发现模型 ${m.name}`}
                           checked={!!selected[m.name]}
-                          disabled={!selected[m.name] && picked.length >= 128}
-                          onChange={(e) =>
+                          disabled={busy || (!selected[m.name] && picked.length >= selectionLimit)}
+                          onChange={(e) => {
+                            setSelectionNotice("");
                             setSelected((s) => {
                               const next = { ...s };
                               if (e.target.checked) next[m.name] = m;
                               else delete next[m.name];
                               return next;
-                            })
-                          }
+                            });
+                          }}
                         />
                       </td>
                       <td>{m.name}</td>

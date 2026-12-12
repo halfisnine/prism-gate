@@ -1,3 +1,5 @@
+import { BatchMappingModal } from "./batch-mapping";
+import { PricingSourcePanel, priceCurrencyLabel, priceUnit } from "./reference-pricing";
 import { ConfigDeleteModal } from "./config-delete";
 import { TargetProbeModal } from "./tools";
 import { draftConversationImpact } from "./routing-policy";
@@ -5,11 +7,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Plus,
   Upload,
-  Trash2,
   Network,
   KeyRound,
   ChevronDown,
-  Link2,
   Search,
   Layers3,
   Server,
@@ -30,7 +30,7 @@ import type {
   LogOverview,
 } from "./contracts";
 import { ErrorRulesEditor } from "./error-rules";
-import { QuotaRulesEditor } from "./quota-rules";
+import { ChannelQuotaRulesEditor } from "./quota-rules";
 import { Modal, PageActions } from "./ui";
 import { ModelEditor, RoutePreview, type EditableModel } from "./models";
 import { modelBindings, bindingShare } from "./model-bindings";
@@ -48,6 +48,13 @@ export const protocolNames: Record<Protocol, string> = {
   anthropic_messages: "Claude Messages",
   gemini: "Gemini",
 };
+const compactProtocolNames: Record<Protocol, string> = {
+  openai_chat: "Chat",
+  openai_responses: "Responses",
+  anthropic_messages: "Claude",
+  gemini: "Gemini",
+};
+const strategyNames = {round_robin: "轮询", weighted: "加权", priority: "优先级"};
 export function managementError(e: unknown) {
   if (e instanceof ApiError && e.status === 409)
     return "生效配置已被其他操作修改，输入已保留。请取消并刷新后重新编辑。";
@@ -62,6 +69,7 @@ export function ChannelsWorkspace(
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
+  const [batchChannel,setBatchChannel]=useState<Channel|null>(null);
   const [modelEdit, setModelEdit] = useState<EditableModel | "new" | null>(
     null,
   );
@@ -303,8 +311,8 @@ export function ChannelsWorkspace(
                     <div className="channel-name-line">
                       <strong>{ch.name}</strong>
                       <span className="badge">{ch.adapter}</span>
-                      <span className="channel-protocols">
-                        {ch.protocols.map((p) => protocolNames[p]).join(" / ")}
+                      <span className="channel-protocols" title={ch.protocols.map((p) => protocolNames[p]).join(" / ")}>
+                        {ch.protocols.map((p) => compactProtocolNames[p]).join(" · ")}
                       </span>
                       {ch.ip_rewrite.enabled && (
                         <span className="badge green">
@@ -338,34 +346,33 @@ export function ChannelsWorkspace(
                       title={`配置渠道与管理 Key · ${keyPoolStatus}`}
                       onClick={() => openEditor(ch, "keys")}
                     >
-                      <KeyRound size={13} />
                       渠道设置
                     </button>
                     <button
                       className="button"
                       onClick={() => void editMapping("", ch.id)}
                     >
-                      <Link2 size={13} />
-                      挂载对外模型
+                      挂载模型
                     </button>
-                    <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}><Trash2 size={14}/>删除</button>
+                    <button className="button" aria-label={`批量映射 ${ch.name}`} onClick={()=>setBatchChannel(ch)}>批量映射定价</button>
+                    <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}>删除</button>
                   </div>
                 </div>
                 {!!expanded[ch.id] && (
                   <div className="table-scroll">
                     <div className="channel-table-caption">
-                      挂载的对外模型拓扑与物理映射关系（{models.length} 条关联）
-                      <span>按请求协议筛选后分配 · 生效配置视图</span>
+                      已挂载模型（{models.length}）
+                      <span>配置占比按行内协议计算</span>
                     </div>
                     <table className="channel-mapping-table">
                       <thead>
                         <tr>
-                          <th>对外公开模型标识</th>
-                          <th>计费与能力</th>
-                          <th>承载分流方式 / 权重占比</th>
-                          <th>下游目标物理模型</th>
-                          <th>映射状态</th>
-                          <th>快捷操作</th>
+                          <th>对外模型</th>
+                          <th>正式报价</th>
+                          <th>渠道分流 / 目标调度</th>
+                          <th>目标模型</th>
+                          <th>关联状态</th>
+                          <th>操作</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -384,44 +391,39 @@ export function ChannelsWorkspace(
                           return (
                             <tr key={m.id}>
                               <td>
+                                <div className="channel-model-identity">
                                 <strong>
                                   <span
                                     className={`status-dot ${binding.enabled ? "" : "off"}`}
                                   />
                                   {m.public_name}
                                 </strong>
-                                <small className="cell-small">
+                                <span className="protocol-tag" title={m.protocols.map((p) => protocolNames[p]).join(" / ")}>
                                   {m.protocols
-                                    .map((p) => protocolNames[p])
-                                    .join(" / ")}
-                                </small>
-                              </td>
-                              <td>
-                                <span className="protocol-tag">
-                                  {!price ? "未配置定价" : price.billing_type === "request"
-                                    ? `$${price.usd_per_request ?? "未配置"} / 次`
-                                    : `入 $${price?.input_usd_per_million ?? "—"} / 出 $${price?.output_usd_per_million ?? "—"}`}
+                                    .map((p) => compactProtocolNames[p])
+                                    .join(" · ")}
                                 </span>
-                                <small className="cell-small">
-                                  {!price ? "可正常调用 · 不输出报价" : price.billing_type === "request"
-                                    ? "按次"
-                                    : "USD / 百万 Token"}
-                                </small>
+                                </div>
                               </td>
                               <td>
-                                <div className="share-meter">
-                                  <i style={{ width: `${share}%` }} />
-                                </div>
-                                <b>{share.toFixed(1)}%</b>{" "}
-                                {m.channel_strategy === "weighted"
-                                  ? "权重分流"
-                                  : "轮询分流"}
-                                <small className="cell-small">
-                                  {protocolNames[m.protocols[0]]} · 组内
-                                  {binding.routing_strategy === "weighted"
-                                    ? "加权"
-                                    : "轮询"}
-                                </small>
+                                {!price ? <span className="hint" title="可正常调用，不输出报价">未配置定价</span> : price.billing_type === "request"
+                                  ? <span className="channel-price-summary">{price.usd_per_request ?? "—"} {priceCurrencyLabel(price)}/次</span>
+                                  : <span className="channel-price-summary">
+                                    <span>输入 {price.input_usd_per_million ?? "—"}</span>
+                                    <span>输出 {price.output_usd_per_million ?? "—"}</span>
+                                    {price.cache_read_usd_per_million != null && <span>缓存读 {price.cache_read_usd_per_million}</span>}
+                                    {price.cache_write_usd_per_million != null && <span>缓存写 {price.cache_write_usd_per_million}</span>}
+                                    <span className="hint">{priceUnit(price)}</span>
+                                  </span>}
+                              </td>
+                              <td>
+                                <span className="channel-routing-summary">
+                                  {m.channel_strategy !== "priority" && <span title={`按 ${protocolNames[m.protocols[0]]} 计算的配置占比，非实时流量；其他协议的占比可能不同。`}>
+                                    {compactProtocolNames[m.protocols[0]]} <b>{share.toFixed(1)}%</b>
+                                  </span>}
+                                  <span>渠道{strategyNames[m.channel_strategy ?? "round_robin"]}</span>
+                                  <span>目标{strategyNames[binding.routing_strategy]}</span>
+                                </span>
                               </td>
                               <td>
                                 {binding.routes.map((r) => (
@@ -437,7 +439,7 @@ export function ChannelsWorkspace(
                                 <span
                                   className={`badge ${binding.enabled ? "green" : "amber"}`}
                                 >
-                                  {binding.enabled ? "关联启用" : "关联关闭"}
+                                  {binding.enabled ? "启用" : "关闭"}
                                 </span>
                               </td>
                               <td>
@@ -512,7 +514,8 @@ export function ChannelsWorkspace(
           </button>
         </div>
       </section>
-      {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
+      {batchChannel&&<BatchMappingModal channel={batchChannel} credential={credential} draft={draft} onSaved={saved} onClose={()=>setBatchChannel(null)} onError={fail}/>}
+ {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (
         <ModelEditor
@@ -525,7 +528,6 @@ export function ChannelsWorkspace(
           onClose={() => setModelEdit(null)}
           onSave={async (next) => {
             onDraft(next);
-            setModelEdit(null);
           }}
           onError={fail}
         />
@@ -643,6 +645,8 @@ function ChannelEditorForm({
   const [testCandidate,setTestCandidate]=useState<ChannelWrite|null>(null);
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
+  const [sourceState, setSourceState] = useState({dirty: false, busy: false});
+  const channelBaseline = useRef(row);
   const [initialKeyText, setInitialKeyText] = useState("");
   const [initialKeyName, setInitialKeyName] = useState("");
   const [initialKeyNote, setInitialKeyNote] = useState("");
@@ -678,6 +682,7 @@ function ChannelEditorForm({
   const [errorRules, setErrorRules] = useState(row?.error_rules || []);
   const [ruleEditing, setRuleEditing] = useState(false);
   const [quotaRules, setQuotaRules] = useState(row?.quota_rules || []);
+  const [quotaRecognitionMode, setQuotaRecognitionMode] = useState(row?.quota_mode || "");
   const initialQuotaRules = useRef(quotaRules);
   const [errorSection, setErrorSection] = useState("quota");
   const [quotaLoading, setQuotaLoading] = useState(!row && !allKeys);
@@ -735,6 +740,7 @@ function ChannelEditorForm({
     rebind,
     errorRules,
     quotaMode,
+    quotaRecognitionMode,
     quotaMessage,
     initialKeyText, initialKeyName, initialKeyNote,
   ]);
@@ -754,23 +760,33 @@ function ChannelEditorForm({
     // Key-only changes may advance the draft without discarding local channel edits.
     // A concurrent channel edit must still conflict rather than be overwritten.
     if (
-      channelSignature(row) ===
+      channelSignature(channelBaseline.current) ===
       channelSignature(next.config.channels.find((c) => c.id === row?.id))
     )
       setRevision(next.revision);
     onDraft(next);
   }
+  function sourceSaved(next: Draft) {
+    // Accept only our pricing-source change; unrelated concurrent channel edits
+    // must still fail CAS when the local channel configuration is saved.
+    const updated = next.config.channels.find(c => c.id === row?.id);
+    if (updated && channelBaseline.current && channelSignature({...updated, pricing_source: channelBaseline.current.pricing_source}) === channelSignature(channelBaseline.current)) {
+      channelBaseline.current = updated;
+      setRevision(next.revision);
+    }
+    onDraft(next);
+  }
   function closeEditor() {
-    if (busy || keyDirty) return;
-    if (configDirty && !window.confirm("放弃当前未保存的渠道配置并关闭？"))
+    if (busy || keyDirty || sourceState.busy) return;
+    if ((configDirty || sourceState.dirty) && !window.confirm("放弃当前未保存的渠道配置或价格来源设置并关闭？"))
       return;
     onClose();
   }
   function selectChannel(id: string) {
-    if (keyDirty || busy || ruleEditing) return false;
+    if (keyDirty || busy || sourceState.busy || ruleEditing) return false;
     if (
-      configDirty &&
-      !window.confirm("切换渠道会放弃当前未保存的渠道配置，是否继续？")
+      (configDirty || sourceState.dirty) &&
+      !window.confirm("切换渠道会放弃当前未保存的渠道配置或价格来源设置，是否继续？")
     )
       return false;
     onSelectChannel(id);
@@ -866,6 +882,7 @@ function ChannelEditorForm({
       ip_rewrite: ip,
       error_rules: errorRules,
       quota_rules: quotaRules,
+      ...(quotaRecognitionMode ? {quota_mode: quotaRecognitionMode} : {}),
       ...(mode === "inherit"
         ? {}
         : {
@@ -914,6 +931,7 @@ function ChannelEditorForm({
         {[
           ["keys", "凭据与 Key 池"],
           ["basic", "基本配置"],
+          ["pricing", "价格来源"],
           ["routing", "调度策略"],
           ["headers", "请求头与 IP"],
           ["error", "错误处理"],
@@ -922,6 +940,7 @@ function ChannelEditorForm({
             key={id}
             disabled={
               busy ||
+              sourceState.busy ||
               keyDirty ||
               ruleEditing ||
               (allKeys && id !== "keys")
@@ -940,6 +959,7 @@ function ChannelEditorForm({
       </div>
       <div
         className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
+        style={tab === "pricing" ? {display: "none"} : undefined}
       >
         {!row && !allKeys && <section hidden={tab !== "keys"} className="initial-channel-keys">
           <p className="hint">Key 暂存在本次表单中，与渠道一起保存并生效；切换页签保留，取消不写入。重复 Key 自动合并。最多1000个、文件最多1MiB。</p>
@@ -1344,7 +1364,10 @@ function ChannelEditorForm({
             </div>
             {errorSection === "quota" ? (
               quotaLoading ? null : (
-                <QuotaRulesEditor
+                <ChannelQuotaRulesEditor
+                  mode={quotaRecognitionMode}
+                  onModeChange={setQuotaRecognitionMode}
+                  globalRules={draft.config.settings.global_quota_rules?.[adapter] || []}
                   credential={credential}
                   adapter={adapter}
                   value={quotaRules}
@@ -1404,13 +1427,21 @@ function ChannelEditorForm({
           </>
         )}
       </div>
-      <div className="dialog-footer">
-        {row && <button className="text-link danger" disabled={busy || keyDirty} onClick={() => setDeleteOpen(true)}><Trash2 size={14}/>删除渠道</button>}
+      <section className="channel-pricing-tab pricing-source-dialog" hidden={tab !== "pricing"} aria-label="渠道价格来源">
+        {row?.adapter === "newapi" ? <PricingSourcePanel
+          channel={row} credential={credential} draft={{...draft, revision}}
+          onSaved={sourceSaved} onClose={closeEditor} onError={onError}
+          onStateChange={setSourceState}
+        /> : <div className="dialog-body"><p className="hint">{!row ? "请先保存渠道，再配置价格来源。" : "当前仅 NewAPI 渠道支持价格来源。"}</p></div>}
+      </section>
+      {tab !== "pricing" && <div className="dialog-footer">
+        {row && <button className="text-link danger" disabled={busy || keyDirty || sourceState.busy} onClick={() => setDeleteOpen(true)}>删除渠道</button>}
         {tab === "keys" && (row || allKeys) ? (
           <>
             <span className="hint">
               Key 启停即时生效 · 配置及成员变更保存后生效
               {configDirty ? " · 有未保存的渠道配置" : ""}
+              {sourceState.dirty ? " · 有未保存的价格来源设置" : ""}
             </span>
             <button
               className="button"
@@ -1422,22 +1453,24 @@ function ChannelEditorForm({
           </>
         ) : (
           <>
-            <button className="button" disabled={busy} onClick={onClose}>
+            {sourceState.dirty && <span className="hint">价格来源有未保存更改，请先保存来源配置或导入价格快照。</span>}
+            <button className="button" disabled={busy || sourceState.busy} onClick={sourceState.dirty ? closeEditor : onClose}>
               取消
             </button>
             {row && <button className="button" disabled={busy || maxSeconds===null || ruleEditing || quotaLoading} onClick={() => void save(true)}>测试本次编辑</button>}
             <button
               className="primary"
               disabled={
-                busy || maxSeconds === null || ruleEditing || quotaLoading
+                busy || sourceState.busy || sourceState.dirty || maxSeconds === null || ruleEditing || quotaLoading
               }
+              title={sourceState.dirty ? "请先保存来源配置或导入价格快照" : undefined}
               onClick={() => void save()}
             >
               保存并生效
             </button>
           </>
         )}
-      </div>
+      </div>}
       {deleteOpen && row && <ConfigDeleteModal entity={{kind:"channel",id:row.id,name:row.name}} draft={draft} revision={revision} credential={credential} onClose={() => setDeleteOpen(false)} onDeleted={onSave} onError={onError}/>}
       {testCandidate && row && <TargetProbeModal channel={{...row,protocols:testCandidate.protocols}} model="" candidate={testCandidate} credential={credential} draft={{...draft,revision}} onClose={() => setTestCandidate(null)} onError={onError}/>}
     </>

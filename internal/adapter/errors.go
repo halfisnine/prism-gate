@@ -107,7 +107,11 @@ func Classify(kind domain.Adapter, status int, raw []byte, rules []domain.Compil
 			continue
 		}
 		if c.MatchesMessage(n.Message) {
-			return quota("channel."+r.ID, r.Reason)
+			origin := c.Origin
+			if origin == "" {
+				origin = "channel"
+			}
+			return quota(origin+"."+r.ID, r.Reason)
 		}
 	}
 	// Explicit structured semantic evidence overrides broad HTTP status classes.

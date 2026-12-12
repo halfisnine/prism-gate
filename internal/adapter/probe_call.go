@@ -35,7 +35,7 @@ func (c *ToolClient) ProbeConversation(ctx context.Context, ch domain.Channel, p
 			raw, readErr := io.ReadAll(io.LimitReader(response.Body, probeDisplayLimit+1))
 			trace.ResponseBytes, trace.Raw = int64(len(raw)), raw[:min(len(raw), probeDisplayLimit)]
 			out = DescribeProbe(p, response.StatusCode, trace.Raw, len(raw) > probeDisplayLimit)
-			rules, _ := domain.CompileQuotaRules(ch.QuotaRules)
+			rules := quotaRulesFor(ctx, ch)
 			trace.Classification = Classify(ch.Adapter, response.StatusCode, trace.Raw, rules)
 			out.Stream, out.Success, out.ResponseValid = true, false, false
 			out.Category, out.ErrorBody = trace.Classification.Category, string(trace.Raw)
@@ -68,7 +68,7 @@ func (c *ToolClient) ProbeConversation(ctx context.Context, ch domain.Channel, p
 			trace.Raw = []byte(out.ResponseBody)
 			trace.Classification = Classification{Category: out.Category}
 			if out.ErrorBody != "" {
-				rules, _ := domain.CompileQuotaRules(ch.QuotaRules)
+				rules := quotaRulesFor(ctx, ch)
 				classification := Classify(ch.Adapter, response.StatusCode, []byte(out.ErrorBody), rules)
 				if classification.Category != "success" {
 					trace.Classification, out.Category = classification, classification.Category

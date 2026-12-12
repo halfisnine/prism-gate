@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path = "draft") {
@@ -116,9 +116,10 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await capture("01-channels-desktop");
   await page.setViewportSize({ width: 1680, height: 1000 });
   const row = groups.first().locator(".channel-group-head");
-  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(80);
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(44);
   await expect(page.locator(".page-channels")).toHaveCSS("font-size", "13px");
   await expect(page.locator(".channel-identity small")).toHaveCount(0);
+  await expect(page.locator(".channel-groups")).toHaveCSS("gap", "6px");
   await capture("01b-channels-compact-desktop");
   const channelNavigationSize = await page.locator(".main-shell > header").evaluate(e => getComputedStyle(e).fontSize);
   await page.getByRole("link", { name: /^模型与报价/ }).click();
@@ -328,7 +329,7 @@ test("渠道三图：聚合首页、Key卡片及基本配置抽屉，真实API�
   await basic.getByRole("button", { name: "取消", exact: true }).click();
 });
 
-test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入后可保存及切换保护", async ({
+test("渠道统一抽屉：固定六页签、保留配置和Key筛选、导入后可保存及切换保护", async ({
   page,
   request,
 }, info) => {
@@ -385,6 +386,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   });
   for (const tab of [
     "基本配置",
+    "价格来源",
     "调度策略",
     "请求头与 IP",
     "错误处理",
@@ -392,7 +394,7 @@ test("渠道统一抽屉：固定五页签、保留配置和Key筛选、导入�
   ]) {
     await drawer.getByRole("button", { name: tab, exact: true }).click();
     await expect(drawer.locator(":scope > .channel-tabs > button")).toHaveCount(
-      5,
+      6,
     );
     await expect(
       drawer.getByRole("button", { name: "凭据与 Key 池", exact: true }),

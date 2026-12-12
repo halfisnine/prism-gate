@@ -1,4 +1,4 @@
-import {test,expect} from "@playwright/test";
+import {test,expect} from "./isolated-service";
 const admin="foundation-test-admin-"+"a".repeat(32),headers={Authorization:`Bearer ${admin}`};
 test("紧凑模型工具栏：未定价禁用、混选仅改已定价、全局报价预览及筛选取消",async({page,request},info)=>{
  const live=async()=>(await(await request.get('/api/admin/live/draft',{headers})).json()).data;

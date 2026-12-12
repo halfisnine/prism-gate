@@ -1,9 +1,10 @@
+import { saveModelMapping, saveModelPricing, closeModelEditor } from './model-editor-helpers';
 import {
   test,
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
@@ -89,7 +90,7 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await page.getByRole("button", { name: /按对外模型透视/ }).click();
     await page.getByRole("link", { name: "模型与报价", exact: true }).click();
     await page.getByRole("button", { name: "新增模型", exact: true }).click();
-    const editor = page.getByRole("dialog", { name: "新增模型映射" });
+    let editor = page.locator(".model-composer-dialog");
     await editor
       .getByLabel("对外模型名称", { exact: true })
       .fill("tools-public");
@@ -107,6 +108,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(
       editor.getByLabel("渠道1目标模型2", { exact: true }),
     ).toHaveValue("discover-b");
+    await saveModelMapping(editor);
+    await editor.getByRole("tab", {name:/^定价/}).click();
     await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
     for (const [field, value] of [
       ["输入", "2"],
@@ -118,8 +121,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
         await editor.getByRole("switch", {name: `启用${field}报价`, exact: true}).click();
       await editor.getByLabel(`模型${field}报价`, { exact: true }).fill(value);
     }
-    await editor.getByRole("button", { name: "保存并生效" }).click();
-    await expect(editor).not.toBeVisible();
+    await saveModelPricing(editor);
+    await closeModelEditor(editor);
     d = await read(request, "draft");
     expect(
       d.config.models
@@ -170,14 +173,15 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await expect(
       edit.getByLabel("渠道1目标模型1", { exact: true }),
     ).toHaveValue("manual-after-failure");
+    page.once("dialog", d=>d.accept());
     await edit.getByRole("button", { name: "取消", exact: true }).click();
     await refreshModels();
     await modelRow.getByRole("button", { name: "编辑", exact: true }).click();
     await edit
       .getByLabel("渠道1目标模型1", { exact: true })
       .fill("manual-after-failure");
-    await edit.getByRole("button", { name: "保存并生效" }).click();
-    await expect(edit).not.toBeVisible();
+    await saveModelMapping(edit);
+    await closeModelEditor(edit);
     expect(
       (await read(request, "draft")).config.prices.find(
         (p: any) => p.model_id === price.model_id,
@@ -189,7 +193,8 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     await page.getByRole("button", { name: "报价同步预览", exact: true }).click();
     const preview = page.getByRole("dialog", { name: "报价同步预览" });
     await expect(preview).toContainText("tools-public");
-    await expect(preview).toContainText('"model_ratio": 1');
+    await expect(preview).toContainText('"billing_mode": "tiered_expr"');
+    await expect(preview).toContainText("p * 2 + c * 10");
     await expect(preview).not.toContainText("manual-after-failure");
     await expect(preview).not.toContainText("discover-a");
     await page.screenshot({

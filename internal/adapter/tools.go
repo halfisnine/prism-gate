@@ -308,7 +308,7 @@ func (c *ToolClient) Probe(ctx context.Context, ch domain.Channel, p domain.Prot
 	if out.Truncated {
 		raw = raw[:32<<10]
 	}
-	rules, _ := domain.CompileQuotaRules(ch.QuotaRules)
+	rules := quotaRulesFor(ctx, ch)
 	classification := Classify(ch.Adapter, response.StatusCode, raw, rules)
 	if trace, ok := ctx.Value(probeOptionsKey{}).(*ProbeTrace); ok {
 		trace.Classification = classification

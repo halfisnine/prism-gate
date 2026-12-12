@@ -3,7 +3,7 @@ import {
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
@@ -440,11 +440,18 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
 test("200渠道有界分页及真实关闭删除", async ({ page, request }) => {
   test.setTimeout(90000);
   let current = await draft(request);
+  expect(current.config.channels).toHaveLength(0);
   let index = 0;
   while (current.config.channels.length < 200) {
     await channel(request, `page-channel-${index++}`);
     current = await draft(request);
   }
+  const overflow = await request.post('/api/admin/live/channels', {
+    headers, data: {draft_revision:current.revision,name:'channel-over-limit',adapter:'newapi',base_url:'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]},
+  });
+  expect(overflow.status()).toBe(422);
+  expect((await overflow.json()).error.fields).toContainEqual({field:'channels',code:'too_many'});
+  expect(await draft(request)).toEqual(current);
   await login(page, "channels");
   await expect(page.locator(".channel-groups > .channel-group")).toHaveCount(
     50,

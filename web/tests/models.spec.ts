@@ -1,9 +1,10 @@
+import {saveModelMapping,saveModelPricing,closeModelEditor} from "./model-editor-helpers";
 import {
   test,
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function draft(request: APIRequestContext) {
@@ -99,6 +100,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     .fill("target-backup");
   await editor.getByRole("button", { name: "按权重", exact: true }).click();
   await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
+  await editor.getByRole("tab",{name:/^定价/}).click();
   await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
@@ -109,8 +111,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
     ["缓存写", "2.5"],
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(v);
-  await editor.getByRole("button", { name: "保存并生效" }).click();
-  await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await saveModelPricing(editor);await closeModelEditor(editor);
   await page
     .getByRole("button", { name: "编辑报价 ui-main", exact: true })
     .click();
@@ -199,8 +200,7 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   page.once("dialog", (dialog) => dialog.accept());
   await updatedEditor.getByLabel("渠道1路由2启用", { exact: true }).uncheck();
   await updatedEditor.getByLabel("渠道1路由1权重", { exact: true }).fill("5");
-  await updatedEditor.getByRole("button", { name: "保存并生效" }).click();
-  await expect(updatedEditor).not.toBeVisible();
+  await saveModelMapping(updatedEditor);await closeModelEditor(updatedEditor);
   await expect(row.locator(".model-topology-chip")).toContainText("1 目标");
   const persisted = await draft(request);
   const mapped = persisted.config.models.find(
@@ -352,11 +352,13 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   await editor
     .getByLabel("渠道1目标模型2", { exact: true })
     .fill("mc-native-two");
+  await editor.getByLabel("渠道1目标模型2",{exact:true}).press("Escape");
   await editor
     .getByRole("button", { name: "关联另一个渠道", exact: true })
     .click();
   await editor.getByLabel("绑定渠道2", { exact: true }).selectOption(b);
   await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
+  await editor.getByRole("tab",{name:/^定价/}).click();
   await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
   await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
@@ -367,10 +369,7 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
     ["缓存写", "2.5"],
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(value);
-  await editor
-    .getByRole("button", { name: "保存并生效", exact: true })
-    .click();
-  await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await saveModelPricing(editor);await closeModelEditor(editor);
   const d = await draft(request),
     m = d.config.models.find((m: any) => m.public_name === "mc-public");
   expect(m.channel_bindings.map((b: any) => b.channel_id)).toEqual([a, b]);
@@ -569,7 +568,7 @@ test("小眼睛单模型映射矩阵、三层比例、协议过滤与工具栏�
     await preview.locator(".route-combined-share").allTextContents(),
   ).toEqual(["52.5%", "17.5%", "30.0%"]);
   await expect(preview.locator(".route-unified-price")).toContainText(
-    "$2.5 / $10",
+    "输入 2.5 / 输出 10 美元/百万 Token",
   );
   const styles = await preview.evaluate((el) => ({
     width: getComputedStyle(el).width,
@@ -685,8 +684,7 @@ test("模型协议多选下拉：两项摘要、加N、键盘收起和真实草�
   for (const label of ["OpenAI Chat", "Responses", "Claude Messages", "Gemini"]) await menu.getByLabel(label, {exact:true}).check();
   await trigger.press("Escape");
   expect((await draft(request)).revision).toBe(revision);
-  await editor.getByRole("button", {name: "保存并生效", exact: true}).click();
-  await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);await closeModelEditor(editor);
   expect((await draft(request)).config.models.find((m: any) => m.id === id).protocols).toEqual(["openai_chat", "openai_responses", "anthropic_messages", "gemini"]);
   await row.getByRole("button", {name: "编辑", exact: true}).click();
   await expect(editor.locator(".model-protocol-count")).toHaveText("+2");
@@ -702,6 +700,9 @@ test("模型协议多选下拉：两项摘要、加N、键盘收起和真实草�
 test("缓存报价独立开关：空值关闭、零价启用、保存重开及取消", async ({page, request}, info) => {
   const ch = await channel(request, "cache-toggle-channel");
   const id = await model(request, ch, "cache-toggle-model");
+  const initial=await draft(request), existing=initial.config.models.find((m:any)=>m.id===id), old=initial.config.prices.find((p:any)=>p.model_id===id);
+  const {model_id:_priceModel,...priceInput}=old;
+  const converted=await request.patch(`/api/admin/live/models/${id}`,{headers,data:{draft_revision:initial.revision,public_name:existing.public_name,protocols:existing.protocols,channel_id:existing.channel_id,routing_strategy:existing.routing_strategy,routes:existing.routes,price:{...priceInput,currency:"CNY"}}});expect(converted.status()).toBe(200);
   await login(page);
   await page.getByLabel("搜索模型", {exact:true}).fill("cache-toggle-model");
   const row = page.locator(".model-summary-table tbody tr").filter({hasText:"cache-toggle-model"});
@@ -710,8 +711,8 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   const writeToggle = editor.getByRole("switch", {name:"启用缓存写报价",exact:true});
   const readInput = editor.getByLabel("模型缓存读报价",{exact:true});
   const writeInput = editor.getByLabel("模型缓存写报价",{exact:true});
-  async function open() { await row.getByRole("button",{name:"编辑",exact:true}).click(); }
-  async function save() { await editor.getByRole("button",{name:"保存并生效",exact:true}).click(); await expect(editor).not.toBeVisible(); }
+  async function open() { await row.getByRole("button",{name:"编辑",exact:true}).click();await editor.getByRole("tab",{name:/^定价/}).click(); }
+  async function save() { await saveModelPricing(editor);await closeModelEditor(editor); }
   async function price() { return (await draft(request)).config.prices.find((p:any)=>p.model_id === id); }
   await open();
   await expect(readToggle).toBeChecked();await expect(writeToggle).toBeChecked();
@@ -726,7 +727,7 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   await open();await expect(readToggle).not.toBeChecked();await expect(readInput).toBeDisabled();
   await readToggle.check();
   const before = (await draft(request)).revision;
-  await editor.getByRole("button",{name:"保存并生效",exact:true}).click();
+  await editor.getByRole("button",{name:"保存定价并生效",exact:true}).click();
   await expect(editor.getByRole("alert")).toContainText("请填写缓存读报价");
   expect((await draft(request)).revision).toBe(before);
   await readInput.fill("0");await writeToggle.uncheck();
@@ -744,7 +745,7 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   await editor.locator(".composer-pricing").scrollIntoViewIfNeeded();
   expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
   await editor.screenshot({path:info.outputPath("cache-pricing-mobile.png")});
-  await editor.getByRole("button",{name:"取消",exact:true}).click();
+  page.once("dialog",d=>d.accept());await editor.getByRole("button",{name:"取消",exact:true}).click();
   expect((await price()).cache_read_usd_per_million).toBe("0");
   expect((await price()).cache_write_usd_per_million).toBeNull();
   await open();await readToggle.uncheck();await save();
@@ -776,7 +777,7 @@ test("编辑模型锁定打开时版本，晚到的列表刷新不得绕过真�
     await row.getByRole("button", { name: "编辑", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "编辑模型与报价", exact: true });
     await editor.getByLabel("整次最多调用", { exact: true }).fill("4");
-    const { id: _, ...input } = before.config.models.find((m: any) => m.id === id);
+    const { id: _, legacy_association_id:_legacy, pricing_mapping_fingerprint:_fingerprint,repricing_required:_review, ...input } = before.config.models.find((m: any) => m.id === id);
     const { model_id: __, ...price } = before.config.prices.find((p: any) => p.model_id === id);
     const alias = "其他管理员刚刚保存的别名";
     const concurrent = await request.patch(`/api/admin/live/models/${id}`, {
