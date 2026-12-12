@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   upstream = "foundation-test-upstream-a-" + "b".repeat(32),

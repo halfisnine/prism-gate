@@ -3,7 +3,7 @@ import {
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   upstream = "foundation-test-upstream-a-" + "b".repeat(32),
@@ -324,97 +324,120 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
 });
 test("概览真实统计、手动与低频刷新、隐藏暂停及读取失败", async ({
   page,
+  request,
 }, info) => {
-  await page.clock.install();
-  let overviewCalls = 0;
-  page.on("request", (r) => {
-    if (r.url().includes("/api/admin/live/overview")) overviewCalls++;
-  });
-  await login(page, "overview");
-  await expect(page.getByText("请求总量", { exact: true })).toBeVisible();
-  const refresh = page.getByRole("button", { name: "刷新概览", exact: true });
-  await expect(refresh).toBeEnabled();
-  const before = overviewCalls;
-  await page.clock.runFor(60001);
-  expect(overviewCalls).toBe(before);
-  await page.getByRole("button", { name: "最近 7 天", exact: true }).click();
-  await expect(page.getByText("每点 6 小时", { exact: true })).toBeVisible();
-  await expect(page.locator(".request-trend-chart .trend-bucket")).toHaveCount(28);
-  await page.getByRole("button", { name: "最近 24 小时", exact: true }).click();
-  await expect(page.getByText("每点 1 小时", { exact: true })).toBeVisible();
-  await expect(refresh).toBeEnabled();
-  await page.getByLabel("每 60 秒刷新").check();
-  const automaticCount = overviewCalls;
-  await page.clock.runFor(60001);
-  await expect.poll(() => overviewCalls).toBeGreaterThan(automaticCount);
-  await expect(refresh).toBeEnabled();
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      get: () => true,
+  // Seed this test's own real request; no dependence on the preceding logs test.
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ choices: [{ message: { content: "overview" } }], usage: { prompt_tokens: 12, completion_tokens: 34 } }));
     });
-    document.dispatchEvent(new Event("visibilitychange"));
   });
-  const hiddenCount = overviewCalls;
-  await page.clock.runFor(120001);
-  expect(overviewCalls).toBe(hiddenCount);
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      get: () => false,
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw Error("listen failed");
+  try {
+    await seed(request, `http://127.0.0.1:${address.port}`);
+    const response = await request.post("/v1/chat/completions", {
+      headers: { Authorization: `Bearer ${upstream}` },
+      data: { model: "zlogs-model", messages: [{ role: "user", content: "overview" }] },
     });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await expect.poll(() => overviewCalls).toBeGreaterThan(hiddenCount);
-  await expect(refresh).toBeEnabled();
-  await expect(page.locator(".request-trend-chart")).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({
-    path: info.outputPath("overview-desktop.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({
-    path: info.outputPath("overview-mobile.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(390);
-  await page.route("**/api/admin/live/overview?*", (route) =>
-    route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: JSON.stringify({ error: { message: "统计读取失败" } }),
-    }),
-  );
-  await page.route("**/api/admin/live/audits?limit=20", (route) =>
-    route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: JSON.stringify({ error: { message: "审计读取失败" } }),
-    }),
-  );
-  await page.clock.runFor(60001);
-  await expect(page.getByRole("alert")).toContainText("统计读取失败");
-  await expect(page.getByRole("alert")).toContainText("旧数据");
-  await expect(
-    page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
-  ).toBeVisible();
-  await expect(refresh).toBeEnabled();
-  await page.unroute("**/api/admin/live/overview?*");
-  await page.unroute("**/api/admin/live/audits?limit=20");
-  await refresh.click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(
-    page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
-  ).toHaveCount(0);
-  await expect(refresh).toBeEnabled();
-  await page.getByLabel("每 60 秒刷新").uncheck();
-  const stopped = overviewCalls;
-  await page.clock.runFor(120001);
-  expect(overviewCalls).toBe(stopped);
+    expect(response.status()).toBe(200);
+    await expect.poll(async () => (await read(request, "logs?model=zlogs-model")).items.length).toBe(1);
+    await page.clock.install();
+    let overviewCalls = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/admin/live/overview")) overviewCalls++;
+    });
+    await login(page, "overview");
+    await expect(page.getByText("请求总量", { exact: true })).toBeVisible();
+    const refresh = page.getByRole("button", { name: "刷新概览", exact: true });
+    await expect(refresh).toBeEnabled();
+    const before = overviewCalls;
+    await page.clock.runFor(60001);
+    expect(overviewCalls).toBe(before);
+    await page.getByRole("button", { name: "最近 7 天", exact: true }).click();
+    await expect(page.getByText("每点 6 小时", { exact: true })).toBeVisible();
+    await expect(page.locator(".request-trend-chart .trend-bucket")).toHaveCount(28);
+    await page.getByRole("button", { name: "最近 24 小时", exact: true }).click();
+    await expect(page.getByText("每点 1 小时", { exact: true })).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await page.getByLabel("每 60 秒刷新").check();
+    const automaticCount = overviewCalls;
+    await page.clock.runFor(60001);
+    await expect.poll(() => overviewCalls).toBeGreaterThan(automaticCount);
+    await expect(refresh).toBeEnabled();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const hiddenCount = overviewCalls;
+    await page.clock.runFor(120001);
+    expect(overviewCalls).toBe(hiddenCount);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => false,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(() => overviewCalls).toBeGreaterThan(hiddenCount);
+    await expect(refresh).toBeEnabled();
+    await expect(page.locator(".request-trend-chart")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: info.outputPath("overview-desktop.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: info.outputPath("overview-mobile.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    await page.route("**/api/admin/live/overview?*", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { message: "统计读取失败" } }),
+      }),
+    );
+    await page.route("**/api/admin/live/audits?limit=20", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { message: "审计读取失败" } }),
+      }),
+    );
+    await page.clock.runFor(60001);
+    await expect(page.getByRole("alert")).toContainText("统计读取失败");
+    await expect(page.getByRole("alert")).toContainText("旧数据");
+    await expect(
+      page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
+    ).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await page.unroute("**/api/admin/live/overview?*");
+    await page.unroute("**/api/admin/live/audits?limit=20");
+    await refresh.click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(
+      page.getByText("最近动态读取失败；已有记录可能过期。", { exact: true }),
+    ).toHaveCount(0);
+    await expect(refresh).toBeEnabled();
+    await page.getByLabel("每 60 秒刷新").uncheck();
+    const stopped = overviewCalls;
+    await page.clock.runFor(120001);
+    expect(overviewCalls).toBe(stopped);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
+  }
 });

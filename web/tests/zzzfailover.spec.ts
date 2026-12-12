@@ -1,9 +1,10 @@
+import { saveModelMapping, closeModelEditor } from "./model-editor-helpers";
 import {
   test,
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   upstream = "foundation-test-upstream-a-" + "b".repeat(32);
@@ -188,10 +189,8 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await editor.getByRole("note").scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("responses-mobile.png") });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await editor
-      .getByRole("button", { name: "保存并生效", exact: true })
-      .click();
-    await expect(editor).not.toBeVisible();
+    await saveModelMapping(editor);
+    await closeModelEditor(editor);
     const invoke = async (name: string) => {
       const before = calls.length;
       const res = await request.post("/v1/chat/completions", {
@@ -240,7 +239,9 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await expect(
       editor.getByLabel("整次最多调用", { exact: true }),
     ).toHaveValue("4");
+    page.once("dialog", dialog => dialog.accept());
     await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(editor).toHaveCount(0);
     await page.reload();
     await expect(
       page.getByRole("button", { name: "新增模型", exact: true }),
@@ -254,17 +255,17 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await expect(
       editor.getByLabel("模型整次总时长", { exact: true }),
     ).toHaveValue("3601");
+    page.once("dialog", dialog => dialog.accept());
     await editor.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(editor).toHaveCount(0);
     editor = await edit(page, "fo-legacy");
     await expect(editor).toContainText("次数与总时长来自系统设置");
     await editor.getByLabel("模型执行模式").selectOption("failover");
     await expect(
       editor.getByLabel("整次最多调用", { exact: true }),
     ).toHaveValue("6");
-    await editor
-      .getByRole("button", { name: "保存并生效", exact: true })
-      .click();
-    await expect(editor).not.toBeVisible();
+    await saveModelMapping(editor);
+    await closeModelEditor(editor);
     await page
       .getByRole("link", { name: /配置变更记录/ })
       .first()
@@ -277,10 +278,8 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
     await page.goto("/admin/#models");
     editor = await edit(page, "fo-many");
     await editor.getByLabel("整次最多调用模式").selectOption("all");
-    await editor
-      .getByRole("button", { name: "保存并生效", exact: true })
-      .click();
-    await expect(editor).not.toBeVisible();
+    await saveModelMapping(editor);
+    await closeModelEditor(editor);
     expect(
       (await read(request, "draft")).config.models.find(
         (m: any) => m.public_name === "fo-many",
@@ -427,10 +426,8 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   expect(messages).toHaveLength(4);
   accept = true;
   await editor.getByLabel("渠道1路由1启用", { exact: true }).click();
-  await editor
-    .getByRole("button", { name: "保存并生效", exact: true })
-    .click();
-  await expect(editor).not.toBeVisible();
+  await saveModelMapping(editor);
+  await closeModelEditor(editor);
   d = await read(request, "draft");
   expect(
     d.config.models.find((m: any) => m.public_name === "impact-model")
@@ -441,7 +438,8 @@ test("Responses相关操作分别提示草稿发布与即时停用，取消无�
   );
   // Restore draft to current active configuration through the real API.
 
-  await page.goto("/admin/#channels");
+  await page.getByRole("link", { name: "渠道管理", exact: true }).click();
+  await expect(page.getByRole("button", { name: "新增渠道", exact: true })).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("button", { name: "新增渠道", exact: true }),

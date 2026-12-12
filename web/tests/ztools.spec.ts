@@ -4,7 +4,7 @@ import {
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };

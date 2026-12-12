@@ -1,6 +1,6 @@
 import {saveModelMapping,closeModelEditor} from "./model-editor-helpers";
 import { createServer } from "node:http";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./isolated-service";
 
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };

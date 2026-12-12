@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext } from './isolated-service';
 import { saveModelPricing, closeModelEditor } from './model-editor-helpers';
 const admin = 'foundation-test-admin-' + 'a'.repeat(32), headers = { Authorization: `Bearer ${admin}` };
 const live = async (r: APIRequestContext) => (await (await r.get('/api/admin/live/draft', { headers })).json()).data;

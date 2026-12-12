@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "./isolated-service";
 const admin="foundation-test-admin-"+"a".repeat(32),headers={Authorization:`Bearer ${admin}`};
 async function draft(request:APIRequestContext){const r=await request.get("/api/admin/live/draft",{headers});expect(r.status()).toBe(200);return (await r.json()).data;}
 async function write(request:APIRequestContext,path:string,data:unknown,method="POST"){const r=await request.fetch(`/api/admin/live/${path}`,{headers,method,data});expect(r.status(),await r.text()).toBe(200);return (await r.json()).data;}
@@ -98,7 +98,9 @@ test("全局设置保存生效、四分区、409保护与390px操作", async ({
 });
 
 test("恢复对话框的409保护保留选择，不覆盖并发保存",async({page,request})=>{
- const before=await draft(request);await login(page,"releases");
+ let before=await draft(request);
+ before=await write(request,"draft",{draft_revision:before.revision,settings:{...before.config.settings,timeouts:{...before.config.settings.timeouts,total_seconds:950}}},"PATCH");
+ await login(page,"releases");
  // The current row has a disabled restore action; choose a previous record.
  await page.locator(".release-table tbody tr").nth(1).getByRole("button",{name:"恢复此配置",exact:true}).click();const dialog=page.getByRole("dialog",{name:"恢复历史配置",exact:true});
  const next=await write(request,"draft",{draft_revision:before.revision,settings:{...before.config.settings,timeouts:{...before.config.settings.timeouts,total_seconds:952}}},"PATCH");

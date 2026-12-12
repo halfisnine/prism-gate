@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./isolated-service";
 const admin="foundation-test-admin-"+"a".repeat(32),headers={Authorization:`Bearer ${admin}`};
 
 test("新建渠道Key页签：暂存切换/文件/去重、原子保存、取消及409保留",async({page,request},info)=>{

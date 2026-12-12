@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./isolated-service";
 const admin="foundation-test-admin-"+"a".repeat(32);
 test("状态页缓存、按需审计及紧凑手机布局",async({page},info)=>{
  for(const width of [1440,390]){

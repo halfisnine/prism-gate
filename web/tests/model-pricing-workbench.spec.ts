@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from './isolated-service';
 const key = 'foundation-test-admin-' + 'a'.repeat(32), headers = { Authorization: `Bearer ${key}` };
 async function live(r: APIRequestContext) { return (await (await r.get('/api/admin/live/draft', { headers })).json()).data; }
 async function write(r: APIRequestContext, path: string, data: unknown, method = 'POST') {

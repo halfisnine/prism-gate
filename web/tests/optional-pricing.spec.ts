@@ -1,5 +1,5 @@
 import {saveModelMapping,saveModelPricing,closeModelEditor} from "./model-editor-helpers";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 

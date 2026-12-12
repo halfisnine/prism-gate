@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './isolated-service';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
 test('五种处理、同名归组、当前系数、隐藏渠道权重和整批保存',async({page,request},info)=>{
  const live=async()=>(await(await request.get('/api/admin/live/draft',{headers})).json()).data;

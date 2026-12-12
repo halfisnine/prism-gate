@@ -3,7 +3,7 @@ import {
   expect,
   type APIRequestContext,
   type Page,
-} from "@playwright/test";
+} from "./isolated-service";
 import { createServer } from "node:http";
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
@@ -330,7 +330,7 @@ test("五页原稿对齐：抽屉、同时编排、实时份额、单模型预�
         await activity
           .getByRole("button", { name: "收起", exact: true })
           .click();
-        await expect(activity.locator(".log-event")).toHaveCount(3);
+        await expect(activity.locator(".log-event")).toHaveCount(Math.min(6, count));
       }
       await capture(section + "-desktop");
       await page.setViewportSize({ width: 390, height: 844 });

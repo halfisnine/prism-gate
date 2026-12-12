@@ -1,7 +1,6 @@
 import {saveModelMapping,closeModelEditor} from "./model-editor-helpers";
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
-// The shared test server starts empty for foundation.spec.ts. Keep destructive
-// configuration scenarios after the baseline and other management suites.
+import { test, expect, type APIRequestContext, type Page } from "./isolated-service";
+// Each scenario gets its own service/database, including destructive cases.
 const admin = "foundation-test-admin-" + "a".repeat(32);
 const headers = { Authorization: `Bearer ${admin}` };
 async function read(r: APIRequestContext, path = "live/draft") {

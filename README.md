@@ -180,10 +180,10 @@ Responses关联启动项`responses.retention`默认`24h`、`responses.capacity`�
 make check       # 前端类型/构建、Go vet、Go race 测试
 make smoke       # 构建真实二进制并验证初始化、鉴权、锁、重启和 SIGTERM
 npm --prefix web exec -- playwright install chromium
-make test-ui     # 真实服务 + 临时 SQLite + 浏览器；默认测试端口 4183
+make test-ui     # 每个测试独立真实服务 + 临时 SQLite + 随机空闲端口 + 浏览器
 ```
 
-已有浏览器可通过 `PRISMGATE_BROWSER_PATH` 指定；测试端口可通过 `PRISMGATE_UI_TEST_PORT` 指定。测试数据位于 `.dev/private/` 的临时目录，用后清理，不借用生产数据库。
+已有浏览器可通过 `PRISMGATE_BROWSER_PATH` 指定。正式后台用例统一从 `web/tests/isolated-service.ts` 导入 `test`，每个用例自行准备配置、历史记录和请求数据，不依赖其他用例的执行顺序或清理。测试数据位于 `.dev/private/` 的临时目录，用后清理，不借用生产数据库。单独运行 `scripts/test-server.py` 时仍可通过 `PRISMGATE_UI_TEST_PORT` 指定监听端口。
 
 ## 静态原型
 

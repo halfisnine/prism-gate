@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./isolated-service";
 
 const admin = "foundation-test-admin-" + "a".repeat(32);
 test.use({ hasTouch: true });
