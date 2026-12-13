@@ -79,7 +79,7 @@ func (p *priceParser) atom() priceLinear {
 		name := p.text
 		p.next()
 		switch name {
-		case "p", "c", "cr", "cc", "cc1h", "cc12h":
+		case "p", "c", "cr", "cc", "cc1h", "cc12h", "ai", "ao":
 			return priceLinear{constant: new(big.Rat), terms: map[string]*big.Rat{name: big.NewRat(1, 1)}}
 		}
 	}
@@ -189,7 +189,7 @@ func parsePricingExpression(expr string) (expressionPrices, error) {
 			p.err = true
 		}
 		result.values = map[string]*big.Rat{"input": new(big.Rat), "output": new(big.Rat)}
-		for variable, field := range map[string]string{"p": "input", "c": "output", "cr": "cache_read", "cc": "cache_write"} {
+		for variable, field := range map[string]string{"p": "input", "c": "output", "cr": "cache_read", "cc": "cache_write", "ai": "audio_input", "ao": "audio_output"} {
 			if coefficient, ok := v.terms[variable]; ok {
 				result.values[field] = coefficient
 			}

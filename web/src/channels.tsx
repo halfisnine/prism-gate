@@ -413,6 +413,8 @@ export function ChannelsWorkspace(
                                     <span>输出 {price.output_usd_per_million ?? "—"}</span>
                                     {price.cache_read_usd_per_million != null && <span>缓存读 {price.cache_read_usd_per_million}</span>}
                                     {price.cache_write_usd_per_million != null && <span>缓存写 {price.cache_write_usd_per_million}</span>}
+                                    {price.audio_input_usd_per_million != null && <span>音频输入 {price.audio_input_usd_per_million}</span>}
+                                    {price.audio_output_usd_per_million != null && <span>音频输出 {price.audio_output_usd_per_million}</span>}
                                     <span className="hint">{priceUnit(price)}</span>
                                   </span>}
                               </td>

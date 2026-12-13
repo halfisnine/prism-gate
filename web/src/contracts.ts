@@ -222,6 +222,7 @@ export type FormalBatchRequest = {
   preview_token?: string;
 };
 export type FormalBatchRow = {
+  reference_targets?: Array<ReferenceTargetEdit>;
   billing_type?: BillingType | null;
   multiplier?: Money | null;
   quote_basis?: BatchQuoteBasis | null;
@@ -235,6 +236,8 @@ export type FormalQuote = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -506,6 +509,7 @@ export type MappingBatchResult = {
   preview_token: string;
 };
 export type MappingGroup = {
+  reference_targets?: Array<ReferenceTargetEdit>;
   public_name: string;
   billing_type?: BillingType | null;
   multiplier?: Money | null;
@@ -703,6 +707,8 @@ export type Price = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  audio_input_usd_per_million?: Money | null;
+  audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -725,6 +731,8 @@ export type PriceInput = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  audio_input_usd_per_million?: Money | null;
+  audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -869,6 +877,8 @@ export type QuoteAmounts = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
 };
 export type ReferenceEvidence = {
@@ -911,6 +921,12 @@ export type ReferenceResult = {
 export type ReferenceTarget = {
   association_id: string;
   target_id: string;
+  enabled: boolean;
+  weight: Money;
+};
+export type ReferenceTargetEdit = {
+  channel_id: string;
+  downstream_name: string;
   enabled: boolean;
   weight: Money;
 };
@@ -1007,12 +1023,15 @@ export type SettingsPatch = {
   settings: Settings;
 };
 export type SourcePrice = {
+  billing_kind?: string;
   model_name: string;
-  billing_type: BillingType;
+  billing_type?: BillingType;
   input: Money | null;
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
   page_price?: QuoteAmounts | null;
   groups: Array<string>;

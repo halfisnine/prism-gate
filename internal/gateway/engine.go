@@ -743,6 +743,12 @@ routingLoop:
 				} else {
 					result, attemptErr = e.call(callCtx, destination, headers, body, timeouts)
 				}
+				var recoveredReadErr error
+				if callCtx.Err() == nil && result.recoverJSONError(attemptErr, func(status int, raw []byte) adapter.Classification {
+					return requestSnapshot.Classify(ch.ID, status, raw)
+				}) {
+					recoveredReadErr, attemptErr = attemptErr, nil
+				}
 				callCancel()
 				if result != nil {
 					lastResponseHeaders = result.response.Header
@@ -844,8 +850,8 @@ routingLoop:
 					if result != nil {
 						attempt.Status = result.response.StatusCode
 					}
-					if attemptErr != nil {
-						attempt.Error = attemptErr.Error()
+					if observedErr := errors.Join(attemptErr, recoveredReadErr); observedErr != nil {
+						attempt.Error = observedErr.Error()
 					}
 					if test != nil || attemptErr != nil || classification.Category != "success" {
 						inbound := inboundHeaders(r)

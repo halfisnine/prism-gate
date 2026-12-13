@@ -66,7 +66,7 @@ func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domai
 	if len(req.ModelIDs) == 0 || len(req.ModelIDs) > domain.MaxModels {
 		return out, nil, domain.Invalid("model_ids", "invalid_count")
 	}
-	if len(req.Fields) == 0 || len(req.Fields) > 4 {
+	if len(req.Fields) == 0 || len(req.Fields) > len(domain.TokenPriceFields) {
 		return out, nil, domain.Invalid("fields", "invalid_count")
 	}
 	if req.Value == nil {

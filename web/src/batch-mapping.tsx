@@ -11,6 +11,7 @@ import type {
   Model,
   Protocol,
   PricingResult,
+  ReferenceTargetEdit,
 } from "./contracts";
 import { ApiError, get, send } from "./api";
 import { DiscoveryModal } from "./tools";
@@ -24,6 +25,7 @@ import {
 } from "./reference-pricing";
 import { BatchPriceFields, BillingSelect, quoteError, sameQuote } from "./batch-price-fields";
 import { modelBindings } from "./model-bindings";
+import { sourceBilling, SourcePriceValue, useSourcePrices } from "./source-prices";
 type Props = {
   credential: string;
   draft: Draft;
@@ -43,11 +45,12 @@ type Row = {
   protocols: Protocol[];
   addReference: boolean;
   referenceWeight: string;
+  referenceEdited?: boolean;
 
   modelID?: string;
   reported?: Protocol[];
 };
-type GroupEdit = {price:FormalQuote;applyPrice:boolean;quoteBasis?:BatchQuoteBasis;billingType:"request"|"token";multiplier:string};
+type GroupEdit = {price:FormalQuote;applyPrice:boolean;quoteBasis?:BatchQuoteBasis;billingType:"request"|"token";multiplier:string;ruleEdited?:boolean;billingEdited?:boolean;referenceTargets?:ReferenceTargetEdit[]};
 const actionNames={create:"新建模型",append:"追加映射",modify:"修改定价",weighted:"权重定价",skip:"跳过（本批不处理）"};
 const protocolNames: Record<Protocol, string> = {
   openai_chat: "OpenAI Chat",
@@ -108,6 +111,7 @@ export function BatchMappingModal({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [dirty, setDirty] = useState(false),
+    [advanced, setAdvanced] = useState(false),
     [batchOpen, setBatchOpen] = useState(false),
     [batchValue, setBatchValue] = useState<FormalQuote>(emptyFormal()),
     [batchMode, setBatchMode] = useState("price");
@@ -118,6 +122,8 @@ export function BatchMappingModal({
   const groupLeaderByKey=new Map<string,Row>();
   for(const r of rows){const key=channel?r.publicName:r.modelID!,old=groupLeaderByKey.get(key);if(!old||!active(old)&&active(r))groupLeaderByKey.set(key,r);}
   const activeGroupLeaders=[...groupLeaderByKey.values()].filter(active);
+  const priceChannels=current.config.channels.filter(c=>c.id===channel?.id||rows.some(r=>modelFor(r)&&modelBindings(modelFor(r)!).some(b=>b.channel_id===c.id)));
+  const sourceCatalog=useSourcePrices(priceChannels,current,credential);
   const seq = useRef(0);
   useEffect(
     () => () => {
@@ -159,7 +165,7 @@ export function BatchMappingModal({
           addReference:savedReference(name,r.name)?.enabled??r.addReference,
           referenceWeight:savedReference(name,r.name)?.weight??r.referenceWeight,
           action: r.action==="skip"?"skip":"create",
-          selected: nextFind ? r.name.includes(nextFind) : false,
+          selected: nextFind ? r.name.includes(nextFind) : true,
         };
       }),
     );
@@ -181,7 +187,7 @@ export function BatchMappingModal({
           name: m.name,
           publicName: name,
           manual: false,
-          selected: !!find && m.name.includes(find),
+          selected: !find || m.name.includes(find),
           action: "create",
           protocols: allowed,
           reported: m.reported_capabilities ? m.protocols : undefined,
@@ -195,6 +201,11 @@ export function BatchMappingModal({
   function changeRow(key: string, patch: Partial<Row>, structural = true) {
     if (structural) invalidate();
     else setDirty(true);
+    if(patch.addReference!==undefined||patch.referenceWeight!==undefined){
+      patch={...patch,referenceEdited:patch.publicName===undefined};
+      const row=rows.find(r=>r.key===key);
+      if(row&&groupFor(row).referenceTargets)setGroups([[row,{...groupFor(row),referenceTargets:groupFor(row).referenceTargets!.filter(t=>t.channel_id!==channel?.id||t.downstream_name!==row.name)}]]);
+    }
     setRows((prev) =>
       prev.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     );
@@ -210,8 +221,8 @@ export function BatchMappingModal({
   function modelFor(r:Row){return current.config.models.find(m=>channel?m.public_name===r.publicName:m.id===r.modelID);}
   function savedReference(name:string,target:string){const m=current.config.models.find(m=>m.public_name===name),b=m&&modelBindings(m).find(b=>b.channel_id===channel?.id),t=b?.routes.find(t=>t.downstream_name===target);return m?.reference_pricing?.targets.find(rt=>rt.association_id===b?.association_id&&rt.target_id===t?.target_route_id);}
   function groupKey(r:Row){return channel?r.publicName:r.modelID!;}
-  function groupFor(r:Row):GroupEdit{
-    const stored=groupEdits[groupKey(r)];if(stored)return stored;
+  function groupFor(r:Row, edits=groupEdits):GroupEdit{
+    const stored=edits[groupKey(r)];if(stored)return stored;
     const m=modelFor(r);return {price:originalQuote(r),applyPrice:false,billingType:m?.reference_pricing?.billing_type??billing,multiplier:m?.reference_pricing?.multiplier??(m?"1":multiplier)};
   }
   function actionFor(r:Row):Row["action"]{
@@ -227,10 +238,10 @@ export function BatchMappingModal({
   function active(r: Row) { return r.selected && (!channel || r.action !== "skip"); }
   function leaders(){return activeGroupLeaders;}
   function leader(r:Row){return groupLeaderByKey.get(groupKey(r))?.key===r.key;}
-  function candidateTargets(r:Row){
+  function candidateTargets(r:Row, edits=groupEdits){
     const m=modelFor(r),targets=m?modelBindings(m).flatMap(b=>b.routes.map(t=>({channel_id:b.channel_id,downstream_name:t.downstream_name,enabled:m.reference_pricing?.targets.find(v=>v.association_id===b.association_id&&v.target_id===t.target_route_id)?.enabled??false,weight:m.reference_pricing?.targets.find(v=>v.association_id===b.association_id&&v.target_id===t.target_route_id)?.weight??"1"}))):[];
     if(channel)for(const row of rows.filter(row=>active(row)&&groupKey(row)===groupKey(r))){const next={channel_id:channel.id,downstream_name:row.name,enabled:row.addReference,weight:row.referenceWeight},i=targets.findIndex(t=>t.channel_id===channel.id&&t.downstream_name===row.name);if(i<0)targets.push(next);else targets[i]=next;}
-    return targets;
+    return targets.map(t=>({...t,...edits[groupKey(r)]?.referenceTargets?.find(v=>v.channel_id===t.channel_id&&v.downstream_name===t.downstream_name)}));
   }
   function setGroups(changes:[Row,GroupEdit][]){setGroupEdits(prev=>({...prev,...Object.fromEntries(changes.map(([r,g])=>[groupKey(r),g]))}));}
   function editQuote(r:Row,price:FormalQuote,clearReference=false){
@@ -239,34 +250,27 @@ export function BatchMappingModal({
     setGroups([[r,{...groupFor(r),price,applyPrice:!unchanged,...(clearReference||unchanged?{quoteBasis:undefined}:{})}]]);
   }
   function restoreQuote(r:Row){setError("");setDirty(true);setGroups([[r,{...groupFor(r),price:originalQuote(r),applyPrice:false,quoteBasis:undefined}]]);}
-  function editGroupRule(r:Row,patch:Partial<GroupEdit>){invalidate();setGroups([[r,{...groupFor(r),...patch}]]);}
-  function unifiedRule(field:"billingType"|"multiplier",value:string){invalidate();if(field==="billingType")setBilling(value as "request"|"token");else setMultiplier(value);setGroups(leaders().map(r=>[r,{...groupFor(r),[field]:value}]));}
-  function groupSettings():MappingGroup[]{return leaders().map(r=>{const g=groupFor(r);return {public_name:r.publicName,billing_type:g.billingType,multiplier:g.multiplier,...(g.applyPrice?{price:g.price,...(g.quoteBasis?{quote_basis:g.quoteBasis}:{})}:{})};});}
-  function mappingRequest(previewResult = result): MappingBatchRequest {
+  function editGroupRule(r:Row,patch:Partial<GroupEdit>){invalidate();setGroups([[r,{...groupFor(r),...patch,ruleEdited:true,...(patch.billingType!==undefined?{billingEdited:true}:{})}]]);}
+  function unifiedRule(field:"billingType"|"multiplier",value:string){invalidate();if(field==="billingType")setBilling(value as "request"|"token");else setMultiplier(value);setGroups(leaders().map(r=>[r,{...groupFor(r),[field]:value,ruleEdited:true,...(field==="billingType"?{billingEdited:true}:{})}]));}
+  function referenceEdits(r:Row, edits=groupEdits){return groupFor(r,edits).referenceTargets?.filter(t=>!channel||t.channel_id!==channel.id||!rows.some(row=>groupKey(row)===groupKey(r)&&row.name===t.downstream_name&&!active(row)));}
+  function ruleSettings(r:Row, edits=groupEdits){const g=groupFor(r,edits);return {...(g.ruleEdited?{billing_type:g.billingType,multiplier:g.multiplier}:{}),...(referenceEdits(r,edits)?.length?{reference_targets:referenceEdits(r,edits)}:{})};}
+  function groupSettings(edits=groupEdits):MappingGroup[]{return leaders().map(r=>{const g=groupFor(r,edits);return {public_name:r.publicName,...ruleSettings(r,edits),...(g.applyPrice?{price:g.price,...(g.quoteBasis?{quote_basis:g.quoteBasis}:{})}:{})};});}
+  function mappingRequest(previewResult = result, edits=groupEdits): MappingBatchRequest {
     return {
-      draft_revision: current.revision,
-      channel_id: channel!.id,
-      find_text: find,
-      replace_text: replacement,
-      billing_type: billing,
-      multiplier,
-      groups:groupSettings(),
-      rows: rows.map(r=>({downstream_name:r.name,public_name:r.publicName,action:r.selected?actionFor(r):"skip",protocols:r.protocols,add_reference:false,...(active(r)?{reference_enabled:r.addReference,reference_weight:r.referenceWeight}:{})})),
-      ...(previewResult
-        ? { snapshots: previewResult.snapshots, preview_token: previewResult.preview_token }
-        : {}),
+      draft_revision: current.revision, channel_id: channel!.id, find_text: find, replace_text: replacement,
+      billing_type: billing, multiplier, groups:groupSettings(edits),
+      rows: rows.map(r=>{const saved=savedReference(r.publicName,r.name),changed=r.referenceEdited||r.addReference!==(saved?.enabled??false)||r.referenceWeight!==(saved?.weight??"1");return {downstream_name:r.name,public_name:r.publicName,action:r.selected?actionFor(r):"skip",protocols:r.protocols,add_reference:false,...(active(r)&&changed?{reference_enabled:r.addReference,reference_weight:r.referenceWeight}:{})};}),
+      ...(previewResult ? { snapshots: previewResult.snapshots, preview_token: previewResult.preview_token } : {}),
     };
   }
-  function formalRequest(previewResult = result) {
+  function formalRequest(previewResult = result, edits=groupEdits) {
     return {
       draft_revision: current.revision,
-      rows: rows.map(r=>{const g=groupFor(r);return {model_id:r.modelID!,selected:r.selected,...(r.selected?{billing_type:g.billingType,multiplier:g.multiplier,...(g.applyPrice?{price:g.price,...(g.quoteBasis?{quote_basis:g.quoteBasis}:{})}:{})}:{})};}),
-      ...(previewResult
-        ? { snapshots: previewResult.snapshots, preview_token: previewResult.preview_token }
-        : {}),
+      rows: rows.map(r=>{const g=groupFor(r,edits);return {model_id:r.modelID!,selected:r.selected,...(r.selected?{...ruleSettings(r,edits),...(g.applyPrice?{price:g.price,...(g.quoteBasis?{quote_basis:g.quoteBasis}:{})}:{})}:{})};}),
+      ...(previewResult ? { snapshots: previewResult.snapshots, preview_token: previewResult.preview_token } : {}),
     };
   }
-  async function preview(refresh = false, acknowledgeBasis = true) {
+  async function preview(edits=groupEdits) {
     setBusy(true);
     setError("");
     const task = ++seq.current;
@@ -274,44 +278,18 @@ export function BatchMappingModal({
     try {
       if (rows.length === 0 || rows.filter(r=>r.selected&&(!channel||r.action!=="skip")).length > 200)
         throw new Error("每批最多操作200个已选模型；可以从更多候选中筛选并分批处理。");
-      if (channel && !find)
-        throw new Error("请填写查找文本，可以在名字任意位置替换。");
-      if (refresh) {
-        const ids = new Set<string>();
-        if(channel)ids.add(channel.id);
-        for(const row of leaders()){
-          const m=modelFor(row);if(!m)continue;
-          for(const t of m.reference_pricing?.targets??[]){
-            const b=modelBindings(m).find(b=>b.association_id===t.association_id),target=b?.routes.find(r=>r.target_route_id===t.target_id);
-            const edited=b?.channel_id===channel?.id?rows.find(r=>active(r)&&r.publicName===row.publicName&&r.name===target?.downstream_name):undefined;
-            if(b&&(edited?edited.addReference&&Number(edited.referenceWeight)>0:t.enabled&&Number(t.weight)>0))ids.add(b.channel_id);
-          }
-        }
-        for (const id of ids) {
-          const ch = current.config.channels.find((c) => c.id === id);
-          if (ch?.pricing_source?.mode === "remote")
-            await send(
-              `channels/${id}/pricing-snapshots`,
-              credential,
-              "POST",
-              { draft_revision: current.revision },
-              35000,
-            );
-        }
-      }
       const out = await send<MappingBatchResult>(
         channel
           ? "models/batch-mapping/preview"
           : "prices/reference-batch/preview",
         credential,
         "POST",
-        channel ? mappingRequest() : formalRequest(),
+        channel ? mappingRequest(null,edits) : formalRequest(null,edits),
         35000,
       );
       if (task === seq.current) {
         setResult(out);
         // Calculation alone preserves the basis of any previously adopted quote.
-        void acknowledgeBasis;
         const times = await Promise.allSettled(Object.keys(out.snapshots ?? {}).map(async id => {
           const snap = await get<PricingResult>(`channels/${id}/pricing-snapshots`, credential);
           // A concurrently replaced snapshot cannot be presented as the calculation's source.
@@ -397,7 +375,7 @@ export function BatchMappingModal({
   async function adoptSelected() {
     // Selection/action changes invalidate the preview. Recalculate the current
     // operation scope from saved snapshots instead of requiring another click.
-    const calculated = result ?? await preview(false, false);
+    const calculated = result ?? await preview();
     if (!calculated) return;
     const eligible=leaders().filter(r=>{const item=calculated.items[rows.indexOf(r)],group=calculated.groups.find(g=>g.public_name===r.publicName);return !item?.error&&item?.suggested&&item.suggested.billing_type===rowQuote(r).billing_type&&!quoteError(item.suggested,false)&&!group?.error&&!group?.warning;});
     if(!eligible.length){setNotice("所选模型组没有同计费方式的完整有效建议，请重新计算或直接手填正式报价。");return;}
@@ -405,6 +383,44 @@ export function BatchMappingModal({
     if(overwrite&&!window.confirm(`采用建议价将覆盖${overwrite}个模型组已编辑的正式报价，是否继续？`))return;
     setDirty(true);setGroups(eligible.map(r=>{const resultGroup=calculated.groups.find(g=>g.public_name===r.publicName);return [r,{...groupFor(r),price:{...calculated.items[rows.indexOf(r)].suggested!,free_confirmed:false},applyPrice:true,quoteBasis:resultGroup?.basis??undefined}];}));
     setNotice(`已采用${eligible.length}个模型组建议价；可继续修改，保存后才生效。同组跳过行不提交目标改动，共用正式报价仍可能随其他操作行更新。`);
+  }
+  function editTarget(r:Row,t:ReferenceTargetEdit,patch:Partial<ReferenceTargetEdit>){
+    const targets=candidateTargets(r).filter(v=>!(v.channel_id===t.channel_id&&v.downstream_name===t.downstream_name));
+    editGroupRule(r,{referenceTargets:[...targets,{...t,...patch}]});
+  }
+  function sourceIDs(calculation=false){if(channel&&!leaders().length)return [channel.id];return [...new Set(leaders().flatMap(r=>{const targets=candidateTargets(r);return targets.filter(t=>!calculation||targets.length===1||t.enabled&&Number(t.weight)>0).map(t=>t.channel_id);} ))];}
+  async function generateQuotes(){
+    setError("");setNotice("");setBusy(true);
+    const task=++seq.current;
+    try{
+      const catalog=await sourceCatalog.ensure(sourceIDs(true));
+      if(task!==seq.current||!catalog)return;
+      const proposed={...groupEdits};
+      const needsSelection:string[]=[];
+      for(const r of leaders()){
+        const g=groupFor(r),m=modelFor(r),targets=candidateTargets(r);
+        // Source calculation must also work while a manual quote is incomplete.
+        // Its replacement is confirmed before committing any proposed edit.
+        proposed[groupKey(r)]={...g,applyPrice:false,quoteBasis:undefined};
+        const hasRule=!!m?.reference_pricing?.targets.length||g.referenceTargets!==undefined||rows.some(row=>active(row)&&groupKey(row)===groupKey(r)&&row.referenceEdited)||targets.some(t=>t.enabled);
+        if(!hasRule){
+          if(targets.length!==1){needsSelection.push(r.publicName);continue;}
+          const t=targets[0],kind=sourceBilling(catalog.snapshots[t.channel_id]?.items.find(p=>p.model_name===t.downstream_name));
+          if(kind!=="token"&&kind!=="request")continue;
+          proposed[groupKey(r)]={...proposed[groupKey(r)],billingType:g.billingEdited?g.billingType:kind,ruleEdited:true,referenceTargets:[{...t,enabled:true,weight:"1"}]};
+        }
+      }
+      const calculated=await preview(proposed);
+      if(!calculated)return;
+      const eligible=leaders().filter(r=>{const item=calculated.items[rows.indexOf(r)],g=calculated.groups.find(g=>g.public_name===r.publicName);return !!item?.suggested&&!item.error&&!quoteError(item.suggested,false)&&!g?.error&&!g?.warning;});
+      const overwrite=eligible.filter(r=>groupFor(r).applyPrice).length;
+      if(overwrite&&!window.confirm(`生成报价将覆盖${overwrite}个模型组已编辑的报价，是否继续？`)){setResult(null);setNotice("已保留原有报价输入。");return;}
+      setGroups(eligible.map(r=>[r,{...groupFor(r,proposed),price:{...calculated.items[rows.indexOf(r)].suggested!,free_confirmed:false},applyPrice:true,quoteBasis:calculated.groups.find(g=>g.public_name===r.publicName)?.basis??undefined}]));
+      setResult(null);setDirty(eligible.length>0||dirty);
+      const unresolved=leaders().length-eligible.length;
+      setNotice(`已生成${eligible.length}个模型组报价，保存后生效。${unresolved?`${unresolved}组暂未生成，请查看来源或展开高级设置核对参考目标。`:""}${needsSelection.length?`多目标模型需明确选择参考目标：${needsSelection.join("、")}。`:""}`);
+      if(needsSelection.length)setAdvanced(true);
+    }catch(e){setError(errorText(e));onError(e);}finally{setBusy(false);}
   }
   function applyBatch(){
     const eligible=leaders();if(!eligible.length)return;
@@ -430,7 +446,7 @@ export function BatchMappingModal({
   return (
     <>
       <Modal
-        title={channel ? "批量文本替换映射与定价" : "批量参考定价与正式报价"}
+        title={channel ? "批量映射定价" : "批量定价"}
         subtitle={channel?.name ?? `选中${models?.length ?? 0}个已有模型`}
         onClose={close}
         className="reference-dialog batch-mapping-dialog"
@@ -449,13 +465,12 @@ export function BatchMappingModal({
                 </button>
                 <button
                   className="button"
-                  disabled={busy}
+                  disabled={busy||sourceCatalog.loading}
                   onClick={async () => {
                     try {
-                      const snap = await get<PricingResult>(
-                        `channels/${channel.id}/pricing-snapshots`,
-                        credential,
-                      );
+                      setBusy(true);setError("");
+                      const catalog=await sourceCatalog.ensure([channel.id]),snap=catalog?.snapshots[channel.id];
+                      if(!snap)throw new Error(catalog?.errors[channel.id]||"尚无价格目录，请先在渠道设置中配置价格来源。");
                       addModels(
                         snap.items.map((p) => ({
                           name: p.model_name,
@@ -469,10 +484,10 @@ export function BatchMappingModal({
                     } catch (e) {
                       setError(errorText(e));
                       onError(e);
-                    }
+                    } finally { setBusy(false); }
                   }}
                 >
-                  从价格快照添加候选
+                  从价格目录添加
                 </button>
               </div>
               <details>
@@ -509,7 +524,7 @@ export function BatchMappingModal({
                   添加手工目标
                 </button>
               </details>
-              <div className="form-grid batch-inline-fields batch-replacement-toolbar">
+              <details className="batch-rename-tools"><summary>批量改名（可选，默认保留原名）</summary><div className="form-grid batch-inline-fields batch-replacement-toolbar">
                 <label>
                   查找文本
                   <input
@@ -555,10 +570,11 @@ export function BatchMappingModal({
                     {replacementExample.manual && <small>手工保留</small>}
                   </div>
                 ) : <span className="hint">
-                  {!rows.length ? "添加候选后显示修改后的名称" : !find ? "填写查找文本后显示修改后的名称" : "没有匹配的候选名称"}
+                  {!rows.length ? "添加候选后显示修改后的名称" : !find ? "当前保留目标原名，无需设置文本替换" : "没有匹配的候选名称"}
                 </span>}
               </div>
-              <div className="form-grid batch-inline-fields batch-defaults-toolbar">
+              </details>
+              <div hidden={!advanced} className="form-grid batch-inline-fields batch-defaults-toolbar">
                 <label>
                   参考计费类型
                   <select
@@ -608,7 +624,7 @@ export function BatchMappingModal({
               </div>
             </>
           )}
-          {!channel&&<div className="form-grid batch-inline-fields batch-defaults-toolbar">
+          {!channel&&<div hidden={!advanced} className="form-grid batch-inline-fields batch-defaults-toolbar">
             <label>参考计费类型<select aria-label="批量参考计费类型" disabled={busy} value={groupBillingValues.length>1?"":groupBillingValues[0]??billing} onChange={e=>unifiedRule("billingType",e.target.value)}>{groupBillingValues.length>1&&<option value="">多个值</option>}<option value="request">按次</option><option value="token">按量</option></select></label>
             <label>建议系数<input aria-label="批量建议系数" disabled={busy} value={groupMultiplierValues.length>1?"":groupMultiplierValues[0]??multiplier} placeholder="多个值" onChange={e=>unifiedRule("multiplier",e.target.value)}/></label>
           </div>}
@@ -647,7 +663,7 @@ export function BatchMappingModal({
             >
               取消选择
             </button>
-            {channel && (
+            {channel && advanced && (
               <label className="checkbox-label">
                 <input
                   type="checkbox"
@@ -656,10 +672,13 @@ export function BatchMappingModal({
                   onChange={(e) => {
                     invalidate();
                     setAddReference(e.target.checked);
+                    // Row edits and group edits share one effective value.
+                    // Remove only the selected current-channel overrides.
+                    setGroupEdits(prev=>Object.fromEntries(Object.entries(prev).map(([key,g])=>[key,{...g,referenceTargets:g.referenceTargets?.filter(t=>!rows.some(r=>active(r)&&groupKey(r)===key&&t.channel_id===channel?.id&&t.downstream_name===r.name))}])));
                     setRows(
                       rows.map((r) => ({
                         ...r,
-                        ...(active(r)?{addReference:e.target.checked,referenceWeight:"1"}:{}),
+                        ...(active(r)?{addReference:e.target.checked,referenceWeight:"1",referenceEdited:true}:{}),
                       })),
                     );
                   }}
@@ -676,30 +695,13 @@ export function BatchMappingModal({
             </button>
           </div>
           </div>
-          <div className="reference-toolbar batch-price-toolbar">
-            <button
-              className="button"
-              disabled={busy || !operationCount}
-              onClick={() => void preview(true)}
-            >
-              拉取最新价格并计算
-            </button>
-            <button
-              className="button"
-              disabled={busy || !operationCount}
-              onClick={() => void preview(false)}
-            >
-              使用已有快照计算
-            </button>
-            <button
-              className="button"
-              disabled={busy || !operationCount}
-              title="仅采用已选且非跳过行的有效建议价；需要时自动使用已有快照计算"
-              onClick={() => void adoptSelected()}
-            >
-              采用选中行建议价
-            </button>
-            <button className="button" disabled={busy || !operationCount} onClick={() => setBatchOpen(v => !v)}>批量设置</button>
+          <div className="reference-toolbar batch-price-toolbar" aria-label="本次定价操作">
+            <button className="button" disabled={busy||!operationCount} onClick={()=>{if(priceCount&&!window.confirm("放弃已编辑报价，保持当前正式报价？"))return;setGroups(leaders().map(r=>[r,{...groupFor(r),price:originalQuote(r),applyPrice:false,quoteBasis:undefined}]));setNotice("保持当前报价；新模型保持未定价。");}}>保持当前报价</button>
+            <button className="primary" disabled={busy||sourceCatalog.loading||!operationCount} onClick={()=>void generateQuotes()}>按来源生成报价</button>
+            <button className="button" disabled={busy||!operationCount} onClick={()=>setBatchOpen(v=>!v)}>手动填写报价</button>
+            <button className="button" disabled={busy||sourceCatalog.loading||!priceChannels.some(c=>c.pricing_source)} onClick={async()=>{const value=await sourceCatalog.refresh(sourceIDs());if(!value)return;setNotice(value.failed?"部分来源刷新失败，已保留原有价格和报价输入。":"来源价格已刷新，本次报价保持不变。");}}>刷新来源价格</button>
+            <button className="button" aria-pressed={advanced} onClick={()=>setAdvanced(v=>!v)}>高级设置</button>
+            {advanced&&<><button className="button" disabled={busy||!operationCount} onClick={()=>void preview()}>使用已有快照计算</button><button className="button" disabled={busy||!operationCount} onClick={()=>void adoptSelected()}>采用选中行建议价</button></>}
           </div>
           {result && snapshotTimes.length > 0 && <p className="hint batch-snapshot-times">参考快照（非实时）：{snapshotTimes.join("；")}</p>}
           {batchOpen && <div className="batch-settings" aria-label="批量价格设置">
@@ -731,13 +733,12 @@ export function BatchMappingModal({
                   <th>对外模型名称</th>
                   {channel && <>
                     <th>处理方式</th>
-                    <th>上游支持协议</th>
-                    <th>参与参考</th><th>价格权重</th>
+                    {advanced&&<><th>上游支持协议</th><th>参与参考</th><th>价格权重</th></>}
                   </>}
-                  {channel && <th>目标来源价</th>}
+                  <th>目标来源价</th>
                   <th>当前正式价</th>
-                  <th>参考 / 建议价</th>
-                  <th>计费方式</th><th>正式报价</th>
+                  {advanced&&<th>参考 / 建议价</th>}
+                  <th>本次报价</th>
                   <th>状态</th>
                 </tr>
               </thead>
@@ -751,7 +752,9 @@ export function BatchMappingModal({
                     price = rowQuote(r),
                     disabled = busy || !active(r),
                     group=groupFor(r),isLeader=leader(r),action=actionFor(r),priceError=group.applyPrice?quoteError(price):"",
-                    source=channel ? result?.groups.find(g=>g.public_name===r.publicName)?.items.find(t=>t.channel_id===channel.id&&t.downstream_name===r.name)?.price : null;
+                    allTargets=candidateTargets(r),sourceTarget=channel?{channel_id:channel.id,downstream_name:r.name}:allTargets.length===1?allTargets[0]:undefined,
+                    sourceChannel=current.config.channels.find(c=>c.id===sourceTarget?.channel_id),sourceSnapshot=sourceCatalog.snapshots[sourceTarget?.channel_id??""],
+                    source=sourceSnapshot?.items.find(p=>p.model_name===sourceTarget?.downstream_name);
                   return (
                     <tr key={r.key} className={r.selected ? "batch-row is-selected" : "batch-row"}>
                         <td>
@@ -799,7 +802,7 @@ export function BatchMappingModal({
                               <option value={action==="skip"?actionFor({...r,action:"create"}):action}>{actionNames[action==="skip"?actionFor({...r,action:"create"}):action]}</option>
                             </select>
                           </td>
-                          <td className="batch-protocol-cell">
+                          {advanced&&<><td className="batch-protocol-cell">
                             {existing ? <>
                               <span>{existing.protocols.map((p) => protocolNames[p]).join(" / ")}</span>
                             </> : <ProtocolSelect
@@ -819,21 +822,21 @@ export function BatchMappingModal({
                               <input
                                 type="checkbox"
                                 aria-label={`目标参与参考${i+1}`}
-                                checked={r.addReference}
+                                checked={candidateTargets(r).find(t=>t.channel_id===channel?.id&&t.downstream_name===r.name)?.enabled??r.addReference}
                                 disabled={busy || !r.selected || r.action === "skip"}
                                 onChange={(e) => changeRow(r.key, { addReference: e.target.checked })}
                               />
                             </label>
                           </td>
-                          <td className="batch-weight-cell"><input aria-label={`目标价格权重${i+1}`} inputMode="decimal" disabled={disabled} value={r.referenceWeight} onChange={e=>changeRow(r.key,{referenceWeight:e.target.value})}/></td>
+                          <td className="batch-weight-cell"><input aria-label={`目标价格权重${i+1}`} inputMode="decimal" disabled={disabled} value={candidateTargets(r).find(t=>t.channel_id===channel?.id&&t.downstream_name===r.name)?.weight??r.referenceWeight} onChange={e=>changeRow(r.key,{referenceWeight:e.target.value})}/></td></>}
                         </>}
-                        {channel && <td className="batch-source-price">{source ? <QuoteValues quote={source}/> : "待计算"}</td>}
+                        <td className="batch-source-price">{sourceTarget?<SourcePriceValue price={source} channel={sourceChannel} snapshot={sourceSnapshot} error={sourceCatalog.errors[sourceTarget.channel_id]}/>:<button className="button" onClick={()=>{setAdvanced(true);const el=document.getElementById(`batch-group-${i}`);if(el instanceof HTMLDetailsElement){el.open=true;const parent=el.closest('.batch-group-container');if(parent instanceof HTMLDetailsElement)parent.open=true;el.scrollIntoView({block:"nearest"});}}}>{allTargets.length}个目标来源</button>}</td>
                         <td className="batch-current-price">
                           {savedPrice
                             ? <QuoteValues quote={formalFromPrice(savedPrice)} currency={priceCurrencyLabel(savedPrice)}/>
                             : "未定价"}
                         </td>
-                        <td>
+                        {advanced&&<td>
                           {item ? (
                             <>
                               <small className="batch-quote-comparison">参考：<QuoteValues quote={item.reference}/></small>
@@ -842,27 +845,26 @@ export function BatchMappingModal({
                           ) : (
                             "待预览"
                           )}
-                        </td>
-                        <td className="batch-billing-cell">
+                        </td>}<td className="batch-write-price-cell" id={`batch-price-${i}`}><div className="batch-price-editor">
+                        <span className="batch-billing-cell">
                           {isLeader?<BillingSelect value={price} disabled={disabled} onChange={p => editQuote(r, p, true)}/>:<span>共用模型组报价</span>}
-                        </td>
-                        <td className="batch-write-price-cell" id={`batch-price-${i}`}>
+                        </span>
                           {isLeader?<section className="batch-price-editor" aria-label={`正式报价：${r.publicName}`}>
                             <BatchPriceFields value={price} disabled={disabled} onChange={p => editQuote(r, p)}/>
                             <button className="button" disabled={disabled || !group.applyPrice} onClick={() => restoreQuote(r)}>
                               {savedPrice ? "恢复原价" : "清空报价"}
                             </button>
                           </section>:<span title="同一个对外模型只有一份正式报价，在该模型首个实际操作行编辑">{active(r)?"在同组首个操作行编辑":"本行不提交 · 共用模型报价"}</span>}
-                        </td>
+                        </div></td>
                         <td>
                           {group.applyPrice && <small>{active(r) ? "待保存报价" : "已编辑（本批不保存）"}</small>}
                           {priceError && <small className="error">{priceError}</small>}
                           {item?.error ? (
                             <span className="error">{item.error}</span>
                           ) : (
-                            (item?.reference_status ?? "待预览")
+                            (group.applyPrice?"":"保持报价")
                           )}
-                          {channel && item && (
+                          {advanced && channel && item && (
                             <small>{item.replacements}处文本匹配</small>
                           )}
                         </td>
@@ -877,16 +879,16 @@ export function BatchMappingModal({
           </div>
           <details className="batch-group-container"><summary>模型组定价设置（{leaders().length}组）· 展开查看全部渠道目标与系数</summary><div className="batch-model-groups" aria-label="模型组定价设置">{leaders().map(r=>{
             const g=groupFor(r),m=modelFor(r),old=m?.reference_pricing,calculated=result?.groups.find(v=>v.public_name===r.publicName);
-            const targets=calculated?.basis?.targets??candidateTargets(r);
-            return <details key={groupKey(r)}><summary>{r.publicName} · 模型组 · {calculated?.target_count??targets.length}目标 · 共用一份正式报价</summary>
+            const targets=candidateTargets(r);
+            return <details id={`batch-group-${rows.indexOf(r)}`} key={groupKey(r)}><summary>{r.publicName} · 模型组 · {calculated?.target_count??targets.length}目标 · 共用一份正式报价</summary>
             <div className="reference-toolbar"><label>参考类型<select aria-label={`模型参考类型 ${r.publicName}`} value={g.billingType} disabled={busy} onChange={e=>editGroupRule(r,{billingType:e.target.value as "request"|"token"})}><option value="request">按次</option><option value="token">按量</option></select></label>
             <label>建议系数<input aria-label={`模型建议系数 ${r.publicName}`} value={g.multiplier} disabled={busy} onChange={e=>editGroupRule(r,{multiplier:e.target.value})}/></label>
             <span>已保存 {old?.billing_type??"未设置"} / {old?.multiplier??"1"} → 待保存 {g.billingType} / {g.multiplier}</span></div>
             <p className="hint">全模型一次计算。跳过或未选行不提交目标改动；已有参考参与项继续计算，共用正式价可随其他操作行更新。完整候选清单需计算后核对。</p>
-            <div className="table-scroll"><table><thead><tr><th>渠道</th><th>目标模型</th><th>目标来源价</th><th>参与</th><th>价格权重</th><th>状态</th></tr></thead><tbody>{targets.map(t=>{const item=calculated?.items.find(v=>v.channel_id===t.channel_id&&v.downstream_name===t.downstream_name);return <tr key={JSON.stringify([t.channel_id,t.downstream_name])}><td>{current.config.channels.find(c=>c.id===t.channel_id)?.name??t.channel_id}</td><td title={t.downstream_name}>{t.downstream_name}</td><td>{item?.price?<QuoteValues quote={item.price}/>:"待计算"}</td><td>{t.enabled?"参与":"未参与"}</td><td>{t.weight}</td><td>{item?.status??"待计算"}</td></tr>;})}</tbody></table></div>
+            <div className="table-scroll"><table><thead><tr><th>渠道</th><th>目标模型</th><th>目标来源价</th><th>参与</th><th>价格权重</th><th>状态</th></tr></thead><tbody>{targets.map(t=>{const item=calculated?.items?.find(v=>v.channel_id===t.channel_id&&v.downstream_name===t.downstream_name),ch=current.config.channels.find(c=>c.id===t.channel_id),snapshot=sourceCatalog.snapshots[t.channel_id],price=snapshot?.items.find(p=>p.model_name===t.downstream_name)??item?.price;return <tr key={JSON.stringify([t.channel_id,t.downstream_name])}><td>{ch?.name??t.channel_id}</td><td title={t.downstream_name}>{t.downstream_name}</td><td><SourcePriceValue price={price} channel={ch} snapshot={snapshot} error={sourceCatalog.errors[t.channel_id]}/></td><td><input type="checkbox" aria-label={`参考参与 ${r.publicName} ${t.channel_id} ${t.downstream_name}`} checked={t.enabled} disabled={busy||!!(channel&&t.channel_id===channel.id&&rows.some(row=>groupKey(row)===groupKey(r)&&row.name===t.downstream_name&&!active(row)))} onChange={e=>editTarget(r,t,{enabled:e.target.checked})}/></td><td><input aria-label={`参考权重 ${r.publicName} ${t.channel_id} ${t.downstream_name}`} value={t.weight} disabled={busy||!!(channel&&t.channel_id===channel.id&&rows.some(row=>groupKey(row)===groupKey(r)&&row.name===t.downstream_name&&!active(row)))} onChange={e=>editTarget(r,t,{weight:e.target.value})}/></td><td>{item?.status??(t.enabled?"待计算":"未参与参考计算")}</td></tr>;})}</tbody></table></div>
             </details>;
           })}</div></details>
-          <p className="hint batch-save-hint">
+          <p hidden={!advanced} className="hint batch-save-hint">
             {channel && "新建＝创建对外模型；追加＝增加尚不存在的映射；修改/权重定价＝更新已有目标的参考配置；跳过＝不提交本行改动。每个模型组只保存一份共用报价。"}
             每批最多操作200个已选模型；筛选不改变已选范围。编辑后的人民币报价随最终保存生效，未编辑保留原价；新模型留空保持未定价。旧USD报价只有输入人民币新价后才更新。
           </p>
@@ -901,12 +903,13 @@ export function BatchMappingModal({
           <button className="button" disabled={busy} onClick={close}>
             取消
           </button>
+          <span className="batch-save-summary" aria-label="保存摘要">{channel?`新建${leaders().filter(r=>!modelFor(r)).length}组 · 追加${rows.filter(r=>active(r)&&actionFor(r)==="append").length}个目标 · 已有目标${rows.filter(r=>active(r)&&["modify","weighted"].includes(actionFor(r))).length}个 · `:""}更新报价{priceCount}组 · 跳过{rows.filter(r=>!active(r)).length}行</span>
           <button
             className="primary"
             disabled={busy || operationCount === 0 || operationCount > 200}
             onClick={() => void save()}
           >
-            保存选中映射与正式价
+            保存并生效
           </button>
         </div>
       </Modal>

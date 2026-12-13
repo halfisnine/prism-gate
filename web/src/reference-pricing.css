@@ -432,3 +432,18 @@ dialog.management-dialog.batch-mapping-dialog {
 
 .batch-group-container { flex: none; max-height: 28dvh; overflow: auto; }
 .batch-group-container > summary { cursor: pointer; font-size: 12px; }
+
+/* Pricing workflow: default view shows mapping and quote, reference controls are optional. */
+.batch-mapping-dialog [hidden] { display: none !important; }
+.batch-rename-tools > summary { cursor: pointer; font-size: 12px; }
+.batch-rename-tools[open] { display: grid; gap: 8px; }
+.batch-save-summary { margin-right: auto; font-size: 12px; white-space: nowrap; overflow-x: auto; }
+.batch-mapping-dialog > .dialog-footer { gap: 10px; }
+.batch-model-groups td input:not([type="checkbox"]) { width: 72px; min-width: 72px; }
+.batch-mapping-dialog .batch-row .batch-billing-cell { display: inline-flex; min-width: 82px; }
+.batch-mapping-dialog .batch-row .batch-billing-cell > select { width: 82px; }
+@media (max-width:700px) {
+  .batch-mapping-dialog > .dialog-footer { flex-wrap: wrap; }
+  .batch-save-summary { flex-basis: 100%; order: -1; }
+  .batch-group-container[open] { max-height: 20dvh; }
+}

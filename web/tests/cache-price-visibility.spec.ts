@@ -37,11 +37,13 @@ async function singleLine(p: Page, table: Locator, screenshot: (width: number) =
 test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0与未提供分别显示', async ({ page, request }, info) => {
   const { d } = await setup(request);
   await login(page, 'channels'); await page.getByRole('button', { name: '批量映射 缓存来源展示', exact: true }).click();
-  const batch = page.getByRole('dialog', { name: '批量文本替换映射与定价', exact: true });
+  const batch = page.getByRole('dialog', { name: '批量映射定价', exact: true });
+  await batch.getByRole("button",{name:"高级设置",exact:true}).click();
+  if(await batch.locator(".batch-rename-tools").count()) await batch.locator(".batch-rename-tools > summary").click();
   await batch.getByLabel('批量查找文本', { exact: true }).fill('cache'); await batch.getByLabel('批量替换文本', { exact: true }).fill('public');
   await batch.getByLabel('批量参考计费类型', { exact: true }).selectOption('token'); await batch.getByLabel('批量建议系数', { exact: true }).fill('1.5');
   await batch.getByLabel('统一设置已选目标参与参考（权重1）', { exact: true }).check();
-  await batch.getByRole('button', { name: '从价格快照添加候选', exact: true }).click();
+  await batch.getByRole('button', { name: '从价格目录添加', exact: true }).click();
   await batch.getByRole('button', { name: '使用已有快照计算', exact: true }).click();
   const rows = batch.locator('.batch-row'), full = rows.nth(0), missing = rows.nth(1);
   await amounts(full.locator('.batch-source-price'), ['2.5', '12.5', '0.25', '3.125']);
@@ -86,14 +88,16 @@ test('模型与报价：打开即见每个目标缓存来源，加权和建议�
   await singleLine(page, ledger.locator('table'), w => info.outputPath(`model-cache-${w}.png`));
   await editor.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await page.getByLabel('选择报价模型 cache-public', { exact: true }).check(); await page.getByRole('button', { name: '批量参考定价', exact: true }).click();
-  const batch = page.getByRole('dialog', { name: '批量参考定价与正式报价', exact: true });
+  const batch = page.getByRole('dialog', { name: '批量定价', exact: true });
+  await batch.getByRole("button",{name:"高级设置",exact:true}).click();
+  if(await batch.locator(".batch-rename-tools").count()) await batch.locator(".batch-rename-tools > summary").click();
   const currentPrice = batch.locator('.batch-row .batch-current-price');
   await amounts(currentPrice, ['8', '16', '0.8', '10']);
   await expect(currentPrice).not.toContainText('CNY');
   await expect(currentPrice.locator('.quote-unit')).toHaveText('元/百万Token');
   await batch.getByRole('button', { name: '使用已有快照计算', exact: true }).click();
   await amounts(batch.locator('.batch-row .batch-quote-comparison').nth(1), ['3.75', '18.75', '0.375', '4.6875']);
-  await batch.locator('.batch-group-container > summary').click(); await batch.locator('.batch-model-groups details > summary').click();
+   await batch.locator('.batch-group-container > summary').click();await batch.locator('.batch-model-groups details > summary').click();
   const target = batch.locator('.batch-model-groups tbody tr').filter({ hasText: 'cache-full' });
   await amounts(target.locator('td').nth(2), ['2.5', '12.5', '0.25', '3.125']);
   expect((await live(request)).config.prices.find((p: any) => p.model_id === model.id)).toEqual(d.config.prices.find((p: any) => p.model_id === model.id));

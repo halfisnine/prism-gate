@@ -98,6 +98,8 @@ export const moneyFields = [
   "output_usd_per_million",
   "cache_read_usd_per_million",
   "cache_write_usd_per_million",
+  "audio_input_usd_per_million",
+  "audio_output_usd_per_million",
 ] as const;
 export const requestField = "usd_per_request";
 export const priceLabels: Record<string, string> = {
@@ -105,6 +107,8 @@ export const priceLabels: Record<string, string> = {
   output_usd_per_million: "输出",
   cache_read_usd_per_million: "缓存读",
   cache_write_usd_per_million: "缓存写",
+  audio_input_usd_per_million: "音频输入",
+  audio_output_usd_per_million: "音频输出",
   usd_per_request: "每次",
 };
 export function validMoney(value: string) {

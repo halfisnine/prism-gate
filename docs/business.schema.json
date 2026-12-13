@@ -1138,6 +1138,12 @@
             }
           ]
         },
+        "reference_targets": {
+          "items": {
+            "$ref": "#/$defs/ReferenceTargetEdit"
+          },
+          "type": "array"
+        },
         "selected": {
           "anyOf": [
             {
@@ -1157,6 +1163,26 @@
     "FormalQuote": {
       "additionalProperties": false,
       "properties": {
+        "audio_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -2507,6 +2533,12 @@
               "type": "null"
             }
           ]
+        },
+        "reference_targets": {
+          "items": {
+            "$ref": "#/$defs/ReferenceTargetEdit"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -3442,6 +3474,26 @@
     "Price": {
       "additionalProperties": false,
       "properties": {
+        "audio_input_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -3601,6 +3653,26 @@
     "PriceInput": {
       "additionalProperties": false,
       "properties": {
+        "audio_input_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -4308,6 +4380,26 @@
     "QuoteAmounts": {
       "additionalProperties": false,
       "properties": {
+        "audio_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "cache_read": {
           "anyOf": [
             {
@@ -4582,6 +4674,30 @@
       "required": [
         "association_id",
         "target_id",
+        "enabled",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "ReferenceTargetEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "downstream_name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "weight": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "channel_id",
+        "downstream_name",
         "enabled",
         "weight"
       ],
@@ -5069,6 +5185,29 @@
     "SourcePrice": {
       "additionalProperties": false,
       "properties": {
+        "audio_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "billing_kind": {
+          "type": "string"
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -5153,7 +5292,6 @@
       },
       "required": [
         "model_name",
-        "billing_type",
         "input",
         "output",
         "cache_read",

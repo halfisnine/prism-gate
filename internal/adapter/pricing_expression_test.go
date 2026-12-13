@@ -63,7 +63,7 @@ func TestExpressionPricingNormalizationAndCompatibility(t *testing.T) {
 func TestExpressionUnsupportedRowsNeverUseLegacyFallback(t *testing.T) {
 	for _, expr := range []string{
 		`tier("a",p*2)+tier("b",p*4)`, `p>100? p*4 : p*2`, `tier("a",p*2)*(1+0.5) > 1`,
-		`p*2+img*4`, `p*2+ai*3`, `p*c`, `fixed(p)`, `p*2+fixed(1)`, `p*2+1`, `-p`, `p*-1`,
+		`p*2+img*4`, `p*c`, `fixed(p)`, `p*2+fixed(1)`, `p*2+1`, `-p`, `p*-1`,
 		`tier("a",p*2)+1`, `tier("a",p*2) trailing`, `tier("a",p*2)/*x*/`,
 		`p*2+cc*3+cc1h*4`, `p*2+cc12h*3`, `tier("a",fixed(1))*(p>1?2:1)`,
 		``, `fixed(NaN)`, `p*1e99`, `p*0x10`, `p*1_000`, `p/2`,
