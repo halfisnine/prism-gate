@@ -3,12 +3,14 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"io"
 	"net/http"
 	"time"
+	"unicode/utf8"
 )
 
 const snapshotBodyLimit = 64 << 10
@@ -78,6 +80,41 @@ type attemptResponse struct {
 }
 
 var errResponseRead = errors.New("response_read_failed")
+
+// A peer may send a complete JSON error with an SSE content type, or close
+// before the HTTP framing ends. Only bounded, structured non-success errors
+// received before any upstream output can replace this specific EOF failure.
+// The caller keeps readErr separately for the immutable attempt snapshot.
+func (a *attemptResponse) recoverJSONError(readErr error, classify func(int, []byte) adapter.Classification) bool {
+	if a == nil || a.response == nil || a.body == nil || a.committed ||
+		a.response.StatusCode < 400 || a.response.StatusCode > 599 ||
+		!errors.Is(readErr, errResponseRead) || !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		return false
+	}
+	for _, stop := range []error{context.Canceled, context.DeadlineExceeded, errFirstResponse, errStreamIdle, ErrLimit, errSSELimit, errSSEProtocol} {
+		if errors.Is(readErr, stop) {
+			return false
+		}
+	}
+	encoding := a.response.Header.Get("Content-Encoding")
+	if encoding != "" && encoding != "identity" || a.body.size > adapter.MaxErrorBytes || a.sse && a.totalBytes != a.body.size {
+		return false
+	}
+	raw, err := a.body.bytes()
+	if err != nil || !utf8.Valid(raw) || !json.Valid(raw) {
+		return false
+	}
+	c := classify(a.response.StatusCode, raw)
+	for _, path := range []string{"error", "response.error", "data.error", "event"} {
+		if c.Evidence[path+".code"] != "" || c.Evidence[path+".type"] != "" || c.Evidence[path+".message"] != "" {
+			// No SSE event was committed. Continue through the ordinary JSON
+			// classification, routing and final-error pipeline with original bytes.
+			a.sse = false
+			return true
+		}
+	}
+	return false
+}
 
 func resultReason(err error) string {
 	if errors.Is(err, errFirstResponse) {
