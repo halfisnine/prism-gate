@@ -24,6 +24,15 @@
 
 - go-race.log：`CGO_ENABLED=1 PRISMGATE_DEV_IMAGE_SOURCE=official .dev/run go test -race -count=1 ./...` 全包通过，包含gateway、httpapi、requestlog、store等；最后补充的两种Responses续接用例已单独以竞态方式通过。
 
-独立验收：gpt-6.1-sol/high第1轮只读聚焦审查接受，未发现需修复项；检查完整diff、边界及测试日志，无重复全量测试。预览交付结果待补充。未为验证重放用户真实付费请求。
+独立验收：gpt-6.1-sol/high第1轮只读聚焦审查接受，未发现需修复项；检查完整diff、边界及测试日志，无重复全量测试。
+
+## 预览交付
+
+- 实现提交 `22e573f`；已更新原预览 `prismgate-dev-prismgate-1`，运行版本 `dev-22e573f-json-error-recovery`。
+- 更新前已备份项目数据库、私有配置、数据和回滚镜像；更新前后完整业务配置相等，revision55、6渠道、51模型、48报价。未把上轮音频交付时的旧备份当成本轮基线。
+- healthz/readyz均200；真实浏览器核对运行版本、批量映射桌面/390px、模型定价和请求日志页面通过，writes=[]、errors=[]。工件 live-verification.json、live-logs.png 等。
+- 通过管理API复核原日志584d…7a4仍保留502及response_read_failed，未重算历史。修复只影响后续请求。
+- 未为验证重放用户真实付费请求；错误返回与切换行为的动态证据来自模拟下游的真实HTTP/socket测试，不宣称已完成哈吉米生产请求复测。
+- Codex已提交打开日志预览的请求；虚拟机服务与实际无头浏览器已验证，用户Windows侧转发未实测。
 
 费用与网络：主线程直接执行程序测试；独立验收按专项清单使用gpt-6.1-sol/high及最小上下文。使用本机已缓存固定官方工具链与本地依赖，无新增外部下载或代理切换；无可靠账单不推测Token或金额。
