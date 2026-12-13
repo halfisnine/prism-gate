@@ -50,7 +50,7 @@ type Row = {
   modelID?: string;
   reported?: Protocol[];
 };
-type GroupEdit = {price:FormalQuote;applyPrice:boolean;quoteBasis?:BatchQuoteBasis;billingType:"request"|"token";multiplier:string;ruleEdited?:boolean;referenceTargets?:ReferenceTargetEdit[]};
+type GroupEdit = {price:FormalQuote;applyPrice:boolean;quoteBasis?:BatchQuoteBasis;billingType:"request"|"token";multiplier:string;ruleEdited?:boolean;billingEdited?:boolean;referenceTargets?:ReferenceTargetEdit[]};
 const actionNames={create:"新建模型",append:"追加映射",modify:"修改定价",weighted:"权重定价",skip:"跳过（本批不处理）"};
 const protocolNames: Record<Protocol, string> = {
   openai_chat: "OpenAI Chat",
@@ -202,7 +202,7 @@ export function BatchMappingModal({
     if (structural) invalidate();
     else setDirty(true);
     if(patch.addReference!==undefined||patch.referenceWeight!==undefined){
-      patch={...patch,referenceEdited:true};
+      patch={...patch,referenceEdited:patch.publicName===undefined};
       const row=rows.find(r=>r.key===key);
       if(row&&groupFor(row).referenceTargets)setGroups([[row,{...groupFor(row),referenceTargets:groupFor(row).referenceTargets!.filter(t=>t.channel_id!==channel?.id||t.downstream_name!==row.name)}]]);
     }
@@ -250,8 +250,8 @@ export function BatchMappingModal({
     setGroups([[r,{...groupFor(r),price,applyPrice:!unchanged,...(clearReference||unchanged?{quoteBasis:undefined}:{})}]]);
   }
   function restoreQuote(r:Row){setError("");setDirty(true);setGroups([[r,{...groupFor(r),price:originalQuote(r),applyPrice:false,quoteBasis:undefined}]]);}
-  function editGroupRule(r:Row,patch:Partial<GroupEdit>){invalidate();setGroups([[r,{...groupFor(r),...patch,ruleEdited:true}]]);}
-  function unifiedRule(field:"billingType"|"multiplier",value:string){invalidate();if(field==="billingType")setBilling(value as "request"|"token");else setMultiplier(value);setGroups(leaders().map(r=>[r,{...groupFor(r),[field]:value,ruleEdited:true}]));}
+  function editGroupRule(r:Row,patch:Partial<GroupEdit>){invalidate();setGroups([[r,{...groupFor(r),...patch,ruleEdited:true,...(patch.billingType!==undefined?{billingEdited:true}:{})}]]);}
+  function unifiedRule(field:"billingType"|"multiplier",value:string){invalidate();if(field==="billingType")setBilling(value as "request"|"token");else setMultiplier(value);setGroups(leaders().map(r=>[r,{...groupFor(r),[field]:value,ruleEdited:true,...(field==="billingType"?{billingEdited:true}:{})}]));}
   function referenceEdits(r:Row, edits=groupEdits){return groupFor(r,edits).referenceTargets?.filter(t=>!channel||t.channel_id!==channel.id||!rows.some(row=>groupKey(row)===groupKey(r)&&row.name===t.downstream_name&&!active(row)));}
   function ruleSettings(r:Row, edits=groupEdits){const g=groupFor(r,edits);return {...(g.ruleEdited?{billing_type:g.billingType,multiplier:g.multiplier}:{}),...(referenceEdits(r,edits)?.length?{reference_targets:referenceEdits(r,edits)}:{})};}
   function groupSettings(edits=groupEdits):MappingGroup[]{return leaders().map(r=>{const g=groupFor(r,edits);return {public_name:r.publicName,...ruleSettings(r,edits),...(g.applyPrice?{price:g.price,...(g.quoteBasis?{quote_basis:g.quoteBasis}:{})}:{})};});}
@@ -402,12 +402,12 @@ export function BatchMappingModal({
         // Source calculation must also work while a manual quote is incomplete.
         // Its replacement is confirmed before committing any proposed edit.
         proposed[groupKey(r)]={...g,applyPrice:false,quoteBasis:undefined};
-        const hasRule=!!m?.reference_pricing?.targets.length||g.ruleEdited||targets.some(t=>t.enabled);
+        const hasRule=!!m?.reference_pricing?.targets.length||g.referenceTargets!==undefined||rows.some(row=>active(row)&&groupKey(row)===groupKey(r)&&row.referenceEdited)||targets.some(t=>t.enabled);
         if(!hasRule){
           if(targets.length!==1){needsSelection.push(r.publicName);continue;}
           const t=targets[0],kind=sourceBilling(catalog.snapshots[t.channel_id]?.items.find(p=>p.model_name===t.downstream_name));
           if(kind!=="token"&&kind!=="request")continue;
-          proposed[groupKey(r)]={...proposed[groupKey(r)],billingType:kind,ruleEdited:true,referenceTargets:[{...t,enabled:true,weight:"1"}]};
+          proposed[groupKey(r)]={...proposed[groupKey(r)],billingType:g.billingEdited?g.billingType:kind,ruleEdited:true,referenceTargets:[{...t,enabled:true,weight:"1"}]};
         }
       }
       const calculated=await preview(proposed);

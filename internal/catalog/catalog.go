@@ -83,6 +83,12 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 					expr += ` + ` + variable + ` * ` + p.CacheWrite.String()
 				}
 			}
+			if p.AudioInput != nil {
+				expr += ` + ai * ` + p.AudioInput.String()
+			}
+			if p.AudioOutput != nil {
+				expr += ` + ao * ` + p.AudioOutput.String()
+			}
 			row["billing_expr"] = expr + `)`
 		}
 		prices = append(prices, row)

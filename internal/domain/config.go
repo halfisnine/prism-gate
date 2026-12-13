@@ -107,6 +107,8 @@ type Price struct {
 	Output            *Money             `json:"output_usd_per_million"`
 	CacheRead         *Money             `json:"cache_read_usd_per_million"`
 	CacheWrite        *Money             `json:"cache_write_usd_per_million"`
+	AudioInput        *Money             `json:"audio_input_usd_per_million,omitempty"`
+	AudioOutput       *Money             `json:"audio_output_usd_per_million,omitempty"`
 	PerRequest        *Money             `json:"usd_per_request"`
 	FreeConfirmed     bool               `json:"free_confirmed"`
 }

@@ -494,7 +494,7 @@ export function ModelsWorkspace({
                               }
                             >
                               {(mode === "token"
-                                ? moneyFields
+                                ? moneyFields.filter(f => !f.startsWith("audio_") || (e?.values[f] !== undefined ? e.values[f] : priceValue(row.price, f)) != null)
                                 : [requestField]
                               ).map((f) => (
                                 <label className="inline-price" key={f}>
@@ -974,7 +974,7 @@ export function ModelsWorkspace({
     </div>
   );
 }
-const cachePriceFields = ["cache_read_usd_per_million", "cache_write_usd_per_million"] as const;
+const cachePriceFields = ["cache_read_usd_per_million", "cache_write_usd_per_million", "audio_input_usd_per_million", "audio_output_usd_per_million"] as const;
 const isCachePrice = (field: string): field is typeof cachePriceFields[number] =>
   cachePriceFields.some(item => item === field);
 const emptyPrice = (): PriceInput => ({
@@ -984,6 +984,8 @@ const emptyPrice = (): PriceInput => ({
   output_usd_per_million: null,
   cache_read_usd_per_million: null,
   cache_write_usd_per_million: null,
+  audio_input_usd_per_million: null,
+  audio_output_usd_per_million: null,
   usd_per_request: null,
   free_confirmed: false,
 });
@@ -1100,6 +1102,8 @@ export function ModelEditor({
   const [cacheEnabled, setCacheEnabled] = useState(() => ({
     cache_read_usd_per_million: price.cache_read_usd_per_million != null,
     cache_write_usd_per_million: price.cache_write_usd_per_million != null,
+    audio_input_usd_per_million: price.audio_input_usd_per_million != null,
+    audio_output_usd_per_million: price.audio_output_usd_per_million != null,
   }));
   // Only editable price fields are sent; model_id is not accepted in the price input.
   function priceInput(): PriceInput {
@@ -1110,6 +1114,8 @@ export function ModelEditor({
       output_usd_per_million: price.output_usd_per_million,
       cache_read_usd_per_million: cacheEnabled.cache_read_usd_per_million ? price.cache_read_usd_per_million : null,
       cache_write_usd_per_million: cacheEnabled.cache_write_usd_per_million ? price.cache_write_usd_per_million : null,
+      audio_input_usd_per_million: cacheEnabled.audio_input_usd_per_million ? price.audio_input_usd_per_million : null,
+      audio_output_usd_per_million: cacheEnabled.audio_output_usd_per_million ? price.audio_output_usd_per_million : null,
       usd_per_request: price.usd_per_request,
       free_confirmed: price.free_confirmed,
     };
@@ -1886,7 +1892,7 @@ export function ModelEditor({
         </div>
         <div hidden={tab!=="pricing"} role="tabpanel" id="model-pricing-panel" aria-labelledby="model-pricing-tab">
           <ModelPricingWorkbench model={row} draft={draft} credential={credential} mappingDirty={mappingDirty} enabled={pricingEnabled} price={priceInput()}
-            onAdopt={q=>{setPricingEnabled(true);setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null});}}
+            onAdopt={q=>{setPricingEnabled(true);setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,audio_input_usd_per_million:q.audio_input??null,audio_output_usd_per_million:q.audio_output??null,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null,audio_input_usd_per_million:q.audio_input!=null,audio_output_usd_per_million:q.audio_output!=null});}}
             validate={()=>{
               if(!pricingEnabled)return;
               if(price.billing_type==="token")for(const f of cachePriceFields)if(cacheEnabled[f]&&!price[f])return `请填写${priceLabels[f]}报价，或关闭该项开关。`;
@@ -1902,7 +1908,7 @@ export function ModelEditor({
             配置定价
           </label>
           {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
-          {pricingEnabled&&price.currency!=="CNY"&&<label className="checkbox-label"><input type="checkbox" aria-label="将旧USD报价转换为人民币" onChange={()=>{setPrice({...emptyPrice(),billing_type:price.billing_type});setCacheEnabled({cache_read_usd_per_million:false,cache_write_usd_per_million:false});}}/>将旧USD报价明确改为人民币，请重新填写并核对金额</label>}
+          {pricingEnabled&&price.currency!=="CNY"&&<label className="checkbox-label"><input type="checkbox" aria-label="将旧USD报价转换为人民币" onChange={()=>{setPrice({...emptyPrice(),billing_type:price.billing_type});setCacheEnabled({cache_read_usd_per_million:false,cache_write_usd_per_million:false,audio_input_usd_per_million:false,audio_output_usd_per_million:false});}}/>将旧USD报价明确改为人民币，请重新填写并核对金额</label>}
           {pricingEnabled && <fieldset disabled={price.currency!=="CNY"} className="composer-pricing-fields">
           <label className="composer-billing-type">
             <span>计费方式</span>
@@ -1964,7 +1970,7 @@ export function ModelEditor({
             明确确认为免费报价（仅适用于所有适用价格为0）
           </label>
           <p className="hint">
-            保存前需补齐输入、输出或按次报价；缓存读写可独立关闭，关闭项不向上游输出报价。
+            保存前需补齐输入、输出或按次报价；缓存和音频报价可独立关闭，关闭项不向上游输出报价。
           </p>
           </fieldset>}
         </section>
@@ -2195,7 +2201,7 @@ function BatchPrices({
     },
     [],
   );
-  const fields = field === "all" ? [...moneyFields] : [field],
+  const fields = field === "all" ? moneyFields.filter(f => !f.startsWith("audio_")) : [field],
     unit = field === requestField ? "各模型原币种 / 次" : "各模型原币种 / 百万 Token";
   const body: BatchPriceRequest = {
     draft_revision: revision,

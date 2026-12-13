@@ -80,3 +80,66 @@ func TestReferenceStorePostgres(t *testing.T) {
 	s := openTestPostgres(t, path, master, identity)
 	exerciseReferenceStore(t, s)
 }
+
+func exerciseAudioStore(t *testing.T, s *SQLStore) {
+	t.Helper()
+	ctx := context.Background()
+	d, e := s.Draft(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	d, e = s.WriteChannel(ctx, "", domain.ChannelWrite{DraftRevision: d.Revision, ChannelInput: domain.ChannelInput{Name: "audio", Adapter: domain.NewAPI, BaseURL: "https://example.test", Enabled: true, Protocols: []domain.Protocol{domain.Chat}}}, 3600)
+	if e != nil {
+		t.Fatal(e)
+	}
+	value := func(s string) *domain.Money {
+		v, e := domain.ParseMoney(s)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return &v
+	}
+	d, e = s.WriteModel(ctx, "", domain.ModelWrite{DraftRevision: d.Revision, ModelInput: domain.ModelInput{PublicName: "audio", ChannelID: d.Config.Channels[0].ID, Protocols: []domain.Protocol{domain.Chat}, RoutingStrategy: domain.RoundRobin, Routes: []domain.TargetRoute{{DownstreamName: "native", Enabled: true, Weight: 1}}}, Price: &domain.PriceInput{Currency: "CNY", BillingType: domain.TokenBilling, Input: value("1"), Output: value("2"), AudioInput: value("3"), AudioOutput: value("0")}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := d.Config.Models[0].ID
+	revision := d.Revision
+	d, e = s.Draft(ctx)
+	if e != nil || d.Config.Prices[0].AudioInput.String() != "3" || d.Config.Prices[0].AudioOutput.String() != "0" {
+		t.Fatal(d, e)
+	}
+	request := domain.BatchPriceRequest{DraftRevision: revision, ModelIDs: []string{id}, Fields: []string{"audio_input_usd_per_million"}, Operation: "multiply", Value: value("1.5")}
+	if _, e = s.ApplyPrices(ctx, request); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.ApplyPrices(ctx, request); e != domain.ErrConflict {
+		t.Fatal("stale audio price update", e)
+	}
+	d, e = s.Draft(ctx)
+	if e != nil || d.Config.Prices[0].AudioInput.String() != "4.5" {
+		t.Fatal(d, e)
+	}
+	d, e = s.WritePrices(ctx, domain.PricesWrite{DraftRevision: d.Revision, Items: []domain.PricePatch{{ModelID: id, Values: map[string]*domain.Money{"audio_input_usd_per_million": nil, "audio_output_usd_per_million": value("0")}}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	loaded, e := s.Draft(ctx)
+	if e != nil || loaded.Config.Prices[0].AudioInput != nil || loaded.Config.Prices[0].AudioOutput.String() != "0" {
+		t.Fatal(loaded, e)
+	}
+}
+func TestAudioStoreSQLite(t *testing.T) {
+	s, e := OpenSQLite(context.Background(), t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	exerciseAudioStore(t, s)
+}
+func TestAudioStorePostgres(t *testing.T) {
+	path, master, identity := postgresFixture(t)
+	s := openTestPostgres(t, path, master, identity)
+	defer s.Close()
+	exerciseAudioStore(t, s)
+}

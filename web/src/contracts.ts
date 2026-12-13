@@ -236,6 +236,8 @@ export type FormalQuote = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -705,6 +707,8 @@ export type Price = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  audio_input_usd_per_million?: Money | null;
+  audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -727,6 +731,8 @@ export type PriceInput = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  audio_input_usd_per_million?: Money | null;
+  audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
   free_confirmed: boolean;
 };
@@ -871,6 +877,8 @@ export type QuoteAmounts = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
 };
 export type ReferenceEvidence = {
@@ -1022,6 +1030,8 @@ export type SourcePrice = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
   per_request: Money | null;
   page_price?: QuoteAmounts | null;
   groups: Array<string>;

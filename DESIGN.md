@@ -1,5 +1,7 @@
 # PrismGate 首期详细设计
 
+2026-12-13 用户确认音频来源、可选正式报价及银月 ai/ao 表达式同步；旧报价保持、缺项不补零、表格保持单行，见[设计](docs/design/2026-12-13/audio-pricing.md)与[实施清单](docs/workstreams/audio-pricing.md)。
+
 2026-12-12 用户确认优化模型选择→映射→定价→保存流程；来源价与参与计算分离，发现增加渠道计费方式与筛选，单目标显式一键生成报价、多目标保留参考规则、默认保留报价/新模型未定价。以[本次设计](docs/design/2026-12-12/pricing-workflow.md)和[实施清单](docs/workstreams/pricing-workflow.md)覆盖旧批量按钮/必填替换流程，其他业务保护延续。
 
 2026-12-12运行概览：最近请求隐藏请求ID并保持紧凑单行，最近动态文字和时间同行；请求趋势改为带刻度及悬停/聚焦/点选数字的折线图。见[本轮约定](docs/workstreams/overview-compact-trend.md)。

@@ -8,8 +8,8 @@ export const repricingHint = "目标映射已变化，请重新核对价格参�
 function calculationFormula(result: ReferenceResult, multiplier: string): string {
     if (!result.reference || !result.suggested || result.error) return "";
     const included = result.items.filter(item => item.enabled && item.status === "included" && item.price && !/^0(?:\.0+)?$/.test(item.weight));
-    const fields = result.reference.billing_type === "request" ? ["per_request"] as const : ["input", "output", "cache_read", "cache_write"] as const;
-    const labels = { per_request: "按次", input: "输入", output: "输出", cache_read: "缓存读", cache_write: "缓存写" };
+    const fields = result.reference.billing_type === "request" ? ["per_request"] as const : ["input", "output", "cache_read", "cache_write", "audio_input", "audio_output"] as const;
+    const labels = { per_request: "按次", input: "输入", output: "输出", cache_read: "缓存读", cache_write: "缓存写", audio_input: "音频输入", audio_output: "音频输出" };
     const unit = result.reference.billing_type === "request" ? "元/次" : "元/百万Token";
     return fields.flatMap(field => {
         if (result.suggested?.[field] == null || !included.length || included.some(item => item.price?.[field] == null)) return [];
@@ -179,7 +179,7 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
             }
             quoteBasis = null;
         }
-        const formal: FormalQuote = { billing_type: price.billing_type, input: price.input_usd_per_million, output: price.output_usd_per_million, cache_read: price.cache_read_usd_per_million, cache_write: price.cache_write_usd_per_million, per_request: price.usd_per_request, free_confirmed: price.free_confirmed };
+        const formal: FormalQuote = { billing_type: price.billing_type, input: price.input_usd_per_million, output: price.output_usd_per_million, cache_read: price.cache_read_usd_per_million, cache_write: price.cache_write_usd_per_million, audio_input: price.audio_input_usd_per_million ?? null, audio_output: price.audio_output_usd_per_million ?? null, per_request: price.usd_per_request, free_confirmed: price.free_confirmed };
         setBusy(true);
         try {
             const d = await send<Draft>(`models/${model.id}/reference`, credential, "PUT", {

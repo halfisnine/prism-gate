@@ -30,11 +30,13 @@ type PricingSourceWrite struct {
 	ClearHeaders bool               `json:"clear_headers,omitempty"`
 }
 type QuoteAmounts struct {
-	Input      *Money `json:"input"`
-	Output     *Money `json:"output"`
-	CacheRead  *Money `json:"cache_read"`
-	CacheWrite *Money `json:"cache_write"`
-	PerRequest *Money `json:"per_request"`
+	Input       *Money `json:"input"`
+	Output      *Money `json:"output"`
+	CacheRead   *Money `json:"cache_read"`
+	CacheWrite  *Money `json:"cache_write"`
+	AudioInput  *Money `json:"audio_input,omitempty"`
+	AudioOutput *Money `json:"audio_output,omitempty"`
+	PerRequest  *Money `json:"per_request"`
 }
 type FormalQuote struct {
 	BillingType BillingType `json:"billing_type"`
@@ -43,10 +45,10 @@ type FormalQuote struct {
 }
 
 func (q FormalQuote) Price(id string) Price {
-	return Price{Currency: "CNY", ModelID: id, BillingType: q.BillingType, Input: q.Input, Output: q.Output, CacheRead: q.CacheRead, CacheWrite: q.CacheWrite, PerRequest: q.PerRequest, FreeConfirmed: q.FreeConfirmed}
+	return Price{Currency: "CNY", ModelID: id, BillingType: q.BillingType, Input: q.Input, Output: q.Output, CacheRead: q.CacheRead, CacheWrite: q.CacheWrite, AudioInput: q.AudioInput, AudioOutput: q.AudioOutput, PerRequest: q.PerRequest, FreeConfirmed: q.FreeConfirmed}
 }
 func (p Price) Amounts() QuoteAmounts {
-	return QuoteAmounts{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.PerRequest}
+	return QuoteAmounts{Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest}
 }
 
 type PricingExport struct {
@@ -296,13 +298,13 @@ func MoneyRat(v Money) *big.Rat {
 }
 func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceResult, error) {
 	out := ReferenceResult{Items: items, Snapshots: map[string]string{}}
-	sums := make([]*big.Rat, 4)
+	sums := make([]*big.Rat, 6)
 	for i := range sums {
 		sums[i] = new(big.Rat)
 	}
 	weight := new(big.Rat)
-	missing := [2]int{}
-	present := [2]int{}
+	missing := [4]int{}
+	present := [4]int{}
 	for _, it := range items {
 		if !it.Enabled || it.Weight == 0 || it.Status == "different_billing" {
 			continue
@@ -312,7 +314,7 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 			return out, nil
 		}
 		p := it.Price
-		values := []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite}
+		values := []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput}
 		if rule.BillingType == RequestBilling {
 			values = []*Money{p.PerRequest}
 		}
@@ -339,13 +341,17 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 	}
 	base := FormalQuote{BillingType: rule.BillingType}
 	suggested := base
-	for i := 0; i < 4; i++ {
+	for i := 0; i < len(sums); i++ {
 		if rule.BillingType == RequestBilling && i > 0 {
 			break
 		}
 		if rule.BillingType == TokenBilling && i >= 2 && missing[i-2] > 0 {
 			if present[i-2] > 0 {
-				out.Warning = "部分参与目标缺少缓存价格，该项参考不完整，请手工确定。"
+				if i < 4 {
+					out.Warning = "部分参与目标缺少缓存价格，该项参考不完整，请手工确定。"
+				} else {
+					out.Warning += "部分参与目标缺少音频价格，该项参考不完整，请手工确定。"
+				}
 			}
 			continue
 		}
@@ -365,8 +371,8 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 			out.Error = "参考金额精度不足，请手动确定正式报价。"
 			return out, nil
 		}
-		bp := []**Money{&base.Input, &base.Output, &base.CacheRead, &base.CacheWrite}
-		sp := []**Money{&suggested.Input, &suggested.Output, &suggested.CacheRead, &suggested.CacheWrite}
+		bp := []**Money{&base.Input, &base.Output, &base.CacheRead, &base.CacheWrite, &base.AudioInput, &base.AudioOutput}
+		sp := []**Money{&suggested.Input, &suggested.Output, &suggested.CacheRead, &suggested.CacheWrite, &suggested.AudioInput, &suggested.AudioOutput}
 		if rule.BillingType == RequestBilling {
 			bp = []**Money{&base.PerRequest}
 			sp = []**Money{&suggested.PerRequest}

@@ -14,12 +14,14 @@ import { Modal } from "./ui";
 
 const browserUA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0";
-const amountFields = ["input", "output", "cache_read", "cache_write"] as const;
+const amountFields = ["input", "output", "cache_read", "cache_write", "audio_input", "audio_output"] as const;
 const names: Record<string, string> = {
   input: "输入",
   output: "输出",
   cache_read: "缓存读",
   cache_write: "缓存写",
+  audio_input: "音频输入",
+  audio_output: "音频输出",
   per_request: "按次",
 };
 export const emptyFormal = (
@@ -30,6 +32,8 @@ export const emptyFormal = (
   output: null,
   cache_read: null,
   cache_write: null,
+  audio_input: null,
+  audio_output: null,
   per_request: null,
   free_confirmed: false,
 });
@@ -39,6 +43,8 @@ export const formalFromPrice = (p: Price): FormalQuote => ({
   output: p.output_usd_per_million,
   cache_read: p.cache_read_usd_per_million,
   cache_write: p.cache_write_usd_per_million,
+  audio_input: p.audio_input_usd_per_million ?? null,
+  audio_output: p.audio_output_usd_per_million ?? null,
   per_request: p.usd_per_request,
   free_confirmed: p.free_confirmed,
 });
@@ -53,7 +59,7 @@ export function quoteText(p: FormalQuote | undefined | null) {
   if (!p) return "未生成";
   return p.billing_type === "request"
     ? `${p.per_request ?? "—"} 元/次`
-    : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} / 缓存读 ${p.cache_read ?? "未提供"} / 缓存写 ${p.cache_write ?? "未提供"} 元/百万Token`;
+    : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} / 缓存读 ${p.cache_read ?? "未提供"} / 缓存写 ${p.cache_write ?? "未提供"}${p.audio_input != null || p.audio_output != null ? ` / 音频输入 ${p.audio_input ?? "未提供"} / 音频输出 ${p.audio_output ?? "未提供"}` : ""} 元/百万Token`;
 }
 // Currency codes stay in the API contract; the management UI uses familiar units.
 // Historical USD amounts retain their actual unit until explicitly migrated.
@@ -67,7 +73,7 @@ export function QuoteValues({ quote, missing = "未提供", currency = "元" }: 
   if (!quote) return <span>未生成</span>;
   if (quote.billing_type === "request") return <span>{quote.per_request ?? missing} {currency}/次</span>;
   return <span className="quote-values">
-    {([['input', '输入'], ['output', '输出'], ['cache_read', '缓存读'], ['cache_write', '缓存写']] as const).map(([field, label]) =>
+    {([['input', '输入'], ['output', '输出'], ['cache_read', '缓存读'], ['cache_write', '缓存写'], ...(quote.audio_input != null || quote.audio_output != null ? [['audio_input', '音频输入'], ['audio_output', '音频输出']] as const : [])] as const).map(([field, label]) =>
       <span className={`quote-value${quote[field] == null ? " is-missing" : ""}`} key={field} data-price-field={field} title={quote[field] == null ? "此项价格未提供，不能视为0。" : undefined}><span>{label}</span><b>{quote[field] ?? missing}</b></span>)}
     <span className="quote-unit">{currency}/百万Token</span>
   </span>;
@@ -129,7 +135,7 @@ export function FormalFields({
         明确确认本次全部适用价格为0时免费
       </label>
       <p className="hint">
-        正式报价按人民币保存，最多9位小数；缓存留空表示不配置。建议值可手动调整，保存后才生效。
+        正式报价按人民币保存，最多9位小数；缓存及音频留空表示不单独配置。建议值可手动调整，保存后才生效。
       </p>
     </fieldset>
   );

@@ -89,17 +89,19 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 	var doc struct {
 		Success bool `json:"success"`
 		Data    []struct {
-			ModelName   string          `json:"model_name"`
-			QuotaType   *int            `json:"quota_type"`
-			ModelRatio  json.RawMessage `json:"model_ratio"`
-			ModelPrice  json.RawMessage `json:"model_price"`
-			Completion  json.RawMessage `json:"completion_ratio"`
-			Cache       json.RawMessage `json:"cache_ratio"`
-			CreateCache json.RawMessage `json:"create_cache_ratio"`
-			Groups      []string        `json:"enable_groups"`
-			Endpoints   []string        `json:"supported_endpoint_types"`
-			Mode        string          `json:"billing_mode"`
-			Expr        string          `json:"billing_expr"`
+			ModelName       string          `json:"model_name"`
+			QuotaType       *int            `json:"quota_type"`
+			ModelRatio      json.RawMessage `json:"model_ratio"`
+			ModelPrice      json.RawMessage `json:"model_price"`
+			Completion      json.RawMessage `json:"completion_ratio"`
+			Cache           json.RawMessage `json:"cache_ratio"`
+			CreateCache     json.RawMessage `json:"create_cache_ratio"`
+			Audio           json.RawMessage `json:"audio_ratio"`
+			AudioCompletion json.RawMessage `json:"audio_completion_ratio"`
+			Groups          []string        `json:"enable_groups"`
+			Endpoints       []string        `json:"supported_endpoint_types"`
+			Mode            string          `json:"billing_mode"`
+			Expr            string          `json:"billing_expr"`
 		} `json:"data"`
 		Groups map[string]json.RawMessage `json:"group_ratio"`
 	}
@@ -157,7 +159,7 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 		}
 		special := false
 		for key, value := range extensions.Data[rowIndex] {
-			if key == "image_ratio" || key == "audio_ratio" || key == "audio_completion_ratio" || key == "pricing_tiers" || key == "tiers" || key == "image_prices" || key == "extra_price" {
+			if key == "image_ratio" || key == "pricing_tiers" || key == "tiers" || key == "image_prices" || key == "extra_price" {
 				if string(value) != "null" {
 					special = true
 				}
@@ -224,7 +226,7 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 					p.Error = err.Error()
 				} else {
 					p.BillingType = prices.billing
-					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "per_request": &p.PerRequest} {
+					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "audio_input": &p.AudioInput, "audio_output": &p.AudioOutput, "per_request": &p.PerRequest} {
 						if value, ok := prices.values[name]; ok {
 							*dest, err = convert(value)
 							if err != nil {
@@ -279,10 +281,54 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 				}
 			}
 		}
+		// Audio coefficients are relative to ordinary input, independently of
+		// completion pricing. Missing fields never invent an audio quote.
+		if p.Error == "" && !isExpression && p.BillingType == domain.TokenBilling {
+			hasInput := len(r.Audio) > 0 && string(r.Audio) != "null"
+			hasOutput := len(r.AudioCompletion) > 0 && string(r.AudioCompletion) != "null"
+			if hasInput || hasOutput {
+				base, err := pricingNumber(r.ModelRatio)
+				audio := big.NewRat(1, 1)
+				if err == nil && hasInput {
+					audio, err = pricingNumber(r.Audio)
+				}
+				factor := new(big.Rat).Mul(groupRatio, domain.MoneyRat(source.DisplayMultiplier))
+				factor.Quo(factor, domain.MoneyRat(source.UnitsPerCNY))
+				if err == nil {
+					base.Mul(base, big.NewRat(2, 1)).Mul(base, audio)
+					for i, dest := range []**domain.Money{&p.AudioInput, &p.AudioOutput} {
+						if i == 0 && !hasInput || i == 1 && !hasOutput {
+							continue
+						}
+						amount := new(big.Rat).Set(base)
+						if i == 1 {
+							var completion *big.Rat
+							completion, err = pricingNumber(r.AudioCompletion)
+							if err != nil {
+								break
+							}
+							amount.Mul(amount, completion)
+						}
+						amount.Mul(amount, factor)
+						var converted domain.Money
+						converted, err = domain.MoneyFromRat(amount)
+						if err != nil || amount.Sign() > 0 && converted == 0 {
+							err = domain.ErrMoney
+							break
+						}
+						*dest = &converted
+					}
+				}
+				if err != nil {
+					p.Error = "音频价格无效或超出精度范围，请手动核对定价"
+				}
+			}
+		}
+
 		if p.Error == "" {
 			page := domain.QuoteAmounts{}
-			a := []*domain.Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.PerRequest}
-			b := []**domain.Money{&page.Input, &page.Output, &page.CacheRead, &page.CacheWrite, &page.PerRequest}
+			a := []*domain.Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest}
+			b := []**domain.Money{&page.Input, &page.Output, &page.CacheRead, &page.CacheWrite, &page.AudioInput, &page.AudioOutput, &page.PerRequest}
 			for i, v := range a {
 				if v != nil {
 					n, e := domain.MoneyFromRat(new(big.Rat).Mul(domain.MoneyRat(*v), domain.MoneyRat(source.UnitsPerCNY)))

@@ -14,7 +14,7 @@ func TestSourceBillingClassification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{"token", "request", "request", "complex", "unknown", "complex"} {
+	for i, want := range []string{"token", "request", "request", "complex", "unknown", "token"} {
 		if out.Items[i].BillingKind != want {
 			t.Fatalf("%s: %s != %s", out.Items[i].ModelName, out.Items[i].BillingKind, want)
 		}

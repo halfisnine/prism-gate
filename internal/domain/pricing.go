@@ -9,7 +9,7 @@ import (
 const MaxModels = 2000
 const MaxModelRoutes = 128
 
-var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million", "cache_read_usd_per_million", "cache_write_usd_per_million"}
+var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million", "cache_read_usd_per_million", "cache_write_usd_per_million", "audio_input_usd_per_million", "audio_output_usd_per_million"}
 
 const RequestPriceField = "usd_per_request"
 
@@ -32,6 +32,8 @@ type PriceInput struct {
 	Output        *Money      `json:"output_usd_per_million"`
 	CacheRead     *Money      `json:"cache_read_usd_per_million"`
 	CacheWrite    *Money      `json:"cache_write_usd_per_million"`
+	AudioInput    *Money      `json:"audio_input_usd_per_million,omitempty"`
+	AudioOutput   *Money      `json:"audio_output_usd_per_million,omitempty"`
 	PerRequest    *Money      `json:"usd_per_request"`
 	FreeConfirmed bool        `json:"free_confirmed"`
 }
@@ -101,7 +103,7 @@ type ModelPage struct {
 }
 
 func PriceFromInput(id string, p PriceInput) Price {
-	return Price{Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
+	return Price{Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
 }
 func (p *Price) Field(name string) **Money {
 	switch name {
@@ -113,6 +115,10 @@ func (p *Price) Field(name string) **Money {
 		return &p.CacheRead
 	case TokenPriceFields[3]:
 		return &p.CacheWrite
+	case TokenPriceFields[4]:
+		return &p.AudioInput
+	case TokenPriceFields[5]:
+		return &p.AudioOutput
 	case RequestPriceField:
 		return &p.PerRequest
 	}
@@ -130,6 +136,12 @@ func (p Price) ApplicableFields() []string {
 	if p.CacheWrite != nil {
 		fields = append(fields, TokenPriceFields[3])
 	}
+	if p.AudioInput != nil {
+		fields = append(fields, TokenPriceFields[4])
+	}
+	if p.AudioOutput != nil {
+		fields = append(fields, TokenPriceFields[5])
+	}
 	return fields
 }
 func (p Price) ValidateDraft() error {
@@ -139,7 +151,7 @@ func (p Price) ValidateDraft() error {
 	if p.BillingType != TokenBilling && p.BillingType != RequestBilling {
 		return Invalid("billing_type", "invalid")
 	}
-	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.PerRequest} {
+	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest} {
 		if v != nil && *v < 0 {
 			return Invalid("price", "negative")
 		}

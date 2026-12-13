@@ -12,6 +12,40 @@ func referenceMoney(s string) *Money {
 	}
 	return &v
 }
+
+func TestAudioReferenceOptionalPricesAndFreeValidation(t *testing.T) {
+	rule := ReferencePricing{BillingType: TokenBilling, Multiplier: *referenceMoney("1.5")}
+	items := []ReferenceItem{
+		{ReferenceTarget: ReferenceTarget{Enabled: true, Weight: *referenceMoney("1")}, Status: "included", Price: &SourcePrice{QuoteAmounts: QuoteAmounts{Input: referenceMoney("2"), Output: referenceMoney("10"), AudioInput: referenceMoney("4"), AudioOutput: referenceMoney("0")}}},
+		{ReferenceTarget: ReferenceTarget{Enabled: true, Weight: *referenceMoney("3")}, Status: "included", Price: &SourcePrice{QuoteAmounts: QuoteAmounts{Input: referenceMoney("4"), Output: referenceMoney("20"), AudioInput: referenceMoney("8"), AudioOutput: referenceMoney("0")}}},
+	}
+	out, e := ReferenceAverage(rule, items)
+	if e != nil || out.Error != "" || out.Reference.AudioInput.String() != "7" || out.Suggested.AudioInput.String() != "10.5" || out.Suggested.AudioOutput.String() != "0" || out.Suggested.CacheWrite != nil {
+		t.Fatal(out, e)
+	}
+	items[1].Price.AudioInput = nil
+	out, e = ReferenceAverage(rule, items)
+	if e != nil || out.Warning == "" || out.Suggested.AudioInput != nil || out.Suggested.AudioOutput.String() != "0" {
+		t.Fatal(out, e)
+	}
+	p := Price{BillingType: TokenBilling, Input: referenceMoney("0"), Output: referenceMoney("0"), AudioInput: referenceMoney("1")}
+	if e := p.ValidatePublish(); e != nil {
+		t.Fatal("audio fee is not free", e)
+	}
+	p.AudioInput = referenceMoney("0")
+	if p.ValidatePublish() == nil {
+		t.Fatal("all-zero audio quote needs free confirmation")
+	}
+	p.FreeConfirmed = true
+	if e := p.ValidatePublish(); e != nil {
+		t.Fatal(e)
+	}
+	negative := Money(-1)
+	p.AudioOutput = &negative
+	if p.ValidateDraft() == nil {
+		t.Fatal("negative audio quote accepted")
+	}
+}
 func TestReferenceAverageDecimalWeightsAndManualBoundary(t *testing.T) {
 	rule := ReferencePricing{BillingType: RequestBilling, Multiplier: *referenceMoney("1.2")}
 	items := []ReferenceItem{{ReferenceTarget: ReferenceTarget{Enabled: true, Weight: *referenceMoney("0.25")}, Status: "included", Price: &SourcePrice{QuoteAmounts: QuoteAmounts{PerRequest: referenceMoney("0.06")}}}, {ReferenceTarget: ReferenceTarget{Enabled: true, Weight: *referenceMoney("0.75")}, Status: "included", Price: &SourcePrice{QuoteAmounts: QuoteAmounts{PerRequest: referenceMoney("0.1")}}}, {ReferenceTarget: ReferenceTarget{Enabled: true, Weight: *referenceMoney("100")}, Status: "different_billing"}, {ReferenceTarget: ReferenceTarget{Enabled: true, Weight: 0}, Status: "missing_price"}}
