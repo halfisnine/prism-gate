@@ -29,7 +29,7 @@ var enums = map[reflect.Type][]any{
 	reflect.TypeOf(domain.RoutingStrategy("")): {domain.RoundRobin, domain.Weighted, domain.Priority},
 	reflect.TypeOf(domain.AttemptMode("")):     {domain.Limited, domain.All},
 	reflect.TypeOf(domain.BillingType("")):     {domain.TokenBilling, domain.RequestBilling},
-	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditDiscard, domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditKeyUpdate, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback, domain.AuditMaintenance, domain.AuditRotate, domain.AuditCollect},
+	reflect.TypeOf(domain.AuditAction("")):     {domain.AuditAdminLogin, domain.AuditDiscard, domain.AuditPublish, domain.AuditEnable, domain.AuditDisable, domain.AuditImport, domain.AuditRebind, domain.AuditChannelCreate, domain.AuditChannelUpdate, domain.AuditChannelDelete, domain.AuditKeyRetire, domain.AuditKeyUpdate, domain.AuditSettings, domain.AuditModel, domain.AuditPrice, domain.AuditRollback, domain.AuditMaintenance, domain.AuditRotate, domain.AuditCollect},
 }
 
 func (g *generator) schema(t reflect.Type) any {

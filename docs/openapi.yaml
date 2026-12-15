@@ -1392,6 +1392,29 @@ paths:
                         items: { enum: [upstream-a, upstream-b] }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: adminLogin
+      summary: Authenticate administrator and record successful login
+      description: 每次主动登录记录一条admin.login和服务端连接来源IP，不读取转发头或记录凭证；审计失败返回503。GET仅验证认证、刷新不记录登录。
+      responses:
+        "200":
+          description: 管理员认证且登录审计已持久化；不创建Cookie或服务端会话，不修改配置版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [role, upstream_slots]
+                    properties:
+                      role: { const: admin }
+                      upstream_slots:
+                        type: array
+                        items: { enum: [upstream-a, upstream-b] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/draft:
     get:
       operationId: getDraft
@@ -1484,6 +1507,10 @@ paths:
       operationId: listAudits
       summary: List audits with historical entity names
       parameters:
+        - name: action
+          in: query
+          description: 按一种操作类型精确筛选；省略时包含全部类型，与时间范围和游标共同生效
+          schema: { $ref: "./business.schema.json#/$defs/AuditAction" }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }

@@ -32,6 +32,7 @@
     },
     "AuditAction": {
       "enum": [
+        "admin.login",
         "config.discard",
         "config.publish",
         "key.enable",
@@ -83,6 +84,9 @@
           ]
         },
         "before_ip": {
+          "type": "string"
+        },
+        "client_ip": {
           "type": "string"
         },
         "created": {

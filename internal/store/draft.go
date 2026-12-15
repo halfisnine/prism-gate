@@ -115,7 +115,7 @@ func (s *SQLStore) Audits(ctx context.Context, q domain.PageQuery) (domain.Audit
 		q.Since = cutoff
 	}
 	page := domain.AuditPage{Items: []domain.AuditRecord{}}
-	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
+	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 || q.Action != "" && !domain.ValidAuditAction(q.Action) {
 		return page, errors.New("invalid audit pagination")
 	}
 	query := `SELECT id,created_at,event_json FROM operation_audits`
@@ -125,6 +125,14 @@ func (s *SQLStore) Audits(ctx context.Context, q domain.PageQuery) (domain.Audit
 	}
 	query += ` WHERE (?=0 OR id<?)`
 	args = append(args, q.Before, q.Before)
+	if q.Action != "" {
+		action := "json_extract(event_json,'$.action')"
+		if s.config.pg {
+			action = "(event_json::jsonb->>'action')"
+		}
+		query += ` AND ` + action + `=?`
+		args = append(args, string(q.Action))
+	}
 	if !q.Since.IsZero() {
 		query += ` AND created_ns>=?`
 		args = append(args, q.Since.UnixNano())

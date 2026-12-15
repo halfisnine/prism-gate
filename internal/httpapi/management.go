@@ -12,6 +12,20 @@ import (
 	"github.com/halfisnine/prism-gate/internal/snapshot"
 )
 
+func auditQuery(r *http.Request) (domain.PageQuery, error) {
+	q, err := pageQuery(r, 20)
+	if err != nil {
+		return q, err
+	}
+	if values, ok := r.URL.Query()["action"]; ok {
+		if len(values) != 1 || !domain.ValidAuditAction(domain.AuditAction(values[0])) {
+			return q, errors.New("invalid audit action")
+		}
+		q.Action = domain.AuditAction(values[0])
+	}
+	return q, nil
+}
+
 func pageQuery(r *http.Request, defaultLimit int) (domain.PageQuery, error) {
 	q := domain.PageQuery{Limit: defaultLimit}
 	values := r.URL.Query()

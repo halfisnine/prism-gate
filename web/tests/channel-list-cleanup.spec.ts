@@ -27,6 +27,7 @@ test('渠道协议和映射摘要紧凑单行，保留币种、缓存价及协�
   await page.goto('/admin/#channels');await page.getByLabel('管理员 Key',{exact:true}).fill(admin);await page.getByRole('button',{name:'登录',exact:true}).click();
   const group=page.locator('.channel-group').filter({hasText:primary.name}),protocol=group.locator('.channel-protocols');
   await expect(protocol).toHaveText('Chat · Responses · Claude · Gemini');
+  expect(writes.splice(0)).toEqual(['POST']); // Successful login audit only.
   await expect(protocol).toHaveAttribute('title','OpenAI Chat / Responses / Claude Messages / Gemini');
   expect((await protocol.boundingBox())!.width).toBeLessThan(275);
   await group.getByRole('button',{name:`展开渠道 ${primary.name}`,exact:true}).click();

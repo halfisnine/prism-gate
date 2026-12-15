@@ -296,8 +296,21 @@ test("模型基本预算、Responses提示、真实生效、兼容迁移及尝�
         ),
       )
       .toBeTruthy();
-    await page.goto("/admin/#logs");
-    await page.getByLabel("日志模型").fill("fo-many");
+    // Navigate through the console and submit the actual filter before opening
+    // the request; filling the input alone leaves the unfiltered list active.
+    await page.getByRole("link", { name: "请求日志", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "请求日志", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/#logs$/);
+    await page.getByLabel("日志模型名称", { exact: true }).fill("fo-many");
+    const filteredLogs = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/admin/live/logs" &&
+        url.searchParams.get("model") === "fo-many" &&
+        response.request().method() === "GET";
+    });
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    const filtered = await filteredLogs;
+    expect(filtered.status(), await filtered.text()).toBe(200);
     await page
       .locator("tr")
       .filter({ hasText: "fo-many" })

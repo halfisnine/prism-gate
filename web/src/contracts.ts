@@ -5,8 +5,9 @@ export type AttemptPolicy = {
   mode: AttemptMode;
   max_attempts?: number;
 };
-export type AuditAction = "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback" | "cluster.maintenance" | "cluster.rotate" | "resources.collect";
+export type AuditAction = "admin.login" | "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback" | "cluster.maintenance" | "cluster.rotate" | "resources.collect";
 export type AuditDetails = {
+  client_ip?: string;
   ips_released?: number;
   secrets_released?: number;
   versions_deleted?: number;

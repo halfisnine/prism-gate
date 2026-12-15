@@ -1,6 +1,7 @@
 import type { AuditAction } from "./contracts";
 
 export const auditActions: Record<AuditAction, string> = {
+  "admin.login": "管理员登录",
   "config.discard": "放弃草稿", "config.publish": "发布配置", "config.rollback": "恢复配置",
   "key.enable": "启用 Key", "key.disable": "停用 Key", "key.import": "导入 Key",
   "key.retire": "退役 Key", "key.update": "修改 Key", "ip.rebind": "重新分配 IP",
@@ -15,7 +16,7 @@ export function auditAction(action: string) {
 
 export function auditObject(item: { entity_name?: string; entity_id: string }) {
   if (item.entity_name) return item.entity_name;
-  const system: Record<string, string> = { config: "业务配置", settings: "系统设置", cluster: "网关集群", resources: "历史配置资源", prices: "模型报价" };
+  const system: Record<string, string> = { admin: "管理控制台", config: "业务配置", settings: "系统设置", cluster: "网关集群", resources: "历史配置资源", prices: "模型报价" };
   if (system[item.entity_id]) return system[item.entity_id];
   const kind = item.entity_id.startsWith("model_") ? "模型" : item.entity_id.startsWith("ch_") ? "渠道" : item.entity_id.startsWith("key_") ? "Key" : "对象";
   return `历史${kind}（名称未记录）`;

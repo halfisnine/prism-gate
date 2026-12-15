@@ -115,10 +115,11 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
       ["输入", "2"],
       ["输出", "10"],
       ["缓存读", "0.2"],
-      ["缓存写", "2.5"],
+      ["缓存写·普通", "2.5"],
     ]) {
-      if (field === "缓存读" || field === "缓存写")
-        await editor.getByRole("switch", {name: `启用${field}报价`, exact: true}).click();
+      if (field === "缓存读" || field === "缓存写·普通")
+        await editor.getByLabel("添加报价项", {exact: true})
+          .selectOption(field === "缓存读" ? "cache_read" : "cache_write");
       await editor.getByLabel(`模型${field}报价`, { exact: true }).fill(value);
     }
     await saveModelPricing(editor);
@@ -132,7 +133,12 @@ test("真实模型发现选择、失败手填、冲突保留及活动同步预�
     const price = d.config.prices.find(
       (p: any) => p.model_id === d.config.models.at(-1).id,
     );
-    expect(price.input_usd_per_million).toBe("2");
+    expect(price).toMatchObject({
+      input_usd_per_million: "2",
+      output_usd_per_million: "10",
+      cache_read_usd_per_million: "0.2",
+      cache_write_usd_per_million: "2.5",
+    });
 
     // New editor loads fresh draft; failed discovery leaves manual entry and prices intact.
     async function refreshModels() {

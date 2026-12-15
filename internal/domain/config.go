@@ -188,6 +188,7 @@ type ReleasePage struct {
 type AuditAction string
 
 const (
+	AuditAdminLogin    AuditAction = "admin.login"
 	AuditMaintenance   AuditAction = "cluster.maintenance"
 	AuditRotate        AuditAction = "cluster.rotate"
 	AuditCollect       AuditAction = "resources.collect"
@@ -210,6 +211,7 @@ const (
 
 // Audits only accept this small, typed metadata set; no arbitrary JSON or secrets.
 type AuditDetails struct {
+	ClientIP        string    `json:"client_ip,omitempty"`
 	IPsReleased     int       `json:"ips_released,omitempty"`
 	SecretsReleased int       `json:"secrets_released,omitempty"`
 	VersionsDeleted int       `json:"versions_deleted,omitempty"`
@@ -245,6 +247,7 @@ type AuditPage struct {
 	NextCursor *string       `json:"next_cursor"`
 }
 type PageQuery struct {
+	Action AuditAction
 	Before int64
 	Limit  int
 	Since  time.Time
