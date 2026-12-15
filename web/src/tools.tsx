@@ -1,5 +1,6 @@
 import { useModelDiscovery } from "./model-discovery-cache";
 import { ProbeChat } from "./probe-chat";
+import { ModelTargetPicker } from "./model-target-picker";
 
 import { modelBindings } from "./model-bindings";
 import { useEffect, useState } from "react";
@@ -310,12 +311,8 @@ export function ProbeModal({
           </label>
           <label>
             下游模型
-            <input
-              aria-label="拨测下游模型"
-              value={model}
-              disabled={busy}
-              onChange={(e) => setModel(e.target.value)}
-            />
+            <ModelTargetPicker channel={channel} draft={draft} credential={credential}
+              label="拨测下游模型" value={model} onChange={setModel} disabled={busy} browseAllOnOpen/>
           </label>
         </div>
         <p className="hint">当前Key：{row.enabled ? "已启用" : "已停用"}；拨测成功也不会自动启用。</p>
@@ -377,6 +374,7 @@ export function CatalogPreview({
           <>
             <p>生效配置 v{value.config_version}</p>
             <p role="status">共 {value.models.data.length} 个模型 · 输出 {value.pricing.data.length} 个模型报价 · 跳过 {value.models.data.length - value.pricing.data.length} 个未定价模型</p>
+            <p className="hint">其中 {value.pricing.data.filter(p=>(p as {billing_mode?:string}).billing_mode==="tiered_expr").length} 个为阶梯报价，公开输出包含全部档位条件和金额。</p>
             <h3>GET /v1/models（上游Key认证）</h3>
             <pre className="log-code">
               {JSON.stringify(value.models, null, 2)}

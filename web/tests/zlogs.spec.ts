@@ -179,7 +179,6 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
       page.getByRole("button", { name: "成功请求", exact: true }),
     ).toHaveClass(/selected/);
     await page.getByRole("button", { name: "失败请求", exact: true }).click();
-    await page.locator(".log-advanced summary").click();
     await expect(page.getByLabel("日志结果", { exact: true })).toHaveValue(
       "failed",
     );
@@ -191,7 +190,6 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
     await expect(page.getByLabel("日志结果", { exact: true })).toHaveValue(
       "error",
     );
-    await page.locator(".log-advanced summary").click();
     await page.getByRole("button", { name: "全部请求", exact: true }).click();
     await page.screenshot({
       path: info.outputPath("logs-list-desktop.png"),
@@ -303,7 +301,6 @@ test("真实日志重试链路、按需原值快照、历史规则测试与紧�
       fullPage: true,
       animations: "disabled",
     });
-    await page.locator(".log-advanced summary").click();
     await page
       .getByLabel("日志开始时间", { exact: true })
       .fill("2026-11-28T10:00");

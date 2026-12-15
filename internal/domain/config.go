@@ -99,6 +99,7 @@ type Model struct {
 	Routes            []TargetRoute   `json:"routes"`
 }
 type Price struct {
+	Tiered            *TieredQuote       `json:"tiered,omitempty"`
 	ReferenceEvidence *ReferenceEvidence `json:"reference_evidence,omitempty"`
 	Currency          string             `json:"currency,omitempty"`
 	ModelID           string             `json:"model_id"`

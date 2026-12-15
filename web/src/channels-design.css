@@ -1568,6 +1568,9 @@ input.channel-toggle-input {
 .key-detail-drawer .key-detail-fields > label:last-child {
   margin-bottom: 0;
 }
+.key-probe-modal .form-grid > label > .model-target-picker {
+  margin-top: 7px;
+}
 .key-detail-drawer input,
 .key-detail-drawer textarea,
 .key-probe-modal input,

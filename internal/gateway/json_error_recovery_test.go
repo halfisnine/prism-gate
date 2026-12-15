@@ -137,7 +137,7 @@ func TestRecoveredJSONErrorFinalRulesAndExhaustion(t *testing.T) {
 					t.Fatal(string(raw), m.Final)
 				}
 			case "rules_off":
-				if string(raw) != misplacedJSONError || !m.Final.Response.Passthrough {
+				if withoutRequestID(t, string(raw), m.RequestID) != misplacedJSONError || !m.Final.Response.Passthrough {
 					t.Fatal(string(raw), m.Final)
 				}
 			default:

@@ -410,7 +410,7 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 		where = append(where, "r.id<?")
 		args = append(args, q.Before)
 	}
-	for _, f := range []struct{ column, value string }{{"model", q.Model}, {"protocol", q.Protocol}, {"channel_id", q.ChannelID}, {"result", q.Result}, {"request_id", q.ID}} {
+	for _, f := range []struct{ column, value string }{{"model", q.Model}, {"protocol", q.Protocol}, {"channel_id", q.ChannelID}, {"result", q.Result}} {
 		if f.column == "result" && f.value == "failed" {
 			where = append(where, "r.result<>'success'")
 			continue
@@ -426,6 +426,17 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 		if f.value != "" {
 			where = append(where, "r."+f.column+"=?")
 			args = append(args, f.value)
+		}
+	}
+	if prefix := strings.ToLower(strings.TrimSpace(q.ID)); prefix != "" {
+		// IDs are generated as lowercase hex. Escape LIKE metacharacters so
+		// transcribed screenshot text is always a literal prefix, never a pattern.
+		if len(prefix) == 32 {
+			where = append(where, "r.request_id=?")
+			args = append(args, prefix)
+		} else {
+			where = append(where, "r.request_id LIKE ? ESCAPE '!'")
+			args = append(args, strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(prefix)+"%")
 		}
 	}
 	if q.KeyID != "" {

@@ -1,7 +1,7 @@
 import { RequestTrend } from "./request-trend";
 import { policySummary } from "./routing-policy";
 import { auditAction, auditObject } from "./audit-presentation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Clock3,
@@ -426,10 +426,15 @@ export function LogsWorkspace(p: Props) {
             ["model", "模型名称"],
           ].map(([v, n]) => (
             <label key={v}>
-              <span>{n}</span>
+              <span className="log-filter-label">
+                {n}
+                {v === "id" && <small>前缀匹配</small>}
+              </span>
               <input
-                placeholder={n}
+                placeholder={v === "id" ? "前几位或完整 ID" : n}
                 aria-label={`日志${n}`}
+                autoComplete={v === "id" ? "off" : undefined}
+                spellCheck={v === "id" ? false : undefined}
                 list={v === "model" ? "log-model-options" : undefined}
                 value={filters[v] || ""}
                 onChange={(e) =>
@@ -507,17 +512,18 @@ export function LogsWorkspace(p: Props) {
               ))}
             </select>
           </label>
-          <details className="log-advanced">
-            <summary>高级筛选</summary>
-            <div className="log-advanced-fields">
+          <fieldset className="log-time-range">
+            <legend>时间范围</legend>
+            <div className="log-time-fields">
               {[
                 ["from", "开始时间"],
                 ["to", "结束时间"],
-              ].map(([v, n]) => (
-                <label key={v}>
-                  {n}
+              ].map(([v, n], index) => (
+                <Fragment key={v}>
+                  {index > 0 && <span className="log-time-separator" aria-hidden="true">至</span>}
                   <input
                     aria-label={`日志${n}`}
+                    title={n}
                     type="datetime-local"
                     value={localTime(filters[v])}
                     onChange={(e) =>
@@ -529,27 +535,30 @@ export function LogsWorkspace(p: Props) {
                       })
                     }
                   />
-                </label>
+                </Fragment>
               ))}
             </div>
-          </details>
-          <button className="primary" disabled={busy}>
-            <Filter size={15} />
-            筛选
-          </button>
-          <button
-            className="button"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setFilters({ source: "all" });
-              setQuery({ source: "all" });
-              setCursors([""]);
-            }}
-          >
-            <RotateCcw size={13} />
-            重置筛选
-          </button>
+          </fieldset>
+          <div className="log-filter-actions">
+            <button className="primary" disabled={busy}>
+              <Filter size={15} />
+              筛选
+            </button>
+            <button
+              className="button"
+              type="button"
+              aria-label="重置筛选"
+              disabled={busy}
+              onClick={() => {
+                setFilters({ source: "all" });
+                setQuery({ source: "all" });
+                setCursors([""]);
+              }}
+            >
+              <RotateCcw size={13} />
+              重置
+            </button>
+          </div>
         </form>
         {error && (
           <p className="error" role="alert">

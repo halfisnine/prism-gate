@@ -38,25 +38,27 @@ test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0�
   const { d } = await setup(request);
   await login(page, 'channels'); await page.getByRole('button', { name: '批量映射 缓存来源展示', exact: true }).click();
   const batch = page.getByRole('dialog', { name: '批量映射定价', exact: true });
-  await batch.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await batch.locator(".batch-rename-tools").count()) await batch.locator(".batch-rename-tools > summary").click();
   await batch.getByLabel('批量查找文本', { exact: true }).fill('cache'); await batch.getByLabel('批量替换文本', { exact: true }).fill('public');
-  await batch.getByLabel('批量参考计费类型', { exact: true }).selectOption('token'); await batch.getByLabel('批量建议系数', { exact: true }).fill('1.5');
-  await batch.getByLabel('统一设置已选目标参与参考（权重1）', { exact: true }).check();
+  await batch.getByLabel('批量参考计费类型', { exact: true }).selectOption('token'); await batch.getByLabel('批量倍率', { exact: true }).fill('1.5');
   await batch.getByRole('button', { name: '从价格目录添加', exact: true }).click();
-  await batch.getByRole('button', { name: '使用已有快照计算', exact: true }).click();
+
   const rows = batch.locator('.batch-row'), full = rows.nth(0), missing = rows.nth(1);
   await amounts(full.locator('.batch-source-price'), ['2.5', '12.5', '0.25', '3.125']);
-  await amounts(full.locator('.batch-quote-comparison').nth(0), ['2.5', '12.5', '0.25', '3.125']);
-  await amounts(full.locator('.batch-quote-comparison').nth(1), ['3.75', '18.75', '0.375', '4.6875']);
+  await expect(full.getByLabel('报价倍率1', { exact: true })).toHaveValue('1.5');
   await amounts(missing.locator('.batch-source-price'), ['2.5', '12.5', '0', '未提供']);
-  await amounts(missing.locator('.batch-quote-comparison').nth(1), ['3.75', '18.75', '0', '未提供']);
+  await expect(missing.getByLabel('报价倍率2', { exact: true })).toHaveValue('1.5');
   await expect(rows.nth(2).locator('.batch-source-price')).toHaveText('0.2 元/次');
   await expect(rows.nth(2).locator('.batch-source-price [data-price-field]')).toHaveCount(0);
   await expect(full.getByRole('region').getByLabel('缓存读正式报价', { exact: true })).toHaveValue('');
-  await batch.getByRole('button', { name: '采用选中行建议价', exact: true }).click();
+  await batch.getByRole('button', { name: '按来源生成报价', exact: true }).click();
+  await expect(full.getByRole('region').getByLabel('输入正式报价', { exact: true })).toHaveValue('3.75');
+  await expect(full.getByRole('region').getByLabel('输出正式报价', { exact: true })).toHaveValue('18.75');
   await expect(full.getByRole('region').getByLabel('缓存读正式报价', { exact: true })).toHaveValue('0.375');
   await expect(full.getByRole('region').getByLabel('缓存写正式报价', { exact: true })).toHaveValue('4.6875');
+  await expect(missing.getByRole('region').getByLabel('缓存读正式报价', { exact: true })).toHaveValue('0');
+  await expect(missing.getByRole('region').getByLabel('缓存写正式报价', { exact: true })).toBeDisabled();
   await singleLine(page, batch.locator('.batch-mapping-table'), w => info.outputPath(`batch-cache-${w}.png`));
   page.once('dialog', dialog => dialog.accept()); await batch.getByRole('button', { name: '取消', exact: true }).click();
   // Parsing test reads the supplied JSON and writes no snapshot or business setting.
@@ -81,25 +83,25 @@ test('模型与报价：打开即见每个目标缓存来源，加权和建议�
   await amounts(ledger.locator('tbody tr').nth(1).locator('td').nth(3), ['2.5', '12.5', '0', '未提供']);
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   const summary = editor.locator('.reference-summary');
-  await amounts(summary.locator('p').nth(0), ['2.5', '12.5', '0.25', '3.125']);
-  await amounts(summary.locator('p').nth(1), ['3.75', '18.75', '0.375', '4.6875']);
+  await amounts(summary.locator(':scope > div').filter({ hasText: '加权参考价：' }), ['2.5', '12.5', '0.25', '3.125']);
+  await amounts(summary.locator(':scope > div').filter({ hasText: '建议报价：' }), ['3.75', '18.75', '0.375', '4.6875']);
   await expect(editor.getByLabel('模型缓存读报价', { exact: true })).toHaveValue('0.8');
   await expect(editor.getByLabel('模型缓存写报价', { exact: true })).toHaveValue('10');
   await singleLine(page, ledger.locator('table'), w => info.outputPath(`model-cache-${w}.png`));
   await editor.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await page.getByLabel('选择报价模型 cache-public', { exact: true }).check(); await page.getByRole('button', { name: '批量参考定价', exact: true }).click();
   const batch = page.getByRole('dialog', { name: '批量定价', exact: true });
-  await batch.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await batch.locator(".batch-rename-tools").count()) await batch.locator(".batch-rename-tools > summary").click();
   const currentPrice = batch.locator('.batch-row .batch-current-price');
   await amounts(currentPrice, ['8', '16', '0.8', '10']);
   await expect(currentPrice).not.toContainText('CNY');
   await expect(currentPrice.locator('.quote-unit')).toHaveText('元/百万Token');
-  await batch.getByRole('button', { name: '使用已有快照计算', exact: true }).click();
-  await amounts(batch.locator('.batch-row .batch-quote-comparison').nth(1), ['3.75', '18.75', '0.375', '4.6875']);
+
+  await expect(batch.getByRole('button',{name:'逐来源设置',exact:true})).toBeVisible();
    await batch.locator('.batch-group-container > summary').click();await batch.locator('.batch-model-groups details > summary').click();
   const target = batch.locator('.batch-model-groups tbody tr').filter({ hasText: 'cache-full' });
-  await amounts(target.locator('td').nth(2), ['2.5', '12.5', '0.25', '3.125']);
+  await amounts(target.locator('td').nth(3), ['2.5', '12.5', '0.25', '3.125']);
   expect((await live(request)).config.prices.find((p: any) => p.model_id === model.id)).toEqual(d.config.prices.find((p: any) => p.model_id === model.id));
   expect(await live(request)).toEqual(d);
 });

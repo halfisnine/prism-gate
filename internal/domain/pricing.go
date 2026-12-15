@@ -26,16 +26,17 @@ type ModelInput struct {
 	Routes          []TargetRoute   `json:"routes"`
 }
 type PriceInput struct {
-	Currency      string      `json:"currency,omitempty"`
-	BillingType   BillingType `json:"billing_type"`
-	Input         *Money      `json:"input_usd_per_million"`
-	Output        *Money      `json:"output_usd_per_million"`
-	CacheRead     *Money      `json:"cache_read_usd_per_million"`
-	CacheWrite    *Money      `json:"cache_write_usd_per_million"`
-	AudioInput    *Money      `json:"audio_input_usd_per_million,omitempty"`
-	AudioOutput   *Money      `json:"audio_output_usd_per_million,omitempty"`
-	PerRequest    *Money      `json:"usd_per_request"`
-	FreeConfirmed bool        `json:"free_confirmed"`
+	Tiered        *TieredQuote `json:"tiered,omitempty"`
+	Currency      string       `json:"currency,omitempty"`
+	BillingType   BillingType  `json:"billing_type"`
+	Input         *Money       `json:"input_usd_per_million"`
+	Output        *Money       `json:"output_usd_per_million"`
+	CacheRead     *Money       `json:"cache_read_usd_per_million"`
+	CacheWrite    *Money       `json:"cache_write_usd_per_million"`
+	AudioInput    *Money       `json:"audio_input_usd_per_million,omitempty"`
+	AudioOutput   *Money       `json:"audio_output_usd_per_million,omitempty"`
+	PerRequest    *Money       `json:"usd_per_request"`
+	FreeConfirmed bool         `json:"free_confirmed"`
 }
 type ModelWrite struct {
 	MappingOnly   bool          `json:"mapping_only,omitempty"`
@@ -103,7 +104,7 @@ type ModelPage struct {
 }
 
 func PriceFromInput(id string, p PriceInput) Price {
-	return Price{Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
+	return Price{Tiered: p.Tiered, Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
 }
 func (p *Price) Field(name string) **Money {
 	switch name {
@@ -151,6 +152,12 @@ func (p Price) ValidateDraft() error {
 	if p.BillingType != TokenBilling && p.BillingType != RequestBilling {
 		return Invalid("billing_type", "invalid")
 	}
+	if p.Tiered != nil {
+		if p.BillingType != TokenBilling || !p.Amounts().Empty() {
+			return Invalid("tiered", "mixed_fixed_or_request_price")
+		}
+		return p.Tiered.Validate(false)
+	}
 	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest} {
 		if v != nil && *v < 0 {
 			return Invalid("price", "negative")
@@ -161,6 +168,9 @@ func (p Price) ValidateDraft() error {
 func (p Price) ValidatePublish() error {
 	if err := p.ValidateDraft(); err != nil {
 		return err
+	}
+	if p.Tiered != nil {
+		return p.Tiered.Validate(true)
 	}
 	allZero := true
 	for _, f := range p.ApplicableFields() {

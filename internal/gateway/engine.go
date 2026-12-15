@@ -198,6 +198,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		}
 		if status < 500 || status == 501 {
 			result := finalerror.Result{Status: status, Body: inboundErrorBody(protocol, status, reason, message), Passthrough: true, Reason: "outside_scope"}
+			result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
 			meta.FailureCapture = makeFinal(meta.Version, finalerror.Error{Source: "inbound", Status: status, Code: reason}, result, r, original)
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(status)
@@ -222,6 +223,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		if pinned != nil {
 			result = pinned.ResolveFinal(meta.Channel, protocol, terminal)
 		}
+		result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
 		meta.Status = result.Status
 		meta.Final = makeFinal(meta.Version, terminal, result, r, original)
 		captureDownstream(meta.Final)
@@ -959,6 +961,9 @@ routingLoop:
 			response, responseBody := last.response, last.body
 			if lastClass.Category != "success" {
 				captureBudget := responseBody.size*3 + (128 << 10)
+				if last.sse {
+					captureBudget += int64(len(last.errorData)) * 6
+				}
 				if !e.parse.take(captureBudget) {
 					fail(503, "parse_budget_exhausted", "错误响应内存预算不足。")
 					return
@@ -984,14 +989,12 @@ routingLoop:
 					return
 				}
 				finalized = true
+				result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
+				if last.sse && result.Passthrough {
+					result.Body = string(replaceErrorFrameData(last.errorFrame, result.Body))
+				}
 				meta.Final = makeFinal(meta.Version, terminal, result, r, original)
 				captureDownstream(meta.Final)
-				if last.sse && result.Passthrough {
-					result.Body = string(last.errorFrame)
-					meta.Final.ResponseLength = int64(len(result.Body))
-					prefix, truncated := finalerror.Prefix(result.Body, snapshotBodyLimit)
-					meta.Final.Response.Body, meta.Final.ResponseBodyTruncated = strings.Clone(prefix), truncated
-				}
 				meta.Status = result.Status
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
 				_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
@@ -999,18 +1002,7 @@ routingLoop:
 					w.Header().Set("Content-Type", "text/event-stream")
 				}
 				w.WriteHeader(result.Status)
-				var writeErr error
-				if last.sse {
-					_, writeErr = io.WriteString(w, result.Body)
-				} else if result.Passthrough {
-					output, e := responseBody.reader()
-					if e == nil {
-						_, e = io.CopyBuffer(w, output, make([]byte, 32<<10))
-					}
-					writeErr = e
-				} else {
-					_, writeErr = io.WriteString(w, result.Body)
-				}
+				_, writeErr := io.WriteString(w, result.Body)
 				if writeErr != nil {
 					meta.Final.WriteError = writeErr.Error()
 					meta.Reason = "client_write_failed"

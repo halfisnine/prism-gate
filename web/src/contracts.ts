@@ -38,6 +38,10 @@ export type AuditRecord = {
   version_id?: VersionID;
   details: AuditDetails;
 };
+export type BatchDeleteRequest = {
+  draft_revision: DraftRevision;
+  ids: Array<string>;
+};
 export type BatchPriceItem = {
   free_confirmed_before: boolean;
   free_confirmed_after: boolean;
@@ -70,6 +74,7 @@ export type BatchQuoteBasis = {
   snapshots: Record<string, string>;
 };
 export type BatchReferenceTarget = {
+  multiplier?: Money | null;
   association_id?: string;
   target_id?: string;
   candidate: boolean;
@@ -86,6 +91,11 @@ export type BusinessConfig = {
   models: Array<Model>;
   prices: Array<Price>;
   settings: Settings;
+};
+export type CacheWriteOption = {
+  kind: string;
+  page_price: Money;
+  price: Money;
 };
 export type Channel = {
   quota_mode?: string;
@@ -231,6 +241,7 @@ export type FormalBatchRow = {
   price?: FormalQuote | null;
 };
 export type FormalQuote = {
+  tiered?: TieredQuote | null;
   billing_type: BillingType;
   input: Money | null;
   output: Money | null;
@@ -699,6 +710,7 @@ export type PreviewRequest = {
   quota_override: QuotaResponse | null;
 };
 export type Price = {
+  tiered?: TieredQuote | null;
   reference_evidence?: ReferenceEvidence | null;
   currency?: string;
   model_id: string;
@@ -725,6 +737,7 @@ export type PriceFieldChange = {
   skipped?: string;
 };
 export type PriceInput = {
+  tiered?: TieredQuote | null;
   currency?: string;
   billing_type: BillingType;
   input_usd_per_million: Money | null;
@@ -760,6 +773,7 @@ export type PricingFetchRequest = {
   content?: string;
 };
 export type PricingResult = {
+  group_names?: Record<string, string>;
   items: Array<SourcePrice>;
   groups: Record<string, Money>;
   fetched_at: string;
@@ -767,6 +781,8 @@ export type PricingResult = {
   source_fingerprint: string;
 };
 export type PricingSource = {
+  format?: string;
+  cache_write_choices?: Record<string, string>;
   mode: string;
   url: string;
   group: string;
@@ -881,6 +897,17 @@ export type QuoteAmounts = {
   audio_output?: Money | null;
   per_request: Money | null;
 };
+export type QuoteTier = {
+  up_to: number | null;
+  input: Money | null;
+  output: Money | null;
+  cache_read: Money | null;
+  cache_write: Money | null;
+  audio_input?: Money | null;
+  audio_output?: Money | null;
+  per_request: Money | null;
+  free_confirmed: boolean;
+};
 export type ReferenceEvidence = {
   warning?: string;
   mapping_fingerprint?: string;
@@ -893,6 +920,7 @@ export type ReferenceEvidence = {
   suggested?: FormalQuote | null;
 };
 export type ReferenceItem = {
+  multiplier?: Money | null;
   association_id: string;
   target_id: string;
   enabled: boolean;
@@ -919,12 +947,14 @@ export type ReferenceResult = {
   warning?: string;
 };
 export type ReferenceTarget = {
+  multiplier?: Money | null;
   association_id: string;
   target_id: string;
   enabled: boolean;
   weight: Money;
 };
 export type ReferenceTargetEdit = {
+  multiplier?: Money | null;
   channel_id: string;
   downstream_name: string;
   enabled: boolean;
@@ -1023,6 +1053,12 @@ export type SettingsPatch = {
   settings: Settings;
 };
 export type SourcePrice = {
+  tiered?: TieredQuote | null;
+  page_tiered?: TieredQuote | null;
+  cache_write_tier_options?: Array<TierCacheWriteOptions>;
+  cache_write_options?: Array<CacheWriteOption>;
+  selected_cache_write?: string;
+  cache_write_choice_required?: boolean;
   billing_kind?: string;
   model_name: string;
   billing_type?: BillingType;
@@ -1061,6 +1097,14 @@ export type TargetRoute = {
   downstream_name: string;
   enabled: boolean;
   weight: number;
+};
+export type TierCacheWriteOptions = {
+  up_to: number | null;
+  options: Array<CacheWriteOption>;
+};
+export type TieredQuote = {
+  basis: string;
+  tiers: Array<QuoteTier>;
 };
 export type TimeoutOverrides = {
   connect_seconds?: number | null;

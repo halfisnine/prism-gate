@@ -38,6 +38,10 @@ type InitialKeyInput struct {
 	Name       string `json:"name,omitempty"`
 	Note       string `json:"note,omitempty"`
 }
+type BatchDeleteRequest struct {
+	DraftRevision DraftRevision `json:"draft_revision"`
+	IDs           []string      `json:"ids"`
+}
 type RevisionRequest struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 }

@@ -371,7 +371,7 @@ func TestSSELargeNativeErrorKeepsBoundedRecordAndReleasesEventBudget(t *testing.
 	defer down.Close()
 	f := protocolEngine(t, down.URL, nil)
 	status, raw, m := f.native("/v1/chat/completions", `{"model":"public-a","stream":true}`, nil)
-	if status != 200 || raw != frames || m.Attempts != 1 || m.Final == nil || !m.Final.ResponseBodyTruncated || len(m.Final.Response.Body) > snapshotBodyLimit {
+	if status != 200 || withoutRequestID(t, raw, m.RequestID) != frames || m.Attempts != 1 || m.Final == nil || !m.Final.ResponseBodyTruncated || len(m.Final.Response.Body) > snapshotBodyLimit {
 		t.Fatal("large error response or record changed", status, len(raw), m)
 	}
 	assertKeyEnabled(t, f, 0, true)

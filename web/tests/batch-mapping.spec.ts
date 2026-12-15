@@ -1,3 +1,4 @@
+import {quoteSources} from './pricing-source-helpers';
 import { test, expect } from "./isolated-service";
 const admin = "foundation-test-admin-" + "a".repeat(32),
   headers = { Authorization: `Bearer ${admin}` };
@@ -22,7 +23,7 @@ test("批量协议菜单与已选行展示，筛选及重新选择保留正式�
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await page.getByRole("button", { name: "批量映射 批量展示验收渠道", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "批量映射定价", exact: true });
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
   const template = modal.locator(".batch-protocol-template");
   const trigger = template.getByRole("button", { name: "上游支持协议（可多选）", exact: true });
@@ -63,13 +64,10 @@ test("批量协议菜单与已选行展示，筛选及重新选择保留正式�
   await expect(modal.getByText("替换为空即删除", { exact: true })).toHaveCount(0);
   await expect(modal.getByText("规则说明", { exact: true })).toHaveCount(0);
   const billingBox = (await modal.getByLabel("批量参考计费类型", { exact: true }).boundingBox())!;
-  const multiplierBox = (await modal.getByLabel("批量建议系数", { exact: true }).boundingBox())!;
+  const multiplierBox = (await modal.getByLabel("批量倍率", { exact: true }).boundingBox())!;
   expect(Math.abs(billingBox.y + billingBox.height / 2 - triggerBox.y - triggerBox.height / 2)).toBeLessThanOrEqual(2);
   expect(Math.abs(multiplierBox.y + multiplierBox.height / 2 - triggerBox.y - triggerBox.height / 2)).toBeLessThanOrEqual(2);
-  const bulkReference = filter.getByLabel("统一设置已选目标参与参考（权重1）", { exact: true });
-  await expect(bulkReference).toBeVisible();
-  const bulkBox = (await bulkReference.boundingBox())!;
-  expect(Math.abs(bulkBox.y + bulkBox.height / 2 - filterInputBox.y - filterInputBox.height / 2)).toBeLessThanOrEqual(2);
+  await expect(filter.getByLabel("统一设置已选目标参与参考（权重1）", {exact:true})).toHaveCount(0);
   await trigger.click();
   const options = template.getByRole("group", { name: "上游支持协议（可多选）", exact: true });
   await expect(options.getByRole("checkbox")).toHaveCount(4);
@@ -88,13 +86,11 @@ test("批量协议菜单与已选行展示，筛选及重新选择保留正式�
   await modal.getByRole("button", { name: "添加手工目标", exact: true }).click();
   await modal.getByText("手工输入目标模型（尚未验证调用权限）", { exact: true }).click();
   await expect(modal.getByRole("columnheader")).toHaveText([
-    "选择 / 目标原名", "对外模型名称", "处理方式", "上游支持协议", "参与参考", "价格权重",
-    "目标来源价", "当前正式价", "参考 / 建议价", "本次报价", "状态",
+    "选择 / 目标原名", "对外模型名称", "处理方式", "上游支持协议", "报价来源",
+    "目标来源价", "当前正式价", "倍率", "本次报价", "状态", "操作",
   ]);
   const firstRow = modal.locator(".batch-row").first();
-  const weightBox = (await firstRow.getByLabel("目标价格权重1", {exact: true}).boundingBox())!;
-  expect(weightBox.width).toBeGreaterThanOrEqual(48);
-  expect(weightBox.width).toBeLessThanOrEqual(64);
+  await expect(firstRow.locator('.batch-quote-source-cell')).toHaveText('自动使用该目标');
   // A short source value must not inherit blank space from a forced table width.
   expect((await firstRow.locator(".batch-source-price").boundingBox())!.width).toBeLessThan(150);
   expect((await firstRow.locator(".batch-write-price-cell").boundingBox())!.width).toBeLessThan(400);
@@ -111,15 +107,10 @@ test("批量协议菜单与已选行展示，筛选及重新选择保留正式�
   await expect(trigger.locator(".model-protocol-count")).toHaveText("+2");
   await rowOptions.getByRole("checkbox", { name: "Gemini", exact: true }).check();
   await rowOptions.getByRole("checkbox").first().press("Escape");
-  const rowReference = firstRow.getByLabel("目标参与参考1", { exact: true });
-  await rowReference.check();
-  await expect(modal.getByLabel("目标参与参考2", { exact: true })).not.toBeChecked();
+  await expect(firstRow.getByLabel("目标参与参考1", {exact:true})).toHaveCount(0);
   await firstRow.getByLabel("批量同名处理1", { exact: true }).selectOption("skip");
-  await expect(rowReference).toBeDisabled();
   await expect(rowTrigger).toBeDisabled();
   await firstRow.getByLabel("批量同名处理1", { exact: true }).selectOption("create");
-  await expect(rowReference).toBeChecked();
-  await rowReference.uncheck();
   const namePreview = modal.getByRole("status", { name: "名称替换预览", exact: true });
   const firstName = "long-target-preview-" + "version-".repeat(8);
   await expect(namePreview).toContainText("匹配 2 项");
@@ -175,8 +166,9 @@ test("批量协议菜单与已选行展示，筛选及重新选择保留正式�
   await modal.getByLabel("筛选批量模型", { exact: true }).fill("no-such-model");
   await expect(modal.getByText("没有符合当前筛选的模型；可清空搜索或关闭“仅看已选”。", { exact: true })).toBeVisible();
   await modal.getByLabel("筛选批量模型", { exact: true }).fill("");
-  await modal.getByRole("button", { name: "使用已有快照计算", exact: true }).click();
-  await expect(modal.getByText("预览完成。参考结果不会自动填入或覆盖正式报价。", { exact: true })).toBeVisible();
+
+  await modal.getByRole("button", {name:"按来源生成报价",exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
+  await expect(modal.locator(".batch-operation-feedback")).toContainText("已生成0个模型组报价");
   await expect(editor.getByLabel("输入正式报价", { exact: true })).toHaveValue("0.123456789");
   await page.setViewportSize({ width: 390, height: 844 });
   await editor.scrollIntoViewIfNeeded();
@@ -318,7 +310,7 @@ test("批量文本替换、同名追加、人工正式价及已有模型批量�
     name: "批量映射定价",
     exact: true,
   });
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
   await modal
     .getByRole("button", { name: "从价格目录添加", exact: true })
@@ -344,38 +336,38 @@ test("批量文本替换、同名追加、人工正式价及已有模型批量�
   await modal.getByLabel("批量替换文本", { exact: true }).fill("standard");
   // A selected new row and a selected skipped conflict can adopt directly,
   // including after selection/action changes have invalidated the preview.
-  const adopt = modal.getByRole("button", {name:"采用选中行建议价",exact:true});
+  const adopt = modal.getByRole("button", {name:"按来源生成报价",exact:true});
   const firstPrice = modal.locator(".batch-row").first().getByLabel("按次正式报价", {exact:true});
   const skippedPrice = modal.locator(".batch-row").nth(1).getByLabel("按次正式报价", {exact:true});
   await expect(modal.getByLabel("批量同名处理2", {exact:true})).toHaveValue("append");
   await modal.getByLabel("批量同名处理2", {exact:true}).selectOption("skip");
   await expect(modal.getByLabel("批量同名处理2", {exact:true})).toHaveValue("skip");
-  await expect(modal.getByLabel("批量同名处理2", {exact:true}).locator("option:checked")).toHaveText("跳过（本批不处理）");
-  await modal.getByLabel("目标参与参考1", {exact:true}).check();
+  await expect(modal.getByLabel("批量同名处理2", {exact:true}).locator("option:checked")).toHaveText("跳过");
+  await expect(modal.getByLabel("批量同名处理2", {exact:true})).toHaveAttribute("title", /不提交本行目标与参考改动/);
   await expect(adopt).toBeEnabled();
-  await adopt.click();
+  await adopt.click();await expect(adopt).toBeEnabled();
   await expect(firstPrice).toHaveValue("0.0102");
   await expect(skippedPrice).toHaveValue("");
   await expect(skippedPrice).toBeDisabled();
-  await expect(modal.getByRole("status").filter({hasText:"已采用1个模型组建议价"})).toBeVisible();
+  await expect(modal.getByRole("status").filter({hasText:"已生成1个模型组报价"})).toBeVisible();
   await firstPrice.fill("0.01");
   await modal.getByLabel("批量同名处理1", {exact:true}).selectOption("skip");
   await expect(adopt).toBeDisabled();
   await modal.getByLabel("批量同名处理1", {exact:true}).selectOption("create");
   // A failed automatic calculation must preserve edits, never use stale advice.
   await page.route("**/api/admin/live/models/batch-mapping/preview", route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:{code:"unavailable",message:"测试计算失败"}})}), {times:1});
-  await adopt.click();
+  await adopt.click();await expect(adopt).toBeEnabled();
   await expect(modal.getByRole("alert")).toContainText("测试计算失败");
   await expect(firstPrice).toHaveValue("0.01");
   // Cancelling overwrite after automatic recalculation preserves local prices.
   page.once("dialog", d=>d.dismiss());
-  await adopt.click();
+  await adopt.click();await expect(adopt).toBeEnabled();
   await expect(firstPrice).toHaveValue("0.01");
   await modal.getByLabel("选择批量模型1", {exact:true}).uncheck();
   await expect(adopt).toBeDisabled();
   await modal.getByLabel("选择批量模型1", {exact:true}).check();
   page.once("dialog", d=>d.accept());
-  await adopt.click();
+  await adopt.click();await expect(adopt).toBeEnabled();
   await expect(firstPrice).toHaveValue("0.0102");
   await modal.locator(".batch-row").first().getByRole("button", {name:"清空报价",exact:true}).click();
   await expect(firstPrice).toHaveValue("");
@@ -383,49 +375,40 @@ test("批量文本替换、同名追加、人工正式价及已有模型批量�
   await modal
     .getByLabel("批量同名处理2", { exact: true })
     .selectOption("append");
+  const quoteGroup=await quoteSources(modal,"[测试]gemini-carbon-standard");
+  await quoteGroup.getByRole("checkbox").last().check();
+
   await modal
-    .getByText("统一设置已选目标参与参考（权重1）", {
-      exact: true,
-    })
-    .locator("input")
-    .check();
-  await modal
-    .getByRole("button", { name: "使用已有快照计算", exact: true })
-    .click();
-  await expect(
-    modal.getByText("预览完成。参考结果不会自动填入或覆盖正式报价。", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await modal
-    .getByRole("button", { name: "采用选中行建议价", exact: true })
-    .click();
+    .getByRole("button", { name: "按来源生成报价", exact: true })
+    .click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
   await modal.locator(".batch-row").nth(1).getByRole("button", {name:"恢复原价",exact:true}).click();
   await modal.locator(".batch-row").first().getByLabel("按次正式报价", { exact: true }).fill("0.01");
   // Recalculation must preserve hand edits, and adopting again must confirm overwrite.
-  await modal.getByRole("button", {name:"使用已有快照计算",exact:true}).click();
-  await expect(modal.getByText("预览完成。参考结果不会自动填入或覆盖正式报价。", {exact:true})).toBeVisible();
+
+
+  await expect(modal.locator(".batch-row").first().getByLabel("按次正式报价", {exact:true})).toHaveValue("0.01");
   page.once("dialog", d=>d.dismiss());
-  await modal.getByRole("button", {name:"采用选中行建议价",exact:true}).click();
+  await modal.getByRole("button", {name:"按来源生成报价",exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
   await expect(modal.locator(".batch-row").first().getByLabel("按次正式报价", {exact:true})).toHaveValue("0.01");
   page.once("dialog", d=>d.accept());
-  await modal.getByRole("button", {name:"采用选中行建议价",exact:true}).click();
+  await modal.getByRole("button", {name:"按来源生成报价",exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
   await expect(modal.locator(".batch-row").first().getByLabel("按次正式报价", {exact:true})).toHaveValue("0.0102");
   await modal.locator(".batch-row").nth(1).getByRole("button", {name:"恢复原价",exact:true}).click();
   await modal.locator(".batch-row").first().getByLabel("按次正式报价", {exact:true}).fill("0.01");
   // Invalidating the visible preview must not discard an adopted price's basis.
-  await modal.getByLabel("目标参与参考2", {exact:true}).uncheck();
+  await modal.getByLabel("批量同名处理2", {exact:true}).selectOption("skip");
   await modal.getByLabel("选择批量模型1", {exact:true}).uncheck();
-  await modal.getByRole("button", {name:"使用已有快照计算",exact:true}).click();
-  await expect(modal.getByText("预览完成。参考结果不会自动填入或覆盖正式报价。", {exact:true})).toBeVisible();
+
+  await expect(modal.getByRole("button", {name:"按来源生成报价",exact:true})).toBeDisabled();
   await modal.getByLabel("选择批量模型1", {exact:true}).check();
+  await modal.getByLabel("批量同名处理2", {exact:true}).selectOption("append");
   const sourceBefore = await live();
   const replaced = await request.post(`/api/admin/live/channels/${ch}/pricing-snapshots`, {headers, data:{draft_revision:sourceBefore.revision,content:JSON.stringify({success:true,group_ratio:{default:1},data:[{model_name:"[测试]gemini-preview-preview",quota_type:1,model_price:10,enable_groups:["default"]}]})}});
   expect(replaced.status()).toBe(200);
   // Cancelling adoption after an automatic calculation cannot acknowledge a
   // changed source for the previously adopted/edited local price.
   page.once("dialog", d=>d.dismiss());
-  await adopt.click();
+  await adopt.click();await expect(adopt).toBeEnabled();
   await expect(firstPrice).toHaveValue("0.01");
   await modal.getByRole("button", {name:"保存并生效",exact:true}).click();
   await expect(modal.getByRole("alert")).toContainText("快照已变化");
@@ -508,14 +491,12 @@ test("批量文本替换、同名追加、人工正式价及已有模型批量�
     name: "批量定价",
     exact: true,
   });
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
-  await expect(modal.getByRole("columnheader")).toHaveCount(7);
+
+  await expect(modal.getByRole("columnheader")).toHaveCount(9);
+
   await modal
-    .getByRole("button", { name: "使用已有快照计算", exact: true })
-    .click();
-  await modal
-    .getByRole("button", { name: "采用选中行建议价", exact: true })
-    .click();
+    .getByRole("button", { name: "按来源生成报价", exact: true })
+    .click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
   await modal.getByLabel("按次正式报价", { exact: true }).fill("0.009");
   await modal
     .getByRole("button", { name: "保存并生效", exact: true })
@@ -672,7 +653,7 @@ test("来源刷新覆盖选中模型全部目标并排除未选模型，已有�
       name: "批量定价",
       exact: true,
     });
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
     await modal.getByLabel("选择批量模型2", { exact: true }).uncheck();
     // Change A's actual source association after opening; refresh must use current config, not initial props.
@@ -688,18 +669,16 @@ test("来源刷新覆盖选中模型全部目标并排除未选模型，已有�
       .getByRole("button", { name: "刷新配置并保留输入", exact: true })
       .click();
     await modal
-      .getByRole("button", { name: "刷新来源价格", exact: true }).click();
+      .getByRole("button", { name: "刷新渠道价格", exact: true }).click();
     await expect(modal.getByRole("status").filter({hasText:"来源价格已刷新"})).toBeVisible();
-    await modal.getByRole("button", { name: "使用已有快照计算", exact: true }).click();
-    await expect(
-      modal.getByText("预览完成。参考结果不会自动填入或覆盖正式报价。", {
-        exact: true,
-      }),
-    ).toBeVisible();
+
+
     expect(callsA).toBe(1);
     expect(callsB).toBe(0);
     expect(callsC).toBe(1);
-    await expect(modal.getByText("建议：0.2 元/次", { exact: true })).toBeVisible();
+    const refreshedSources=await quoteSources(modal,a.public_name);
+    await expect(refreshedSources.getByLabel(`模型倍率 ${a.public_name}`,{exact:true})).toHaveValue("2");
+
     page.once("dialog", (d) => d.accept());
     await modal.getByRole("button", { name: "取消", exact: true }).click();
     await page
@@ -756,7 +735,7 @@ test("行内直接保存：无来源、筛选中的批量设置、免费及缓�
   await page.getByRole('button',{name:'登录',exact:true}).click();
   await page.getByRole('button',{name:'批量映射 行内直接保存渠道',exact:true}).click();
   const modal = page.getByRole('dialog',{name:'批量映射定价',exact:true});
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
   await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();
   await modal.getByLabel('批量目标模型',{exact:true}).fill('native-a\nnative-b\nother-c');
@@ -766,8 +745,16 @@ test("行内直接保存：无来源、筛选中的批量设置、免费及缓�
   await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();
   const first = modal.locator('.batch-row').nth(0), second = modal.locator('.batch-row').nth(1);
   await modal.getByLabel('筛选批量模型',{exact:true}).fill('inline-a');
-  await modal.getByRole('button',{name:'手动填写报价',exact:true}).click();
+  await modal.getByRole('button',{name:'批量手动填价',exact:true}).click();
   const batch = modal.getByLabel('批量价格设置',{exact:true});
+  for(const width of [1440,942,390]){
+    await page.setViewportSize({width,height:844});
+    const centers=await batch.locator(':scope > label > span, :scope > label > select, :scope > select, .batch-amount > input, .batch-inline-price-fields > small, :scope > button').evaluateAll(es=>es.map(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2;}));
+    expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(1);
+    expect(await batch.evaluate(el=>getComputedStyle(el).flexWrap)).toBe('nowrap');
+    await batch.screenshot({path:info.outputPath(`batch-settings-${width}.png`)});
+  }
+  await page.setViewportSize({width:1440,height:1000});
   await batch.getByLabel('按次正式报价',{exact:true}).fill('0.123456789');
   page.once('dialog', x=>x.dismiss());
   await batch.getByRole('button',{name:'应用到2个已选模型',exact:true}).click();
@@ -855,7 +842,7 @@ test("已有报价行内恢复、USD保护、等值编辑及409刷新覆盖确�
   for(const name of ['inline-CNY-original','inline-USD-original','inline-unpriced-original']) await page.getByLabel('选择报价模型 '+name,{exact:true}).check();
   await page.getByRole('button',{name:'批量参考定价',exact:true}).click();
   const modal=page.getByRole('dialog',{name:'批量定价',exact:true});
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
   // Row order follows the selected model list rather than assuming lexical order.
   const cny=modal.locator('.batch-row').filter({hasText:'inline-CNY-original'}), usd=modal.locator('.batch-row').filter({hasText:'inline-USD-original'}), unpriced=modal.locator('.batch-row').filter({hasText:'inline-unpriced-original'});
@@ -911,7 +898,7 @@ test("来源失败仍可手填，批量仅改类型排除跳过行，422及网�
     await page.goto('/admin/#channels');await page.getByLabel('管理员 Key').fill(admin);await page.getByRole('button',{name:'登录',exact:true}).click();
     await page.getByRole('button',{name:'批量映射 失败来源手填渠道',exact:true}).click();
     const modal=page.getByRole('dialog',{name:'批量映射定价',exact:true});
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
     await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();
     await modal.getByLabel('批量目标模型',{exact:true}).fill('failure-native-a\nfailure-native-b');
@@ -920,7 +907,7 @@ test("来源失败仍可手填，批量仅改类型排除跳过行，422及网�
     const first=modal.locator('.batch-row').first(),second=modal.locator('.batch-row').nth(1);
     await first.getByLabel('按次正式报价',{exact:true}).fill('0.3');await second.getByLabel('按次正式报价',{exact:true}).fill('0.4');
     await second.getByLabel('批量同名处理2',{exact:true}).selectOption('skip');
-    await modal.getByRole('button',{name:'手动填写报价',exact:true}).click();
+    await modal.getByRole('button',{name:'批量手动填价',exact:true}).click();
     const batch=modal.getByLabel('批量价格设置',{exact:true});
     await batch.getByLabel('批量价格操作',{exact:true}).selectOption('billing');await batch.getByLabel('正式计费方式',{exact:true}).selectOption('token');
     page.once('dialog',x=>x.accept());await batch.getByRole('button',{name:'应用到1个已选模型',exact:true}).click();
@@ -928,7 +915,7 @@ test("来源失败仍可手填，批量仅改类型排除跳过行，422及网�
     await expect(second.getByLabel('按次正式报价',{exact:true})).toHaveValue('0.4');
     await expect(second.getByLabel('按次正式报价',{exact:true})).toBeDisabled();
     await first.getByLabel('输入正式报价',{exact:true}).fill('0.3');await first.getByLabel('输出正式报价',{exact:true}).fill('0.6');
-    await modal.getByRole('button',{name:'刷新来源价格',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'部分来源刷新失败'})).toBeVisible();
+    await modal.getByRole('button',{name:'刷新渠道价格',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'部分来源刷新失败'})).toBeVisible();
     expect(sourceCalls).toBe(1);
     const save=modal.getByRole('button',{name:'保存并生效',exact:true});
     const apply='**/api/admin/live/models/batch-mapping/apply';

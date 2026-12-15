@@ -111,6 +111,7 @@ paths:
     get:
       operationId: getPublicPricing
       summary: Get public pricing
+      x-tiered-pricing: 正式tiered报价保留全部档位；按basis生成len或p的包含上界条件，每次请求选档后整次计费。每档缓存/音频可选项独立输出，不输出旧倍率。
       description: 默认公开供银月拉价，仅输出活动正式报价，统一billing_mode=tiered_expr及billing_expr。按次为tier("request", fixed(金额))；按量以p/c/cr/cc/cc1h/cc12h分别携带每百万Token绝对价格。按用户当前银月人民币展示及比例1，元报价数值直接对应表达式内部金额；历史USD价格保持原值。缓存null省略，零值明确输出；缓存写适用所有TTL且单价一致。未定价跳过；输入零允许其他维度非零，全免费仍需确认。历史pricing_export不参与生成。金额使用精确十进制文本，银月接收后按自身精度结算。
       security: []
       parameters:
@@ -268,7 +269,7 @@ paths:
         - { name: source, in: query, schema: { type: string, enum: [business, management, channel_test, model_test, all], default: business } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: before, in: query, schema: { type: integer, minimum: 1 } }
-        - { name: id, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: id, in: query, description: 请求ID的字面前缀或完整值；忽略首尾空格并转小写，通配符无特殊含义，多条匹配沿用分页。, schema: { type: string, maxLength: 256 } }
         - { name: model, in: query, schema: { type: string, maxLength: 256 } }
         - { name: protocol, in: query, schema: { type: string, enum: [openai_chat, openai_responses, anthropic_messages, gemini] } }
         - { name: channel_id, in: query, schema: { type: string, maxLength: 256 } }
@@ -361,7 +362,7 @@ paths:
     post:
       operationId: forwardChat
       summary: Forward chat
-      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：已填状态/错误码/消息AND匹配；至少配置业务错误码或有效消息，配置业务码时消息可为空以跳过消息匹配，禁止仅HTTP状态确认欠费；非空消息完整相等或有界RE2，positive_capture必须依附非空正则。保存并生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。
+      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：已填状态/错误码/消息AND匹配；至少配置业务错误码或有效消息，配置业务码时消息可为空以跳过消息匹配，禁止仅HTTP状态确认欠费；非空消息完整相等或有界RE2，positive_capture必须依附非空正则。保存并生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -396,7 +397,7 @@ paths:
     post:
       operationId: forwardMessages
       summary: Forward messages
-      description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；首业务事件前欠费可换Key，提交后不重放。
+      description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；首业务事件前欠费可换Key，提交后不重放。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security: &nativeSecurity
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -435,6 +436,7 @@ paths:
         未登记文件/缓存、conversation、item_reference、向量库/已有容器/已存prompt引用不支持；内联工具参数保持不变。
         入站query仅允许接入key，其他参数400 unsupported_request_query；账号路由query必须配置在渠道Base URL并纳入身份。store=false不保证下游保存状态。
         改下游地址、适配器或账号路由头后旧关联本地409；报价/权重调整不影响续接；回滚不复活旧身份。
+        已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security: *nativeSecurity
       requestBody:
         required: true
@@ -461,7 +463,7 @@ paths:
     post:
       operationId: forwardGeminiContent
       summary: Forward gemini content
-      description: Gemini原生JSON；模型在URL中改写，正文原字节保留，key查询认证被替换为下游x-goog-api-key。保留其他query；拒绝未登记cachedContent和fileData引用。
+      description: Gemini原生JSON；模型在URL中改写，正文原字节保留，key查询认证被替换为下游x-goog-api-key。保留其他query；拒绝未登记cachedContent和fileData引用。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security: *nativeSecurity
       parameters:
         - { in: path, name: model, required: true, schema: { type: string } }
@@ -475,7 +477,7 @@ paths:
     post:
       operationId: forwardGeminiStream
       summary: Forward gemini stream
-      description: Gemini原生SSE，alt省略时补sse，其他值400；路由、认证、欠费与错误处理同其他协议，保留原生事件。
+      description: Gemini原生SSE，alt省略时补sse，其他值400；路由、认证、欠费与错误处理同其他协议，保留原生事件。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security: *nativeSecurity
       parameters:
         - { in: path, name: model, required: true, schema: { type: string } }
@@ -723,6 +725,130 @@ paths:
                       config: { $ref: "./business.schema.json#/$defs/BusinessConfig" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { description: 版本不存在或ID无效 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/channels/batch-delete:
+    post:
+      operationId: BatchDeleteChannels
+      summary: 批量删除渠道
+      description: >-
+        明确指定1至200个不重复ID；一次移除渠道、关联目标及Key成员，保留模型公共配置和报价、其他渠道及历史。
+        在单事务内校验全部ID及revision，任一失败零部分写入、零审计或版本变化。
+        仅修改草稿，不自动发布。不自动以新revision重试。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchDeleteRequest" }
+      responses:
+        "200":
+          description: 整批删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定对象不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: ID无效、重复、为空或超过数量上限，整批零写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/models/batch-delete:
+    post:
+      operationId: BatchDeleteModels
+      summary: 批量删除模型及报价
+      description: >-
+        明确指定1至2000个不重复ID；一次移除所选模型的映射及对应报价，保留渠道、Key及历史。
+        在单事务内校验全部ID及revision，任一失败零部分写入、零审计或版本变化。
+        仅修改草稿，不自动发布。不自动以新revision重试。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchDeleteRequest" }
+      responses:
+        "200":
+          description: 整批删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定对象不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: ID无效、重复、为空或超过数量上限，整批零写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/channels/batch-delete:
+    post:
+      operationId: liveBatchDeleteChannels
+      summary: 批量删除渠道
+      description: >-
+        明确指定1至200个不重复ID；一次移除渠道、关联目标及Key成员，保留模型公共配置和报价、其他渠道及历史。
+        在单事务内校验全部ID及revision，任一失败零部分写入、零审计或版本变化。
+        一次保存并立即生效，仅生成一个配置版本。不自动以新revision重试。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchDeleteRequest" }
+      responses:
+        "200":
+          description: 整批删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定对象不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: ID无效、重复、为空或超过数量上限，整批零写入 }
+        "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/models/batch-delete:
+    post:
+      operationId: liveBatchDeleteModels
+      summary: 批量删除模型及报价
+      description: >-
+        明确指定1至2000个不重复ID；一次移除所选模型的映射及对应报价，保留渠道、Key及历史。
+        在单事务内校验全部ID及revision，任一失败零部分写入、零审计或版本变化。
+        一次保存并立即生效，仅生成一个配置版本。不自动以新revision重试。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchDeleteRequest" }
+      responses:
+        "200":
+          description: 整批删除成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定对象不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: ID无效、重复、为空或超过数量上限，整批零写入 }
+        "429": { description: 管理操作并发槽位已满 }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/models:
     parameters:
@@ -2221,7 +2347,8 @@ paths:
 
   /api/admin/live/channels/{channel_id}/pricing-source:
     put:
-      summary: 保存NewAPI价格来源及加密请求头
+      summary: 保存NewAPI或Sub2API价格来源及加密请求头
+      description: Sub2API使用模型广场JSON，分组使用稳定ID（或唯一名称）；format由渠道类型确定。旧NewAPI来源format省略，保持历史指纹。切换渠道类型后原价格快照失效。cache_write_choices可按模型名保存standard/1h/12h缓存写参考档位（最多10000项），省略或空映射不改变旧来源指纹；选择变化需要重新获取匹配快照，保存来源不修改正式报价。金额换算沿用渠道设置，不自动推断充值比例。
       security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
@@ -2250,7 +2377,8 @@ paths:
           description: 来源、认证、价格格式、金额或权重校验失败
   /api/admin/live/channels/{channel_id}/pricing-source/test:
     post:
-      summary: 只读测试NewAPI价格获取与解析
+      summary: 只读测试NewAPI或Sub2API价格获取与解析
+      description: Sub2API默认接口为/api/v1/model-plaza，响应group_names提供分组ID到名称映射；初次分组未选中时返回分组清单和不可用模型行，重新选择后获取。user_rate_multiplier替代rate_multiplier；按量每Token换算到每百万Token，按次保持每次。复杂阶梯、分时及额外计费逐行返回error，禁止据此生成正式报价。固定按量的缓存写时长分别返回cache_write_options（kind为standard/1h/12h，page_price为渠道页面价，price为人民币每百万Token价），保留输入/输出/缓存读价；多档价不同时，未选中则cache_write_choice_required=true、cache_write为空并返回error，阻止自动定价。PricingSource.cache_write_choices按模型名保存参考档位，解析有效选项后selected_cache_write和单一cache_write参与后续计算。选择纳入来源指纹；原档位消失时要求重选，不回落其他档位。测试不保存配置或快照。
       security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
@@ -2365,6 +2493,8 @@ paths:
         quote_reference和snapshots独立保留已采用建议的原计算规则及来源依据。
         映射改变后repricing_required持久保留，合法当前依据确认成功才清除。
         模型映射写入可使用mapping_only=true明确禁止夹带price/pricing_enabled。
+        price.tiered与顶层固定金额互斥，仅按量可用；2至32档，up_to为包含上界的递增整数，末档null无上限。
+        basis为context_length或input_tokens。每档必填输入/输出，完全免费档需本档free_confirmed；历史固定报价不迁移。
       security: [{AdminBearer: []}]
       parameters:
         - name: model_id
@@ -2406,10 +2536,10 @@ paths:
       description: >-
         action 为 create/append/modify/weighted/skip，或 auto 由服务端识别。
         先合并本批全部实际操作目标，再按对外模型归组计算；modify/weighted 依据整个模型目标数。
-        groups 每个 public_name 至多一项，显式 billing_type/multiplier 更新该模型参考参数，
+        groups 每个 public_name 至多一项，显式 billing_type/multiplier 更新该模型参考参数；reference_targets[].multiplier 可逐来源覆盖模型倍率，不二次相乘，省略的批量局部编辑保留已有来源倍率。
         每个模型组只有一份可选 price。行级 reference_enabled/reference_weight 按精确渠道和目标更新，
         skip 不提交该行修改，已有参与项继续属于全模型计算。重复目标和冲突协议/报价拒绝。
-        basis 保留已有模型/关联/目标稳定ID及来源快照；未保存候选显式标记candidate并绑定candidate_revision，正式ID在应用事务内解析。同名重建或候选基础版本变化时旧basis不能重绑定。
+        basis 保留各来源倍率、已有模型/关联/目标稳定ID及来源快照；未保存候选显式标记candidate并绑定candidate_revision，正式ID在应用事务内解析。同名重建或候选基础版本变化时旧basis不能重绑定。
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2462,7 +2592,7 @@ paths:
   /api/admin/live/prices/reference-batch/preview:
     post:
       summary: 已有模型按本次明确参考类型及系数批量报价预览
-      description: 行中省略 billing_type/multiplier 保留原值；显式值作用于本次计算及保存，selected=false 不提交。
+      description: 行中省略 billing_type/multiplier 保留原值；reference_targets[].multiplier 可独立设置来源倍率，计算为Σ原价×来源倍率×价格权重/Σ价格权重，来源未设置倍率时继承模型倍率。倍率同时进入报价依据，不改变调度。selected=false 不提交。
       security: [{AdminBearer: []}]
       requestBody:
         required: true

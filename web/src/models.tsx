@@ -1,6 +1,7 @@
 import { ModelPricingWorkbench, repricingHint } from "./model-pricing-workbench";
 import { BatchMappingModal } from "./batch-mapping";
-import { priceUnit } from "./reference-pricing";
+import { QuoteMode, TieredFields, formalFromInput, inputFromFormal, tierError } from "./tiered-pricing";
+import { priceUnit, QuoteValues, formalFromPrice } from "./reference-pricing";
 import { ModelTargetPicker } from "./model-target-picker";
 import { ConfigDeleteModal } from "./config-delete";
 import { ModelTestModal } from "./management-test";
@@ -100,6 +101,7 @@ export function ModelsWorkspace({
 }: Props) {
   const [referenceBatch,setReferenceBatch]=useState(false);
   const [referenceModel,setReferenceModel]=useState<EditableModel|null>(null);
+  const [bulkDeleting,setBulkDeleting]=useState(false);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
@@ -260,7 +262,16 @@ export function ModelsWorkspace({
   const shown = (page?.items || []).filter(
     (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
-  const selectedRows = Object.values(selected).map(row => page?.items.find(current => current.id === row.id) ?? row);
+  const allRows:ModelRow[]=draft.config.models.map(m=>{
+    const bindings=modelBindings(m),p=draft.config.prices.find(p=>p.model_id===m.id);
+    return {...m,channel_bindings:bindings,pricing_enabled:!!p,price:p??{model_id:m.id,currency:"CNY",billing_type:"token",input_usd_per_million:null,output_usd_per_million:null,cache_read_usd_per_million:null,cache_write_usd_per_million:null,usd_per_request:null,free_confirmed:false},published:true,publish_errors:[]};
+  });
+  const matchingRows=allRows.filter(m=>{
+    const bindings=modelBindings(m),needle=query.toLowerCase();
+    const matches=[m.public_name,m.display_name??"",...bindings.flatMap(b=>[draft.config.channels.find(c=>c.id===b.channel_id)?.name??"",...b.routes.map(t=>t.downstream_name)])].some(value=>value.toLowerCase().includes(needle));
+    return matches&&(!channel||bindings.some(b=>b.channel_id===channel))&&(billing==="all"||(billing==="unpriced"?!m.pricing_enabled:m.pricing_enabled&&m.price.billing_type===billing));
+  });
+  const selectedRows = allRows.filter(row=>!!selected[row.id]).map(row => page?.items.find(current => current.id === row.id) ?? row);
   const pricedSelectedRows = selectedRows.filter(row => row.pricing_enabled);
   const unpricedSelectedCount = selectedRows.length - pricedSelectedRows.length;
   const [selectedChannels, setSelectedChannels] = useState<
@@ -378,6 +389,20 @@ export function ModelsWorkspace({
             </button>
           </div>
         </div>
+        {view === "models" && <div className="management-bulk-toolbar" aria-label="模型选择操作">
+          <button className="button" disabled={busy||!matchingRows.length} onClick={()=>setSelected(Object.fromEntries(matchingRows.map(row=>[row.id,row])))}>全选筛选结果（{matchingRows.length}）</button>
+          <span>全选包含当前筛选结果的所有分页</span>
+        </div>}
+ {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
+          <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
+            {selectedRows.some(r => !matchingRows.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !matchingRows.some(v => v.id === r.id)).length} 个）`}
+          </span>
+          <button className="button" disabled={busy} onClick={()=>guard(()=>setReferenceBatch(true))}>批量参考定价</button>
+ <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
+          <button className="button danger" disabled={busy} onClick={()=>guard(()=>setBulkDeleting(true))}>批量删除（{selectedRows.length}）</button>
+          <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
+          {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
+        </div>}
         {view === "models" && (
           <div className="table-scroll model-summary-scroll">
             <table className="pricing-workbench-table model-summary-table">
@@ -465,13 +490,13 @@ export function ModelsWorkspace({
                             })) : guard(() => setEditing(row))
                           }
                         >
-                          {!row.pricing_enabled ? <><span>未配置定价</span>可正常调用 · 不输出报价</> : mode === "token" ? (
+                          {!row.pricing_enabled ? <><span>未配置定价</span>可正常调用 · 不输出报价</> : row.price.tiered ? <>阶梯·{row.price.tiered.tiers.length}档 · {priceUnit(row.price)}</> : mode === "token" ? (
                             <>输入 {e?.values.input_usd_per_million ?? row.price.input_usd_per_million ?? "—"} / 输出 {e?.values.output_usd_per_million ?? row.price.output_usd_per_million ?? "—"} {priceUnit({...row.price, billing_type: mode})}</>
                           ) : (
                             <>{e?.values.usd_per_request ?? row.price.usd_per_request ?? "—"} {priceUnit({...row.price, billing_type: mode})}</>
                           )}
                         </button>
-                        {row.pricing_enabled && expandedPrices[row.id] && (
+                        {row.pricing_enabled && expandedPrices[row.id] && (row.price.tiered ? <div className="model-inline-price-editor"><QuoteValues quote={formalFromPrice(row.price)}/><button className="button" onClick={()=>guard(()=>setReferenceModel(row))}>编辑完整阶梯报价</button></div> : (
                           <div className="model-inline-price-editor">
                             <select
                               aria-label={`${row.public_name} 计费方式`}
@@ -522,7 +547,7 @@ export function ModelsWorkspace({
                               保存并生效
                             </small>
                           </div>
-                        )}
+                        ))}
                       </td>
                       <td>
                         <div className="workbench-route-summary">
@@ -819,15 +844,7 @@ export function ModelsWorkspace({
             </p>
           </div>
         )}
- {view === "models" && selectedRows.length > 0 && <div className="model-bulk-actions" aria-label="模型批量操作">
-          <span>已选 <strong>{selectedRows.length}</strong> 个模型 · 可改价 <strong>{pricedSelectedRows.length}</strong> 个 · 未定价 <strong>{unpricedSelectedCount}</strong> 个
-            {selectedRows.some(r => !shown.some(v => v.id === r.id)) && `（筛选外 ${selectedRows.filter(r => !shown.some(v => v.id === r.id)).length} 个）`}
-          </span>
-          <button className="button" disabled={busy} onClick={()=>guard(()=>setReferenceBatch(true))}>批量参考定价</button>
- <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
-          <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
-          {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
-        </div>}
+
         {dirty && <div className="pricing-save-bar model-inline-save-bar">
           <span>未保存修改：{Object.keys(edits).length} 个模型</span>
           <div>
@@ -881,6 +898,7 @@ export function ModelsWorkspace({
           </div>
         </div>
       </section>
+      {bulkDeleting && <ConfigDeleteModal entity={selectedRows.map(row=>({kind:"model" as const,id:row.id,name:row.public_name}))} draft={draft} revision={draft.revision} credential={credential} onClose={()=>setBulkDeleting(false)} onDeleted={async next=>{setBulkDeleting(false);await saved(next);}} onError={fail}/>}
       {deleting && <ConfigDeleteModal entity={{kind:"model",id:deleting.id,name:deleting.public_name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {discovery && (
         <DiscoveryModal
@@ -1110,6 +1128,7 @@ export function ModelEditor({
     return {
       currency:price.currency,
  billing_type: price.billing_type,
+      tiered: price.tiered,
       input_usd_per_million: price.input_usd_per_million,
       output_usd_per_million: price.output_usd_per_million,
       cache_read_usd_per_million: cacheEnabled.cache_read_usd_per_million ? price.cache_read_usd_per_million : null,
@@ -1892,9 +1911,10 @@ export function ModelEditor({
         </div>
         <div hidden={tab!=="pricing"} role="tabpanel" id="model-pricing-panel" aria-labelledby="model-pricing-tab">
           <ModelPricingWorkbench model={row} draft={draft} credential={credential} mappingDirty={mappingDirty} enabled={pricingEnabled} price={priceInput()}
-            onAdopt={q=>{setPricingEnabled(true);setPrice({currency:"CNY",billing_type:q.billing_type,input_usd_per_million:q.input,output_usd_per_million:q.output,cache_read_usd_per_million:q.cache_read,cache_write_usd_per_million:q.cache_write,audio_input_usd_per_million:q.audio_input??null,audio_output_usd_per_million:q.audio_output??null,usd_per_request:q.per_request,free_confirmed:q.free_confirmed});setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null,audio_input_usd_per_million:q.audio_input!=null,audio_output_usd_per_million:q.audio_output!=null});}}
+            onAdopt={q=>{setPricingEnabled(true);setPrice(inputFromFormal(q));setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null,audio_input_usd_per_million:q.audio_input!=null,audio_output_usd_per_million:q.audio_output!=null});}}
             validate={()=>{
               if(!pricingEnabled)return;
+              if(price.tiered)return tierError(price.tiered)||undefined;
               if(price.billing_type==="token")for(const f of cachePriceFields)if(cacheEnabled[f]&&!price[f])return `请填写${priceLabels[f]}报价，或关闭该项开关。`;
               return checkMoney(Object.fromEntries([...moneyFields,requestField].map(f=>[f,priceInput()[f as keyof PriceInput] as string|null])))||undefined;
             }}
@@ -1903,30 +1923,35 @@ export function ModelEditor({
           <h3>
             统一对外报价 <small>{priceUnit(price)}</small>
           </h3>
+          <div className="composer-pricing-controls">
           <label className="checkbox-label">
             <input type="checkbox" role="switch" aria-label="配置定价" checked={pricingEnabled} onChange={e => setPricingEnabled(e.target.checked)} />
             配置定价
           </label>
-          {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
-          {pricingEnabled&&price.currency!=="CNY"&&<label className="checkbox-label"><input type="checkbox" aria-label="将旧USD报价转换为人民币" onChange={()=>{setPrice({...emptyPrice(),billing_type:price.billing_type});setCacheEnabled({cache_read_usd_per_million:false,cache_write_usd_per_million:false,audio_input_usd_per_million:false,audio_output_usd_per_million:false});}}/>将旧USD报价明确改为人民币，请重新填写并核对金额</label>}
-          {pricingEnabled && <fieldset disabled={price.currency!=="CNY"} className="composer-pricing-fields">
+          {pricingEnabled && (
           <label className="composer-billing-type">
             <span>计费方式</span>
             <select
               aria-label="模型计费方式"
+              disabled={price.currency!=="CNY"}
               value={price.billing_type}
-              onChange={(e) =>
-                setPrice({
-                  ...price,
-                  billing_type: e.target.value as Price["billing_type"],
-                })
-              }
+              onChange={(e) => {
+                if(price.tiered && !window.confirm("切换计费方式将清空全部阶梯报价，是否继续？"))return;
+                setPrice(price.tiered ? {...emptyPrice(),billing_type:e.target.value as Price["billing_type"]} : {...price,billing_type:e.target.value as Price["billing_type"]});
+              }}
             >
               <option value="token">按量</option>
               <option value="request">按次</option>
             </select>
           </label>
-          <div className="form-grid">
+          )}
+          {pricingEnabled && <QuoteMode value={formalFromInput(priceInput())} onChange={q=>{setPrice(inputFromFormal(q));setCacheEnabled({cache_read_usd_per_million:q.cache_read!=null,cache_write_usd_per_million:q.cache_write!=null,audio_input_usd_per_million:q.audio_input!=null,audio_output_usd_per_million:q.audio_output!=null});}} disabled={price.currency!=="CNY"}/>}
+          </div>
+          {!pricingEnabled && <p className="hint">未配置定价：可正常调用和发现，报价同步跳过；不视为免费。关闭后保存会移除已有报价。</p>}
+          {pricingEnabled&&price.currency!=="CNY"&&<label className="checkbox-label"><input type="checkbox" aria-label="将旧USD报价转换为人民币" onChange={()=>{setPrice({...emptyPrice(),billing_type:price.billing_type});setCacheEnabled({cache_read_usd_per_million:false,cache_write_usd_per_million:false,audio_input_usd_per_million:false,audio_output_usd_per_million:false});}}/>将旧USD报价明确改为人民币，请重新填写并核对金额</label>}
+          {pricingEnabled && <fieldset disabled={price.currency!=="CNY"} className="composer-pricing-fields">
+          {price.tiered ? <TieredFields value={price.tiered} onChange={tiered=>setPrice({...price,tiered})}/> : <>
+          <div className={`form-grid${price.billing_type === "request" ? " composer-request-price" : ""}`}>
             {(price.billing_type === "token"
               ? moneyFields
               : [requestField]
@@ -1972,7 +1997,7 @@ export function ModelEditor({
           <p className="hint">
             保存前需补齐输入、输出或按次报价；缓存和音频报价可独立关闭，关闭项不向上游输出报价。
           </p>
-          </fieldset>}
+          </>}</fieldset>}
         </section>
           </ModelPricingWorkbench>
         </div>
@@ -2049,7 +2074,7 @@ export function RoutePreview({
               className="route-unified-price"
               title={priceUnit(row.price)}
             >
-              {!row.pricing_enabled ? "未配置定价" : row.price.billing_type === "token"
+              {!row.pricing_enabled ? "未配置定价" : row.price.tiered ? `阶梯·${row.price.tiered.tiers.length}档` : row.price.billing_type === "token"
                 ? `输入 ${row.price.input_usd_per_million ?? "未设置"} / 输出 ${row.price.output_usd_per_million ?? "未设置"} ${priceUnit(row.price)}`
                 : `${row.price.usd_per_request ?? "未设置"} ${priceUnit(row.price)}`}
             </code>
@@ -2426,7 +2451,7 @@ function BatchPrices({
                         {!ids.includes(row.id)
                           ? "未选择，不修改"
                           : item?.skipped
-                            ? item.skipped === "pricing_disabled" ? "未配置定价，不修改" : "计费方式不适用，不修改"
+                            ? item.skipped === "tiered_requires_full_quote" ? "阶梯报价，请编辑完整阶梯；本次跳过" : item.skipped === "pricing_disabled" ? "未配置定价，不修改" : "计费方式不适用，不修改"
                             : "点击预览查看逐项原价、新价和变动"}
                       </td>
                     )}

@@ -24,16 +24,16 @@ for (const configured of [true, false]) test(`旧单渠道${configured ? '已有
   if (configured) d = await write(request, `models/${model.id}/reference`, { draft_revision: d.revision, reference: rule }, 'PUT');
   await page.goto('/admin/#models'); await page.getByLabel('管理员 Key').fill(key); await page.getByRole('button', { name: '登录', exact: true }).click();
   const editor = await open(page, name), row = editor.locator('.model-pricing-ledger tbody tr');
-  const participant = row.getByRole('checkbox'), weight = row.getByRole('textbox');
+  const participant = row.locator('input[type=checkbox]'), weight = row.locator('input[aria-label^="价格权重"]');
   await expect(participant).toBeChecked({ checked: configured });
   await expect(weight).toHaveValue(configured ? '0.123456' : '1');
-  await expect(editor.getByLabel('建议定价系数', { exact: true })).toHaveValue(configured ? '4' : '1');
-  if (!configured) { await participant.check(); await weight.fill('0.123456'); }
-  await editor.getByLabel('建议定价系数', { exact: true }).fill('2');
+  await expect(editor.getByLabel('倍率', { exact: true })).toHaveValue(configured ? '4' : '1');
+  // A single source automatically participates on calculation; its stored weight is preserved.
+  await editor.getByLabel('倍率', { exact: true }).fill('2');
   const computed = page.waitForResponse(r => r.url().endsWith(`/models/${model.id}/reference/preview`));
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   const res = await computed; expect(res.status(), await res.text()).toBe(200);
-  expect(res.request().postDataJSON().reference.targets).toEqual(rule.targets);
+  expect(res.request().postDataJSON().reference.targets).toEqual(rule.targets.map(t=>({...t,weight:configured?t.weight:"1",multiplier:"2"})));
   expect((await res.json()).data.suggested.per_request).toBe('0.24');
   await expect(editor.locator('.reference-summary')).toContainText('0.24 元/次');
   await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('0.48');
@@ -58,11 +58,11 @@ for (const configured of [true, false]) test(`旧单渠道${configured ? '已有
   d = await live(request);
   const after = d.config.models.find((m: any) => m.id === model.id);
   expect(after.legacy_association_id).toBe(identity); expect(after.routes).toEqual(model.routes); expect(after.channel_bindings).toBeUndefined();
-  expect(after.reference_pricing).toEqual({ ...rule, multiplier: '2' });
+  expect(after.reference_pricing).toEqual({ ...rule, multiplier:configured?'4':'1', targets:rule.targets.map(t=>({...t,weight:configured?t.weight:'1',multiplier:'2'})) });
   expect(d.config.prices.find((p: any) => p.model_id === model.id).usd_per_request).toBe('0.24');
   await editor.getByRole('button', { name: '关闭弹窗', exact: true }).click(); await open(page, name);
-  await expect(participant).toBeChecked(); await expect(weight).toHaveValue('0.123456');
-  await expect(editor.getByLabel('建议定价系数', { exact: true })).toHaveValue('2');
+  await expect(participant).toBeChecked(); await expect(weight).toHaveValue(configured?'0.123456':'1');
+  await expect(editor.getByLabel('倍率', { exact: true })).toHaveValue('2');
   // Mapping save promotes the old representation without changing reference identity.
   await editor.getByRole('tab', { name: /^目标映射/ }).click();
   await editor.getByLabel('显示友好别名', { exact: true }).fill('legacy-alias');

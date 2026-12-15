@@ -32,7 +32,7 @@ test('音频来源按量识别，批量生成含音频报价，来源变化保�
   const carbon=modal.locator('.batch-row').filter({hasText:'[premium]gemini-4-carbon'});
   await expect(carbon.locator('.batch-source-price [data-price-field="audio_input"]')).toContainText('6');
   await expect(carbon.locator('.batch-source-price [data-price-field="audio_output"]')).toContainText('未提供');
-  await modal.getByRole('button',{name:'高级设置',exact:true}).click();await modal.getByLabel('批量建议系数',{exact:true}).fill('1.5');
+  await modal.getByLabel('批量倍率',{exact:true}).fill('1.5');
   await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();
   await expect(carbon.getByLabel('正式计费方式',{exact:true})).toHaveValue('token');
   await expect(carbon.getByLabel('音频输入正式报价',{exact:true})).toHaveValue('9');
@@ -48,7 +48,7 @@ test('音频来源按量识别，批量生成含音频报价，来源变化保�
   await modal.getByRole('button',{name:'保存并生效',exact:true}).click();
   await expect(modal.getByRole('alert')).toContainText('快照已变化');
   await expect(carbon.getByLabel('音频输入正式报价',{exact:true})).toHaveValue('9');expect(await live(request)).toEqual(d);
-  await modal.getByRole('button',{name:'刷新来源价格',exact:true}).click();
+  await modal.getByRole('button',{name:'刷新渠道价格',exact:true}).click();
   await expect(carbon.locator('.batch-source-price [data-price-field="audio_input"]')).toContainText('12');
   await expect(carbon.getByLabel('音频输入正式报价',{exact:true})).toHaveValue('9');
   page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();

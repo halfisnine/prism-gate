@@ -43,7 +43,16 @@ test('发现全选跨页、搜索范围、取消和128上限，模型映射与�
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await modal.locator('.discovery-model-table td').evaluateAll(cells => cells.every(cell => getComputedStyle(cell).whiteSpace === 'nowrap'))).toBe(true);
-      await page.screenshot({ path: info.outputPath(`discovery-select-${width}.png`), fullPage: true });
+      const billing = modal.getByLabel('发现计费方式', { exact: true });
+      const spacing = await billing.evaluate(el => {
+        const text = document.createRange(); text.selectNode(el.parentElement!.firstChild!);
+        const label = text.getBoundingClientRect(), select = el.getBoundingClientRect();
+        return { gap: select.left - label.right, center: Math.abs((label.top + label.bottom - select.top - select.bottom) / 2) };
+      });
+      expect(spacing.gap).toBeGreaterThanOrEqual(8);
+      expect(spacing.center).toBeLessThanOrEqual(2);
+      expect((await billing.boundingBox())!.height).toBe((await modal.getByRole('button', { name: '获取价格信息', exact: true }).boundingBox())!.height);
+      await page.screenshot({ path: info.outputPath(`discovery-select-${width}.png`), fullPage: true, animations: "disabled" });
     }
     await modal.getByRole('button', { name: '将所选加入目标路由', exact: true }).click(); await expect(batch.getByLabel('批量对外名字1', { exact: true })).toHaveValue('select-model-130');
     await expect(batch.getByLabel('批量对外名字5', { exact: true })).toHaveValue('select-model-134');

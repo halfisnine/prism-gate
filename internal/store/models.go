@@ -189,17 +189,7 @@ func writeModelConfig(c *domain.BusinessConfig, id string, req domain.ModelWrite
 }
 
 func (s *SQLStore) DeleteModel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
-	return s.MutateDraft(ctx, rev, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		i := findModel(c, id)
-		if i < 0 {
-			return nil, domain.ErrNotFound
-		}
-		c.Models = append(c.Models[:i], c.Models[i+1:]...)
-		if p := findPrice(c, id); p >= 0 {
-			c.Prices = append(c.Prices[:p], c.Prices[p+1:]...)
-		}
-		return []domain.AuditEvent{{Action: domain.AuditModel, EntityID: id}, {Action: domain.AuditPrice, EntityID: id}}, nil
-	})
+	return s.DeleteEntities(ctx, "model", domain.BatchDeleteRequest{DraftRevision: rev, IDs: []string{id}})
 }
 func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, offset int, expected domain.DraftRevision) (domain.ModelPage, error) {
 	page := domain.ModelPage{Items: []domain.ModelRow{}}

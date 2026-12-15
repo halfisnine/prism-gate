@@ -33,6 +33,9 @@ func (s *SQLStore) WritePrices(ctx context.Context, req domain.PricesWrite) (dom
 				return nil, domain.Invalid("model_id", "not_found")
 			}
 			p := c.Prices[pi]
+			if p.Tiered != nil {
+				return nil, domain.Invalid("price", "tiered_requires_full_quote")
+			}
 			if item.BillingType != nil {
 				p.BillingType = *item.BillingType
 			}
@@ -107,6 +110,11 @@ func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domai
 		}
 		original := p
 		item := domain.BatchPriceItem{ModelID: id, PublicName: model.PublicName, Changes: []domain.PriceFieldChange{}, FreeBefore: p.FreeConfirmed, FreeAfter: p.FreeConfirmed}
+		if p.Tiered != nil {
+			item.Skipped = "tiered_requires_full_quote"
+			out.Items = append(out.Items, item)
+			continue
+		}
 		if (p.BillingType == domain.RequestBilling) != requestOnly {
 			item.Skipped = "billing_not_applicable"
 			out.Items = append(out.Items, item)

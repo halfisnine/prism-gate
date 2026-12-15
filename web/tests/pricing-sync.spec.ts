@@ -6,7 +6,7 @@ async function write(r: APIRequestContext, path: string, data: unknown, method =
   const res = await r.fetch('/api/admin/live/' + path, { method, headers, data });
   expect(res.status(), await res.text()).toBe(200); return (await res.json()).data;
 }
-test('新旧来源统一换算，固定表达式可采用，复杂来源保留手动报价', async ({ page, request }, info) => {
+test('新旧来源统一换算，固定与阶梯表达式可识别，未支持表达式保留手动报价', async ({ page, request }, info) => {
   let d = await live(request);
   d = await write(request, 'channels', { draft_revision: d.revision, name: 'sync-formats', adapter: 'newapi', base_url: 'https://example.test', enabled: true, protocols: ['openai_chat'], timeouts: {}, error_rules: [] });
   const ch = d.config.channels.at(-1).id;
@@ -17,13 +17,25 @@ test('新旧来源统一换算，固定表达式可采用，复杂来源保留�
     row('modern-token', { billing_mode: 'tiered_expr', billing_expr: 'tier("base", p * 4 + c * 12 + cr * 0)' }),
     row('legacy-request', { quota_type: 1, model_price: 12 }),
     row('modern-request', { billing_mode: 'tiered_expr', billing_expr: 'tier("request", fixed(12))' }),
-    row('complex', { billing_mode: 'tiered_expr', billing_expr: 'p > 100 ? tier("a",p*2) : tier("b",p*4)', quota_type: 1, model_price: 999 }),
+    row('conditional-token', { billing_mode: 'tiered_expr', billing_expr: 'p > 100 ? tier("a",p*2) : tier("b",p*4)', quota_type: 1, model_price: 999 }),
+    row('complex', { billing_mode: 'tiered_expr', billing_expr: 'p > 100 ? tier("a",p*2) : tier("b",p*p)', quota_type: 1, model_price: 999 }),
   ] }) });
   expect(snapshot.items[0].input).toBe('0.03'); expect(snapshot.items[1].input).toBe('0.03');
   expect(snapshot.items[0].output).toBe('0.09'); expect(snapshot.items[1].output).toBe('0.09');
   expect(snapshot.items[1].cache_read).toBe('0'); expect(snapshot.items[1].cache_write).toBeNull();
   expect(snapshot.items[2].per_request).toBe('0.09'); expect(snapshot.items[3].per_request).toBe('0.09');
-  expect(snapshot.items[4].error).toContain('手动定价'); expect(snapshot.items[4].per_request).toBeNull();
+  expect(snapshot.items).toHaveLength(6);
+  const conditional = snapshot.items.find((item: any) => item.model_name === 'conditional-token');
+  expect(conditional.error).toBeUndefined(); expect(conditional.billing_type).toBe('token');
+  expect(conditional.input).toBeNull(); expect(conditional.per_request).toBeNull();
+  expect(conditional.tiered.basis).toBe('input_tokens');
+  expect(conditional.tiered.tiers).toMatchObject([
+    { up_to: 100, input: '0.03', output: '0' },
+    { up_to: null, input: '0.015', output: '0' },
+  ]);
+  const unsupported = snapshot.items.find((item: any) => item.model_name === 'complex');
+  expect(unsupported.error).toContain('手动定价'); expect(unsupported.per_request).toBeNull();
+  expect(unsupported.tiered).toBeUndefined();
   expect((await live(request)).revision).toBe(d.revision);
   const amount = { currency: 'CNY', billing_type: 'request', input_usd_per_million: null, output_usd_per_million: null, cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: '0.26', free_confirmed: false };
   for (const native of ['modern-request', 'complex']) {
@@ -34,7 +46,7 @@ test('新旧来源统一换算，固定表达式可采用，复杂来源保留�
   await page.getByLabel('搜索模型', { exact: true }).fill('sync-modern-request');
   await page.getByRole('button', { name: '参考定价 sync-modern-request', exact: true }).click();
   let editor = page.locator('.model-composer-dialog');
-  await editor.getByLabel('参与 modern-request', { exact: true }).check();
+  await expect(editor.getByLabel('用于计算报价 modern-request', { exact: true })).toBeHidden();
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   await expect(editor.locator('.reference-summary')).toContainText('0.09 元/次');
   await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('0.26');
@@ -44,7 +56,7 @@ test('新旧来源统一换算，固定表达式可采用，复杂来源保留�
   await saveModelPricing(editor); await closeModelEditor(editor);
   await page.getByLabel('搜索模型', { exact: true }).fill('sync-complex');
   await page.getByRole('button', { name: '参考定价 sync-complex', exact: true }).click();
-  editor = page.locator('.model-composer-dialog'); await editor.getByLabel('参与 complex', { exact: true }).check();
+  editor = page.locator('.model-composer-dialog'); await expect(editor.getByLabel('用于计算报价 complex', { exact: true })).toBeHidden();
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   await expect(editor.locator('.model-pricing-ledger')).toContainText('手动定价');
   await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('0.26');

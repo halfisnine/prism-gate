@@ -49,6 +49,9 @@ func (f *entityFixture) loggedCall(body string) (int, string) {
 		f.t.Fatal(err)
 	}
 	defer response.Body.Close()
+	if response.Header.Get("X-Request-ID") != "" {
+		f.t.Fatal("this delivery exposes request IDs in the body only")
+	}
 	raw, _ := io.ReadAll(response.Body)
 	return response.StatusCode, string(raw)
 }
@@ -157,6 +160,18 @@ func TestLoggedFinalResponseIsHistoricalAndQueriesAreBounded(t *testing.T) {
 		t.Fatal(status, returned)
 	}
 	first := f.waitLogs(1).Items[0]
+	var returnedError struct {
+		RequestID string                   `json:"request_id"`
+		Error     struct{ Message string } `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(returned), &returnedError); err != nil || returnedError.RequestID != first.ID || !strings.HasSuffix(returnedError.Error.Message, "（请求编号："+first.ID+"）") {
+		t.Fatal("client error cannot locate its log", returned)
+	}
+	var filtered domain.LogPage
+	f.call("GET", "logs?id="+returnedError.RequestID, nil, 200, &filtered)
+	if len(filtered.Items) != 1 || filtered.Items[0].ID != first.ID {
+		t.Fatal("request ID lookup failed", filtered)
+	}
 	var snap domain.FailureSnapshot
 	f.call("GET", "logs/"+first.ID+"/snapshot?attempt=final", nil, 200, &snap)
 	if decodedField(snap, "upstream_response") != returned || first.Final == nil || first.Final.RuleID != "downstream_auth" {

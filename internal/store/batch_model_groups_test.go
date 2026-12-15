@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func exerciseModelGroupBatch(t *testing.T, a, b *SQLStore) {
+func exerciseModelGroupBatch(t *testing.T, a, b *SQLStore, perSource ...bool) {
 	t.Helper()
 	ctx := context.Background()
 	one, _ := domain.ParseMoney("1")
@@ -37,8 +37,15 @@ func exerciseModelGroupBatch(t *testing.T, a, b *SQLStore) {
 	name := "model-group"
 	enabled := true
 	req := domain.MappingBatchRequest{DraftRevision: d.Revision, ChannelID: ch, FindText: "native", ReplaceText: "public", BillingType: domain.RequestBilling, Multiplier: one, Rows: []domain.MappingRow{{DownstreamName: "native-a", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}, ReferenceEnabled: &enabled, ReferenceWeight: &one}, {DownstreamName: "native-b", PublicName: &name, Action: "create", Protocols: []domain.Protocol{domain.Chat}}}, Groups: []domain.MappingGroup{{PublicName: name, Multiplier: &two, ReferenceTargets: []domain.ReferenceTargetEdit{{ChannelID: ch, DownstreamName: "native-b", Enabled: true, Weight: three}}}}}
+	expected := "7"
+	if len(perSource) > 0 && perSource[0] {
+		half, _ := domain.ParseMoney("0.5")
+		req.Groups[0].ReferenceTargets[0].Multiplier = &three
+		req.Groups[0].ReferenceTargets = append(req.Groups[0].ReferenceTargets, domain.ReferenceTargetEdit{ChannelID: ch, DownstreamName: "native-a", Enabled: true, Weight: one, Multiplier: &half})
+		expected = "9.25"
+	}
 	preview, e := a.PreviewMappingBatch(ctx, req)
-	if e != nil || !preview.CanApply || preview.Groups[0].Suggested.PerRequest.String() != "7" {
+	if e != nil || !preview.CanApply || preview.Groups[0].Suggested.PerRequest.String() != expected {
 		t.Fatal(preview, e)
 	}
 	req.Snapshots = preview.Snapshots
@@ -84,8 +91,20 @@ func exerciseModelGroupBatch(t *testing.T, a, b *SQLStore) {
 		t.Fatal(success, conflict)
 	}
 	fresh, e = a.Draft(ctx)
-	if e != nil || len(fresh.Config.Models) != 1 || targetCount(fresh.Config.Models[0]) != 2 || len(fresh.Config.Prices) != 1 || fresh.Config.Prices[0].PerRequest.String() != "7" || fresh.Config.Prices[0].ReferenceEvidence == nil {
+	if e != nil || len(fresh.Config.Models) != 1 || targetCount(fresh.Config.Models[0]) != 2 || len(fresh.Config.Prices) != 1 || fresh.Config.Prices[0].PerRequest.String() != expected || fresh.Config.Prices[0].ReferenceEvidence == nil {
 		t.Fatal(fresh, e)
+	}
+	if len(perSource) > 0 && perSource[0] {
+		m := fresh.Config.Models[0]
+		r := *m.ReferencePricing
+		if r.Targets[0].Multiplier == nil || r.Targets[1].Multiplier == nil || fresh.Config.Prices[0].ReferenceEvidence.Rule.Targets[0].Multiplier == nil {
+			t.Fatal("multipliers lost during persistence/evidence")
+		}
+		old := *r.Targets[0].Multiplier
+		binding, target, _ := m.ReferenceTarget(r.Targets[0])
+		if e := editBatchReferenceTargets(m, &r, []domain.ReferenceTargetEdit{{ChannelID: binding.ChannelID, DownstreamName: target.DownstreamName, Enabled: true, Weight: one}}); e != nil || r.Targets[0].Multiplier == nil || *r.Targets[0].Multiplier != old {
+			t.Fatal("legacy partial edit discarded source multiplier", e)
+		}
 	}
 }
 func TestModelGroupsSQLiteTransaction(t *testing.T) {
@@ -102,4 +121,20 @@ func TestModelGroupsPostgresTransaction(t *testing.T) {
 	id.InstanceID = "model-group-second"
 	b := openTestPostgres(t, path, master, id)
 	exerciseModelGroupBatch(t, a, b)
+}
+
+func TestSourceMultipliersSQLitePersistenceCAS(t *testing.T) {
+	s, e := OpenSQLite(context.Background(), t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	exerciseModelGroupBatch(t, s, s, true)
+}
+func TestSourceMultipliersPostgresPersistenceCAS(t *testing.T) {
+	path, master, id := postgresFixture(t)
+	a := openTestPostgres(t, path, master, id)
+	id.InstanceID = "source-factors-b"
+	b := openTestPostgres(t, path, master, id)
+	exerciseModelGroupBatch(t, a, b, true)
 }

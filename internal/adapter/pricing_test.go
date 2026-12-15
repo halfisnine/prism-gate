@@ -78,8 +78,8 @@ func TestAudioSourcePricing(t *testing.T) {
 		t.Fatal(out, e)
 	}
 	out, e = ParseNewAPIPricing(expressionDocument(`p>10?ai*4:ai*2`), pricingSource())
-	if e != nil || out.Items[0].Error == "" || out.Items[0].AudioInput != nil || out.Items[0].Input != nil {
-		t.Fatal("unsafe expression fallback", out, e)
+	if e != nil || out.Items[0].Error != "" || out.Items[0].Tiered == nil || out.Items[0].Tiered.At(11).AudioInput.String() != "0.01" || out.Items[0].AudioInput != nil || out.Items[0].Input != nil {
+		t.Fatal("tiered audio coefficients not preserved", out, e)
 	}
 }
 

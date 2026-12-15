@@ -222,6 +222,7 @@ test("显式Key拨测读取真实成功与错误且停用状态不变", async ({
   let fail = false,
     calls = 0;
   const server = createServer((req, res) => {
+    if (req.method === "GET") { res.setHeader("content-type", "application/json"); res.end('{"data":[{"id":"test-model"}]}'); return; }
     calls++;
     let body = "";
     req.on("data", (c) => (body += c));
