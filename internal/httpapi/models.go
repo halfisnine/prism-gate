@@ -26,6 +26,19 @@ func (s *Server) manageModels(w http.ResponseWriter, r *http.Request) bool {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	if path == "models/batch-delete" && r.Method == http.MethodPost {
+		var req domain.BatchDeleteRequest
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		result, err := s.repo.DeleteEntities(ctx, "model", req)
+		if err != nil {
+			s.managementError(w, err)
+		} else {
+			data(w, result)
+		}
+		return true
+	}
 	if path == "models" && r.Method == http.MethodGet {
 		limit, offset, rev, ok := modelCursor(w, r)
 		if !ok {

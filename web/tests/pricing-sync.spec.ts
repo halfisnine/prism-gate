@@ -34,7 +34,7 @@ test('新旧来源统一换算，固定表达式可采用，复杂来源保留�
   await page.getByLabel('搜索模型', { exact: true }).fill('sync-modern-request');
   await page.getByRole('button', { name: '参考定价 sync-modern-request', exact: true }).click();
   let editor = page.locator('.model-composer-dialog');
-  await editor.getByLabel('参与 modern-request', { exact: true }).check();
+  await expect(editor.getByLabel('用于计算报价 modern-request', { exact: true })).toBeHidden();
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   await expect(editor.locator('.reference-summary')).toContainText('0.09 元/次');
   await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('0.26');
@@ -44,7 +44,7 @@ test('新旧来源统一换算，固定表达式可采用，复杂来源保留�
   await saveModelPricing(editor); await closeModelEditor(editor);
   await page.getByLabel('搜索模型', { exact: true }).fill('sync-complex');
   await page.getByRole('button', { name: '参考定价 sync-complex', exact: true }).click();
-  editor = page.locator('.model-composer-dialog'); await editor.getByLabel('参与 complex', { exact: true }).check();
+  editor = page.locator('.model-composer-dialog'); await expect(editor.getByLabel('用于计算报价 complex', { exact: true })).toBeHidden();
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   await expect(editor.locator('.model-pricing-ledger')).toContainText('手动定价');
   await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('0.26');

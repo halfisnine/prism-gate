@@ -55,12 +55,22 @@ func EndValue(raw []byte, start int) int {
 
 // Field requires complete json.Valid input. Duplicate selected fields are rejected.
 func Field(raw []byte, name string) ([]byte, bool) {
-	i := Skip(raw, 0)
-	if i >= len(raw) || raw[i] != '{' {
+	start, end, ok := FieldSpan(raw, name)
+	if !ok {
 		return nil, false
 	}
+	return raw[start:end], true
+}
+
+// FieldSpan has the same validation requirements and duplicate handling as Field.
+// The offsets allow callers to edit selected values without decoding other fields.
+func FieldSpan(raw []byte, name string) (int, int, bool) {
+	i := Skip(raw, 0)
+	if i >= len(raw) || raw[i] != '{' {
+		return 0, 0, false
+	}
 	i++
-	var found []byte
+	start, finish, found := 0, 0, false
 	for {
 		i = Skip(raw, i)
 		if raw[i] == '}' {
@@ -78,10 +88,10 @@ func Field(raw []byte, name string) ([]byte, bool) {
 		i = Skip(raw, i+1)
 		end = EndValue(raw, i)
 		if match {
-			if found != nil {
-				return nil, false
+			if found {
+				return 0, 0, false
 			}
-			found = raw[i:end]
+			start, finish, found = i, end, true
 		}
 		i = Skip(raw, end)
 		if raw[i] == '}' {
@@ -89,5 +99,5 @@ func Field(raw []byte, name string) ([]byte, bool) {
 		}
 		i++
 	}
-	return found, found != nil
+	return start, finish, found
 }

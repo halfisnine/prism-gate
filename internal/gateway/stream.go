@@ -368,11 +368,12 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 }
 func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []byte, sequence ...int64) []byte {
 	if result.Passthrough && len(original) > 0 {
-		return original
+		return replaceErrorFrameData(original, result.Body)
 	}
 	if p == domain.Responses {
 		var envelope struct {
-			Error struct {
+			RequestID string `json:"request_id"`
+			Error     struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 				Param   any    `json:"param"`
@@ -383,7 +384,7 @@ func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []by
 		if len(sequence) > 0 {
 			n = sequence[0] + 1
 		}
-		body, _ := json.Marshal(map[string]any{"type": "error", "sequence_number": n, "code": envelope.Error.Code, "message": envelope.Error.Message, "param": envelope.Error.Param})
+		body, _ := json.Marshal(map[string]any{"type": "error", "sequence_number": n, "code": envelope.Error.Code, "message": envelope.Error.Message, "param": envelope.Error.Param, "request_id": envelope.RequestID})
 		return []byte("event: error\ndata: " + string(body) + "\n\n")
 	}
 	prefix := ""
@@ -393,6 +394,49 @@ func streamErrorFrame(p domain.Protocol, result finalerror.Result, original []by
 	// A JSON envelope is encoded on a single data line; never emit a success marker.
 	return []byte(prefix + "data: " + strings.TrimSpace(result.Body) + "\n\n")
 }
+
+// Keep event names, IDs, retry hints and comments, replacing only the JSON data.
+// A multiline data value becomes one JSON line; LF, CRLF and CR frames are valid.
+func replaceErrorFrameData(original []byte, body string) []byte {
+	// Formatting whitespace may originate from multiple provider data lines.
+	// It cannot be written as bare newlines inside a single SSE data line.
+	if strings.ContainsAny(body, "\r\n") {
+		var compact bytes.Buffer
+		if json.Compact(&compact, []byte(body)) == nil {
+			body = compact.String()
+		}
+	}
+	var out bytes.Buffer
+	out.Grow(len(original) + len(body))
+	written := false
+	for i := 0; i < len(original); {
+		end := i
+		for end < len(original) && original[end] != '\r' && original[end] != '\n' {
+			end++
+		}
+		next := end
+		if next < len(original) {
+			next++
+			if original[end] == '\r' && next < len(original) && original[next] == '\n' {
+				next++
+			}
+		}
+		line := original[i:end]
+		if bytes.Equal(line, []byte("data")) || bytes.HasPrefix(line, []byte("data:")) {
+			if !written {
+				out.WriteString("data: ")
+				out.WriteString(strings.TrimSpace(body))
+				out.Write(original[end:next])
+				written = true
+			}
+		} else {
+			out.Write(original[i:next])
+		}
+		i = next
+	}
+	return out.Bytes()
+}
+
 func (e *Engine) finishStream(ctx context.Context, w http.ResponseWriter, r *http.Request, p domain.Protocol, meta *Metadata, a *attemptResponse, err error, pinned *snapshot.Snapshot, channel string, original []byte, capture func(*FinalRecord)) {
 	meta.Status = a.response.StatusCode
 	meta.Committed = true
@@ -436,6 +480,17 @@ func (e *Engine) finishStream(ctx context.Context, w http.ResponseWriter, r *htt
 		terminal.Code = ae.code
 		result = finalerror.Result{Status: meta.Status, Body: inboundErrorBody(p, ae.status, ae.code, "无法保存后续响应关联，流已结束。"), Passthrough: true, Reason: "outside_scope"}
 	}
+	// The reader reserves memory for the original event, not additional copies of
+	// a potentially large error. Reserve decoration/framing before allocating them.
+	decorationBudget := int64(len(result.Body))*6 + (128 << 10)
+	if e.parse.take(decorationBudget) {
+		defer e.parse.give(decorationBudget)
+	} else {
+		meta.Reason = "parse_budget_exhausted"
+		terminal = finalerror.Error{Source: "local", Category: "other", Attempt: meta.Attempts, LocalReason: "internal_error", Status: 503, Body: "错误响应内存预算不足。"}
+		result = finalerror.Resolve(p, terminal, nil, nil, nil)
+	}
+	result.Body = finalerror.WithRequestID(p, result.Body, meta.RequestID)
 	frame := streamErrorFrame(p, result, a.errorFrame, a.responseSequence)
 	result.Body = string(frame)
 	result.Status = meta.Status

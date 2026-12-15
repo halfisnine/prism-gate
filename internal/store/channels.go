@@ -52,6 +52,22 @@ func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.Chann
 			before = &v
 		}
 		channel := &c.Channels[index]
+		if channel.Adapter != "" && channel.Adapter != req.Adapter {
+			// This cache is replaceable; historical pricing evidence remains in
+			// model versions. Removing it also prevents revival after A -> B -> A.
+			if _, err := tx.ExecContext(ctx, `DELETE FROM pricing_snapshots WHERE channel_id=?`, id); err != nil {
+				return nil, err
+			}
+		}
+		if channel.Adapter != req.Adapter && channel.PricingSource != nil {
+			// A parser change must invalidate the previous price snapshot/evidence.
+			source := *channel.PricingSource
+			source.Format = ""
+			if req.Adapter == domain.Sub2API {
+				source.Format = "sub2api"
+			}
+			channel.PricingSource = &source
+		}
 		if channel.RouteIdentityID == "" || channel.BaseURL != req.BaseURL || channel.Adapter != req.Adapter {
 			channel.RouteIdentityID = newID("route_")
 		}
@@ -88,42 +104,5 @@ func (s *SQLStore) WriteChannel(ctx context.Context, id string, req domain.Chann
 	})
 }
 func (s *SQLStore) DeleteChannel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
-	return s.MutateDraft(ctx, rev, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
-		index := findChannel(c, id)
-		if index < 0 {
-			return nil, domain.ErrNotFound
-		}
-		events := []domain.AuditEvent{}
-		for i, m := range c.Models {
-			if m.UsesChannel(id) {
-				bindings := []domain.ModelChannel{}
-				for _, binding := range m.Bindings() {
-					if binding.ChannelID != id {
-						bindings = append(bindings, binding.Clone())
-					}
-				}
-				m.ChannelBindings = bindings
-				m.ChannelID, m.RoutingStrategy, m.Routes = "", "", []domain.TargetRoute{}
-				m.RoutingIncomplete = !m.RoutingComplete(c.Channels)
-				if err := m.Input().ValidateChannels(c.Channels); err != nil {
-					return nil, err
-				}
-				domain.PruneReferenceTargets(&m)
-				c.Models[i] = m
-				events = append(events, domain.AuditEvent{Action: domain.AuditModel, EntityID: m.ID})
-			}
-		}
-		keys := []domain.KeyConfig{}
-		retired := 0
-		for _, k := range c.Keys {
-			if k.ChannelID == id {
-				retired++
-			} else {
-				keys = append(keys, k)
-			}
-		}
-		c.Keys = keys
-		c.Channels = append(c.Channels[:index], c.Channels[index+1:]...)
-		return append(events, domain.AuditEvent{Action: domain.AuditChannelDelete, EntityID: id, Details: domain.AuditDetails{Retired: retired}}), nil
-	})
+	return s.DeleteEntities(ctx, "channel", domain.BatchDeleteRequest{DraftRevision: rev, IDs: []string{id}})
 }

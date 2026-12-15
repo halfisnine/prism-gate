@@ -5,18 +5,21 @@ import { useModelDiscovery } from "./model-discovery-cache";
 import "./model-target-picker.css";
 
 const rowHeight = 28, windowSize = 30;
-export function ModelTargetPicker({channel, draft, credential, value, label, onChange}: {
+export function ModelTargetPicker({channel, draft, credential, value, label, onChange, disabled = false, browseAllOnOpen = false}: {
   channel?: Channel; draft: Draft; credential: string; value: string; label: string; onChange: (value: string) => void;
+  disabled?: boolean; browseAllOnOpen?: boolean;
 }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), panel = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false), [active, setActive] = useState(-1), [scroll, setScroll] = useState(0);
-  const discovery = useModelDiscovery(channel, draft, credential, open);
+  const [browseAll, setBrowseAll] = useState(false);
+  const discovery = useModelDiscovery(channel, draft, credential, open && !disabled);
   const items = useMemo(() => {
-    const q = value.toLocaleLowerCase();
+    const q = browseAll ? "" : value.toLocaleLowerCase();
     const rank = (name: string) => name === q ? 0 : name.startsWith(q) ? 1 : 2;
     return (discovery.result?.items || []).filter(m => m.name.toLocaleLowerCase().includes(q)).sort((a,b) => rank(a.name.toLocaleLowerCase()) - rank(b.name.toLocaleLowerCase()));
-  }, [discovery.result, value]);
-  useEffect(() => { setActive(-1); setScroll(0); if (list.current) list.current.scrollTop = 0; }, [value, discovery.result]);
+  }, [discovery.result, value, browseAll]);
+  useEffect(() => { setActive(-1); setScroll(0); if (list.current) list.current.scrollTop = 0; }, [value, discovery.result, browseAll]);
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => {
     if (!open) return;
     window.dispatchEvent(new CustomEvent("prismgate:picker-open", {detail: id}));
@@ -49,7 +52,8 @@ export function ModelTargetPicker({channel, draft, credential, value, label, onC
     return () => { observer.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); p.hidePopover(); };
   }, [open]);
   const start = Math.max(0, Math.floor(scroll / rowHeight) - 10), end = Math.min(items.length, start + windowSize);
-  function choose(name: string) { onChange(name); setOpen(false); input.current?.focus({preventScroll: true}); }
+  function choose(name: string) { if (disabled) return; onChange(name); setOpen(false); input.current?.focus({preventScroll: true}); }
+  function expand() { setBrowseAll(browseAllOnOpen); setOpen(true); }
   function move(delta: number) {
     const next = Math.max(0, Math.min(items.length - 1, active + delta));
     setActive(next);
@@ -62,21 +66,21 @@ export function ModelTargetPicker({channel, draft, credential, value, label, onC
   return <div className="model-target-picker" ref={root}>
     <input ref={input} role="combobox" aria-label={label} aria-expanded={open} aria-autocomplete="list" aria-controls={open ? id : undefined}
       aria-activedescendant={open && active >= start && active < end ? `${id}-${active}` : undefined}
-      placeholder="搜索或填写下游模型名称" value={value}
-      onClick={() => setOpen(true)} onChange={e => {onChange(e.target.value); setOpen(true);}}
+      placeholder="搜索或填写下游模型名称" value={value} disabled={disabled}
+      onClick={expand} onChange={e => {setBrowseAll(false); onChange(e.target.value); setOpen(true);}}
       onKeyDown={e => {
         if (e.key === "Escape" && open) {e.preventDefault(); e.stopPropagation(); setOpen(false);}
-        else if (e.key === "ArrowDown" || e.key === "ArrowUp") {e.preventDefault(); setOpen(true); if (items.length) move(e.key === "ArrowDown" ? 1 : -1);}
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") {e.preventDefault(); if (!open) expand(); else if (items.length) move(e.key === "ArrowDown" ? 1 : -1);}
         else if (e.key === "Enter" && open) {e.preventDefault(); if (active >= 0 && items[active]) choose(items[active].name); else setOpen(false);}
         else if (e.key === "Tab") setOpen(false);
       }}/>
-    <button type="button" className="model-target-arrow" aria-label={`展开${label}候选模型`} tabIndex={-1} onClick={() => {input.current?.focus(); setOpen(!open);}}><ChevronDown size={13}/></button>
+    <button type="button" className="model-target-arrow" aria-label={`展开${label}候选模型`} disabled={disabled} tabIndex={-1} onClick={() => {input.current?.focus(); if (open) setOpen(false); else expand();}}><ChevronDown size={13}/></button>
     {open && <div className="model-target-panel" popover="manual" ref={panel}>
       <div className="model-target-list" id={id} role="listbox" aria-label={`${label}候选模型`} ref={list} onScroll={e => setScroll(e.currentTarget.scrollTop)}>
         <div style={{height: items.length * rowHeight, position: "relative"}}>
           {items.slice(start, end).map((m, i) => <div role="option" id={`${id}-${start+i}`} key={m.name} aria-selected={active === start+i}
             className="model-target-option" title={m.name} style={{top: (start+i)*rowHeight}}
-            onPointerDown={e => e.preventDefault()} onMouseEnter={() => setActive(start+i)} onClick={() => choose(m.name)}>{m.name}</div>)}
+            onPointerDown={e => e.preventDefault()} onMouseEnter={() => setActive(start+i)} onClick={e => {e.preventDefault(); choose(m.name);}}>{m.name}</div>)}
         </div>
       </div>
       {!items.length && <p className="model-target-empty">{discovery.busy ? "正在获取模型，可继续手动输入…" : discovery.result ? "没有匹配模型，可手动输入" : "暂无模型清单，可手动输入"}</p>}

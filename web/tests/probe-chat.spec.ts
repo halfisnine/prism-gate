@@ -14,6 +14,7 @@ for (const kind of ["channel", "model"] as const) test(`${kind} 流式对话：�
   const seen: { messages: { role: string; content: string }[]; stream: boolean }[] = [];
   let complete: (() => void) | undefined, held: ServerResponse | undefined, cancellations = 0;
   const server = createServer((req, res) => {
+    if (req.method === "GET") { res.setHeader("Content-Type", "application/json"); res.end('{"data":[{"id":"native-chat"}]}'); return; }
     let raw = "";
     req.on("data", c => raw += c);
     req.on("end", () => {

@@ -98,7 +98,7 @@ func TestQuotaOrdinaryFailuresNeverRetryOrDisable(t *testing.T) {
 			defer down.Close()
 			f := setupEngine(t, down.URL, nil)
 			status, raw, meta := f.call(`{"model":"public-a"}`, nil)
-			if status != tc.status || string(raw) != tc.body || meta.Attempts != 1 || calls.Load() != 1 {
+			if status != tc.status || withoutRequestID(t, string(raw), meta.RequestID) != tc.body || meta.Attempts != 1 || calls.Load() != 1 {
 				t.Fatal(status, string(raw), meta, calls.Load())
 			}
 			for _, id := range f.keys {
@@ -148,7 +148,7 @@ func TestQuotaLimitedAndAllUseEachInitialCandidateAtMostOnce(t *testing.T) {
 			}
 			f.eightKeys(p)
 			status, raw, m := f.call(`{"model":"public-a"}`, nil)
-			if status != 403 || string(raw) != walletError || m.Attempts != tc.n || m.Reason != "quota_insufficient" {
+			if status != 403 || withoutRequestID(t, string(raw), m.RequestID) != walletError || m.Attempts != tc.n || m.Reason != "quota_insufficient" {
 				t.Fatal(status, string(raw), m)
 			}
 			mu.Lock()

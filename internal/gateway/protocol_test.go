@@ -238,7 +238,7 @@ func TestMessagesGeminiNativeErrorEnvelopesBeforeAndAfterCommit(t *testing.T) {
 					request = `{}`
 				}
 				status, raw, m := f.native(path, request, nil)
-				if status != 200 || raw != prefix+event || m.Attempts != 1 || calls.Load() != 1 || m.Final == nil {
+				if status != 200 || withoutRequestID(t, raw, m.RequestID) != prefix+event || m.Attempts != 1 || calls.Load() != 1 || m.Final == nil {
 					t.Fatal(status, raw, m)
 				}
 				assertKeyEnabled(t, f, 0, true)

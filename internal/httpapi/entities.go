@@ -28,6 +28,19 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	if path == "channels/batch-delete" && r.Method == http.MethodPost {
+		var req domain.BatchDeleteRequest
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		result, err := s.repo.DeleteEntities(ctx, "channel", req)
+		if err != nil {
+			s.managementError(w, err)
+		} else {
+			data(w, result)
+		}
+		return true
+	}
 	if r.Method == http.MethodGet {
 		switch path {
 		case "capabilities":

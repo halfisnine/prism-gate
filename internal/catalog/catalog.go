@@ -73,23 +73,11 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 			row["billing_expr"] = `tier("request", fixed(` + p.PerRequest.String() + `))`
 		} else {
 			row["quota_type"] = 0
-			expr := `tier("base", p * ` + p.Input.String() + ` + c * ` + p.Output.String()
-			if p.CacheRead != nil {
-				expr += ` + cr * ` + p.CacheRead.String()
+			if p.Tiered != nil {
+				row["billing_expr"] = tieredExpression(*p.Tiered)
+			} else {
+				row["billing_expr"] = tokenExpression("base", p.Amounts())
 			}
-			if p.CacheWrite != nil {
-				// The UI has one cache-write price, shared by every TTL.
-				for _, variable := range []string{"cc", "cc1h", "cc12h"} {
-					expr += ` + ` + variable + ` * ` + p.CacheWrite.String()
-				}
-			}
-			if p.AudioInput != nil {
-				expr += ` + ai * ` + p.AudioInput.String()
-			}
-			if p.AudioOutput != nil {
-				expr += ` + ao * ` + p.AudioOutput.String()
-			}
-			row["billing_expr"] = expr + `)`
 		}
 		prices = append(prices, row)
 	}
@@ -98,6 +86,37 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 	raw, err := json.Marshal(prices)
 	c.prices = raw
 	return c, err
+}
+
+func tokenExpression(name string, q domain.QuoteAmounts) string {
+	expr := `tier("` + name + `", p * ` + q.Input.String() + ` + c * ` + q.Output.String()
+	for _, item := range []struct {
+		variable string
+		amount   *domain.Money
+	}{{"cr", q.CacheRead}, {"cc", q.CacheWrite}, {"cc1h", q.CacheWrite}, {"cc12h", q.CacheWrite}, {"ai", q.AudioInput}, {"ao", q.AudioOutput}} {
+		if item.amount != nil {
+			expr += " + " + item.variable + " * " + item.amount.String()
+		}
+	}
+	return expr + ")"
+}
+
+func tieredExpression(q domain.TieredQuote) string {
+	variable := "len"
+	if q.Basis == "input_tokens" {
+		variable = "p"
+	}
+	expr := ""
+	for i, tier := range q.Tiers {
+		if tier.UpTo != nil {
+			expr += variable + " <= " + strconv.FormatInt(*tier.UpTo, 10) + " ? "
+		}
+		expr += tokenExpression("tier_"+strconv.Itoa(i+1), tier.QuoteAmounts)
+		if tier.UpTo != nil {
+			expr += " : "
+		}
+	}
+	return expr
 }
 func (c *Catalog) Pricing(version domain.VersionID) ([]byte, error) {
 	return json.Marshal(map[string]any{"success": true, "data": c.prices, "group_ratio": map[string]int{"default": 1}, "usable_group": map[string]string{"default": "默认分组"}, "config_version": version})

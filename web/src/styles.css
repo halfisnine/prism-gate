@@ -2019,3 +2019,10 @@ input[type="radio"] {
 .config-delete-dialog .delete-references ul { max-height: 160px; overflow: auto; padding-left: 20px; }
 .config-delete-dialog .delete-entity-name { overflow-wrap: anywhere; }
 .model-design-page .model-icon-action.danger, .config-delete-dialog .button.danger { color: #b42318; }
+
+.management-bulk-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; }
+.management-bulk-toolbar > span { color: var(--muted); font-size: 12px; }
+.management-bulk-toolbar > .danger, .model-bulk-actions > .danger { color: #b42318; }
+.page-channels .channel-selection { width: 14px; height: 14px; margin: 0 2px 0 0; flex: none; }
+.config-delete-dialog .delete-target-list { max-height: 180px; overflow: auto; padding: 8px 8px 8px 28px; background: #f8faf9; border: 1px solid var(--border); border-radius: 6px; }
+.config-delete-dialog .delete-target-list > li { white-space: nowrap; }

@@ -1,4 +1,5 @@
 import {test,expect} from './isolated-service';
+import {quoteSources} from './pricing-source-helpers';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
 test('五种处理、同名归组、当前系数、隐藏渠道权重和整批保存',async({page,request},info)=>{
  const live=async()=>(await(await request.get('/api/admin/live/draft',{headers})).json()).data;
@@ -18,24 +19,23 @@ test('五种处理、同名归组、当前系数、隐藏渠道权重和整批�
  const before=structuredClone(d),weighted=before.config.models.find((m:any)=>m.public_name==='ui-weighted');
  await page.goto('/admin/#channels');await page.getByLabel('管理员 Key').fill(key);await page.getByRole('button',{name:'登录',exact:true}).click();await page.getByRole('button',{name:'批量映射 模型组渠道0',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'批量映射定价',exact:true});
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
+
   if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();
  await modal.getByLabel('批量查找文本',{exact:true}).fill('native');await modal.getByLabel('批量替换文本',{exact:true}).fill('public');
  await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill('native-new1\nnative-new2\nnative-single\nnative-weighted\nnative-append\nnative-skip');await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();
  const names=['ui-new-group','ui-new-group','ui-single','ui-weighted','ui-weighted','ui-skip'];for(let i=0;i<names.length;i++)await modal.getByLabel(`批量对外名字${i+1}`,{exact:true}).fill(names[i]);
  for(const[i,action]of ['create','create','modify','weighted','append','create'].entries())await expect(modal.getByLabel(`批量同名处理${i+1}`,{exact:true})).toHaveValue(action);
  await modal.getByLabel('批量同名处理6',{exact:true}).selectOption('skip');
- await expect(modal.getByLabel('目标参与参考3',{exact:true})).toBeChecked();await expect(modal.getByLabel('目标价格权重3',{exact:true})).toHaveValue('1');
- await expect(modal.getByLabel('批量建议系数',{exact:true})).toHaveValue('');await expect(modal.getByLabel('批量建议系数',{exact:true})).toHaveAttribute('placeholder','多个值');
- await modal.getByLabel('批量建议系数',{exact:true}).fill('2');
- for(const i of [1,2,5])await modal.getByLabel(`目标参与参考${i}`,{exact:true}).check();
- await modal.getByLabel('目标价格权重1',{exact:true}).fill('0.5');await modal.getByLabel('目标价格权重2',{exact:true}).fill('1.5');
+ await expect(modal.locator('.batch-row').nth(2).locator('.batch-quote-source-cell')).toHaveText('自动使用该目标');
+ await expect(modal.getByLabel('批量倍率',{exact:true})).toHaveValue('');await expect(modal.getByLabel('批量倍率',{exact:true})).toHaveAttribute('placeholder','多个值');
+ await modal.getByLabel('批量倍率',{exact:true}).fill('2');
+ const newGroup=await quoteSources(modal,'ui-new-group');await newGroup.getByRole('button',{name:'全部用于计算',exact:true}).click();await newGroup.locator('input[aria-label^="价格权重"]').nth(0).fill('0.5');await newGroup.locator('input[aria-label^="价格权重"]').nth(1).fill('1.5');const weightedGroup=await quoteSources(modal,'ui-weighted');await weightedGroup.getByRole('checkbox').last().check();
  await expect(modal.getByRole('region',{name:'正式报价：ui-new-group',exact:true})).toHaveCount(1);
- await modal.getByRole('button',{name:'采用选中行建议价',exact:true}).click();
+ await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();
  await expect(modal.getByRole('region',{name:'正式报价：ui-new-group',exact:true}).getByLabel('按次正式报价',{exact:true})).toHaveValue('5');
  await expect(modal.getByRole('region',{name:'正式报价：ui-single',exact:true}).getByLabel('按次正式报价',{exact:true})).toHaveValue('8');
  await expect(modal.getByRole('region',{name:'正式报价：ui-weighted',exact:true}).getByLabel('按次正式报价',{exact:true})).toHaveValue('8');
- await modal.locator('.batch-group-container > summary').click();const detail=modal.locator('.batch-model-groups details').filter({has:page.locator('summary',{hasText:'ui-weighted'})});await detail.locator('summary').click();await expect(detail).toContainText('hidden');await expect(detail).toContainText('模型组渠道1');await expect(detail.getByLabel('模型建议系数 ui-weighted',{exact:true})).toHaveValue('2');
+ const detail=await quoteSources(modal,'ui-weighted');await expect(detail).toContainText('hidden');await expect(detail).toContainText('模型组渠道1');await expect(detail.getByLabel('模型倍率 ui-weighted',{exact:true})).toHaveValue('2');
  await page.screenshot({path:info.outputPath('groups-desktop.png'),fullPage:true});
  await modal.locator('.batch-group-container > summary').click();await page.setViewportSize({width:390,height:844});
  expect(await modal.locator('.batch-row > td').evaluateAll(es=>es.every(e=>getComputedStyle(e).whiteSpace==='nowrap'))).toBe(true);
@@ -44,7 +44,7 @@ test('五种处理、同名归组、当前系数、隐藏渠道权重和整批�
  await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
  d=await live();expect(d.revision).toBe(before.revision+1);expect(d.config.models.some((m:any)=>m.public_name==='ui-skip')).toBe(false);
  const grouped=d.config.models.find((m:any)=>m.public_name==='ui-new-group');expect(grouped.channel_bindings[0].routes.length).toBe(2);expect(d.config.prices.filter((p:any)=>p.model_id===grouped.id)).toHaveLength(1);
- const saved=d.config.models.find((m:any)=>m.id===weighted.id);expect(saved.channel_bindings[0].association_id).toBe(weighted.channel_bindings[0].association_id);expect(saved.channel_bindings[0].routes[0]).toEqual(weighted.channel_bindings[0].routes[0]);expect(saved.channel_bindings[1]).toEqual(weighted.channel_bindings[1]);expect(saved.reference_pricing.multiplier).toBe('2');expect(saved.repricing_required??false).toBe(false);
+ const saved=d.config.models.find((m:any)=>m.id===weighted.id);expect(saved.channel_bindings[0].association_id).toBe(weighted.channel_bindings[0].association_id);expect(saved.channel_bindings[0].routes[0]).toEqual(weighted.channel_bindings[0].routes[0]);expect(saved.channel_bindings[1]).toEqual(weighted.channel_bindings[1]);expect(saved.reference_pricing.targets.every((t:any)=>t.multiplier==='2')).toBe(true);expect(saved.repricing_required??false).toBe(false);
 });
 test('关闭当前参考参与后仍能保存原建议，原来源变化继续阻止保存',async({page,request})=>{
  const live=async()=>(await(await request.get('/api/admin/live/draft',{headers})).json()).data;
@@ -54,14 +54,14 @@ test('关闭当前参考参与后仍能保存原建议，原来源变化继续�
  const content=JSON.stringify({success:true,group_ratio:{default:1},data:[{model_name:'basis-native',quota_type:1,model_price:2,enable_groups:['default']}]});await write(`channels/${ch}/pricing-snapshots`,{draft_revision:d.revision,content});
  await page.goto('/admin/#channels');await page.getByLabel('管理员 Key').fill(key);await page.getByRole('button',{name:'登录',exact:true}).click();await page.getByRole('button',{name:'批量映射 依据独立校验渠道',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'批量映射定价',exact:true});
-  await modal.getByRole("button",{name:"高级设置",exact:true}).click();
-  if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();await modal.getByLabel('批量查找文本',{exact:true}).fill('native');await modal.getByLabel('批量替换文本',{exact:true}).fill('public');await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill('basis-native');await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();
- await modal.getByLabel('目标参与参考1',{exact:true}).check();await modal.getByRole('button',{name:'采用选中行建议价',exact:true}).click();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('2');
- await modal.getByLabel('目标参与参考1',{exact:true}).uncheck();await modal.getByRole('button',{name:'使用已有快照计算',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'预览完成'})).toBeVisible();
+
+  if(await modal.locator(".batch-rename-tools").count()) await modal.locator(".batch-rename-tools > summary").click();await modal.getByLabel('批量查找文本',{exact:true}).fill('native');await modal.getByLabel('批量替换文本',{exact:true}).fill('public');await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill('basis-native\nbasis-native-other');await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();
+ await modal.getByLabel('批量对外名字2',{exact:true}).fill('basis-public');const sources=await quoteSources(modal,'basis-public');await sources.getByRole('checkbox').first().check();await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('2');
+ await sources.getByRole('checkbox').first().uncheck();
  await write(`channels/${ch}/pricing-snapshots`,{draft_revision:d.revision,content});
  await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal.getByRole('alert')).toContainText('快照已变化');expect((await live()).revision).toBe(d.revision);await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('2');
  // Explicitly re-adopt current sources, then disable only the current rule.
- await modal.getByLabel('目标参与参考1',{exact:true}).check();page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'采用选中行建议价',exact:true}).click();await modal.getByLabel('目标参与参考1',{exact:true}).uncheck();await modal.getByRole('button',{name:'使用已有快照计算',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'预览完成'})).toBeVisible();
+ await sources.getByRole('checkbox').first().check();page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await sources.getByRole('checkbox').first().uncheck();
  await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
  d=await live();const m=d.config.models.find((m:any)=>m.public_name==='basis-public'),price=d.config.prices.find((p:any)=>p.model_id===m.id);expect(m.reference_pricing.targets[0].enabled).toBe(false);expect(price.usd_per_request).toBe('2');expect(price.reference_evidence.items).toHaveLength(1);expect(price.reference_evidence.rule.targets[0].enabled).toBe(true);
 });

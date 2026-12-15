@@ -8,6 +8,7 @@ import (
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"net/url"
 	"sort"
+	"strconv"
 )
 
 func (s *SQLStore) pricingHeaders(ctx context.Context, q interface {
@@ -37,8 +38,16 @@ func (s *SQLStore) WritePricingSource(ctx context.Context, id string, req domain
 		if i < 0 {
 			return nil, domain.ErrNotFound
 		}
-		if c.Channels[i].Adapter != domain.NewAPI {
-			return nil, domain.Invalid("pricing_source", "newapi_only")
+		if c.Channels[i].Adapter != domain.NewAPI && c.Channels[i].Adapter != domain.Sub2API {
+			return nil, domain.Invalid("pricing_source", "unsupported_adapter")
+		}
+		req.Source.Format = ""
+		if c.Channels[i].Adapter == domain.Sub2API {
+			req.Source.Format = "sub2api"
+			groupID, err := strconv.ParseInt(req.Source.Group, 10, 64)
+			if err != nil || groupID <= 0 || strconv.FormatInt(groupID, 10) != req.Source.Group {
+				return nil, domain.Invalid("pricing_source", "sub2api_group_id_required")
+			}
 		}
 		if e := req.Source.Validate(); e != nil {
 			return nil, e

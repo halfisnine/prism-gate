@@ -30,12 +30,12 @@ test('独立保存、完整目标权重、新系数、采用取消与持久重�
     const editor = await open(page, name, true);
     await expect(editor.getByRole('tab', { name: /^定价/ })).toHaveAttribute('aria-selected', 'true');
     await expect(editor.locator('.model-pricing-ledger tbody tr')).toHaveCount(4);
-    await editor.getByLabel('建议定价系数', { exact: true }).fill('2');
+    await editor.getByLabel('倍率', { exact: true }).fill('2');
     await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
     await expect(editor.locator('.reference-summary')).toContainText('8 元/次');
     await expect(editor.locator('.composer-pricing h3')).toHaveText('统一对外报价 元/次');
     await expect(editor.locator('.composer-price-label label')).toHaveText('报价');
-    await expect(editor.locator('.pricing-calculation-formula')).toHaveText('公式：按次：[(1 × 1 + 3 × 1 + 5 × 1 + 7 × 1) ÷ (1 + 1 + 1 + 1)] × 2 → 8 元/次');
+    await expect(editor.locator('.pricing-calculation-formula')).toHaveText('公式：按次：[(1 × 2 × 1 + 3 × 2 × 1 + 5 × 2 × 1 + 7 × 2 × 1) ÷ (1 + 1 + 1 + 1)] → 8 元/次');
     const summary = editor.locator('.reference-summary');
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 844 });
@@ -87,7 +87,7 @@ test('独立保存、完整目标权重、新系数、采用取消与持久重�
     await editor.getByRole('button', { name: '前往定价', exact: true }).click();
     await expect(editor.getByLabel('模型每次报价', { exact: true })).toHaveValue('7.9');
     await editor.getByRole('button', { name: '权重定价', exact: true }).click();
-    await expect(editor.getByLabel('建议定价系数', { exact: true })).toHaveValue('2');
+    await expect(editor.getByLabel('倍率', { exact: true })).toHaveValue('2');
     await waitSave(page, () => editor.getByRole('button', { name: '保存定价并生效', exact: true }).click(), `/models/${id}/reference`);
     d = await live(request);
     expect(d.config.prices.find((p: any) => p.model_id === id).usd_per_request).toBe('7.9');
@@ -224,19 +224,19 @@ test('按Token公式分别展示输入输出及零缓存，排除未参与、零
     }
     await login(page); const editor = await open(page, name, true), ledger = editor.locator('.model-pricing-ledger tbody tr');
     await editor.getByLabel('参考计费类型', { exact: true }).selectOption('token');
-    await ledger.nth(0).getByRole('textbox').fill('0.5'); await ledger.nth(1).getByRole('textbox').fill('1.5');
-    await ledger.nth(3).getByRole('textbox').fill('0');
-    await editor.getByLabel('建议定价系数', { exact: true }).fill('2');
+    await ledger.nth(0).getByLabel('价格权重 target-0-0',{exact:true}).fill('0.5'); await ledger.nth(1).getByLabel('价格权重 target-0-1',{exact:true}).fill('1.5');
+    await ledger.nth(3).getByLabel('价格权重 target-1-1',{exact:true}).fill('0');
+    await editor.getByLabel('倍率', { exact: true }).fill('2');
     await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
     const formula = editor.locator('.pricing-calculation-formula');
-    await expect(formula).toContainText('输入：[(2 × 0.5 + 4 × 1.5) ÷ (0.5 + 1.5)] × 2 → 7 元/百万Token');
-    await expect(formula).toContainText('输出：[(4 × 0.5 + 8 × 1.5) ÷ (0.5 + 1.5)] × 2 → 14 元/百万Token');
-    await expect(formula).toContainText('缓存读：[(0 × 0.5 + 0 × 1.5) ÷ (0.5 + 1.5)] × 2 → 0 元/百万Token');
+    await expect(formula).toContainText('输入：[(2 × 2 × 0.5 + 4 × 2 × 1.5) ÷ (0.5 + 1.5)] → 7 元/百万Token');
+    await expect(formula).toContainText('输出：[(4 × 2 × 0.5 + 8 × 2 × 1.5) ÷ (0.5 + 1.5)] → 14 元/百万Token');
+    await expect(formula).toContainText('缓存读：[(0 × 2 × 0.5 + 0 × 2 × 1.5) ÷ (0.5 + 1.5)] → 0 元/百万Token');
     await expect(formula).not.toContainText('99'); await expect(formula).not.toContainText('缓存写');
     await ledger.nth(1).getByRole('checkbox').uncheck();
     await expect(formula).toHaveCount(0);
     await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
-    await expect(formula).toContainText('输入：[(2 × 0.5) ÷ (0.5)] × 2 → 4 元/百万Token');
+    await expect(formula).toContainText('输入：[(2 × 2 × 0.5) ÷ (0.5)] → 4 元/百万Token');
     await expect(formula).not.toContainText('1.5');
     expect(await live(request)).toEqual(d);
     await page.screenshot({ path: info.outputPath('token-formula.png'), fullPage: true });

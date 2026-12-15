@@ -114,9 +114,11 @@ function managementMessage(error?: {
     missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
   };
   const field = error?.fields?.[0];
-  if(field?.field==="pricing_source") return "价格来源配置无效：仅支持NewAPI，请检查完整URL、来源模式、分组及大于0的金额换算。";
+  if(field?.field==="pricing_source" && field.code==="sub2api_group_id_required") return "请先测试获取分组，再选择对应分组ID保存价格来源。";
+  if(field?.field==="pricing_source") return "价格来源配置无效：支持NewAPI和Sub2API，请检查完整URL、来源模式、分组及大于0的金额换算。";
   if(field?.field==="pricing_headers") return field.code==="clear_for_new_origin" ? "价格地址跨源变化，请明确清除原请求头并按需重新填写。" : "请求头无效：请检查重复名称、空User-Agent、非法字符或受保护传输头。";
   if(field?.field==="reference_pricing") {
+    if(field.code==="invalid_multiplier") return "来源倍率须为大于或等于0的数字，最多9位小数；设置为0时按免费报价规则确认。";
     if(field.code==="unknown_target") return "定价目标与当前映射不一致。请重新打开模型，核对目标映射后再计算；当前正式报价保持不变。";
     if(field.code==="invalid_weight_or_duplicate") return "价格权重须为0至1000000、最多6位小数，且同一目标不能重复参与定价。";
     return "参考规则无效，请检查计费方式、定价系数和参与定价的目标。";

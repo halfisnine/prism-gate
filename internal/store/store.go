@@ -51,6 +51,7 @@ type Repository interface {
 	ChangeState(context.Context, string, domain.StateRevision, bool, string, bool) (domain.KeyState, error)
 	WriteModel(context.Context, string, domain.ModelWrite) (domain.Draft, error)
 	DeleteModel(context.Context, string, domain.DraftRevision) (domain.Draft, error)
+	DeleteEntities(context.Context, string, domain.BatchDeleteRequest) (domain.Draft, error)
 	Models(context.Context, string, string, int, int, domain.DraftRevision) (domain.ModelPage, error)
 	WritePrices(context.Context, domain.PricesWrite) (domain.Draft, error)
 	PreviewPrices(context.Context, domain.BatchPriceRequest) (domain.BatchPriceResult, error)

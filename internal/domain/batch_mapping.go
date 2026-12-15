@@ -6,6 +6,7 @@ const MaxMappingBatch = 200
 
 // Batch identities remain channel/name pairs until resolved inside the transaction.
 type BatchReferenceTarget struct {
+	Multiplier     *Money `json:"multiplier,omitempty"`
 	AssociationID  string `json:"association_id,omitempty"`
 	TargetID       string `json:"target_id,omitempty"`
 	Candidate      bool   `json:"candidate"`
@@ -34,6 +35,7 @@ type MappingGroup struct {
 // ReferenceTargetEdit identifies a target within this revision's full model.
 // It only changes price participation, never mapping or routing identity.
 type ReferenceTargetEdit struct {
+	Multiplier     *Money `json:"multiplier,omitempty"`
 	ChannelID      string `json:"channel_id"`
 	DownstreamName string `json:"downstream_name"`
 	Enabled        bool   `json:"enabled"`

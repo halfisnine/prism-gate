@@ -10,8 +10,8 @@ export function sourceBilling(price?: SourcePrice | null): BillingKind {
 }
 export const billingLabels: Record<BillingKind, string> = { token: '按量', request: '按次', complex: '复杂计费', unknown: '未知' };
 export function SourcePriceValue({ price, snapshot, channel, error }: { price?: SourcePrice | null; snapshot?: PricingResult; channel?: Channel; error?: string }) {
-  if (price?.error) return <span className="source-price-status" title={price.error}>{sourceBilling(price) === 'complex' ? '复杂计费，需核对' : '来源价格不可用'}</span>;
-  if (price) return <span title={error ? `刷新失败，显示已有价格：${error}` : snapshot ? `价格获取时间：${snapshot.fetched_at}` : undefined}><QuoteValues quote={price}/>{error && <small className="error"> · 刷新失败</small>}</span>;
+  if (price?.error) return <span className="source-price-status" title={price.error}>{price.tiered && <QuoteValues quote={price} tierCacheWriteOptions={price.cache_write_tier_options}/>}<span className="source-price-error">{price.error}</span></span>;
+  if (price) return <span title={error ? `刷新失败，显示已有价格：${error}` : snapshot ? `价格获取时间：${snapshot.fetched_at}` : undefined}><QuoteValues quote={price} tierCacheWriteOptions={price.cache_write_tier_options}/>{error && <small className="error"> · 刷新失败</small>}</span>;
   const text = !channel?.pricing_source ? '未配置价格来源' : error ? '价格获取失败' : snapshot ? '来源未提供该模型价格' : '尚未获取价格';
   return <span className="source-price-status" title={error || text}>{text}</span>;
 }

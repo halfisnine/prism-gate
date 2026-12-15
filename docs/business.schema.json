@@ -193,6 +193,25 @@
       ],
       "type": "object"
     },
+    "BatchDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "ids"
+      ],
+      "type": "object"
+    },
     "BatchPriceItem": {
       "additionalProperties": false,
       "properties": {
@@ -357,6 +376,16 @@
         "enabled": {
           "type": "boolean"
         },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "target_id": {
           "type": "string"
         },
@@ -421,6 +450,26 @@
         "models",
         "prices",
         "settings"
+      ],
+      "type": "object"
+    },
+    "CacheWriteOption": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "page_price": {
+          "$ref": "#/$defs/Money"
+        },
+        "price": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "kind",
+        "page_price",
+        "price"
       ],
       "type": "object"
     },
@@ -1233,6 +1282,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tiered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TieredQuote"
             },
             {
               "type": "null"
@@ -3556,6 +3615,16 @@
             }
           ]
         },
+        "tiered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TieredQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "usd_per_request": {
           "anyOf": [
             {
@@ -3722,6 +3791,16 @@
             }
           ]
         },
+        "tiered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TieredQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "usd_per_request": {
           "anyOf": [
             {
@@ -3879,6 +3958,12 @@
         "fetched_at": {
           "type": "string"
         },
+        "group_names": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
         "groups": {
           "additionalProperties": {
             "$ref": "#/$defs/Money"
@@ -3910,8 +3995,17 @@
     "PricingSource": {
       "additionalProperties": false,
       "properties": {
+        "cache_write_choices": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
         "display_multiplier": {
           "$ref": "#/$defs/Money"
+        },
+        "format": {
+          "type": "string"
         },
         "group": {
           "type": "string"
@@ -4460,6 +4554,104 @@
       ],
       "type": "object"
     },
+    "QuoteTier": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audio_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "free_confirmed": {
+          "type": "boolean"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "per_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "up_to": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "up_to",
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "per_request",
+        "free_confirmed"
+      ],
+      "type": "object"
+    },
     "ReferenceEvidence": {
       "additionalProperties": false,
       "properties": {
@@ -4548,6 +4740,16 @@
         },
         "fetched_at": {
           "type": "string"
+        },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "price": {
           "anyOf": [
@@ -4664,6 +4866,16 @@
         "enabled": {
           "type": "boolean"
         },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "target_id": {
           "type": "string"
         },
@@ -4690,6 +4902,16 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "multiplier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "weight": {
           "$ref": "#/$defs/Money"
@@ -5231,6 +5453,21 @@
             }
           ]
         },
+        "cache_write_choice_required": {
+          "type": "boolean"
+        },
+        "cache_write_options": {
+          "items": {
+            "$ref": "#/$defs/CacheWriteOption"
+          },
+          "type": "array"
+        },
+        "cache_write_tier_options": {
+          "items": {
+            "$ref": "#/$defs/TierCacheWriteOptions"
+          },
+          "type": "array"
+        },
         "error": {
           "type": "string"
         },
@@ -5273,6 +5510,16 @@
             }
           ]
         },
+        "page_tiered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TieredQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "per_request": {
           "anyOf": [
             {
@@ -5288,6 +5535,19 @@
             "$ref": "#/$defs/Protocol"
           },
           "type": "array"
+        },
+        "selected_cache_write": {
+          "type": "string"
+        },
+        "tiered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TieredQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -5408,6 +5668,51 @@
         "downstream_name",
         "enabled",
         "weight"
+      ],
+      "type": "object"
+    },
+    "TierCacheWriteOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "items": {
+            "$ref": "#/$defs/CacheWriteOption"
+          },
+          "type": "array"
+        },
+        "up_to": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "up_to",
+        "options"
+      ],
+      "type": "object"
+    },
+    "TieredQuote": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "tiers": {
+          "items": {
+            "$ref": "#/$defs/QuoteTier"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "basis",
+        "tiers"
       ],
       "type": "object"
     },

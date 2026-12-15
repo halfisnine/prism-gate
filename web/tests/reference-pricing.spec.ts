@@ -29,6 +29,7 @@ test("在线价格来源默认Cookie：空值省略、模式切换、保存保�
     const open = async () => {
       await page.locator(".channel-group").filter({hasText: "Cookie便捷来源"}).getByRole("button", {name: "渠道设置", exact: true}).click();
       await page.getByRole("button", {name: "价格来源", exact: true}).click();
+      await page.locator(".source-auth-settings > summary").click();
     };
     await open();
     const source = page.getByRole("region", { name: "渠道价格来源", exact: true });
@@ -186,6 +187,7 @@ test("NewAPI来源自定义头、JSON快照、小数参考与独立正式价，�
   await priceSourceButton.click();
   await page.getByRole("button", {name: "价格来源", exact: true}).click();
   const source = page.getByRole("region", {name: "渠道价格来源", exact: true});
+  await source.locator(".source-auth-settings > summary").click();
   await source.getByLabel("价格来源模式").selectOption("import");
   await source.getByLabel("渠道金额换算").fill("200");
   await source.getByRole("button", { name: "添加请求头", exact: true }).click();
@@ -242,7 +244,7 @@ test("NewAPI来源自定义头、JSON快照、小数参考与独立正式价，�
     exact: true,
   });
   await dialog.getByRole("switch",{name:"配置定价",exact:true}).check();
-  await dialog.getByLabel("参与 native-one", { exact: true }).check();
+  await dialog.getByLabel("用于计算报价 native-one", { exact: true }).check();
   await dialog.getByLabel("价格权重 native-one", { exact: true }).fill("0.25");
   await dialog
     .getByRole("button", { name: "使用已有快照重新计算", exact: true })
@@ -297,8 +299,8 @@ test("NewAPI来源自定义头、JSON快照、小数参考与独立正式价，�
   const beforeAppend=await live();const original=beforeAppend.config.models.find((m:any)=>m.id===model.id);
   const appended=await request.patch(`/api/admin/live/models/${model.id}`,{headers,data:{draft_revision:beforeAppend.revision,public_name:original.public_name,channel_id:original.channel_id,protocols:original.protocols,routing_strategy:original.routing_strategy,routes:[...original.routes,{target_route_id:"",downstream_name:"native-added-later",enabled:true,weight:1}]}});expect(appended.status()).toBe(200);
   await page.reload();await page.getByRole("button",{name:"参考定价 参考定价模型",exact:true}).click();dialog=page.getByRole("dialog",{name:"编辑模型与报价",exact:true});
-  await expect(dialog.getByLabel("参与 native-added-later",{exact:true})).not.toBeChecked();await expect(dialog.getByLabel("价格权重 native-added-later",{exact:true})).toHaveValue("1");await expect(dialog.getByLabel("价格权重 native-one",{exact:true})).toHaveValue("0.25");
-  await dialog.getByLabel("参与 native-added-later",{exact:true}).check();await dialog.getByLabel("价格权重 native-added-later",{exact:true}).fill("0.75");await dialog.getByRole("button",{name:"使用已有快照重新计算",exact:true}).click();await expect(dialog.locator(".reference-summary").getByText("0.0177 元/次",{exact:true})).toHaveCount(2);await expect(dialog.getByLabel("模型每次报价",{exact:true})).toHaveValue("0.01");
+  await expect(dialog.getByLabel("用于计算报价 native-added-later",{exact:true})).not.toBeChecked();await expect(dialog.getByLabel("价格权重 native-added-later",{exact:true})).toHaveValue("1");await expect(dialog.getByLabel("价格权重 native-one",{exact:true})).toHaveValue("0.25");
+  await dialog.getByLabel("用于计算报价 native-added-later",{exact:true}).check();await dialog.getByLabel("价格权重 native-added-later",{exact:true}).fill("0.75");await dialog.getByRole("button",{name:"使用已有快照重新计算",exact:true}).click();await expect(dialog.locator(".reference-summary").getByText("0.0177 元/次",{exact:true})).toHaveCount(2);await expect(dialog.getByLabel("模型每次报价",{exact:true})).toHaveValue("0.01");
   await page.screenshot({
     path: info.outputPath("reference-desktop.png"),
     fullPage: true,

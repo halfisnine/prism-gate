@@ -64,6 +64,8 @@ export function ChannelsWorkspace(
   props: ManagementProps & { initialKeyPool?: boolean },
 ) {
   const { credential, draft, onDraft, onUnauthorized, onDirtyChange } = props;
+  const [selected,setSelected]=useState<Record<string,Channel>>({});
+  const [bulkDeleting,setBulkDeleting]=useState(false);
   const [deleting, setDeleting] = useState<Channel | null>(null);
   const [testChannel,setTestChannel]=useState<Channel|null>(null);
   const [pool, setPool] = useState<LogOverview | null>(null);
@@ -171,6 +173,8 @@ export function ChannelsWorkspace(
   const shown = (page?.items || []).filter(
     (c) => !adapter || c.adapter === adapter,
   );
+  const matching=draft.config.channels.filter(c=>(!adapter||c.adapter===adapter)&&(c.name+" "+c.base_url).toLowerCase().includes(query.toLowerCase()));
+  const selectedRows=draft.config.channels.filter(c=>!!selected[c.id]);
   function openEditor(channel: Channel | "new", tab = "basic") {
     setEditorTab(tab);
     setEditor(channel);
@@ -264,6 +268,12 @@ export function ChannelsWorkspace(
           )}
         </div>
       </div>
+      <div className="management-bulk-toolbar" aria-label="渠道批量操作">
+        <button className="button" disabled={busy||!matching.length} onClick={()=>setSelected(Object.fromEntries(matching.map(c=>[c.id,c])))}>全选筛选结果（{matching.length}）</button>
+        <button className="button" disabled={busy||!selectedRows.length} onClick={()=>setSelected({})}>取消选择</button>
+        <span>已选 {selectedRows.length} 个渠道{selectedRows.some(c=>!matching.some(v=>v.id===c.id))&&`（筛选外 ${selectedRows.filter(c=>!matching.some(v=>v.id===c.id)).length} 个）`}</span>
+        <button className="button danger" disabled={busy||!selectedRows.length} onClick={()=>setBulkDeleting(true)}>批量删除（{selectedRows.length}）</button>
+      </div>
       {error && (
         <div className="error" role="alert">
           {error}
@@ -309,6 +319,7 @@ export function ChannelsWorkspace(
                   </span>
                   <div className="channel-identity">
                     <div className="channel-name-line">
+                      <input className="channel-selection" type="checkbox" aria-label={`选择渠道 ${ch.name}`} disabled={busy} checked={!!selected[ch.id]} onChange={e=>setSelected(prev=>{const next={...prev};if(e.target.checked)next[ch.id]=ch;else delete next[ch.id];return next;})}/>
                       <strong>{ch.name}</strong>
                       <span className="badge">{ch.adapter}</span>
                       <span className="channel-protocols" title={ch.protocols.map((p) => protocolNames[p]).join(" / ")}>
@@ -517,6 +528,7 @@ export function ChannelsWorkspace(
         </div>
       </section>
       {batchChannel&&<BatchMappingModal channel={batchChannel} credential={credential} draft={draft} onSaved={saved} onClose={()=>setBatchChannel(null)} onError={fail}/>}
+ {bulkDeleting && <ConfigDeleteModal entity={selectedRows.map(ch=>({kind:"channel" as const,id:ch.id,name:ch.name}))} draft={draft} revision={draft.revision} credential={credential} onClose={()=>setBulkDeleting(false)} onDeleted={async next=>{setBulkDeleting(false);setSelected({});await saved(next);}} onError={fail}/>}
  {deleting && <ConfigDeleteModal entity={{kind:"channel",id:deleting.id,name:deleting.name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {testChannel&&<TargetProbeModal channel={testChannel} model="" credential={credential} draft={draft} onClose={()=>setTestChannel(null)} onError={e=>{if(e instanceof ApiError&&e.status===401)onUnauthorized();}}/>}
       {modelEdit && (
@@ -1430,11 +1442,11 @@ function ChannelEditorForm({
         )}
       </div>
       <section className="channel-pricing-tab pricing-source-dialog" hidden={tab !== "pricing"} aria-label="渠道价格来源">
-        {row?.adapter === "newapi" ? <PricingSourcePanel
+        {row && (row.adapter === "newapi" || row.adapter === "sub2api") ? <PricingSourcePanel
           channel={row} credential={credential} draft={{...draft, revision}}
           onSaved={sourceSaved} onClose={closeEditor} onError={onError}
           onStateChange={setSourceState}
-        /> : <div className="dialog-body"><p className="hint">{!row ? "请先保存渠道，再配置价格来源。" : "当前仅 NewAPI 渠道支持价格来源。"}</p></div>}
+        /> : <div className="dialog-body"><p className="hint">{!row ? "请先保存渠道，再配置价格来源。" : "当前 NewAPI 和 Sub2API 渠道支持价格来源。"}</p></div>}
       </section>
       {tab !== "pricing" && <div className="dialog-footer">
         {row && <button className="text-link danger" disabled={busy || keyDirty || sourceState.busy} onClick={() => setDeleteOpen(true)}>删除渠道</button>}

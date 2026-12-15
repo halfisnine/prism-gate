@@ -2320,3 +2320,38 @@ dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content
 .model-pricing-workbench .pricing-rule-toolbar > label > span { flex: none; white-space: nowrap; }
 .model-composer-dialog .model-pricing-workbench .pricing-rule-toolbar select,
 .model-composer-dialog .model-pricing-workbench .pricing-rule-toolbar input { box-sizing: border-box; flex: none; width: 120px; height: 34px; min-height: 34px; padding: 4px 8px; line-height: 20px; }
+
+/* Keep the two manual request-pricing rows horizontal, including narrow dialogs. */
+.model-composer-dialog .composer-pricing-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+.model-composer-dialog .composer-pricing-controls > .checkbox-label {
+  display: inline-flex;
+  flex-direction: row;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+.model-composer-dialog .composer-pricing-controls .composer-billing-type { gap: 8px; }
+.model-composer-dialog .composer-pricing-controls .composer-billing-type select { width: 76px; min-width: 76px; }
+.model-composer-dialog .composer-request-price .composer-price-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.model-composer-dialog .composer-request-price .composer-price-label {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
+}
+.model-composer-dialog .composer-request-price .composer-price-field > input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}

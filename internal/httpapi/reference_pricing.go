@@ -171,8 +171,8 @@ func (s *Server) manageReferencePricing(w http.ResponseWriter, r *http.Request) 
 }
 func (s *Server) fetchChannelPrices(ctx context.Context, ch domain.Channel, req domain.PricingFetchRequest) (domain.PricingResult, error) {
 	var zero domain.PricingResult
-	if ch.Adapter != domain.NewAPI {
-		return zero, errors.New("价格来源目前仅支持NewAPI")
+	if ch.Adapter != domain.NewAPI && ch.Adapter != domain.Sub2API {
+		return zero, errors.New("价格来源目前支持NewAPI和Sub2API")
 	}
 	source := ch.PricingSource
 	headers := map[string]string{}
@@ -186,6 +186,10 @@ func (s *Server) fetchChannelPrices(ctx context.Context, ch domain.Channel, req 
 	if req.Candidate != nil {
 		candidate := req.Candidate
 		copy := candidate.Source
+		copy.Format = ""
+		if ch.Adapter == domain.Sub2API {
+			copy.Format = "sub2api"
+		}
 		copy.SecretRef = ""
 		copy.HeaderNames = nil
 		if source != nil && source.SecretRef != "" && !candidate.ClearHeaders {
@@ -205,19 +209,25 @@ func (s *Server) fetchChannelPrices(ctx context.Context, ch domain.Channel, req 
 	if source == nil {
 		return zero, errors.New("请先配置渠道价格来源")
 	}
+	if (source.Format == "sub2api") != (ch.Adapter == domain.Sub2API) && req.Candidate == nil {
+		return zero, errors.New("渠道类型已变化，请重新保存价格来源配置")
+	}
 	if e := source.Validate(); e != nil {
 		return zero, e
 	}
 	raw := []byte(req.Content)
 	if req.Content == "" {
 		if source.Mode == "import" {
-			return zero, errors.New("请选择NewAPI价格JSON进行导入")
+			return zero, errors.New("请选择对应渠道类型的价格JSON进行导入")
 		}
 		var e error
 		raw, e = s.toolClient.FetchPricing(ctx, *source, headers)
 		if e != nil {
 			return zero, e
 		}
+	}
+	if ch.Adapter == domain.Sub2API {
+		return adapter.ParseSub2APIPricing(raw, *source)
 	}
 	return adapter.ParseNewAPIPricing(raw, *source)
 }

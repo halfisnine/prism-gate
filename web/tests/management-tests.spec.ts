@@ -10,7 +10,7 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         prompt: string;
         maximum: number;
     }[] = [];
-    const server = createServer((req, res) => { let body = ""; req.on("data", c => body += c); req.on("end", () => { const data = JSON.parse(body); seen.push({ model: data.model, prompt: data.messages[0].content, maximum: data.max_tokens }); res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { content: "真实测试回答 <script>window.bad=1</script>" }, finish_reason: "stop" }], usage: { prompt_tokens: 8, completion_tokens: 5 } })); }); });
+    const server = createServer((req, res) => { if (req.method === "GET") { res.setHeader("Content-Type", "application/json"); res.end('{"data":[]}'); return; } let body = ""; req.on("data", c => body += c); req.on("end", () => { const data = JSON.parse(body); seen.push({ model: data.model, prompt: data.messages[0].content, maximum: data.max_tokens }); res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ choices: [{ message: { content: "真实测试回答 <script>window.bad=1</script>" }, finish_reason: "stop" }], usage: { prompt_tokens: 8, completion_tokens: 5 } })); }); });
     await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
     const address = server.address();
     if (!address || typeof address === "string")
@@ -98,12 +98,24 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         await expect(page.locator(".request-row")).toHaveCount(logsBefore.items.length+2);
         for (const width of [1440, 2048]) {
             await page.setViewportSize({ width, height: 1000 });
-            const controls = await page.locator(".log-filters > label input, .log-filters > label select, .log-filters > button").evaluateAll(els => els.map(el => {
+            const controls = await page.locator(".log-filters input, .log-filters select, .log-filter-actions button").evaluateAll(els => els.map(el => {
                 const box = el.getBoundingClientRect();
                 return { top: box.top, bottom: box.bottom, width: box.width, noWrap: getComputedStyle(el).whiteSpace === "nowrap" };
             }));
-            expect(controls).toHaveLength(9);
-            expect(Math.max(...controls.map(c => c.bottom)) - Math.min(...controls.map(c => c.bottom))).toBeLessThanOrEqual(1);
+            expect(controls).toHaveLength(11);
+            // Wide screens use one row; narrower desktops wrap into aligned
+            // rows with the time range and actions kept together.
+            const rows = new Map<number, typeof controls>();
+            for (const control of controls) {
+                const top = Math.round(control.top);
+                rows.set(top, [...(rows.get(top) || []), control]);
+            }
+            expect(rows.size).toBe(width >= 1600 ? 1 : 3);
+            for (const row of rows.values()) {
+                expect(Math.max(...row.map(c => c.bottom)) - Math.min(...row.map(c => c.bottom))).toBeLessThanOrEqual(1);
+            }
+            const timeAndActions = controls.slice(-4);
+            expect(Math.max(...timeAndActions.map(c => c.bottom)) - Math.min(...timeAndActions.map(c => c.bottom))).toBeLessThanOrEqual(1);
             expect(controls.slice(-2).every(c => c.noWrap && c.width >= 40)).toBe(true);
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
             await page.screenshot({ path: info.outputPath(`logs-filters-${width}.png`) });

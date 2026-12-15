@@ -85,7 +85,7 @@ test('渠道来源页签：Key保存后可保存来源，外部来源修改409�
   await expect(source.getByLabel('渠道金额换算',{exact:true})).toHaveValue('4'); expect(await live(request)).toEqual(d);
 });
 
-test('新建与非NewAPI渠道的价格来源提示', async ({page, request}) => {
+test('新建与不支持价格来源的渠道提示', async ({page, request}) => {
   await login(page); await page.getByRole('button',{name:'新增渠道',exact:true}).click();
   let editor = page.getByRole('dialog',{name:'新增下游渠道',exact:true}); await editor.getByRole('button',{name:'价格来源',exact:true}).click();
   await expect(editor.getByText('请先保存渠道，再配置价格来源。',{exact:true})).toBeVisible();
@@ -93,7 +93,7 @@ test('新建与非NewAPI渠道的价格来源提示', async ({page, request}) =>
   let d = await live(request); await write(request,'channels',{draft_revision:d.revision,name:'非NewAPI渠道',adapter:'openai_compatible',base_url:'https://api.example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]});
   await page.reload(); await page.getByRole('button',{name:'渠道设置',exact:true}).click();
   editor = page.getByRole('dialog',{name:'渠道配置与凭据池',exact:true}); await editor.getByRole('button',{name:'价格来源',exact:true}).click();
-  await expect(editor.getByText('当前仅 NewAPI 渠道支持价格来源。',{exact:true})).toBeVisible();
+  await expect(editor.getByText('当前 NewAPI 和 Sub2API 渠道支持价格来源。',{exact:true})).toBeVisible();
 });
 
 

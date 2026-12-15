@@ -43,6 +43,7 @@ for (const configured of [false, true]) test(`请求头主动编辑前不提供�
   await expect(editor).toBeHidden(); expect(prompts).toEqual([]);
   await open(); await editor.getByRole('button', {name: '价格来源', exact: true}).click();
   const source = editor.getByRole('region', {name: '渠道价格来源', exact: true});
+  await source.locator('.source-auth-settings > summary').click();
   const edit = source.getByRole('button', {name: `${configured ? '修改' : '填写'}请求头值1`, exact: true});
   await expect(edit).toBeVisible(); await expect(source.getByLabel('请求头值1', {exact: true})).toHaveCount(0);
   for (const width of [1440, 390]) {
@@ -53,6 +54,7 @@ for (const configured of [false, true]) test(`请求头主动编辑前不提供�
   await page.setViewportSize({width: 1440, height: 1000});
   await page.mouse.click(3, 3); await expect(editor).toBeHidden(); expect(prompts).toEqual([]);
   await open(); await editor.getByRole('button', {name: '价格来源', exact: true}).click();
+  await source.locator('.source-auth-settings > summary').click();
   await edit.click();
   const value = source.getByLabel('请求头值1', {exact: true});
   await expect(value).toHaveValue('manager-injected-fixture');

@@ -99,7 +99,7 @@ func TestFinalQuotaOverrideAndClosedRawFallbackThroughHTTP(t *testing.T) {
 			f.rules(rules, channel, q)
 			status, raw, m := f.call(`{"model":"public-a"}`, nil)
 			if mode == "channel_off" || mode == "global_off" {
-				if status != 403 || string(raw) != walletError || m.Final.Response.RuleID != "" {
+				if status != 403 || withoutRequestID(t, string(raw), m.RequestID) != walletError || m.Final.Response.RuleID != "" {
 					t.Fatal(status, string(raw), m.Final)
 				}
 			} else if status != 503 || mode == "channel_override" && m.Final.Response.Origin != "channel_override" || mode == "inherit" && m.Final.Response.RuleID != "generic403" {
@@ -188,7 +188,7 @@ func TestFinalLargeNativeErrorPassesFullBodyWithBoundedRecord(t *testing.T) {
 	defer down.Close()
 	f := setupEngine(t, down.URL, nil)
 	status, raw, m := f.call(`{"model":"public-a"}`, nil)
-	if status != 500 || len(raw) != size || string(raw) != body || m.Final == nil || !m.Final.Response.Passthrough || !m.Final.ResponseBodyTruncated || len(m.Final.Response.Body) > 64<<10 || len(m.Final.Error.Body) > 64<<10 {
+	if status != 500 || len(withoutRequestID(t, string(raw), m.RequestID)) != size || withoutRequestID(t, string(raw), m.RequestID) != body || m.Final == nil || !m.Final.Response.Passthrough || !m.Final.ResponseBodyTruncated || len(m.Final.Response.Body) > 64<<10 || len(m.Final.Error.Body) > 64<<10 {
 		t.Fatal(status, len(raw), m)
 	}
 	assertReleased(t, f)

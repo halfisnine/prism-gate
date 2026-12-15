@@ -13,14 +13,23 @@ import (
 
 const BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
 
+type CacheWriteOption struct {
+	Kind      string `json:"kind"`
+	PagePrice Money  `json:"page_price"`
+	Price     Money  `json:"price"`
+}
+
 type PricingSource struct {
-	Mode              string   `json:"mode"`
-	URL               string   `json:"url"`
-	Group             string   `json:"group"`
-	UnitsPerCNY       Money    `json:"units_per_cny"`
-	DisplayMultiplier Money    `json:"display_multiplier"`
-	SecretRef         string   `json:"secret_ref,omitempty"`
-	HeaderNames       []string `json:"header_names,omitempty"`
+	// Empty preserves historical NewAPI source fingerprints.
+	Format            string            `json:"format,omitempty"`
+	CacheWriteChoices map[string]string `json:"cache_write_choices,omitempty"`
+	Mode              string            `json:"mode"`
+	URL               string            `json:"url"`
+	Group             string            `json:"group"`
+	UnitsPerCNY       Money             `json:"units_per_cny"`
+	DisplayMultiplier Money             `json:"display_multiplier"`
+	SecretRef         string            `json:"secret_ref,omitempty"`
+	HeaderNames       []string          `json:"header_names,omitempty"`
 }
 type PricingSourceWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
@@ -39,13 +48,14 @@ type QuoteAmounts struct {
 	PerRequest  *Money `json:"per_request"`
 }
 type FormalQuote struct {
-	BillingType BillingType `json:"billing_type"`
+	Tiered      *TieredQuote `json:"tiered,omitempty"`
+	BillingType BillingType  `json:"billing_type"`
 	QuoteAmounts
 	FreeConfirmed bool `json:"free_confirmed"`
 }
 
 func (q FormalQuote) Price(id string) Price {
-	return Price{Currency: "CNY", ModelID: id, BillingType: q.BillingType, Input: q.Input, Output: q.Output, CacheRead: q.CacheRead, CacheWrite: q.CacheWrite, AudioInput: q.AudioInput, AudioOutput: q.AudioOutput, PerRequest: q.PerRequest, FreeConfirmed: q.FreeConfirmed}
+	return Price{Tiered: q.Tiered, Currency: "CNY", ModelID: id, BillingType: q.BillingType, Input: q.Input, Output: q.Output, CacheRead: q.CacheRead, CacheWrite: q.CacheWrite, AudioInput: q.AudioInput, AudioOutput: q.AudioOutput, PerRequest: q.PerRequest, FreeConfirmed: q.FreeConfirmed}
 }
 func (p Price) Amounts() QuoteAmounts {
 	return QuoteAmounts{Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest}
@@ -76,14 +86,25 @@ func (c BusinessConfig) ValidatePricingExport() error {
 }
 
 type SourcePrice struct {
-	BillingKind string      `json:"billing_kind,omitempty"`
-	ModelName   string      `json:"model_name"`
-	BillingType BillingType `json:"billing_type,omitempty"`
+	Tiered                   *TieredQuote            `json:"tiered,omitempty"`
+	PageTiered               *TieredQuote            `json:"page_tiered,omitempty"`
+	CacheWriteTierOptions    []TierCacheWriteOptions `json:"cache_write_tier_options,omitempty"`
+	CacheWriteOptions        []CacheWriteOption      `json:"cache_write_options,omitempty"`
+	SelectedCacheWrite       string                  `json:"selected_cache_write,omitempty"`
+	CacheWriteChoiceRequired bool                    `json:"cache_write_choice_required,omitempty"`
+	BillingKind              string                  `json:"billing_kind,omitempty"`
+	ModelName                string                  `json:"model_name"`
+	BillingType              BillingType             `json:"billing_type,omitempty"`
 	QuoteAmounts
 	PagePrice *QuoteAmounts `json:"page_price,omitempty"`
 	Groups    []string      `json:"groups"`
 	Protocols []Protocol    `json:"protocols"`
 	Error     string        `json:"error,omitempty"`
+}
+
+type TierCacheWriteOptions struct {
+	UpTo    *int64             `json:"up_to"`
+	Options []CacheWriteOption `json:"options"`
 }
 
 func (p *SourcePrice) UnmarshalJSON(raw []byte) error {
@@ -113,11 +134,12 @@ func (p *SourcePrice) UnmarshalJSON(raw []byte) error {
 }
 
 type PricingResult struct {
-	Items             []SourcePrice    `json:"items"`
-	Groups            map[string]Money `json:"groups"`
-	FetchedAt         string           `json:"fetched_at"`
-	Token             string           `json:"token"`
-	SourceFingerprint string           `json:"source_fingerprint"`
+	GroupNames        map[string]string `json:"group_names,omitempty"`
+	Items             []SourcePrice     `json:"items"`
+	Groups            map[string]Money  `json:"groups"`
+	FetchedAt         string            `json:"fetched_at"`
+	Token             string            `json:"token"`
+	SourceFingerprint string            `json:"source_fingerprint"`
 }
 type PricingFetchRequest struct {
 	DraftRevision DraftRevision       `json:"draft_revision"`
@@ -125,6 +147,8 @@ type PricingFetchRequest struct {
 	Content       string              `json:"content,omitempty"`
 }
 type ReferenceTarget struct {
+	// Missing multiplier inherits the legacy model multiplier, never multiplies it again.
+	Multiplier    *Money `json:"multiplier,omitempty"`
 	AssociationID string `json:"association_id"`
 	TargetID      string `json:"target_id"`
 	Enabled       bool   `json:"enabled"`
@@ -173,6 +197,17 @@ func (s PricingSource) Fingerprint() string {
 	return hex.EncodeToString(sum[:])
 }
 func (s PricingSource) Validate() error {
+	if len(s.CacheWriteChoices) > 10000 {
+		return Invalid("pricing_source", "too_many_cache_write_choices")
+	}
+	for model, kind := range s.CacheWriteChoices {
+		if !ValidName(model, 256) || (kind != "standard" && kind != "1h" && kind != "12h") {
+			return Invalid("pricing_source", "invalid_cache_write_choice")
+		}
+	}
+	if s.Format != "" && s.Format != "sub2api" {
+		return Invalid("pricing_source", "invalid_format")
+	}
 	if s.Mode != "remote" && s.Mode != "import" {
 		return Invalid("pricing_source", "invalid_mode")
 	}
@@ -256,6 +291,9 @@ func (r ReferencePricing) Validate(m Model) error {
 	seen := map[string]bool{}
 	for _, t := range r.Targets {
 		key := t.AssociationID + "/" + t.TargetID
+		if t.Multiplier != nil && *t.Multiplier < 0 {
+			return Invalid("reference_pricing", "invalid_multiplier")
+		}
 		if seen[key] || t.Weight < 0 || t.Weight > Money(1000000*MoneyScale) || int64(t.Weight)%1000 != 0 {
 			return Invalid("reference_pricing", "invalid_weight_or_duplicate")
 		}
@@ -297,10 +335,21 @@ func MoneyRat(v Money) *big.Rat {
 	return new(big.Rat).SetFrac(big.NewInt(int64(v)), big.NewInt(MoneyScale))
 }
 func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceResult, error) {
+	if rule.BillingType == TokenBilling {
+		for _, item := range items {
+			if item.Enabled && item.Weight > 0 && item.Status != "different_billing" && item.Price != nil && item.Price.Tiered != nil {
+				return referenceTierAverage(rule, items)
+			}
+		}
+	}
 	out := ReferenceResult{Items: items, Snapshots: map[string]string{}}
 	sums := make([]*big.Rat, 6)
 	for i := range sums {
 		sums[i] = new(big.Rat)
+	}
+	scaledSums := make([]*big.Rat, len(sums))
+	for i := range scaledSums {
+		scaledSums[i] = new(big.Rat)
 	}
 	weight := new(big.Rat)
 	missing := [4]int{}
@@ -312,6 +361,13 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 		if it.Status != "included" || it.Price == nil {
 			out.Error = "参与目标缺少可用价格，请补齐或关闭参与。"
 			return out, nil
+		}
+		factor := rule.Multiplier
+		if it.Multiplier != nil {
+			factor = *it.Multiplier
+		}
+		if factor < 0 {
+			return out, Invalid("reference_pricing", "invalid_multiplier")
 		}
 		p := it.Price
 		values := []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput}
@@ -332,7 +388,9 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 			if i >= 2 {
 				present[i-2]++
 			}
-			sums[i].Add(sums[i], new(big.Rat).Mul(MoneyRat(*v), w))
+			term := new(big.Rat).Mul(MoneyRat(*v), w)
+			sums[i].Add(sums[i], term)
+			scaledSums[i].Add(scaledSums[i], new(big.Rat).Mul(term, MoneyRat(factor)))
 		}
 	}
 	if weight.Sign() == 0 {
@@ -361,7 +419,7 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 			out.Error = "参考计算金额超出范围，请手动填写正式报价。"
 			return out, nil
 		}
-		scaled := new(big.Rat).Mul(avg, MoneyRat(rule.Multiplier))
+		scaled := new(big.Rat).Quo(scaledSums[i], weight)
 		n, e := MoneyFromRat(scaled)
 		if e != nil {
 			out.Error = "参考计算金额超出范围，请手动填写正式报价。"

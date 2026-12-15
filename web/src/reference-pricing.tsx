@@ -8,9 +8,13 @@ import type {
   PricingSourceWrite,
   Price,
   QuoteAmounts,
+  TieredQuote,
+  TierCacheWriteOptions,
 } from "./contracts";
+import { QuoteMode, TieredFields, tierRange } from "./tiered-pricing";
 import { ApiError, send } from "./api";
 import { Modal } from "./ui";
+import { PriceGroupPicker } from "./price-group-picker";
 
 const browserUA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0";
@@ -39,6 +43,7 @@ export const emptyFormal = (
 });
 export const formalFromPrice = (p: Price): FormalQuote => ({
   billing_type: p.billing_type,
+  tiered: p.tiered,
   input: p.input_usd_per_million,
   output: p.output_usd_per_million,
   cache_read: p.cache_read_usd_per_million,
@@ -57,6 +62,7 @@ function errorMessage(e: unknown) {
 }
 export function quoteText(p: FormalQuote | undefined | null) {
   if (!p) return "未生成";
+  if(p.tiered) return `阶梯·${p.tiered.tiers.length}档（${p.tiered.basis === "context_length" ? "总输入上下文" : "计费输入Token"}）`;
   return p.billing_type === "request"
     ? `${p.per_request ?? "—"} 元/次`
     : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} / 缓存读 ${p.cache_read ?? "未提供"} / 缓存写 ${p.cache_write ?? "未提供"}${p.audio_input != null || p.audio_output != null ? ` / 音频输入 ${p.audio_input ?? "未提供"} / 音频输出 ${p.audio_output ?? "未提供"}` : ""} 元/百万Token`;
@@ -65,15 +71,20 @@ export function quoteText(p: FormalQuote | undefined | null) {
 // Historical USD amounts retain their actual unit until explicitly migrated.
 export const priceCurrencyLabel = (price: Pick<Price, "currency">) => price.currency === "CNY" ? "元" : "美元";
 export const priceUnit = (price: Pick<Price, "currency" | "billing_type">) => `${priceCurrencyLabel(price)}/${price.billing_type === "request" ? "次" : "百万 Token"}`;
-export function QuoteValues({ quote, missing = "未提供", currency = "元" }: {
-  quote?: (QuoteAmounts & { billing_type?: string }) | null;
+const cacheWriteNames: Record<string, string> = {standard: "普通", "1h": "1小时", "12h": "12小时"};
+export function QuoteValues({ quote, missing = "未提供", currency = "元", cacheWriteOptions, tierCacheWriteOptions }: {
+  quote?: (QuoteAmounts & { billing_type?: string; tiered?: TieredQuote | null }) | null;
   missing?: string;
   currency?: string;
+  cacheWriteOptions?: {kind: string; price: string}[];
+  tierCacheWriteOptions?: TierCacheWriteOptions[];
 }) {
   if (!quote) return <span>未生成</span>;
+  if (quote.tiered) return <details className="tiered-quote-view"><summary>阶梯·{quote.tiered.tiers.length}档</summary><div className="tiered-view-content"><p>{quote.tiered.basis === "context_length" ? "总输入上下文长度" : "计费输入Token"} · 整次请求按所在档位计价</p><div className="table-scroll"><table><thead><tr><th>Token范围（含上限）</th><th>报价</th></tr></thead><tbody>{quote.tiered.tiers.map((tier,i)=><tr key={i}><td>{tierRange(quote.tiered!.tiers,i)}</td><td><QuoteValues quote={tier} currency={currency} missing={missing} cacheWriteOptions={tierCacheWriteOptions?.[i]?.options?.map(o=>({kind:o.kind,price:currency==="渠道单位"?o.page_price:o.price}))}/></td></tr>)}</tbody></table></div></div></details>;
   if (quote.billing_type === "request") return <span>{quote.per_request ?? missing} {currency}/次</span>;
   return <span className="quote-values">
     {([['input', '输入'], ['output', '输出'], ['cache_read', '缓存读'], ['cache_write', '缓存写'], ...(quote.audio_input != null || quote.audio_output != null ? [['audio_input', '音频输入'], ['audio_output', '音频输出']] as const : [])] as const).map(([field, label]) =>
+      field === "cache_write" && cacheWriteOptions?.length ? cacheWriteOptions.map(option => <span className="quote-value" key={`cache-${option.kind}`} data-price-field={`cache_write_${option.kind}`}><span>缓存写·{cacheWriteNames[option.kind]}</span><b>{option.price}</b></span>) :
       <span className={`quote-value${quote[field] == null ? " is-missing" : ""}`} key={field} data-price-field={field} title={quote[field] == null ? "此项价格未提供，不能视为0。" : undefined}><span>{label}</span><b>{quote[field] ?? missing}</b></span>)}
     <span className="quote-unit">{currency}/百万Token</span>
   </span>;
@@ -95,14 +106,15 @@ export function FormalFields({
           aria-label="正式计费方式"
           value={value.billing_type}
           onChange={(e) =>
-            onChange({ ...emptyFormal(e.target.value as "request" | "token") })
+            (!value.tiered || window.confirm("切换计费方式将清空全部阶梯报价，是否继续？")) && onChange({ ...emptyFormal(e.target.value as "request" | "token") })
           }
         >
           <option value="request">按次（元/次）</option>
           <option value="token">按量（元/百万Token）</option>
         </select>
       </label>
-      <div className="form-grid">
+      <QuoteMode value={value} onChange={onChange} disabled={disabled}/>
+      {value.tiered ? <TieredFields value={value.tiered} onChange={tiered=>onChange({...value,tiered})} disabled={disabled}/> : <><div className="form-grid">
         {(value.billing_type === "request"
           ? ["per_request"]
           : amountFields
@@ -134,7 +146,7 @@ export function FormalFields({
         />
         明确确认本次全部适用价格为0时免费
       </label>
-      <p className="hint">
+      </>}<p className="hint">
         正式报价按人民币保存，最多9位小数；缓存及音频留空表示不单独配置。建议值可手动调整，保存后才生效。
       </p>
     </fieldset>
@@ -178,7 +190,8 @@ export function PricingSourcePanel({
       () =>
         channel.pricing_source ?? {
           mode: "remote",
-          url: channel.base_url.replace(/\/$/, "") + "/api/pricing",
+          ...(channel.adapter === "sub2api" ? {format: "sub2api"} : {}),
+          url: channel.base_url.replace(/\/(?:v1|v1beta)\/?$/, "").replace(/\/$/, "") + (channel.adapter === "sub2api" ? "/api/v1/model-plaza" : "/api/pricing"),
           group: "default",
           units_per_cny: "1",
           display_multiplier: "1",
@@ -232,7 +245,7 @@ export function PricingSourcePanel({
   function close() {
     if (!busy) onClose();
   }
-  function request(): PricingSourceWrite {
+  function request(candidateSource = source): PricingSourceWrite {
     const updates: Record<string, string | null> = {},
       seen = new Set<string>();
     for (const h of headers) {
@@ -252,9 +265,17 @@ export function PricingSourcePanel({
       else if (!h.original)
         throw new Error("新增请求头请填写值；已有值留空可保留。");
     }
+    let group = candidateSource.group;
+    if (channel.adapter === "sub2api") {
+      group = group.trim();
+      if (!result?.group_names?.[group]) {
+        const ids = Object.entries(result?.group_names ?? {}).filter(([, name]) => name === group).map(([id]) => id);
+        if (ids.length === 1) group = ids[0];
+      }
+    }
     return {
       draft_revision: current.revision,
-      source,
+      source: {...candidateSource, group},
       headers: updates,
       clear_headers: clear,
     };
@@ -293,7 +314,7 @@ export function PricingSourcePanel({
       setBusy(false);
     }
   }
-  async function fetchPrices(store: boolean) {
+  async function fetchPrices(store: boolean, candidateSource = source) {
     setBusy(true);
     setError("");
     const task = ++seq.current;
@@ -306,8 +327,8 @@ export function PricingSourcePanel({
         "POST",
         {
           draft_revision: current.revision,
-          ...(!store ? { candidate: request() } : {}),
-          ...(content ? { content } : {}),
+          ...(!store ? { candidate: request(candidateSource) } : {}),
+          ...(source.mode === "import" && content ? { content } : {}),
         },
         35000,
       );
@@ -335,8 +356,8 @@ export function PricingSourcePanel({
   return (
     <>
       <div className="dialog-body reference-pricing">
-        <p className="hint">配置渠道参考价格的获取方式，保存来源及快照不会修改对外模型报价。</p>
-        <div className="form-grid">
+        <p className="hint">配置渠道参考价格，保存来源或快照不会修改正式报价。</p>
+        <div className="form-grid source-connection-fields">
           <label>
             来源模式
             <select
@@ -349,7 +370,7 @@ export function PricingSourcePanel({
               }}
             >
               <option value="remote">在线获取</option>
-              <option value="import">手动导入NewAPI JSON</option>
+              <option value="import">手动导入{channel.adapter === "sub2api" ? "Sub2API" : "NewAPI"} JSON</option>
             </select>
           </label>
           <label>
@@ -357,25 +378,26 @@ export function PricingSourcePanel({
             <input
               aria-label="完整价格URL"
               value={source.url}
-              onChange={(e) => setSource({ ...source, url: e.target.value })}
+              onChange={(e) => setSource({ ...source, url: e.target.value, cache_write_choices: undefined })}
             />
           </label>
+        </div>
+        <div className="source-group-row">
           <label>
             价格分组
-            <input
-              aria-label="价格分组"
-              list="source-price-groups"
+            <PriceGroupPicker
               value={source.group}
-              onChange={(e) => setSource({ ...source, group: e.target.value })}
+              groups={result?.groups ?? {}}
+              names={result?.group_names}
+              sub2api={channel.adapter === "sub2api"}
+              onChange={group => setSource({...source, group, ...(group !== source.group ? {cache_write_choices: undefined} : {})})}
             />
-            <datalist id="source-price-groups">
-              {Object.keys(result?.groups ?? {}).map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
           </label>
-          <label>
-            多少渠道金额等于人民币1元
+          <button className="button" disabled={busy} title="读取价格和分组清单，不保存配置或快照。" onClick={() => void fetchPrices(false)}>测试获取与解析</button>
+        </div>
+        <div className="form-grid source-conversion-fields">
+          <label title="多少渠道金额等于人民币1元，按渠道实际充值比例填写。">
+            渠道金额换算
             <input
               aria-label="渠道金额换算"
               inputMode="decimal"
@@ -385,8 +407,8 @@ export function PricingSourcePanel({
               }
             />
           </label>
-          <label>
-            接口金额转页面标价的系数
+          <label title="接口金额转页面标价的系数，通常为1。">
+            页面金额系数
             <input
               aria-label="页面金额系数"
               inputMode="decimal"
@@ -397,14 +419,19 @@ export function PricingSourcePanel({
             />
           </label>
         </div>
-        <p className="hint">
-          人民币价 = 接口基础价 × 分组倍率 × 页面系数 ÷
-          渠道金额换算。请用网站显示的一条价格核对；充值折扣不会自动叠加。
-        </p>
-        <h3>自定义请求头</h3>
+        <p className="source-price-formula" title="请用网站显示的一条价格核对；充值折扣不会自动叠加。">人民币价 = 接口单价 × 分组倍率 × 页面系数 ÷ 渠道金额换算</p>
+        <details className="source-settings-details">
+          <summary>换算与计费说明</summary>
+          <p className="hint">渠道金额换算表示“多少渠道金额等于人民币1元”；页面系数用于接口金额与页面标价不同的情况，通常填1。请用网站显示的一条价格核对，充值折扣不会自动叠加。</p>
+          {channel.adapter === "sub2api" && <p className="hint">先测试读取分组，再选择调用Key所属分组并重新测试；公开分组不代表Key有使用权限。按量价格自动从每Token换算到每百万Token，专属倍率替代默认分组倍率；阶梯、分时和不同缓存写时长价格需手动定价。</p>}
+        </details>
+        <details className="source-settings-details source-auth-settings">
+          <summary>认证与请求头 <span>{headers.filter(h => !emptyCookiePreset(h) && !h.remove && (h.original || h.value)).length ? `已配置 ${headers.filter(h => !emptyCookiePreset(h) && !h.remove && (h.original || h.value)).length} 项` : "无需登录时可跳过"}</span></summary>
+        <div className="source-auth-content">
         <p className="hint">
           可添加Cookie、Authorization、new-api-user、Referer等。已有值留空保留，删除需勾选。请求头值加密保存。
         </p>
+        {channel.adapter === "sub2api" && <p className="hint">模型广场需要登录时，Authorization应填写网站登录令牌（Bearer …），与调用模型的API Key不同；未开放模型广场的站点无法在线获取。</p>}
         <div className="table-scroll">
           <table>
             <thead>
@@ -515,11 +542,13 @@ export function PricingSourcePanel({
             未显式覆盖时使用上述完整值；删除自定义UA恢复默认，空UA不接受。
           </p>
         </details>
+        </div>
+        </details>
         {source.mode === "import" && (
           <label>
-            NewAPI价格JSON
+            {channel.adapter === "sub2api" ? "Sub2API模型广场JSON" : "NewAPI价格JSON"}
             <textarea
-              aria-label="NewAPI价格JSON"
+              aria-label={channel.adapter === "sub2api" ? "Sub2API模型广场JSON" : "NewAPI价格JSON"}
               rows={6}
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -539,22 +568,6 @@ export function PricingSourcePanel({
             />
           </label>
         )}
-        <div className="reference-toolbar">
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => void fetchPrices(false)}
-          >
-            测试获取与解析
-          </button>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => void fetchPrices(true)}
-          >
-            {source.mode === "import" ? "导入价格快照" : "拉取并保存价格快照"}
-          </button>
-        </div>
         {error && (
           <div className="error" role="alert">
             {error}
@@ -563,9 +576,10 @@ export function PricingSourcePanel({
         {notice && <p role="status">{notice}</p>}
         {result && (
           <>
+            {result.items.some(p => p.cache_write_options?.length) && <p className="hint">缓存读采用来源提供的首项；缓存写未设置时默认最后一项，已保存的选择优先。阶梯使用所有档位共同支持的最后一项。修改后先保存来源配置，再保存价格快照。</p>}
             <p>
               共{result.items.length}个模型，可用
-              {result.items.filter((p) => !p.error).length}个 ·{" "}
+              {result.items.filter((p) => !p.error).length}个{result.items.some(p => p.cache_write_choice_required) && `，待选缓存写参考 ${result.items.filter(p => p.cache_write_choice_required).length} 个`} ·{" "}
               {result.fetched_at}
             </p>
             <input
@@ -577,7 +591,7 @@ export function PricingSourcePanel({
                 setPage(0);
               }}
             />
-            <div className="table-scroll reference-result">
+            <div className="table-scroll reference-result source-pricing-result">
               <table>
                 <thead>
                   <tr>
@@ -585,20 +599,35 @@ export function PricingSourcePanel({
                     <th>计费</th>
                     <th>渠道页面标价</th>
                     <th>人民币价格</th>
+                    {result.items.some(p => p.cache_write_options?.length || p.cache_write_choice_required) && <th>缓存写参考</th>}
                     <th>状态</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.slice(page * 50, (page + 1) * 50).map((p) => (
                     <tr key={p.model_name}>
-                      <td>{p.model_name}</td>
-                      <td>{p.billing_type === "request" ? "按次" : "按量"}</td>
+                      <td title={p.model_name}>{p.model_name}</td>
+                      <td>{p.billing_type === "request" ? "按次" : p.billing_type === "token" ? "按量" : "需手动"}</td>
                       <td>
-                        <QuoteValues quote={p.page_price ? {...p.page_price, billing_type: p.billing_type} : null} currency="渠道单位"/>
+                        <QuoteValues quote={p.page_tiered ? {...emptyFormal("token"),tiered:p.page_tiered} : p.page_price ? {...p.page_price, billing_type: p.billing_type} : null} tierCacheWriteOptions={p.cache_write_tier_options} currency="渠道单位" cacheWriteOptions={p.cache_write_options?.map(o => ({kind: o.kind, price: o.page_price}))}/>
                       </td>
                       <td>
-                        <QuoteValues quote={p}/>
+                        <QuoteValues quote={p} tierCacheWriteOptions={p.cache_write_tier_options} cacheWriteOptions={p.cache_write_options}/>
                       </td>
+                      {result.items.some(item => item.cache_write_options?.length || item.cache_write_choice_required) && <td>
+                        {(p.cache_write_options?.length || p.cache_write_choice_required) ? <select className="source-cache-write-choice" aria-label={`缓存写参考 ${p.model_name}`} disabled={busy}
+                          value={p.selected_cache_write ?? source.cache_write_choices?.[p.model_name] ?? ""} onChange={e => {
+                            const choices = {...source.cache_write_choices};
+                            if (e.target.value) choices[p.model_name] = e.target.value; else delete choices[p.model_name];
+                            const next = {...source, cache_write_choices: Object.keys(choices).length ? choices : undefined};
+                            setSource(next);
+                            void fetchPrices(false, next);
+                          }}>
+                          <option value="">自动选择最后一项</option>
+                          {source.cache_write_choices?.[p.model_name] && !p.cache_write_options?.some(option => option.kind === source.cache_write_choices?.[p.model_name]) && <option disabled value={source.cache_write_choices[p.model_name]}>原选档位已不可用</option>}
+                          {p.cache_write_options?.map(option => <option key={option.kind} value={option.kind}>{cacheWriteNames[option.kind]}{p.tiered ? " · 各档分别取价" : ` · ${option.price} 元/百万Token`}</option>)}
+                        </select> : "—"}
+                      </td>}
                       <td>{p.error || "可用"}</td>
                     </tr>
                   ))}
@@ -627,7 +656,10 @@ export function PricingSourcePanel({
           </>
         )}
       </div>
-      <div className="dialog-footer">
+      <div className="dialog-footer source-settings-footer">
+        <button className="button source-snapshot-action" disabled={busy} title="来源配置更改后请先保存，再获取价格快照。" onClick={() => void fetchPrices(true)}>
+          {source.mode === "import" ? "导入价格快照" : "拉取并保存价格快照"}
+        </button>
         <button className="button" disabled={busy} onClick={close}>
           关闭
         </button>

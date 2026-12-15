@@ -93,10 +93,13 @@ func editBatchReferenceTargets(m domain.Model, rule *domain.ReferencePricing, ed
 			return domain.Invalid("reference_targets", "invalid_reference_or_duplicate")
 		}
 		seen[key] = true
-		next := domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: edit.Enabled, Weight: edit.Weight}
+		next := domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: edit.Enabled, Weight: edit.Weight, Multiplier: edit.Multiplier}
 		found := false
 		for i, old := range rule.Targets {
 			if old.AssociationID == b.ID && old.TargetID == target.ID {
+				if next.Multiplier == nil {
+					next.Multiplier = old.Multiplier
+				}
 				rule.Targets[i] = next
 				found = true
 				break
@@ -311,6 +314,7 @@ func batchBasis(m domain.Model, snapshots map[string]string, original *domain.Mo
 				if rt.AssociationID == b.ID && rt.TargetID == t.ID {
 					v.Enabled = rt.Enabled
 					v.Weight = rt.Weight
+					v.Multiplier = rt.Multiplier
 					break
 				}
 			}
@@ -342,7 +346,7 @@ func resolveBatchBasis(m domain.Model, basis *domain.BatchQuoteBasis, revision d
 			return r, domain.ErrConflict
 		}
 		seen[key] = true
-		r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: route.ID, Enabled: t.Enabled, Weight: t.Weight})
+		r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: route.ID, Enabled: t.Enabled, Weight: t.Weight, Multiplier: t.Multiplier})
 	}
 	return r, r.Validate(m)
 }

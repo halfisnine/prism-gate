@@ -71,6 +71,9 @@ func (c *ToolClient) FetchPricing(ctx context.Context, source domain.PricingSour
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
+		if source.Format == "sub2api" && resp.StatusCode == http.StatusNotFound {
+			return nil, errors.New("Sub2API模型广场未开放或价格地址不存在，请向渠道方确认，或导入模型广场JSON")
+		}
 		return nil, fmt.Errorf("价格接口返回 HTTP %d，请检查登录状态、访问权限或价格地址", resp.StatusCode)
 	}
 	raw, e := io.ReadAll(io.LimitReader(resp.Body, MaxPricingBytes+1))
@@ -196,6 +199,8 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			if isExpression {
 				if parsed, err := parsePricingExpression(r.Expr); err == nil {
 					p.BillingKind = string(parsed.billing)
+				} else if _, err := parseTieredPricingExpression(r.Expr); err == nil {
+					p.BillingKind = "token"
 				} else {
 					p.BillingKind = "complex"
 				}
@@ -223,7 +228,17 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			if isExpression {
 				prices, err := parsePricingExpression(r.Expr)
 				if err != nil {
-					p.Error = err.Error()
+					if schedule, e := parseTieredPricingExpression(r.Expr); e == nil {
+						p.Tiered, p.PageTiered, e = convertTierExpression(schedule, source, groupRatio)
+						p.PagePrice = nil
+						if e != nil {
+							p.Error = "阶梯价格无效或超出精度范围，请手动核对"
+						} else {
+							p.BillingType = domain.TokenBilling
+						}
+					} else {
+						p.Error = err.Error()
+					}
 				} else {
 					p.BillingType = prices.billing
 					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "audio_input": &p.AudioInput, "audio_output": &p.AudioOutput, "per_request": &p.PerRequest} {
@@ -325,7 +340,7 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			}
 		}
 
-		if p.Error == "" {
+		if p.Error == "" && p.Tiered == nil {
 			page := domain.QuoteAmounts{}
 			a := []*domain.Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest}
 			b := []**domain.Money{&page.Input, &page.Output, &page.CacheRead, &page.CacheWrite, &page.AudioInput, &page.AudioOutput, &page.PerRequest}
@@ -341,6 +356,7 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 			p.PagePrice = &page
 		}
 		if p.Error != "" {
+			p.Tiered, p.PageTiered = nil, nil
 			p.QuoteAmounts = domain.QuoteAmounts{}
 			p.PagePrice = nil
 		}
