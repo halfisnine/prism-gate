@@ -75,7 +75,7 @@ func TestSub2APISourceSnapshotReferenceAndAdapterChange(t *testing.T) {
 	f.call("GET", "live/channels/"+ch+"/pricing-snapshots", nil, 404, nil)
 }
 
-func TestSub2APICacheWriteSelectionSnapshotAndQuote(t *testing.T) {
+func TestSub2APICacheWriteDurationsSnapshotAndQuote(t *testing.T) {
 	f := entitySetup(t)
 	ch := f.channel()
 	m := f.model(ch, "cache-public")
@@ -89,14 +89,14 @@ func TestSub2APICacheWriteSelectionSnapshotAndQuote(t *testing.T) {
 	f.call("PUT", "live/channels/"+ch+"/pricing-source", source, 200, &d)
 	var result domain.PricingResult
 	f.call("POST", "live/channels/"+ch+"/pricing-snapshots", domain.PricingFetchRequest{DraftRevision: d.Revision, Content: content}, 200, &result)
-	if result.Items[0].Input.String() != "2.5" || result.Items[0].CacheWriteChoiceRequired || result.Items[0].SelectedCacheWrite != "1h" || result.Items[0].CacheWrite.String() != "5" || result.Items[0].CacheRead.String() != "0.25" {
+	if result.Items[0].Input.String() != "2.5" || result.Items[0].CacheWriteChoiceRequired || result.Items[0].SelectedCacheWrite != "" || result.Items[0].CacheWrite.String() != "3.125" || result.Items[0].CacheWrite1h.String() != "5" || result.Items[0].CacheRead.String() != "0.25" {
 		t.Fatal(result)
 	}
 	b := m.Bindings()[0]
 	rule := domain.ReferencePricing{BillingType: domain.TokenBilling, Multiplier: *priceMoney(t, "2"), Targets: []domain.ReferenceTarget{{AssociationID: b.ID, TargetID: b.Routes[0].ID, Enabled: true, Weight: *priceMoney(t, "1")}}}
 	var ref domain.ReferenceResult
 	f.call("POST", "live/models/"+m.ID+"/reference/preview", domain.ReferenceWrite{DraftRevision: d.Revision, Reference: rule}, 200, &ref)
-	if ref.Suggested == nil || ref.Error != "" || ref.Suggested.CacheWrite.String() != "10" || ref.Suggested.CacheRead.String() != "0.5" {
+	if ref.Suggested == nil || ref.Error != "" || ref.Suggested.CacheWrite.String() != "6.25" || ref.Suggested.CacheWrite1h.String() != "10" || ref.Suggested.CacheWrite12h != nil || ref.Suggested.CacheRead.String() != "0.5" {
 		t.Fatal("default cache reference did not produce quote", ref)
 	}
 	source.DraftRevision = d.Revision
@@ -108,11 +108,11 @@ func TestSub2APICacheWriteSelectionSnapshotAndQuote(t *testing.T) {
 	}
 	f.call("GET", "live/channels/"+ch+"/pricing-snapshots", nil, 404, nil)
 	f.call("POST", "live/channels/"+ch+"/pricing-snapshots", domain.PricingFetchRequest{DraftRevision: d.Revision, Content: content}, 200, &result)
-	if result.Items[0].Error != "" || result.Items[0].CacheWrite.String() != "5" || result.Token == oldToken {
+	if result.Items[0].Error != "" || result.Items[0].CacheWrite.String() != "3.125" || result.Items[0].CacheWrite1h.String() != "5" || result.Token == oldToken {
 		t.Fatal(result)
 	}
 	f.call("POST", "live/models/"+m.ID+"/reference/preview", domain.ReferenceWrite{DraftRevision: d.Revision, Reference: rule}, 200, &ref)
-	if ref.Suggested == nil || ref.Suggested.Input.String() != "5" || ref.Suggested.CacheWrite.String() != "10" {
+	if ref.Suggested == nil || ref.Suggested.Input.String() != "5" || ref.Suggested.CacheWrite.String() != "6.25" || ref.Suggested.CacheWrite1h.String() != "10" || ref.Suggested.CacheWrite12h != nil {
 		t.Fatal(ref)
 	}
 	f.call("PUT", "live/models/"+m.ID+"/reference", domain.ReferenceWrite{DraftRevision: d.Revision, Reference: rule, Price: ref.Suggested, Snapshots: ref.Snapshots, QuoteReference: &rule, QuoteMapping: m.ReferenceMappingFingerprint()}, 200, &d)
@@ -122,7 +122,7 @@ func TestSub2APICacheWriteSelectionSnapshotAndQuote(t *testing.T) {
 			quote = &d.Config.Prices[i]
 		}
 	}
-	if quote == nil || quote.CacheWrite.String() != "10" || quote.Input.String() != "5" {
+	if quote == nil || quote.CacheWriteMode != "duration" || quote.CacheWrite.String() != "6.25" || quote.CacheWrite1h.String() != "10" || quote.CacheWrite12h != nil || quote.Input.String() != "5" {
 		t.Fatal(quote)
 	}
 	// Stale revision and invalid enum are rejected without changing the choice.

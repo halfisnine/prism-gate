@@ -51,6 +51,7 @@ export type BatchPriceItem = {
   skipped?: string;
 };
 export type BatchPriceRequest = {
+  cache_write_mode?: string;
   draft_revision: DraftRevision;
   model_ids: Array<string>;
   fields: Array<string>;
@@ -247,6 +248,9 @@ export type FormalQuote = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  cache_write_1h?: Money | null;
+  cache_write_12h?: Money | null;
+  cache_write_mode?: string;
   audio_input?: Money | null;
   audio_output?: Money | null;
   per_request: Money | null;
@@ -719,6 +723,9 @@ export type Price = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  cache_write_1h_usd_per_million?: Money | null;
+  cache_write_12h_usd_per_million?: Money | null;
+  cache_write_mode?: string;
   audio_input_usd_per_million?: Money | null;
   audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
@@ -744,12 +751,16 @@ export type PriceInput = {
   output_usd_per_million: Money | null;
   cache_read_usd_per_million: Money | null;
   cache_write_usd_per_million: Money | null;
+  cache_write_1h_usd_per_million?: Money | null;
+  cache_write_12h_usd_per_million?: Money | null;
+  cache_write_mode?: string;
   audio_input_usd_per_million?: Money | null;
   audio_output_usd_per_million?: Money | null;
   usd_per_request: Money | null;
   free_confirmed: boolean;
 };
 export type PricePatch = {
+  cache_write_mode?: string;
   model_id: string;
   billing_type?: BillingType | null;
   values: Record<string, Money | null>;
@@ -893,6 +904,9 @@ export type QuoteAmounts = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  cache_write_1h?: Money | null;
+  cache_write_12h?: Money | null;
+  cache_write_mode?: string;
   audio_input?: Money | null;
   audio_output?: Money | null;
   per_request: Money | null;
@@ -903,6 +917,9 @@ export type QuoteTier = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  cache_write_1h?: Money | null;
+  cache_write_12h?: Money | null;
+  cache_write_mode?: string;
   audio_input?: Money | null;
   audio_output?: Money | null;
   per_request: Money | null;
@@ -1066,6 +1083,9 @@ export type SourcePrice = {
   output: Money | null;
   cache_read: Money | null;
   cache_write: Money | null;
+  cache_write_1h?: Money | null;
+  cache_write_12h?: Money | null;
+  cache_write_mode?: string;
   audio_input?: Money | null;
   audio_output?: Money | null;
   per_request: Money | null;

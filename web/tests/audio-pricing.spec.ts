@@ -31,12 +31,12 @@ test('音频来源按量识别，批量生成含音频报价，来源变化保�
   await expect(modal.locator('.batch-row')).toHaveCount(2);
   const carbon=modal.locator('.batch-row').filter({hasText:'[premium]gemini-4-carbon'});
   await expect(carbon.locator('.batch-source-price [data-price-field="audio_input"]')).toContainText('6');
-  await expect(carbon.locator('.batch-source-price [data-price-field="audio_output"]')).toContainText('未提供');
+  await expect(carbon.locator('.batch-source-price [data-price-field="audio_output"]')).toHaveCount(0);
   await modal.getByLabel('批量倍率',{exact:true}).fill('1.5');
   await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();
   await expect(carbon.getByLabel('正式计费方式',{exact:true})).toHaveValue('token');
   await expect(carbon.getByLabel('音频输入正式报价',{exact:true})).toHaveValue('9');
-  await expect(carbon.getByLabel('启用音频输出报价',{exact:true})).not.toBeChecked();
+  await expect(carbon.getByLabel('启用音频输出报价',{exact:true})).toHaveCount(0);
   expect(await live(request)).toEqual(d);
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:1000});
@@ -92,8 +92,8 @@ test('手动音频报价无来源可保存，取消计费切换保留音频输�
   await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill('manual-audio');await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();
   const row=modal.locator('.batch-row').first();await row.getByLabel('正式计费方式',{exact:true}).selectOption('token');
   await row.getByLabel('输入正式报价',{exact:true}).fill('1');await row.getByLabel('输出正式报价',{exact:true}).fill('2');
-  await row.getByLabel('启用音频输入报价',{exact:true}).check();await row.getByLabel('音频输入正式报价',{exact:true}).fill('0');
-  await row.getByLabel('启用音频输出报价',{exact:true}).check();await row.getByLabel('音频输出正式报价',{exact:true}).fill('4');
+  await row.getByLabel('添加报价项',{exact:true}).selectOption('audio_input');await row.getByLabel('音频输入正式报价',{exact:true}).fill('0');
+  await row.getByLabel('添加报价项',{exact:true}).selectOption('audio_output');await row.getByLabel('音频输出正式报价',{exact:true}).fill('4');
   page.once('dialog',x=>x.dismiss());await row.getByLabel('正式计费方式',{exact:true}).selectOption('request');await expect(row.getByLabel('音频输出正式报价',{exact:true})).toHaveValue('4');
   await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
   const saved=await live(request);expect(saved.config.prices[0]).toMatchObject({audio_input_usd_per_million:'0',audio_output_usd_per_million:'4'});
@@ -107,7 +107,7 @@ test('手动音频报价无来源可保存，取消计费切换保留音频输�
   await bulk.getByLabel('怎么调整',{exact:true}).selectOption('multiply');
   await bulk.getByLabel('批量数值',{exact:true}).fill('2');
   await bulk.getByRole('button',{name:'计算预览',exact:true}).click();
-  await expect(bulk.locator('.batch-preview-table tbody tr td:nth-child(2) div')).toHaveCount(4);
+  await expect(bulk.locator('.batch-preview-table tbody tr td:nth-child(2) div')).toHaveCount(6);
   await bulk.getByRole('button',{name:'保存并生效',exact:true}).click();
   await expect(bulk).toHaveCount(0);
   expect((await live(request)).config.prices[0]).toMatchObject({input_usd_per_million:'2',output_usd_per_million:'4',audio_input_usd_per_million:'0',audio_output_usd_per_million:'4'});

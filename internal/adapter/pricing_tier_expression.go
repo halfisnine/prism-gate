@@ -138,13 +138,14 @@ func convertTierExpression(schedule expressionSchedule, source domain.PricingSou
 	factor := new(big.Rat).Mul(ratio, domain.MoneyRat(source.DisplayMultiplier))
 	for _, tier := range schedule.tiers {
 		a, b := domain.QuoteTier{}, domain.QuoteTier{}
+		a.CacheWriteMode, b.CacheWriteMode = "duration", "duration"
 		if tier.high != math.MaxInt64 {
 			n := tier.high
 			a.UpTo, b.UpTo = &n, &n
 		}
-		ad := []**domain.Money{&a.Input, &a.Output, &a.CacheRead, &a.CacheWrite, &a.AudioInput, &a.AudioOutput}
-		bd := []**domain.Money{&b.Input, &b.Output, &b.CacheRead, &b.CacheWrite, &b.AudioInput, &b.AudioOutput}
-		for i, key := range []string{"input", "output", "cache_read", "cache_write", "audio_input", "audio_output"} {
+		ad := []**domain.Money{&a.Input, &a.Output, &a.CacheRead, &a.CacheWrite, &a.AudioInput, &a.AudioOutput, &a.CacheWrite1h, &a.CacheWrite12h}
+		bd := []**domain.Money{&b.Input, &b.Output, &b.CacheRead, &b.CacheWrite, &b.AudioInput, &b.AudioOutput, &b.CacheWrite1h, &b.CacheWrite12h}
+		for i, key := range []string{"input", "output", "cache_read", "cache_write", "audio_input", "audio_output", "cache_write_1h", "cache_write_12h"} {
 			if v, ok := tier.prices.values[key]; ok {
 				v = new(big.Rat).Mul(v, factor)
 				pv, e := checkedPlazaMoney(v)

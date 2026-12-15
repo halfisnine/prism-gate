@@ -1,3 +1,4 @@
+import { PriceVisibilityContext } from "./optional-price-fields";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, send } from "./api";
 import type { Draft, FormalQuote, Model, PriceInput, ReferencePricing, ReferenceResult } from "./contracts";
@@ -234,7 +235,13 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
       <div hidden={!weighted} className="reference-toolbar">{multiple&&<><button className="button" disabled={busy} onClick={() => update({ ...rule, targets: rule.targets.map(t => ({ ...t, enabled: true })) })}>全部用于计算</button><button className="button" disabled={busy} onClick={() => update({ ...rule, targets: rule.targets.map(t => ({ ...t, enabled: false })) })}>清空选择</button></>}<button className="button" disabled={busy} onClick={() => void calculate(false)}>使用已有快照重新计算</button></div>
       {weighted && result && <div className="reference-summary" tabIndex={0} aria-label="参考计算结果"><div>加权参考价：<QuoteValues quote={result.reference}/></div><div>建议报价：<QuoteValues quote={result.suggested}/></div>{formula && <p className="pricing-calculation-formula" title="各来源原价先乘自己的倍率，再按价格权重计算加权均值；最终结果按最多9位小数四舍五入。">公式：{formula}</p>}{result.error && <p className="error">{result.error}</p>}{result.warning && <p>{result.warning}</p>}<button className="button" disabled={busy || !result.suggested || !!result.warning || !enabled} onClick={adopt}>采用到正式报价</button></div>}
     </div>
-    {children}
+    <PriceVisibilityContext.Provider value={[
+      ...(draft.config.prices.filter(p => p.model_id === model?.id).map(formalFromInput)),
+      ...(model ? modelBindings(model).flatMap(b => b.routes.flatMap(t => {
+        const source = displaySnapshots[b.channel_id]?.items.find(p => p.model_name === t.downstream_name);
+        return source ? [source] : [];
+      })) : []),
+    ]}>{children}</PriceVisibilityContext.Provider>
     {basis && <p className="hint">正式输入保留已采用建议的来源校验；切换视图或微调金额不会移除该依据。</p>}
     {conflict && <p className="repricing-notice" role="status">{conflict}</p>}{error && <div className="error" role="alert">{error}</div>}{notice && <p role="status">{notice}</p>}
     <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="primary" disabled={busy} onClick={() => void save()}>保存定价并生效</button></div>

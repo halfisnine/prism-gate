@@ -22,8 +22,10 @@ async function setup(r: APIRequestContext) {
 }
 async function login(p: Page, section: string) { await p.goto('/admin/#' + section); await p.getByLabel('管理员 Key').fill(key); await p.getByRole('button', { name: '登录', exact: true }).click(); }
 async function amounts(scope: Locator, expected: string[]) {
-  await expect(scope.locator('[data-price-field] b')).toHaveText(expected);
-  await expect(scope).toContainText('缓存读'); await expect(scope).toContainText('缓存写');
+  await expect(scope.locator('[data-price-field] b')).toHaveText([...expected,expected[3],expected[3]].filter(v=>v!=='未提供'));
+  await expect(scope).toContainText('缓存读');
+  if(expected[3]==='未提供')await expect(scope.locator('[data-price-field="cache_write"]')).toHaveCount(0);
+  else await expect(scope).toContainText('缓存写');
 }
 async function singleLine(p: Page, table: Locator, screenshot: (width: number) => string) {
   for (const width of [1440, 390]) {
@@ -56,9 +58,9 @@ test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0�
   await expect(full.getByRole('region').getByLabel('输入正式报价', { exact: true })).toHaveValue('3.75');
   await expect(full.getByRole('region').getByLabel('输出正式报价', { exact: true })).toHaveValue('18.75');
   await expect(full.getByRole('region').getByLabel('缓存读正式报价', { exact: true })).toHaveValue('0.375');
-  await expect(full.getByRole('region').getByLabel('缓存写正式报价', { exact: true })).toHaveValue('4.6875');
+  await expect(full.getByRole('region').getByLabel('缓存写·普通正式报价', { exact: true })).toHaveValue('4.6875');
   await expect(missing.getByRole('region').getByLabel('缓存读正式报价', { exact: true })).toHaveValue('0');
-  await expect(missing.getByRole('region').getByLabel('缓存写正式报价', { exact: true })).toBeDisabled();
+  await expect(missing.getByRole('region').getByLabel('缓存写·普通正式报价', { exact: true })).toHaveCount(0);
   await singleLine(page, batch.locator('.batch-mapping-table'), w => info.outputPath(`batch-cache-${w}.png`));
   page.once('dialog', dialog => dialog.accept()); await batch.getByRole('button', { name: '取消', exact: true }).click();
   // Parsing test reads the supplied JSON and writes no snapshot or business setting.
@@ -86,7 +88,7 @@ test('模型与报价：打开即见每个目标缓存来源，加权和建议�
   await amounts(summary.locator(':scope > div').filter({ hasText: '加权参考价：' }), ['2.5', '12.5', '0.25', '3.125']);
   await amounts(summary.locator(':scope > div').filter({ hasText: '建议报价：' }), ['3.75', '18.75', '0.375', '4.6875']);
   await expect(editor.getByLabel('模型缓存读报价', { exact: true })).toHaveValue('0.8');
-  await expect(editor.getByLabel('模型缓存写报价', { exact: true })).toHaveValue('10');
+  await expect(editor.getByLabel('模型缓存写·普通报价', { exact: true })).toHaveValue('10');
   await singleLine(page, ledger.locator('table'), w => info.outputPath(`model-cache-${w}.png`));
   await editor.getByRole('button', { name: '关闭弹窗', exact: true }).click();
   await page.getByLabel('选择报价模型 cache-public', { exact: true }).check(); await page.getByRole('button', { name: '批量参考定价', exact: true }).click();

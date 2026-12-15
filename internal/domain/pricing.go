@@ -9,7 +9,7 @@ import (
 const MaxModels = 2000
 const MaxModelRoutes = 128
 
-var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million", "cache_read_usd_per_million", "cache_write_usd_per_million", "audio_input_usd_per_million", "audio_output_usd_per_million"}
+var TokenPriceFields = []string{"input_usd_per_million", "output_usd_per_million", "cache_read_usd_per_million", "cache_write_usd_per_million", "audio_input_usd_per_million", "audio_output_usd_per_million", "cache_write_1h_usd_per_million", "cache_write_12h_usd_per_million"}
 
 const RequestPriceField = "usd_per_request"
 
@@ -26,17 +26,20 @@ type ModelInput struct {
 	Routes          []TargetRoute   `json:"routes"`
 }
 type PriceInput struct {
-	Tiered        *TieredQuote `json:"tiered,omitempty"`
-	Currency      string       `json:"currency,omitempty"`
-	BillingType   BillingType  `json:"billing_type"`
-	Input         *Money       `json:"input_usd_per_million"`
-	Output        *Money       `json:"output_usd_per_million"`
-	CacheRead     *Money       `json:"cache_read_usd_per_million"`
-	CacheWrite    *Money       `json:"cache_write_usd_per_million"`
-	AudioInput    *Money       `json:"audio_input_usd_per_million,omitempty"`
-	AudioOutput   *Money       `json:"audio_output_usd_per_million,omitempty"`
-	PerRequest    *Money       `json:"usd_per_request"`
-	FreeConfirmed bool         `json:"free_confirmed"`
+	Tiered         *TieredQuote `json:"tiered,omitempty"`
+	Currency       string       `json:"currency,omitempty"`
+	BillingType    BillingType  `json:"billing_type"`
+	Input          *Money       `json:"input_usd_per_million"`
+	Output         *Money       `json:"output_usd_per_million"`
+	CacheRead      *Money       `json:"cache_read_usd_per_million"`
+	CacheWrite     *Money       `json:"cache_write_usd_per_million"`
+	CacheWrite1h   *Money       `json:"cache_write_1h_usd_per_million,omitempty"`
+	CacheWrite12h  *Money       `json:"cache_write_12h_usd_per_million,omitempty"`
+	CacheWriteMode string       `json:"cache_write_mode,omitempty"`
+	AudioInput     *Money       `json:"audio_input_usd_per_million,omitempty"`
+	AudioOutput    *Money       `json:"audio_output_usd_per_million,omitempty"`
+	PerRequest     *Money       `json:"usd_per_request"`
+	FreeConfirmed  bool         `json:"free_confirmed"`
 }
 type ModelWrite struct {
 	MappingOnly   bool          `json:"mapping_only,omitempty"`
@@ -49,22 +52,24 @@ type ModelWrite struct {
 	Price          *PriceInput `json:"price,omitempty"`
 }
 type PricePatch struct {
-	ModelID       string            `json:"model_id"`
-	BillingType   *BillingType      `json:"billing_type,omitempty"`
-	Values        map[string]*Money `json:"values"`
-	FreeConfirmed *bool             `json:"free_confirmed,omitempty"`
+	CacheWriteMode string            `json:"cache_write_mode,omitempty"`
+	ModelID        string            `json:"model_id"`
+	BillingType    *BillingType      `json:"billing_type,omitempty"`
+	Values         map[string]*Money `json:"values"`
+	FreeConfirmed  *bool             `json:"free_confirmed,omitempty"`
 }
 type PricesWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 	Items         []PricePatch  `json:"items"`
 }
 type BatchPriceRequest struct {
-	DraftRevision DraftRevision `json:"draft_revision"`
-	ModelIDs      []string      `json:"model_ids"`
-	Fields        []string      `json:"fields"`
-	Operation     string        `json:"operation"`
-	Value         *Money        `json:"value"`
-	ConfirmFree   bool          `json:"confirm_free"`
+	CacheWriteMode string        `json:"cache_write_mode,omitempty"`
+	DraftRevision  DraftRevision `json:"draft_revision"`
+	ModelIDs       []string      `json:"model_ids"`
+	Fields         []string      `json:"fields"`
+	Operation      string        `json:"operation"`
+	Value          *Money        `json:"value"`
+	ConfirmFree    bool          `json:"confirm_free"`
 }
 type PriceFieldChange struct {
 	Field      string `json:"field"`
@@ -104,7 +109,7 @@ type ModelPage struct {
 }
 
 func PriceFromInput(id string, p PriceInput) Price {
-	return Price{Tiered: p.Tiered, Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
+	return Price{Tiered: p.Tiered, Currency: p.Currency, ModelID: id, BillingType: p.BillingType, Input: p.Input, Output: p.Output, CacheRead: p.CacheRead, CacheWrite: p.CacheWrite, CacheWrite1h: p.CacheWrite1h, CacheWrite12h: p.CacheWrite12h, CacheWriteMode: p.CacheWriteMode, AudioInput: p.AudioInput, AudioOutput: p.AudioOutput, PerRequest: p.PerRequest, FreeConfirmed: p.FreeConfirmed}
 }
 func (p *Price) Field(name string) **Money {
 	switch name {
@@ -120,6 +125,10 @@ func (p *Price) Field(name string) **Money {
 		return &p.AudioInput
 	case TokenPriceFields[5]:
 		return &p.AudioOutput
+	case TokenPriceFields[6]:
+		return &p.CacheWrite1h
+	case TokenPriceFields[7]:
+		return &p.CacheWrite12h
 	case RequestPriceField:
 		return &p.PerRequest
 	}
@@ -143,9 +152,18 @@ func (p Price) ApplicableFields() []string {
 	if p.AudioOutput != nil {
 		fields = append(fields, TokenPriceFields[5])
 	}
+	if p.CacheWrite1h != nil {
+		fields = append(fields, TokenPriceFields[6])
+	}
+	if p.CacheWrite12h != nil {
+		fields = append(fields, TokenPriceFields[7])
+	}
 	return fields
 }
 func (p Price) ValidateDraft() error {
+	if p.CacheWriteMode != "" && p.CacheWriteMode != "duration" {
+		return Invalid("cache_write_mode", "invalid")
+	}
 	if p.Currency != "" && p.Currency != "USD" && p.Currency != "CNY" {
 		return Invalid("currency", "invalid")
 	}
@@ -158,7 +176,7 @@ func (p Price) ValidateDraft() error {
 		}
 		return p.Tiered.Validate(false)
 	}
-	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest} {
+	for _, v := range []*Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.CacheWrite1h, p.CacheWrite12h, p.AudioInput, p.AudioOutput, p.PerRequest} {
 		if v != nil && *v < 0 {
 			return Invalid("price", "negative")
 		}

@@ -108,6 +108,9 @@ type Price struct {
 	Output            *Money             `json:"output_usd_per_million"`
 	CacheRead         *Money             `json:"cache_read_usd_per_million"`
 	CacheWrite        *Money             `json:"cache_write_usd_per_million"`
+	CacheWrite1h      *Money             `json:"cache_write_1h_usd_per_million,omitempty"`
+	CacheWrite12h     *Money             `json:"cache_write_12h_usd_per_million,omitempty"`
+	CacheWriteMode    string             `json:"cache_write_mode,omitempty"`
 	AudioInput        *Money             `json:"audio_input_usd_per_million,omitempty"`
 	AudioOutput       *Money             `json:"audio_output_usd_per_million,omitempty"`
 	PerRequest        *Money             `json:"usd_per_request"`

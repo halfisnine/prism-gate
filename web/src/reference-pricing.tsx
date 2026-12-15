@@ -1,3 +1,6 @@
+import { AddPriceField, populatedPriceFields, usePriceFields, priceFields, type PriceField } from "./optional-price-fields";
+import {durationAmounts} from './cache-write';
+import {formalFromInput} from './tiered-pricing';
 import { useEffect, useRef, useState } from "react";
 import type {
   Channel,
@@ -9,7 +12,6 @@ import type {
   Price,
   QuoteAmounts,
   TieredQuote,
-  TierCacheWriteOptions,
 } from "./contracts";
 import { QuoteMode, TieredFields, tierRange } from "./tiered-pricing";
 import { ApiError, send } from "./api";
@@ -18,12 +20,11 @@ import { PriceGroupPicker } from "./price-group-picker";
 
 const browserUA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0";
-const amountFields = ["input", "output", "cache_read", "cache_write", "audio_input", "audio_output"] as const;
 const names: Record<string, string> = {
   input: "输入",
   output: "输出",
   cache_read: "缓存读",
-  cache_write: "缓存写",
+  cache_write: "缓存写·普通", cache_write_1h: "缓存写·1小时", cache_write_12h: "缓存写·12小时",
   audio_input: "音频输入",
   audio_output: "音频输出",
   per_request: "按次",
@@ -35,24 +36,13 @@ export const emptyFormal = (
   input: null,
   output: null,
   cache_read: null,
-  cache_write: null,
+  cache_write: null, cache_write_1h:null, cache_write_12h:null, cache_write_mode:"duration",
   audio_input: null,
   audio_output: null,
   per_request: null,
   free_confirmed: false,
 });
-export const formalFromPrice = (p: Price): FormalQuote => ({
-  billing_type: p.billing_type,
-  tiered: p.tiered,
-  input: p.input_usd_per_million,
-  output: p.output_usd_per_million,
-  cache_read: p.cache_read_usd_per_million,
-  cache_write: p.cache_write_usd_per_million,
-  audio_input: p.audio_input_usd_per_million ?? null,
-  audio_output: p.audio_output_usd_per_million ?? null,
-  per_request: p.usd_per_request,
-  free_confirmed: p.free_confirmed,
-});
+export const formalFromPrice = (p: Price): FormalQuote => formalFromInput(p);
 function errorMessage(e: unknown) {
   return e instanceof ApiError && e.status === 409
     ? "配置或价格来源已变化，输入已保留。请刷新核对后重新预览。"
@@ -63,29 +53,28 @@ function errorMessage(e: unknown) {
 export function quoteText(p: FormalQuote | undefined | null) {
   if (!p) return "未生成";
   if(p.tiered) return `阶梯·${p.tiered.tiers.length}档（${p.tiered.basis === "context_length" ? "总输入上下文" : "计费输入Token"}）`;
+  p=durationAmounts(p);
   return p.billing_type === "request"
     ? `${p.per_request ?? "—"} 元/次`
-    : `输入 ${p.input ?? "—"} / 输出 ${p.output ?? "—"} / 缓存读 ${p.cache_read ?? "未提供"} / 缓存写 ${p.cache_write ?? "未提供"}${p.audio_input != null || p.audio_output != null ? ` / 音频输入 ${p.audio_input ?? "未提供"} / 音频输出 ${p.audio_output ?? "未提供"}` : ""} 元/百万Token`;
+    : priceFields.filter(f => f === 'input' || f === 'output' || p![f] != null).map(f => `${names[f]} ${p![f] ?? "—"}`).join(" / ") + " 元/百万Token";
 }
 // Currency codes stay in the API contract; the management UI uses familiar units.
 // Historical USD amounts retain their actual unit until explicitly migrated.
 export const priceCurrencyLabel = (price: Pick<Price, "currency">) => price.currency === "CNY" ? "元" : "美元";
 export const priceUnit = (price: Pick<Price, "currency" | "billing_type">) => `${priceCurrencyLabel(price)}/${price.billing_type === "request" ? "次" : "百万 Token"}`;
-const cacheWriteNames: Record<string, string> = {standard: "普通", "1h": "1小时", "12h": "12小时"};
-export function QuoteValues({ quote, missing = "未提供", currency = "元", cacheWriteOptions, tierCacheWriteOptions }: {
+export function QuoteValues({ quote, missing = "未提供", currency = "元", fields }: {
   quote?: (QuoteAmounts & { billing_type?: string; tiered?: TieredQuote | null }) | null;
   missing?: string;
   currency?: string;
-  cacheWriteOptions?: {kind: string; price: string}[];
-  tierCacheWriteOptions?: TierCacheWriteOptions[];
+  fields?: readonly PriceField[];
 }) {
   if (!quote) return <span>未生成</span>;
-  if (quote.tiered) return <details className="tiered-quote-view"><summary>阶梯·{quote.tiered.tiers.length}档</summary><div className="tiered-view-content"><p>{quote.tiered.basis === "context_length" ? "总输入上下文长度" : "计费输入Token"} · 整次请求按所在档位计价</p><div className="table-scroll"><table><thead><tr><th>Token范围（含上限）</th><th>报价</th></tr></thead><tbody>{quote.tiered.tiers.map((tier,i)=><tr key={i}><td>{tierRange(quote.tiered!.tiers,i)}</td><td><QuoteValues quote={tier} currency={currency} missing={missing} cacheWriteOptions={tierCacheWriteOptions?.[i]?.options?.map(o=>({kind:o.kind,price:currency==="渠道单位"?o.page_price:o.price}))}/></td></tr>)}</tbody></table></div></div></details>;
+  if (quote.tiered) return <details className="tiered-quote-view"><summary>阶梯·{quote.tiered.tiers.length}档</summary><div className="tiered-view-content"><p>{quote.tiered.basis === "context_length" ? "总输入上下文长度" : "计费输入Token"} · 整次请求按所在档位计价</p><div className="table-scroll"><table><thead><tr><th>Token范围（含上限）</th><th>报价</th></tr></thead><tbody>{quote.tiered.tiers.map((tier,i)=><tr key={i}><td>{tierRange(quote.tiered!.tiers,i)}</td><td><QuoteValues quote={tier} currency={currency} missing={missing} fields={populatedPriceFields([quote])}/></td></tr>)}</tbody></table></div></div></details>;
   if (quote.billing_type === "request") return <span>{quote.per_request ?? missing} {currency}/次</span>;
+  const amounts=durationAmounts(quote);
   return <span className="quote-values">
-    {([['input', '输入'], ['output', '输出'], ['cache_read', '缓存读'], ['cache_write', '缓存写'], ...(quote.audio_input != null || quote.audio_output != null ? [['audio_input', '音频输入'], ['audio_output', '音频输出']] as const : [])] as const).map(([field, label]) =>
-      field === "cache_write" && cacheWriteOptions?.length ? cacheWriteOptions.map(option => <span className="quote-value" key={`cache-${option.kind}`} data-price-field={`cache_write_${option.kind}`}><span>缓存写·{cacheWriteNames[option.kind]}</span><b>{option.price}</b></span>) :
-      <span className={`quote-value${quote[field] == null ? " is-missing" : ""}`} key={field} data-price-field={field} title={quote[field] == null ? "此项价格未提供，不能视为0。" : undefined}><span>{label}</span><b>{quote[field] ?? missing}</b></span>)}
+    {priceFields.filter(f => f === 'input' || f === 'output' || (fields ? fields.includes(f) : amounts[f] != null)).map(field =>
+      <span className={`quote-value${amounts[field] == null ? " is-missing" : ""}`} key={field} data-price-field={field} title={amounts[field] == null ? "此项价格未提供，不能视为0；同步时由接入方按自身规则处理。" : undefined}><span>{names[field]}</span><b>{amounts[field] ?? missing}</b></span>)}
     <span className="quote-unit">{currency}/百万Token</span>
   </span>;
 }
@@ -98,6 +87,7 @@ export function FormalFields({
   onChange: (v: FormalQuote) => void;
   disabled?: boolean;
 }) {
+  const visibility = usePriceFields([value]);
   return (
     <fieldset disabled={disabled} className="reference-formal">
       <label>
@@ -117,7 +107,7 @@ export function FormalFields({
       {value.tiered ? <TieredFields value={value.tiered} onChange={tiered=>onChange({...value,tiered})} disabled={disabled}/> : <><div className="form-grid">
         {(value.billing_type === "request"
           ? ["per_request"]
-          : amountFields
+          : visibility.fields
         ).map((f) => (
           <label key={f}>
             {names[f]}正式报价
@@ -136,6 +126,7 @@ export function FormalFields({
           </label>
         ))}
       </div>
+      {value.billing_type === "token" && <AddPriceField fields={visibility.fields} onAdd={f=>{visibility.reveal(f);onChange({...value,[f]:"",free_confirmed:false});}}/>}
       <label className="checkbox-label">
         <input
           type="checkbox"
@@ -147,7 +138,7 @@ export function FormalFields({
         明确确认本次全部适用价格为0时免费
       </label>
       </>}<p className="hint">
-        正式报价按人民币保存，最多9位小数；缓存及音频留空表示不单独配置。建议值可手动调整，保存后才生效。
+        正式报价按人民币保存，最多9位小数；各时长缓存写分别填写；留空不等于0，同步时由接入方按自身规则处理。建议值可手动调整，保存后才生效。
       </p>
     </fieldset>
   );
@@ -576,10 +567,10 @@ export function PricingSourcePanel({
         {notice && <p role="status">{notice}</p>}
         {result && (
           <>
-            {result.items.some(p => p.cache_write_options?.length) && <p className="hint">缓存读采用来源提供的首项；缓存写未设置时默认最后一项，已保存的选择优先。阶梯使用所有档位共同支持的最后一项。修改后先保存来源配置，再保存价格快照。</p>}
+            {result.items.some(p => p.cache_write_options?.length) && <p className="hint">缓存读采用来源提供的首项；普通、1小时、12小时缓存写分别保留，各阶梯独立取价。重新保存快照后，显式生成并保存正式报价才会更新报价。</p>}
             <p>
               共{result.items.length}个模型，可用
-              {result.items.filter((p) => !p.error).length}个{result.items.some(p => p.cache_write_choice_required) && `，待选缓存写参考 ${result.items.filter(p => p.cache_write_choice_required).length} 个`} ·{" "}
+              {result.items.filter((p) => !p.error).length}个 ·{" "}
               {result.fetched_at}
             </p>
             <input
@@ -599,7 +590,7 @@ export function PricingSourcePanel({
                     <th>计费</th>
                     <th>渠道页面标价</th>
                     <th>人民币价格</th>
-                    {result.items.some(p => p.cache_write_options?.length || p.cache_write_choice_required) && <th>缓存写参考</th>}
+
                     <th>状态</th>
                   </tr>
                 </thead>
@@ -609,25 +600,11 @@ export function PricingSourcePanel({
                       <td title={p.model_name}>{p.model_name}</td>
                       <td>{p.billing_type === "request" ? "按次" : p.billing_type === "token" ? "按量" : "需手动"}</td>
                       <td>
-                        <QuoteValues quote={p.page_tiered ? {...emptyFormal("token"),tiered:p.page_tiered} : p.page_price ? {...p.page_price, billing_type: p.billing_type} : null} tierCacheWriteOptions={p.cache_write_tier_options} currency="渠道单位" cacheWriteOptions={p.cache_write_options?.map(o => ({kind: o.kind, price: o.page_price}))}/>
+                        <QuoteValues quote={p.page_tiered ? {...emptyFormal("token"),tiered:p.page_tiered} : p.page_price ? {...p.page_price, billing_type: p.billing_type} : null} currency="渠道单位"/>
                       </td>
                       <td>
-                        <QuoteValues quote={p} tierCacheWriteOptions={p.cache_write_tier_options} cacheWriteOptions={p.cache_write_options}/>
+                        <QuoteValues quote={p}/>
                       </td>
-                      {result.items.some(item => item.cache_write_options?.length || item.cache_write_choice_required) && <td>
-                        {(p.cache_write_options?.length || p.cache_write_choice_required) ? <select className="source-cache-write-choice" aria-label={`缓存写参考 ${p.model_name}`} disabled={busy}
-                          value={p.selected_cache_write ?? source.cache_write_choices?.[p.model_name] ?? ""} onChange={e => {
-                            const choices = {...source.cache_write_choices};
-                            if (e.target.value) choices[p.model_name] = e.target.value; else delete choices[p.model_name];
-                            const next = {...source, cache_write_choices: Object.keys(choices).length ? choices : undefined};
-                            setSource(next);
-                            void fetchPrices(false, next);
-                          }}>
-                          <option value="">自动选择最后一项</option>
-                          {source.cache_write_choices?.[p.model_name] && !p.cache_write_options?.some(option => option.kind === source.cache_write_choices?.[p.model_name]) && <option disabled value={source.cache_write_choices[p.model_name]}>原选档位已不可用</option>}
-                          {p.cache_write_options?.map(option => <option key={option.kind} value={option.kind}>{cacheWriteNames[option.kind]}{p.tiered ? " · 各档分别取价" : ` · ${option.price} 元/百万Token`}</option>)}
-                        </select> : "—"}
-                      </td>}
                       <td>{p.error || "可用"}</td>
                     </tr>
                   ))}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -88,17 +89,62 @@ func Build(config domain.BusinessConfig) (*Catalog, error) {
 	return c, err
 }
 
-func tokenExpression(name string, q domain.QuoteAmounts) string {
-	expr := `tier("` + name + `", p * ` + q.Input.String() + ` + c * ` + q.Output.String()
-	for _, item := range []struct {
-		variable string
-		amount   *domain.Money
-	}{{"cr", q.CacheRead}, {"cc", q.CacheWrite}, {"cc1h", q.CacheWrite}, {"cc12h", q.CacheWrite}, {"ai", q.AudioInput}, {"ao", q.AudioOutput}} {
-		if item.amount != nil {
-			expr += " + " + item.variable + " * " + item.amount.String()
+var optionalTokenVariables = []string{"cr", "cc", "cc1h", "cc12h", "ai", "ao"}
+
+func tokenCoefficients(q domain.QuoteAmounts) map[string]string {
+	q = q.DurationAmounts()
+	values := map[string]string{"p": q.Input.String(), "c": q.Output.String()}
+	for i, amount := range []*domain.Money{q.CacheRead, q.CacheWrite, q.CacheWrite1h, q.CacheWrite12h, q.AudioInput, q.AudioOutput} {
+		if amount != nil {
+			values[optionalTokenVariables[i]] = amount.String()
+		}
+	}
+	return values
+}
+func renderTokenExpression(name string, values map[string]string) string {
+	expr := `tier("` + name + `", p * ` + values["p"] + ` + c * ` + values["c"]
+	for _, variable := range optionalTokenVariables {
+		if amount, ok := values[variable]; ok {
+			expr += " + " + variable + " * " + amount
 		}
 	}
 	return expr + ")"
+}
+func tokenExpression(name string, q domain.QuoteAmounts) string {
+	return renderTokenExpression(name, tokenCoefficients(q))
+}
+
+// Silvermoon discovers variables across the entire expression before selecting
+// a tier. Supply its standard fallback for an absent item in a duration quote
+// when another tier declares that variable; otherwise the missing tier would
+// silently charge zero. Legacy schedules retain their historical expression.
+func tierTokenExpression(name string, q domain.QuoteAmounts, used map[string]bool) string {
+	values := tokenCoefficients(q)
+	for _, variable := range optionalTokenVariables {
+		if _, ok := values[variable]; ok || !used[variable] {
+			continue
+		}
+		amount := q.Input
+		factor := big.NewRat(1, 1)
+		switch variable {
+		case "ao":
+			amount = q.Output
+		case "cc1h", "cc12h":
+			if q.DurationAmounts().CacheWrite != nil {
+				amount = q.CacheWrite
+			}
+			if variable == "cc1h" {
+				factor = big.NewRat(8, 5)
+			} else {
+				factor = big.NewRat(2, 1)
+			}
+		}
+		value := new(big.Rat).Mul(domain.MoneyRat(*amount), factor)
+		// A 9-place amount times 1.6 has at most 10 decimal places. Render it
+		// exactly rather than rounding an implicit fallback into a different quote.
+		values[variable] = strings.TrimRight(strings.TrimRight(value.FloatString(10), "0"), ".")
+	}
+	return renderTokenExpression(name, values)
 }
 
 func tieredExpression(q domain.TieredQuote) string {
@@ -106,12 +152,24 @@ func tieredExpression(q domain.TieredQuote) string {
 	if q.Basis == "input_tokens" {
 		variable = "p"
 	}
+	used := map[string]bool{}
+	duration := false
+	for _, tier := range q.Tiers {
+		duration = duration || tier.CacheWriteMode == "duration" || tier.CacheWrite1h != nil || tier.CacheWrite12h != nil
+		for key := range tokenCoefficients(tier.QuoteAmounts) {
+			used[key] = true
+		}
+	}
 	expr := ""
 	for i, tier := range q.Tiers {
 		if tier.UpTo != nil {
 			expr += variable + " <= " + strconv.FormatInt(*tier.UpTo, 10) + " ? "
 		}
-		expr += tokenExpression("tier_"+strconv.Itoa(i+1), tier.QuoteAmounts)
+		if duration {
+			expr += tierTokenExpression("tier_"+strconv.Itoa(i+1), tier.QuoteAmounts, used)
+		} else {
+			expr += tokenExpression("tier_"+strconv.Itoa(i+1), tier.QuoteAmounts)
+		}
 		if tier.UpTo != nil {
 			expr += " : "
 		}

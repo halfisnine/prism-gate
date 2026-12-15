@@ -12,7 +12,7 @@ import (
 
 // This is a bounded recognizer for constant prices, not an expression engine.
 // Unknown syntax must never fall back to stale legacy prices on the same row.
-var errPricingExpression = errors.New("计费表达式含阶梯、条件、额外维度或不同缓存写价格，无法折算为固定报价，请手动定价")
+var errPricingExpression = errors.New("计费表达式含不支持的条件、额外维度或非线性计算，请手动定价")
 
 type expressionPrices struct {
 	billing domain.BillingType
@@ -189,19 +189,12 @@ func parsePricingExpression(expr string) (expressionPrices, error) {
 			p.err = true
 		}
 		result.values = map[string]*big.Rat{"input": new(big.Rat), "output": new(big.Rat)}
-		for variable, field := range map[string]string{"p": "input", "c": "output", "cr": "cache_read", "cc": "cache_write", "ai": "audio_input", "ao": "audio_output"} {
+		for variable, field := range map[string]string{"p": "input", "c": "output", "cr": "cache_read", "cc": "cache_write", "cc1h": "cache_write_1h", "cc12h": "cache_write_12h", "ai": "audio_input", "ao": "audio_output"} {
 			if coefficient, ok := v.terms[variable]; ok {
 				result.values[field] = coefficient
 			}
 		}
-		for _, variable := range []string{"cc1h", "cc12h"} {
-			if coefficient, ok := v.terms[variable]; ok {
-				standard, exists := v.terms["cc"]
-				if !exists || coefficient.Cmp(standard) != 0 {
-					p.err = true
-				}
-			}
-		}
+
 	}
 	if tier {
 		p.take(')')

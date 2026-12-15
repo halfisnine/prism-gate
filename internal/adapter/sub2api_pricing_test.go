@@ -137,7 +137,7 @@ func TestSub2APIToolUnitsAreNotPerRequest(t *testing.T) {
 	}
 }
 
-func TestSub2APICacheWriteChoicesPreserveFixedPrices(t *testing.T) {
+func TestSub2APICacheWriteDurationsPreserveFixedPrices(t *testing.T) {
 	source := plazaSource(t)
 	source.DisplayMultiplier = *plazaMoney(t, "7")
 	source.UnitsPerCNY = *plazaMoney(t, "7")
@@ -147,31 +147,31 @@ func TestSub2APICacheWriteChoicesPreserveFixedPrices(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := out.Items[0]
-	if p.Error != "" || p.CacheWriteChoiceRequired || p.SelectedCacheWrite != "12h" || p.CacheWrite == nil || p.CacheWrite.String() != "10" || p.PagePrice.CacheWrite.String() != "70" || p.Input.String() != "2.5" || p.Output.String() != "12.5" || p.CacheRead.String() != "0" || len(p.CacheWriteOptions) != 3 {
+	if p.Error != "" || p.CacheWriteChoiceRequired || p.SelectedCacheWrite != "" || p.CacheWriteMode != "duration" || p.CacheWrite == nil || p.CacheWrite.String() != "3.125" || p.CacheWrite1h.String() != "5" || p.CacheWrite12h.String() != "10" || p.PagePrice.CacheWrite12h.String() != "70" || p.Input.String() != "2.5" || p.Output.String() != "12.5" || p.CacheRead.String() != "0" || len(p.CacheWriteOptions) != 3 {
 		t.Fatal(p)
 	}
 	if p.CacheWriteOptions[0].Price.String() != "3.125" || p.CacheWriteOptions[1].Price.String() != "5" || p.CacheWriteOptions[1].PagePrice.String() != "35" {
 		t.Fatal(p)
 	}
-	for kind, want := range map[string]string{"standard": "3.125", "1h": "5", "12h": "10"} {
+	for _, kind := range []string{"standard", "1h", "12h"} {
 		source.CacheWriteChoices = map[string]string{"claude-test": kind}
 		out, err = ParseSub2APIPricing(raw, source)
 		p = out.Items[0]
-		if err != nil || p.Error != "" || p.CacheWriteChoiceRequired || p.SelectedCacheWrite != kind || p.CacheWrite.String() != want || p.Input.String() != "2.5" {
+		if err != nil || p.Error != "" || p.CacheWriteChoiceRequired || p.SelectedCacheWrite != "" || p.CacheWrite.String() != "3.125" || p.CacheWrite1h.String() != "5" || p.CacheWrite12h.String() != "10" || p.Input.String() != "2.5" {
 			t.Fatal(p, err)
 		}
 	}
-	// A removed selection cannot silently fall back to a different duration.
+	// Historical selections remain readable but do not collapse new duration quotes.
 	source.CacheWriteChoices = map[string]string{"claude-test": "12h"}
 	changed := []byte(strings.Replace(string(raw), `,"cache_write_12h_price":0.00002`, "", 1))
 	out, err = ParseSub2APIPricing(changed, source)
 	p = out.Items[0]
-	if err != nil || p.Error == "" || !p.CacheWriteChoiceRequired || p.CacheWrite != nil || p.Input.String() != "2.5" {
+	if err != nil || p.Error != "" || p.CacheWriteChoiceRequired || p.CacheWrite12h != nil || p.CacheWrite.String() != "3.125" || p.CacheWrite1h.String() != "5" || p.Input.String() != "2.5" {
 		t.Fatal(p, err)
 	}
 	encoded, _ := json.Marshal(out)
 	var decoded domain.PricingResult
-	if err = json.Unmarshal(encoded, &decoded); err != nil || len(decoded.Items[0].CacheWriteOptions) != 2 || !decoded.Items[0].CacheWriteChoiceRequired {
+	if err = json.Unmarshal(encoded, &decoded); err != nil || len(decoded.Items[0].CacheWriteOptions) != 2 || decoded.Items[0].CacheWriteChoiceRequired || decoded.Items[0].CacheWrite12h != nil {
 		t.Fatal(decoded, err)
 	}
 }
@@ -182,14 +182,14 @@ func TestSub2APICacheWriteZeroMissingEqualAndInvalid(t *testing.T) {
 		want    string
 		blocked bool
 	}{
-		{`"cache_write_price":0,"cache_write_1h_price":0.00001`, "", "5", false},
+		{`"cache_write_price":0,"cache_write_1h_price":0.00001`, "", "0", false},
 		{`"cache_write_price":0,"cache_write_1h_price":0.00001`, "standard", "0", false},
-		{`"cache_write_1h_price":0.00001`, "", "5", false},
+		{`"cache_write_1h_price":0.00001`, "", "", false},
 		{`"cache_write_price":0.00001,"cache_write_1h_price":0.00001`, "", "5", false},
 		{`"cache_write_price":0.00001,"cache_write_1h_price":-1`, "standard", "", true},
 		{`"cache_write_price":0.00001,"cache_write_1h_price":1e90`, "standard", "", true},
 		{`"cache_write_price":0.00001,"cache_write_1h_price":1e-30`, "standard", "", true},
-		{`"cache_write_price":null`, "1h", "", true},
+		{`"cache_write_price":null`, "1h", "", false},
 	} {
 		t.Run(tt.pricing+tt.choice, func(t *testing.T) {
 			source := plazaSource(t)
@@ -208,7 +208,7 @@ func TestSub2APICacheWriteZeroMissingEqualAndInvalid(t *testing.T) {
 				if p.CacheWrite != nil {
 					t.Fatal(p)
 				}
-			} else if p.CacheWrite == nil || p.CacheWrite.String() != tt.want {
+			} else if tt.want == "" && p.CacheWrite != nil || tt.want != "" && (p.CacheWrite == nil || p.CacheWrite.String() != tt.want) {
 				t.Fatal(p)
 			}
 		})
@@ -224,13 +224,13 @@ func plazaMoney(t *testing.T, value string) *domain.Money {
 	return &m
 }
 
-func TestSub2APICacheReferenceDefaultLastIsNotHighestPrice(t *testing.T) {
+func TestSub2APICacheDurationsRetainZeroAndMissing(t *testing.T) {
 	out, err := ParseSub2APIPricing(plazaJSON(`{"billing_mode":"token","input_price":0.000001,"output_price":0.000002,"cache_read_price":0.0000001,"cache_write_price":0.000006,"cache_write_1h_price":0.000004,"cache_write_12h_price":0}`), plazaSource(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := out.Items[0]
-	if p.Error != "" || p.SelectedCacheWrite != "12h" || p.CacheWrite == nil || p.CacheWrite.String() != "0" || p.CacheRead.String() != "0.05" {
+	if p.Error != "" || p.SelectedCacheWrite != "" || p.CacheWriteMode != "duration" || p.CacheWrite.String() != "3" || p.CacheWrite1h.String() != "2" || p.CacheWrite12h.String() != "0" || p.CacheRead.String() != "0.05" {
 		t.Fatal(p)
 	}
 	out, err = ParseSub2APIPricing(plazaJSON(`{"billing_mode":"token","input_price":0.000001,"output_price":0.000002}`), plazaSource(t))

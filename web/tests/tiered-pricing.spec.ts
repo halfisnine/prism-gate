@@ -90,12 +90,12 @@ test('阶梯保存409保留全部编辑，刷新配置不会静默覆盖',async(
  const response=page.waitForResponse(r=>r.url().endsWith(`/models/${id}/reference`)&&r.request().method()==='PUT');await editor.getByRole('button',{name:'保存定价并生效',exact:true}).click();expect((await response).status()).toBe(409);await expect(editor.getByLabel('第2档输入报价',{exact:true})).toHaveValue('9');await expect(editor.getByRole('alert')).toContainText('输入已保留');expect((await live(request)).config.prices).toEqual(before.config.prices);
 });
 
-test('价格来源逐档展示缓存写时长、默认最后项和统一参考选择',async({page,request})=>{
+test('价格来源逐档展示全部缓存写时长、不再选择单一参考',async({page,request})=>{
  await setup(request,'sub2api');await login(page);await page.goto('/admin/#channels');await page.locator('.channel-group').filter({hasText:'tier-channel'}).getByRole('button',{name:'渠道设置',exact:true}).click();await page.getByRole('button',{name:'价格来源',exact:true}).click();
  const source=page.getByRole('region',{name:'渠道价格来源',exact:true});
  const content=JSON.stringify({code:0,data:{groups:[{id:11,name:'test',rate_multiplier:1,models:[{name:'native-tier',long_context_basis:'whole_request',pricing:{billing_mode:'token',intervals:[{min_tokens:0,max_tokens:100000,input_price:0.000001,output_price:0.000002,cache_write_price:0.00000125,cache_write_1h_price:0.000002},{min_tokens:100000,max_tokens:null,input_price:0.000003,output_price:0.000006,cache_write_price:0.00000375,cache_write_1h_price:0.000006}]}}]}]}});
  await source.getByLabel('Sub2API模型广场JSON',{exact:true}).fill(content);await source.getByRole('button',{name:'测试获取与解析',exact:true}).click();
- const row=source.locator('.source-pricing-result > table > tbody > tr').filter({hasText:'native-tier'});await expect(row.locator('td').last()).toHaveText('可用');await expect(row.getByLabel('缓存写参考 native-tier',{exact:true})).toHaveValue('1h');await expect(row.locator('.tiered-quote-view')).toHaveCount(2);
- await row.locator('.tiered-quote-view').last().locator('summary').click();const tiers=row.locator('.tiered-quote-view').last();await expect(tiers.locator('[data-price-field="cache_write_1h"] b')).toHaveText(['2','6']);await expect(tiers.locator('[data-price-field="cache_write_standard"] b')).toHaveText(['1.25','3.75']);
- await row.getByLabel('缓存写参考 native-tier',{exact:true}).selectOption('1h');await expect(row).toContainText('可用');await expect(row.getByLabel('缓存写参考 native-tier',{exact:true})).toHaveValue('1h');
+ const row=source.locator('.source-pricing-result > table > tbody > tr').filter({hasText:'native-tier'});await expect(row.locator('td').last()).toHaveText('可用');await expect(row.getByLabel('缓存写参考 native-tier',{exact:true})).toHaveCount(0);await expect(row.locator('.tiered-quote-view')).toHaveCount(2);
+ await row.locator('.tiered-quote-view').last().locator('summary').click();const tiers=row.locator('.tiered-quote-view').last();await expect(tiers.locator('[data-price-field="cache_write_1h"] b')).toHaveText(['2','6']);await expect(tiers.locator('[data-price-field="cache_write"] b')).toHaveText(['1.25','3.75']);
+ await expect(row).toContainText('可用');
 });
