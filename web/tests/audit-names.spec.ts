@@ -51,8 +51,9 @@ test("审计中文名称、改名删除历史、紧凑按钮记录及分页", as
   await expect(row.locator("details")).toContainText(key.id);
   await expect(row.locator("details")).toContainText("key.disable");
   await row.getByText("标识", { exact: true }).click();
-  const older = await api(request, "audits?limit=20&cursor=" + audits.next_cursor);
-  await card.getByRole("button", { name: "更早操作", exact: true }).click();
+  const currentAudits = await api(request, "audits?limit=20");
+  const older = await api(request, "audits?limit=20&cursor=" + currentAudits.next_cursor);
+  await card.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(card.locator("tbody tr").first()).toHaveAttribute("data-audit-id", String(older.items[0].id));
   await load.click();
   await expect(card.locator("tbody tr")).toHaveCount(20);

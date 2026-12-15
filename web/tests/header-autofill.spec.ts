@@ -35,6 +35,8 @@ for (const configured of [false, true]) test(`请求头主动编辑前不提供�
   await page.goto('/admin/#channels');
   await page.getByLabel('管理员 Key', {exact: true}).fill(admin);
   await page.getByRole('button', {name: '登录', exact: true}).click();
+  await expect(page.getByRole('button', {name: '渠道设置', exact: true})).toBeVisible();
+  expect(writes.splice(0)).toEqual(['POST']); // Successful login audit only.
   const editor = page.getByRole('dialog', {name: '渠道配置与凭据池', exact: true});
   const open = async () => {await page.getByRole('button', {name: '渠道设置', exact: true}).click(); await expect(editor).toBeVisible();};
   await open();

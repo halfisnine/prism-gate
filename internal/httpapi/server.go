@@ -171,6 +171,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
+	if s.manageSession(w, r) {
+		return
+	}
 	if s.manageLiveHistory(w, r) {
 		return
 	}
@@ -219,9 +222,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		s.catalogPreview(w, r)
 		return
 	case "/api/admin/audits":
-		q, err := pageQuery(r, 20)
+		q, err := auditQuery(r)
 		if err != nil {
-			writeError(w, 400, "invalid_pagination", "分页参数无效。")
+			writeError(w, 400, "invalid_pagination", "审计筛选或分页参数无效。")
 			return
 		}
 		page, err := s.repo.Audits(ctx, q)
@@ -230,8 +233,6 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(w, page)
-	case "/api/admin/session":
-		data(w, map[string]any{"role": "admin", "upstream_slots": []string{"upstream-a", "upstream-b"}})
 	case "/api/admin/draft":
 		d, err := s.repo.Draft(ctx)
 		if err != nil {

@@ -875,7 +875,10 @@ export function BatchMappingModal({
                           {isLeader?<BillingSelect value={price} disabled={disabled} onChange={p => editQuote(r, p, true)}/>:<span>共用模型组报价</span>}
                         </span>
                           {isLeader?<section className="batch-price-editor" aria-label={`正式报价：${r.publicName}`}>
-                            <BatchPriceFields value={price} disabled={disabled} onChange={p => editQuote(r, p)}/>
+                            <BatchPriceFields related={[
+                              ...(savedPrice ? [formalFromPrice(savedPrice)] : []),
+                              ...allTargets.flatMap(t => {const p=sourceCatalog.snapshots[t.channel_id]?.items.find(p=>p.model_name===t.downstream_name);return p?[p]:[];}),
+                            ]} value={price} disabled={disabled} onChange={p => editQuote(r, p)}/>
                             <button className="button" disabled={disabled || !group.applyPrice} onClick={() => restoreQuote(r)}>
                               {savedPrice ? "恢复原价" : "清空报价"}
                             </button>

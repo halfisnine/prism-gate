@@ -150,7 +150,7 @@ test('Sub2API价格来源：读取分组、固定单价、快照、复杂价格�
 });
 
 
-test('缓存写参考：保留各档价格、逐模型选择、保存重读、切换分组与单行布局', async ({page, request}, info) => {
+test('缓存写各时长保留、保存重读、缺项不补零、切换分组与单行布局', async ({page, request}, info) => {
   const models = ['cache-one','cache-two'].map((name, i) => ({name, pricing: {billing_mode:'token', input_price:0.000005, output_price:0.000025, cache_read_price:0, cache_write_price:0.00000625, cache_write_1h_price:i ? 0.00002 : 0.00001}}));
   const payload = {code:0,data:{groups:[{id:11,name:'Max',rate_multiplier:0.5,models},{id:12,name:'普通',rate_multiplier:1,models}]}};
   let cacheMode: 'all' | 'standard' | 'none' = 'all';
@@ -180,46 +180,38 @@ test('缓存写参考：保留各档价格、逐模型选择、保存重读、�
     await expect(quote.locator('[data-price-field="input"] b')).toHaveText('2.5');
     await expect(quote.locator('[data-price-field="output"] b')).toHaveText('12.5');
     await expect(quote.locator('[data-price-field="cache_read"] b')).toHaveText('0');
-    await expect(quote.locator('[data-price-field="cache_write_standard"] b')).toHaveText('3.125');
+    await expect(quote.locator('[data-price-field="cache_write"] b')).toHaveText('3.125');
     await expect(quote.locator('[data-price-field="cache_write_1h"] b')).toHaveText('5');
     await expect(row.locator('td').last()).toHaveText('可用');
-    const choice=source.getByLabel('缓存写参考 cache-one',{exact:true});
-    await expect(choice).toHaveValue('1h');
+    await expect(source.getByLabel('缓存写参考 cache-one',{exact:true})).toHaveCount(0);
     for(const width of [1440,942,390]) {
-      await page.setViewportSize({width,height:1000});await choice.scrollIntoViewIfNeeded();
+      await page.setViewportSize({width,height:1000});await row.scrollIntoViewIfNeeded();
       expect(await row.evaluate(el=>[...(el as HTMLTableRowElement).cells].every(cell=>getComputedStyle(cell).whiteSpace==='nowrap'))).toBe(true);
       expect(await source.locator('.dialog-body').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await page.screenshot({path:info.outputPath(`cache-write-choice-${width}.png`),fullPage:true});
     }
     await page.setViewportSize({width:1440,height:1000});
-    const select=async(name:string,kind:string)=>{const [r]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/pricing-source/test')),source.getByLabel(`缓存写参考 ${name}`,{exact:true}).selectOption(kind)]);expect(r.status(),await r.text()).toBe(200);await expect(source.getByLabel(`缓存写参考 ${name}`,{exact:true})).toBeEnabled();};
-    await select('cache-one','1h');await expect(row.locator('td').last()).toHaveText('可用');
-    await expect(source.getByLabel('缓存写参考 cache-two',{exact:true})).toHaveValue('1h');
-    await select('cache-two','standard');
     const save=async()=>{const [r]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/pricing-source')&&r.request().method()==='PUT'),source.getByRole('button',{name:'保存来源配置',exact:true}).click()]);expect(r.status(),await r.text()).toBe(200);};
     await save();
     const saved=await draft();const channel=saved.config.channels.at(-1);
-    expect(channel.pricing_source.cache_write_choices).toEqual({'cache-one':'1h','cache-two':'standard'});
+    expect(channel.pricing_source.cache_write_choices).toBeUndefined();
     await source.getByRole('button',{name:'拉取并保存价格快照',exact:true}).click();
     await expect(source.getByText('价格快照已保存，可用于参考计算；正式报价保持不变。',{exact:true})).toBeVisible();
     const snap=await request.get(`/api/admin/live/channels/${channel.id}/pricing-snapshots`,{headers});
     expect(snap.status()).toBe(200);const snapshot=(await snap.json()).data;
-    expect(snapshot.items[0].cache_write).toBe('5');expect(snapshot.items[1].cache_write).toBe('3.125');
+    expect(snapshot.items[0]).toMatchObject({cache_write:'3.125',cache_write_1h:'5',cache_write_mode:'duration'});expect(snapshot.items[1]).toMatchObject({cache_write:'3.125',cache_write_1h:'10'});
     expect((await draft()).config.prices).toEqual(before.config.prices);
     await source.getByRole('button',{name:'关闭',exact:true}).click();await open();await fetch();
-    await expect(source.getByLabel('缓存写参考 cache-one',{exact:true})).toHaveValue('1h');
-    await expect(source.getByLabel('缓存写参考 cache-two',{exact:true})).toHaveValue('standard');
+    await expect(source.getByLabel('缓存写参考 cache-one',{exact:true})).toHaveCount(0);
     cacheMode='standard';await fetch();
-    await expect(row).toContainText('原选缓存写入档位已不可用');
-    await expect(choice).toHaveValue('1h');
-    await select('cache-one','standard');await expect(row.locator('td').last()).toHaveText('可用');
-    cacheMode='none';await fetch();await expect(row).toContainText('原选缓存写入档位已不可用');
-    const [cleared]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/pricing-source/test')),choice.selectOption('')]);
-    expect(cleared.status(),await cleared.text()).toBe(200);
-    await expect(choice).toHaveCount(0);await expect(row.locator('td').last()).toHaveText('可用');
+    await expect(row.locator('td').last()).toHaveText('可用');
+    await expect(quote.locator('[data-price-field="cache_write"] b')).toHaveText('3.125');
+    await expect(quote.locator('[data-price-field="cache_write_1h"]')).toHaveCount(0);
+    cacheMode='none';await fetch();await expect(row.locator('td').last()).toHaveText('可用');
+    await expect(quote.locator('[data-price-field="cache_write"]')).toHaveCount(0);
     cacheMode='all';await fetch();
     await source.getByRole('combobox',{name:'价格分组',exact:true}).fill('12');await fetch();
-    await expect(source.getByLabel('缓存写参考 cache-one',{exact:true})).toHaveValue('1h');
+    await expect(source.getByLabel('缓存写参考 cache-one',{exact:true})).toHaveCount(0);
     await expect(row.locator('td').last()).toHaveText('可用');await save();
     const changed=await request.get(`/api/admin/live/channels/${channel.id}/pricing-snapshots`,{headers});expect(changed.status()).toBe(404);
     expect((await draft()).config.channels.at(-1).pricing_source.cache_write_choices).toBeUndefined();

@@ -32,6 +32,7 @@
     },
     "AuditAction": {
       "enum": [
+        "admin.login",
         "config.discard",
         "config.publish",
         "key.enable",
@@ -83,6 +84,9 @@
           ]
         },
         "before_ip": {
+          "type": "string"
+        },
+        "client_ip": {
           "type": "string"
         },
         "created": {
@@ -249,6 +253,9 @@
     "BatchPriceRequest": {
       "additionalProperties": false,
       "properties": {
+        "cache_write_mode": {
+          "type": "string"
+        },
         "confirm_free": {
           "type": "boolean"
         },
@@ -1254,6 +1261,29 @@
               "type": "null"
             }
           ]
+        },
+        "cache_write_12h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_mode": {
+          "type": "string"
         },
         "free_confirmed": {
           "type": "boolean"
@@ -3566,6 +3596,29 @@
             }
           ]
         },
+        "cache_write_12h_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_mode": {
+          "type": "string"
+        },
         "cache_write_usd_per_million": {
           "anyOf": [
             {
@@ -3755,6 +3808,29 @@
             }
           ]
         },
+        "cache_write_12h_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h_usd_per_million": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_mode": {
+          "type": "string"
+        },
         "cache_write_usd_per_million": {
           "anyOf": [
             {
@@ -3835,6 +3911,9 @@
               "type": "null"
             }
           ]
+        },
+        "cache_write_mode": {
+          "type": "string"
         },
         "free_confirmed": {
           "anyOf": [
@@ -4514,6 +4593,29 @@
             }
           ]
         },
+        "cache_write_12h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_mode": {
+          "type": "string"
+        },
         "input": {
           "anyOf": [
             {
@@ -4596,6 +4698,29 @@
               "type": "null"
             }
           ]
+        },
+        "cache_write_12h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_mode": {
+          "type": "string"
         },
         "free_confirmed": {
           "type": "boolean"
@@ -5453,8 +5578,31 @@
             }
           ]
         },
+        "cache_write_12h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_write_1h": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "cache_write_choice_required": {
           "type": "boolean"
+        },
+        "cache_write_mode": {
+          "type": "string"
         },
         "cache_write_options": {
           "items": {

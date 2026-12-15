@@ -39,6 +39,18 @@ func (s *SQLStore) WritePrices(ctx context.Context, req domain.PricesWrite) (dom
 			if item.BillingType != nil {
 				p.BillingType = *item.BillingType
 			}
+			if item.CacheWriteMode != "" {
+				if item.CacheWriteMode != "duration" {
+					return nil, domain.Invalid("cache_write_mode", "invalid")
+				}
+				p = p.WithDurationCacheWrites()
+			}
+			for field := range item.Values {
+				if field == "cache_write_1h_usd_per_million" || field == "cache_write_12h_usd_per_million" {
+					p = p.WithDurationCacheWrites()
+					break
+				}
+			}
 			for field, value := range item.Values {
 				dst := p.Field(field)
 				if dst == nil {
@@ -65,6 +77,9 @@ func (s *SQLStore) WritePrices(ctx context.Context, req domain.PricesWrite) (dom
 	})
 }
 func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domain.BatchPriceResult, []domain.Price, error) {
+	if req.CacheWriteMode != "" && req.CacheWriteMode != "duration" {
+		return domain.BatchPriceResult{}, nil, domain.Invalid("cache_write_mode", "invalid")
+	}
 	out := domain.BatchPriceResult{DraftRevision: req.DraftRevision, Items: []domain.BatchPriceItem{}}
 	if len(req.ModelIDs) == 0 || len(req.ModelIDs) > domain.MaxModels {
 		return out, nil, domain.Invalid("model_ids", "invalid_count")
@@ -119,6 +134,12 @@ func previewPrices(c domain.BusinessConfig, req domain.BatchPriceRequest) (domai
 			item.Skipped = "billing_not_applicable"
 			out.Items = append(out.Items, item)
 			continue
+		}
+		for _, field := range req.Fields {
+			if field == "cache_write_1h_usd_per_million" || field == "cache_write_12h_usd_per_million" || req.CacheWriteMode == "duration" && field == "cache_write_usd_per_million" {
+				p = p.WithDurationCacheWrites()
+				break
+			}
 		}
 		for _, field := range req.Fields {
 			before := *p.Field(field)

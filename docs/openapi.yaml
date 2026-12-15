@@ -1392,6 +1392,29 @@ paths:
                         items: { enum: [upstream-a, upstream-b] }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: adminLogin
+      summary: Authenticate administrator and record successful login
+      description: 每次主动登录记录一条admin.login和服务端连接来源IP，不读取转发头或记录凭证；审计失败返回503。GET仅验证认证、刷新不记录登录。
+      responses:
+        "200":
+          description: 管理员认证且登录审计已持久化；不创建Cookie或服务端会话，不修改配置版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [role, upstream_slots]
+                    properties:
+                      role: { const: admin }
+                      upstream_slots:
+                        type: array
+                        items: { enum: [upstream-a, upstream-b] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/draft:
     get:
       operationId: getDraft
@@ -1484,6 +1507,10 @@ paths:
       operationId: listAudits
       summary: List audits with historical entity names
       parameters:
+        - name: action
+          in: query
+          description: 按一种操作类型精确筛选；省略时包含全部类型，与时间范围和游标共同生效
+          schema: { $ref: "./business.schema.json#/$defs/AuditAction" }
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
@@ -2348,7 +2375,7 @@ paths:
   /api/admin/live/channels/{channel_id}/pricing-source:
     put:
       summary: 保存NewAPI或Sub2API价格来源及加密请求头
-      description: Sub2API使用模型广场JSON，分组使用稳定ID（或唯一名称）；format由渠道类型确定。旧NewAPI来源format省略，保持历史指纹。切换渠道类型后原价格快照失效。cache_write_choices可按模型名保存standard/1h/12h缓存写参考档位（最多10000项），省略或空映射不改变旧来源指纹；选择变化需要重新获取匹配快照，保存来源不修改正式报价。金额换算沿用渠道设置，不自动推断充值比例。
+      description: Sub2API使用模型广场JSON，分组使用稳定ID（或唯一名称）；format由渠道类型确定。旧NewAPI来源format省略，保持历史指纹。切换渠道类型后原价格快照失效。cache_write_choices仅为兼容历史配置和来源指纹保留，新获取不再使用单项选择；普通/1小时/12小时缓存写分别保存，保存来源不修改正式报价。金额换算沿用渠道设置，不自动推断充值比例。
       security: [{AdminBearer: []}]
       parameters:
         - name: channel_id
@@ -2378,7 +2405,7 @@ paths:
   /api/admin/live/channels/{channel_id}/pricing-source/test:
     post:
       summary: 只读测试NewAPI或Sub2API价格获取与解析
-      description: Sub2API默认接口为/api/v1/model-plaza，响应group_names提供分组ID到名称映射；初次分组未选中时返回分组清单和不可用模型行，重新选择后获取。user_rate_multiplier替代rate_multiplier；按量每Token换算到每百万Token，按次保持每次。复杂阶梯、分时及额外计费逐行返回error，禁止据此生成正式报价。固定按量的缓存写时长分别返回cache_write_options（kind为standard/1h/12h，page_price为渠道页面价，price为人民币每百万Token价），保留输入/输出/缓存读价；多档价不同时，未选中则cache_write_choice_required=true、cache_write为空并返回error，阻止自动定价。PricingSource.cache_write_choices按模型名保存参考档位，解析有效选项后selected_cache_write和单一cache_write参与后续计算。选择纳入来源指纹；原档位消失时要求重选，不回落其他档位。测试不保存配置或快照。
+      description: Sub2API默认接口为/api/v1/model-plaza，响应group_names提供分组ID到名称映射；初次分组未选中时返回分组清单和不可用模型行，重新选择后获取。user_rate_multiplier替代rate_multiplier；按量每Token换算到每百万Token，按次保持每次。无法识别的阶梯、分时及额外计费逐行返回error，禁止据此生成正式报价。缓存写按普通/1小时/12小时分别返回cache_write/cache_write_1h/cache_write_12h，并标记cache_write_mode=duration；各阶梯分别保留可用价格，缺项不补零。cache_write_options保留供旧快照读取；不再要求选择单项参考。测试不保存配置或快照。
       security: [{AdminBearer: []}]
       parameters:
         - name: channel_id

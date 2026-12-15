@@ -19,7 +19,10 @@ for(const mode of ['none','remote','import'])test(`缓存旧价格来源时未�
  await page.route('**/api/admin/live/draft',async route=>{if(route.request().method()==='GET')await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data:stale})});else await route.continue();});
  const prompts:string[]=[];page.on('dialog',async dialog=>{prompts.push(dialog.message());await dialog.dismiss();});
  const mutations:string[]=[];page.on('request',r=>{if(r.url().includes('/api/admin/live/')&&!['GET','HEAD'].includes(r.method()))mutations.push(r.method()+' '+new URL(r.url()).pathname);});
- await login(page);const editor=page.getByRole('dialog',{name:'渠道配置与凭据池',exact:true});
+ await login(page);await expect(page.getByRole('button',{name:'新增渠道',exact:true})).toBeVisible();
+ // Explicit login now writes its audit; subsequent clean closes still write nothing.
+ expect(mutations.splice(0)).toEqual(['POST /api/admin/live/session']);
+ const editor=page.getByRole('dialog',{name:'渠道配置与凭据池',exact:true});
  const open=async()=>{await page.locator('.channel-group').filter({hasText:ch.name}).getByRole('button',{name:'渠道设置',exact:true}).click();await expect(editor).toBeVisible();};
  for(const close of ['x','backdrop','escape','return','source']){
   await open();

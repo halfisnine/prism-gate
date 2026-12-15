@@ -610,3 +610,8 @@ dialog.management-dialog.batch-mapping-dialog {
 .batch-mapping-dialog .batch-mapping-table th.batch-remove-cell {z-index:5;background:#f5f7f6}
 .batch-mapping-dialog .batch-mapping-table .is-selected .batch-remove-cell {background:#f3faf6}
 .batch-mapping-dialog .batch-remove-cell .button {width:auto;min-height:30px;padding:4px 10px;margin:0}
+
+/* Optional quote fields share one compact entry; amounts remain single-line. */
+.add-price-field {display:inline-flex!important;align-items:center;margin:4px 0!important;flex:none;white-space:nowrap}
+.add-price-field select {width:auto!important;min-width:130px!important;max-width:190px;min-height:30px;margin:0!important;font-size:12px}
+.batch-inline-price-fields > .add-price-field {align-self:flex-start}

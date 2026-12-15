@@ -19,7 +19,7 @@ type QuoteTier struct {
 }
 
 func (q QuoteAmounts) Empty() bool {
-	return q.Input == nil && q.Output == nil && q.CacheRead == nil && q.CacheWrite == nil && q.AudioInput == nil && q.AudioOutput == nil && q.PerRequest == nil
+	return q.Input == nil && q.Output == nil && q.CacheRead == nil && q.CacheWrite == nil && q.CacheWrite1h == nil && q.CacheWrite12h == nil && q.AudioInput == nil && q.AudioOutput == nil && q.PerRequest == nil
 }
 
 func (q *TieredQuote) Validate(publish bool) error {
@@ -48,7 +48,7 @@ func (q *TieredQuote) Validate(publish bool) error {
 		if tier.PerRequest != nil {
 			return Invalid(field, "request_price_not_applicable")
 		}
-		p := Price{BillingType: TokenBilling, Input: tier.Input, Output: tier.Output, CacheRead: tier.CacheRead, CacheWrite: tier.CacheWrite, AudioInput: tier.AudioInput, AudioOutput: tier.AudioOutput, FreeConfirmed: tier.FreeConfirmed}
+		p := Price{BillingType: TokenBilling, Input: tier.Input, Output: tier.Output, CacheRead: tier.CacheRead, CacheWrite: tier.CacheWrite, CacheWrite1h: tier.CacheWrite1h, CacheWrite12h: tier.CacheWrite12h, CacheWriteMode: tier.CacheWriteMode, AudioInput: tier.AudioInput, AudioOutput: tier.AudioOutput, FreeConfirmed: tier.FreeConfirmed}
 		var err error
 		if publish {
 			err = p.ValidatePublish()

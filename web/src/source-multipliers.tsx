@@ -1,3 +1,4 @@
+import {durationAmounts} from './cache-write';
 import type { QuoteAmounts, ReferenceResult, SourcePrice } from './contracts';
 import { tierRange } from "./tiered-pricing";
 import { QuoteValues } from './reference-pricing';
@@ -18,9 +19,10 @@ function product(a: string, b: string): string | null {
 }
 export function MultipliedSourcePrice({price,multiplier}:{price?:SourcePrice|null;multiplier:string}){
   if(!price||price.error||!['request','token'].includes(price.billing_type??''))return <span>—</span>;
-  const fields=['input','output','cache_read','cache_write','audio_input','audio_output','per_request'] as const;
+  const fields=['input','output','cache_read','cache_write', 'cache_write_1h', 'cache_write_12h','audio_input','audio_output','per_request'] as const;
   let invalid=false;
   const scale=<T extends QuoteAmounts,>(value:T)=>{
+    value=durationAmounts(value);
     const amounts=Object.fromEntries(fields.map(field=>[field,value[field]==null?null:product(value[field]!,multiplier)]));
     if(fields.some(field=>value[field]!=null&&amounts[field]===null))invalid=true;
     return {...value,...amounts};
@@ -44,9 +46,9 @@ export function calculationFormula(result:Pick<ReferenceResult,"items"|"referenc
       return `${tierRange(tiers,index)} Token：${calculationFormula({...result,items,reference:{...result.reference!,...tier,tiered:null},suggested:{...result.suggested!,...result.suggested!.tiered!.tiers[index],tiered:null}},fallback)}`;
     }).join('；');
   }
-  const included=result.items.filter(i=>i.enabled&&i.status==='included'&&i.price&&!/^0(?:\.0+)?$/.test(i.weight));
-  const fields=result.reference.billing_type==='request'?['per_request'] as const:['input','output','cache_read','cache_write','audio_input','audio_output'] as const;
-  const labels={per_request:'按次',input:'输入',output:'输出',cache_read:'缓存读',cache_write:'缓存写',audio_input:'音频输入',audio_output:'音频输出'};
+  const included=result.items.map(item=>({...item,price:item.price?durationAmounts(item.price):item.price})).filter(i=>i.enabled&&i.status==='included'&&i.price&&!/^0(?:\.0+)?$/.test(i.weight));
+  const fields=result.reference.billing_type==='request'?['per_request'] as const:['input','output','cache_read','cache_write', 'cache_write_1h', 'cache_write_12h','audio_input','audio_output'] as const;
+  const labels={per_request:'按次',input:'输入',output:'输出',cache_read:'缓存读',cache_write:'缓存写·普通', cache_write_1h:'缓存写·1小时', cache_write_12h:'缓存写·12小时',audio_input:'音频输入',audio_output:'音频输出'};
   const unit=result.reference.billing_type==='request'?'元/次':'元/百万Token';
   return fields.flatMap(field=>{
     if(result.suggested?.[field]==null||!included.length||included.some(i=>i.price?.[field]==null))return [];

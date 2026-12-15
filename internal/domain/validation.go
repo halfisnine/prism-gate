@@ -176,11 +176,15 @@ func oneOf(value string, values ...string) bool {
 	}
 	return false
 }
+func ValidAuditAction(action AuditAction) bool {
+	return oneOf(string(action), string(AuditAdminLogin), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect))
+}
+
 func (a AuditEvent) Validate() error {
 	if a.EntityName != "" && !ValidName(a.EntityName, 512) {
 		return errors.New("invalid audit entity name")
 	}
-	if !ValidID(a.EntityID) || !oneOf(string(a.Action), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect)) {
+	if !ValidID(a.EntityID) || !ValidAuditAction(a.Action) {
 		return errors.New("invalid audit event")
 	}
 	if a.Details.IPsReleased < 0 || a.Details.SecretsReleased < 0 || a.Details.VersionsDeleted < 0 {
@@ -192,7 +196,7 @@ func (a AuditEvent) Validate() error {
 	if a.DraftRevision < 0 || int64(a.DraftRevision) > MaxRevision || a.StateRevision < 0 || int64(a.StateRevision) > MaxRevision || a.VersionID < 0 || int64(a.VersionID) > MaxRevision || a.Details.PreviousVersion < 0 || int64(a.Details.PreviousVersion) > MaxRevision || a.Details.SourceVersion < 0 || int64(a.Details.SourceVersion) > MaxRevision || a.Details.Created < 0 || a.Details.Duplicate < 0 || a.Details.Invalid < 0 || a.Details.Retired < 0 {
 		return errors.New("invalid audit metadata")
 	}
-	for _, ip := range []string{a.Details.BeforeIP, a.Details.AfterIP} {
+	for _, ip := range []string{a.Details.BeforeIP, a.Details.AfterIP, a.Details.ClientIP} {
 		if ip != "" {
 			if _, err := netip.ParseAddr(ip); err != nil {
 				return errors.New("invalid audit IP")

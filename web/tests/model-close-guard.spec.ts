@@ -24,6 +24,8 @@ for (const entry of ['channels', 'models']) test(`未编辑新模型直接关闭
   await page.goto(`/admin/#${entry}`);
   await page.getByLabel('管理员 Key', { exact: true }).fill(admin);
   await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByRole('button', { name: entry === 'channels' ? '挂载模型' : '新增模型', exact: true })).toBeVisible();
+  expect(mutations.splice(0)).toEqual(['POST /api/admin/live/session']);
   const editor = page.locator('.model-composer-dialog');
   const open = async () => {
     await page.getByRole('button', { name: entry === 'channels' ? '挂载模型' : '新增模型', exact: true }).click();

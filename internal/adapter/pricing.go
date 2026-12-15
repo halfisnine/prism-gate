@@ -241,7 +241,8 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 					}
 				} else {
 					p.BillingType = prices.billing
-					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "audio_input": &p.AudioInput, "audio_output": &p.AudioOutput, "per_request": &p.PerRequest} {
+					p.CacheWriteMode = "duration"
+					for name, dest := range map[string]**domain.Money{"input": &p.Input, "output": &p.Output, "cache_read": &p.CacheRead, "cache_write": &p.CacheWrite, "cache_write_1h": &p.CacheWrite1h, "cache_write_12h": &p.CacheWrite12h, "audio_input": &p.AudioInput, "audio_output": &p.AudioOutput, "per_request": &p.PerRequest} {
 						if value, ok := prices.values[name]; ok {
 							*dest, err = convert(value)
 							if err != nil {
@@ -341,9 +342,9 @@ func ParseNewAPIPricing(raw []byte, source domain.PricingSource) (domain.Pricing
 		}
 
 		if p.Error == "" && p.Tiered == nil {
-			page := domain.QuoteAmounts{}
-			a := []*domain.Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.PerRequest}
-			b := []**domain.Money{&page.Input, &page.Output, &page.CacheRead, &page.CacheWrite, &page.AudioInput, &page.AudioOutput, &page.PerRequest}
+			page := domain.QuoteAmounts{CacheWriteMode: p.CacheWriteMode}
+			a := []*domain.Money{p.Input, p.Output, p.CacheRead, p.CacheWrite, p.AudioInput, p.AudioOutput, p.CacheWrite1h, p.CacheWrite12h, p.PerRequest}
+			b := []**domain.Money{&page.Input, &page.Output, &page.CacheRead, &page.CacheWrite, &page.AudioInput, &page.AudioOutput, &page.CacheWrite1h, &page.CacheWrite12h, &page.PerRequest}
 			for i, v := range a {
 				if v != nil {
 					n, e := domain.MoneyFromRat(new(big.Rat).Mul(domain.MoneyRat(*v), domain.MoneyRat(source.UnitsPerCNY)))

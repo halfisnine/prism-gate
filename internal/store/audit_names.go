@@ -42,7 +42,7 @@ func nameAuditEvents(events []domain.AuditEvent, before, after map[string]string
 }
 
 func auditSystemName(id string) string {
-	return map[string]string{"config": "业务配置", "settings": "系统设置", "cluster": "网关集群", "resources": "历史配置资源", "prices": "模型报价"}[id]
+	return map[string]string{"admin": "管理控制台", "config": "业务配置", "settings": "系统设置", "cluster": "网关集群", "resources": "历史配置资源", "prices": "模型报价"}[id]
 }
 
 func nameAuditInTransaction(ctx context.Context, tx *dbTx, event *domain.AuditEvent) error {

@@ -9,6 +9,7 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	RecordAdminLogin(context.Context, string) error
 	PreviewMappingBatch(context.Context, domain.MappingBatchRequest) (domain.MappingBatchResult, error)
 	ApplyMappingBatch(context.Context, domain.MappingBatchRequest) (domain.Draft, error)
 	PreviewFormalBatch(context.Context, domain.FormalBatchRequest) (domain.MappingBatchResult, error)

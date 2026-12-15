@@ -102,13 +102,13 @@ test("模型报价真实保存、紧凑表格、未保存保护与精确批量�
   await editor.getByLabel("渠道1路由1权重", { exact: true }).fill("3");
   await editor.getByRole("tab",{name:/^定价/}).click();
   await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
-  await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
-  await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
+  await editor.getByLabel("添加报价项", {exact:true}).selectOption("cache_read");
+  await editor.getByLabel("添加报价项", {exact:true}).selectOption("cache_write");
   for (const [label, v] of [
     ["输入", "2"],
     ["输出", "10"],
     ["缓存读", "0.2"],
-    ["缓存写", "2.5"],
+    ["缓存写·普通", "2.5"],
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(v);
   await saveModelMapping(editor);await saveModelPricing(editor);await closeModelEditor(editor);
@@ -308,7 +308,7 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
   await batch.getByRole("button", { name: "计算预览" }).click();
   await expect(
     batch.locator(".batch-preview-table tbody tr td:nth-child(2) div"),
-  ).toHaveCount(4);
+  ).toHaveCount(6);
   await page.screenshot({
     path: testInfo.outputPath("batch-mobile.png"),
     fullPage: true,
@@ -323,7 +323,9 @@ test("手机渠道筛选同行、四价预览与免费确认真实保存", async
     price.output_usd_per_million,
     price.cache_read_usd_per_million,
     price.cache_write_usd_per_million,
-  ]).toEqual(["0", "0", "0", "0"]);
+    price.cache_write_1h_usd_per_million,
+    price.cache_write_12h_usd_per_million,
+  ]).toEqual(["0", "0", "0", "0", "0", "0"]);
 });
 
 test("多渠道关联、两层权重、双视角与统一报价真实持久化", async ({
@@ -360,13 +362,13 @@ test("多渠道关联、两层权重、双视角与统一报价真实持久化",
   await editor.getByLabel("渠道2目标模型1", { exact: true }).fill("mc-native");
   await editor.getByRole("tab",{name:/^定价/}).click();
   await editor.getByRole("switch", { name: "配置定价", exact: true }).check();
-  await editor.getByRole("switch", { name: "启用缓存读报价", exact: true }).check();
-  await editor.getByRole("switch", { name: "启用缓存写报价", exact: true }).check();
+  await editor.getByLabel("添加报价项", {exact:true}).selectOption("cache_read");
+  await editor.getByLabel("添加报价项", {exact:true}).selectOption("cache_write");
   for (const [label, value] of [
     ["输入", "2"],
     ["输出", "8"],
     ["缓存读", "0.2"],
-    ["缓存写", "2.5"],
+    ["缓存写·普通", "2.5"],
   ])
     await editor.getByLabel(`模型${label}报价`, { exact: true }).fill(value);
   await saveModelMapping(editor);await saveModelPricing(editor);await closeModelEditor(editor);
@@ -708,9 +710,9 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   const row = page.locator(".model-summary-table tbody tr").filter({hasText:"cache-toggle-model"});
   const editor = page.getByRole("dialog", {name:"编辑模型与报价"});
   const readToggle = editor.getByRole("switch", {name:"启用缓存读报价",exact:true});
-  const writeToggle = editor.getByRole("switch", {name:"启用缓存写报价",exact:true});
+  const writeToggle = editor.getByRole("switch", {name:"启用缓存写·普通报价",exact:true});
   const readInput = editor.getByLabel("模型缓存读报价",{exact:true});
-  const writeInput = editor.getByLabel("模型缓存写报价",{exact:true});
+  const writeInput = editor.getByLabel("模型缓存写·普通报价",{exact:true});
   async function open() { await row.getByRole("button",{name:"编辑",exact:true}).click();await editor.getByRole("tab",{name:/^定价/}).click(); }
   async function save() { await saveModelPricing(editor);await closeModelEditor(editor); }
   async function price() { return (await draft(request)).config.prices.find((p:any)=>p.model_id === id); }
@@ -724,8 +726,8 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   await save();
   expect((await price()).cache_read_usd_per_million).toBeNull();
   expect((await price()).cache_write_usd_per_million).toBe("2.5");
-  await open();await expect(readToggle).not.toBeChecked();await expect(readInput).toBeDisabled();
-  await readToggle.check();
+  await open();await expect(readToggle).toHaveCount(0);await expect(readInput).toHaveCount(0);
+  await editor.getByLabel("添加报价项",{exact:true}).selectOption("cache_read");
   const before = (await draft(request)).revision;
   await editor.getByRole("button",{name:"保存定价并生效",exact:true}).click();
   await expect(editor.getByRole("alert")).toContainText("请填写缓存读报价");
@@ -739,8 +741,8 @@ test("缓存报价独立开关：空值关闭、零价启用、保存重开及�
   await save();
   expect((await price()).cache_read_usd_per_million).toBe("0");
   expect((await price()).cache_write_usd_per_million).toBeNull();
-  await open();await expect(readToggle).toBeChecked();await expect(writeToggle).not.toBeChecked();
-  await readToggle.uncheck();await writeToggle.check();await writeInput.fill("1.234567891");
+  await open();await expect(readToggle).toBeChecked();await expect(writeToggle).toHaveCount(0);
+  await readToggle.uncheck();await editor.getByLabel("添加报价项",{exact:true}).selectOption("cache_write");await writeInput.fill("1.234567891");
   await page.setViewportSize({width:390,height:844});
   await editor.locator(".composer-pricing").scrollIntoViewIfNeeded();
   expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);

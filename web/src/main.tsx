@@ -21,7 +21,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {
-  get, ApiError, adminUnauthorizedEvent,
+  get, send, ApiError, adminUnauthorizedEvent,
   type Draft, type Runtime, type Release,
 } from "./api";
 import { ModelsWorkspace } from "./models";
@@ -123,8 +123,8 @@ function App() {
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [modelsDirty]);
-  async function load(key: string) {
-    await get("session", key);
+  async function load(key: string, recordLogin = false) {
+    await send("session", key, recordLogin ? "POST" : "GET");
     const [draft, runtime, releases] = await Promise.all([
       get<Draft>("draft", key),
       get<Runtime>("runtime", key),
@@ -151,7 +151,7 @@ function App() {
     setBusy(true);
     try {
       clearModelDiscoveryCache();
-      await load(input);
+      await load(input, true);
       setCredential(input);
       saveSessionCredential(input);
       setInput("");

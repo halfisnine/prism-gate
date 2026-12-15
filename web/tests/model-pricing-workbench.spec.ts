@@ -148,7 +148,7 @@ test('新建先存映射，未定价与缓存零值、免费校验及409保留�
     expect(d.config.prices.some((p: any) => p.model_id === id)).toBe(false);
     await editor.getByRole('button', { name: '前往定价', exact: true }).click();
     await expect(editor.getByLabel('模型输入报价', { exact: true })).toHaveValue('1');
-    await editor.getByRole('switch', { name: '启用缓存读报价', exact: true }).check();
+    await editor.getByLabel('添加报价项', {exact:true}).selectOption('cache_read');
     await editor.getByRole('button', { name: '保存定价并生效', exact: true }).click();
     await expect(editor.getByRole('alert')).toContainText('填写缓存读');
     await editor.getByLabel('模型缓存读报价', { exact: true }).fill('0');

@@ -274,10 +274,11 @@ func unsupportedPlazaPricing(m plazaModel, g plazaGroup) string {
 	return ""
 }
 
-// CacheWriteOptions retain each explicit duration. Only a resolved selection is
-// copied to the single cache-write quote field consumed by reference pricing.
+// CacheWriteOptions remain available for historical snapshot readers. Every
+// explicit duration now contributes its own formal quote amount.
 func applyPlazaCacheWrite(p *domain.SourcePrice, m plazaModel, source domain.PricingSource, factor *big.Rat) {
 	p.CacheWrite, p.PagePrice.CacheWrite = nil, nil
+	p.CacheWriteMode, p.PagePrice.CacheWriteMode = "duration", "duration"
 	for _, variant := range []struct{ kind, key string }{{"standard", "cache_write_price"}, {"1h", "cache_write_1h_price"}, {"12h", "cache_write_12h_price"}} {
 		v, err := resolvedPlazaPrice(m, variant.key)
 		if err != nil {
@@ -301,20 +302,15 @@ func applyPlazaCacheWrite(p *domain.SourcePrice, m plazaModel, source domain.Pri
 		}
 		p.CacheWriteOptions = append(p.CacheWriteOptions, domain.CacheWriteOption{Kind: variant.kind, PagePrice: page, Price: actual})
 	}
-	choice := source.CacheWriteChoices[m.Name]
-	if choice == "" && len(p.CacheWriteOptions) > 0 {
-		choice = p.CacheWriteOptions[len(p.CacheWriteOptions)-1].Kind
-	}
-	if choice != "" {
-		for _, option := range p.CacheWriteOptions {
-			if option.Kind == choice {
-				p.SelectedCacheWrite = choice
-				actual, page := option.Price, option.PagePrice
-				p.CacheWrite, p.PagePrice.CacheWrite = &actual, &page
-				return
-			}
+	for _, option := range p.CacheWriteOptions {
+		actual, page := option.Price, option.PagePrice
+		switch option.Kind {
+		case "standard":
+			p.CacheWrite, p.PagePrice.CacheWrite = &actual, &page
+		case "1h":
+			p.CacheWrite1h, p.PagePrice.CacheWrite1h = &actual, &page
+		case "12h":
+			p.CacheWrite12h, p.PagePrice.CacheWrite12h = &actual, &page
 		}
-		p.CacheWriteChoiceRequired = true
-		p.Error = "原选缓存写入档位已不可用，请重新选择参考价"
 	}
 }
