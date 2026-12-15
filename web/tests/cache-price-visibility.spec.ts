@@ -83,8 +83,8 @@ test('模型与报价：打开即见每个目标缓存来源，加权和建议�
   await amounts(ledger.locator('tbody tr').nth(1).locator('td').nth(3), ['2.5', '12.5', '0', '未提供']);
   await editor.getByRole('button', { name: '使用已有快照重新计算', exact: true }).click();
   const summary = editor.locator('.reference-summary');
-  await amounts(summary.locator('p').nth(0), ['2.5', '12.5', '0.25', '3.125']);
-  await amounts(summary.locator('p').nth(1), ['3.75', '18.75', '0.375', '4.6875']);
+  await amounts(summary.locator(':scope > div').filter({ hasText: '加权参考价：' }), ['2.5', '12.5', '0.25', '3.125']);
+  await amounts(summary.locator(':scope > div').filter({ hasText: '建议报价：' }), ['3.75', '18.75', '0.375', '4.6875']);
   await expect(editor.getByLabel('模型缓存读报价', { exact: true })).toHaveValue('0.8');
   await expect(editor.getByLabel('模型缓存写报价', { exact: true })).toHaveValue('10');
   await singleLine(page, ledger.locator('table'), w => info.outputPath(`model-cache-${w}.png`));

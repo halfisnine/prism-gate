@@ -12,7 +12,7 @@ async function add(modal:any,names:string){await modal.getByText('手工输入�
 test('原名直接保存：自动选中、默认不定价、主表紧凑且查看来源不改配置',async({page,request},info)=>{
  const {d}=await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');
  await expect(modal.getByLabel('选择批量模型1',{exact:true})).toBeChecked();await expect(modal.getByLabel('批量对外名字1',{exact:true})).toHaveValue('token');
- await expect(modal.getByRole('columnheader')).toHaveText(['选择 / 目标原名','对外模型名称','处理方式','上游支持协议','报价来源','目标来源价','当前正式价','倍率','本次报价','状态']);
+ await expect(modal.getByRole('columnheader')).toHaveText(['选择 / 目标原名','对外模型名称','处理方式','上游支持协议','报价来源','目标来源价','当前正式价','倍率','本次报价','状态','操作']);
  await expect(modal.locator('.batch-source-price').first()).toContainText('缓存读');expect(await live(request)).toEqual(d);
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
