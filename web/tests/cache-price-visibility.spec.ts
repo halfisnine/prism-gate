@@ -1,3 +1,4 @@
+import {addFromPriceCatalog} from "./pricing-source-helpers";
 import { test, expect, type APIRequestContext, type Locator, type Page } from './isolated-service';
 const key = 'foundation-test-admin-' + 'a'.repeat(32), headers = { Authorization: `Bearer ${key}` };
 const content = JSON.stringify({ success: true, group_ratio: { default: 1 }, data: [
@@ -44,7 +45,7 @@ test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0�
   if(await batch.locator(".batch-rename-tools").count()) await batch.locator(".batch-rename-tools > summary").click();
   await batch.getByLabel('批量查找文本', { exact: true }).fill('cache'); await batch.getByLabel('批量替换文本', { exact: true }).fill('public');
   await batch.getByLabel('批量参考计费类型', { exact: true }).selectOption('token'); await batch.getByLabel('批量倍率', { exact: true }).fill('1.5');
-  await batch.getByRole('button', { name: '从价格目录添加', exact: true }).click();
+  await addFromPriceCatalog(batch);
 
   const rows = batch.locator('.batch-row'), full = rows.nth(0), missing = rows.nth(1);
   await amounts(full.locator('.batch-source-price'), ['2.5', '12.5', '0.25', '3.125']);

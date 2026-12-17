@@ -6,16 +6,18 @@ const MaxMappingBatch = 200
 
 // Batch identities remain channel/name pairs until resolved inside the transaction.
 type BatchReferenceTarget struct {
-	Multiplier     *Money `json:"multiplier,omitempty"`
-	AssociationID  string `json:"association_id,omitempty"`
-	TargetID       string `json:"target_id,omitempty"`
-	Candidate      bool   `json:"candidate"`
-	ChannelID      string `json:"channel_id"`
-	DownstreamName string `json:"downstream_name"`
-	Enabled        bool   `json:"enabled"`
-	Weight         Money  `json:"weight"`
+	Adjustment     *QuoteAdjustment `json:"adjustment,omitempty"`
+	Multiplier     *Money           `json:"multiplier,omitempty"`
+	AssociationID  string           `json:"association_id,omitempty"`
+	TargetID       string           `json:"target_id,omitempty"`
+	Candidate      bool             `json:"candidate"`
+	ChannelID      string           `json:"channel_id"`
+	DownstreamName string           `json:"downstream_name"`
+	Enabled        bool             `json:"enabled"`
+	Weight         Money            `json:"weight"`
 }
 type BatchQuoteBasis struct {
+	Adjustment        *QuoteAdjustment       `json:"adjustment,omitempty"`
 	ModelID           string                 `json:"model_id,omitempty"`
 	CandidateRevision DraftRevision          `json:"candidate_revision,omitempty"`
 	BillingType       BillingType            `json:"billing_type"`
@@ -24,6 +26,7 @@ type BatchQuoteBasis struct {
 	Snapshots         map[string]string      `json:"snapshots"`
 }
 type MappingGroup struct {
+	Adjustment       *QuoteAdjustment      `json:"adjustment,omitempty"`
 	ReferenceTargets []ReferenceTargetEdit `json:"reference_targets,omitempty"`
 	PublicName       string                `json:"public_name"`
 	BillingType      *BillingType          `json:"billing_type,omitempty"`
@@ -35,11 +38,12 @@ type MappingGroup struct {
 // ReferenceTargetEdit identifies a target within this revision's full model.
 // It only changes price participation, never mapping or routing identity.
 type ReferenceTargetEdit struct {
-	Multiplier     *Money `json:"multiplier,omitempty"`
-	ChannelID      string `json:"channel_id"`
-	DownstreamName string `json:"downstream_name"`
-	Enabled        bool   `json:"enabled"`
-	Weight         Money  `json:"weight"`
+	Adjustment     *QuoteAdjustment `json:"adjustment,omitempty"`
+	Multiplier     *Money           `json:"multiplier,omitempty"`
+	ChannelID      string           `json:"channel_id"`
+	DownstreamName string           `json:"downstream_name"`
+	Enabled        bool             `json:"enabled"`
+	Weight         Money            `json:"weight"`
 }
 type MappingGroupResult struct {
 	Warning     string           `json:"warning,omitempty"`
@@ -66,6 +70,7 @@ type MappingRow struct {
 	Price            *FormalQuote `json:"price,omitempty"`
 }
 type MappingBatchRequest struct {
+	Adjustment    *QuoteAdjustment  `json:"adjustment,omitempty"`
 	Groups        []MappingGroup    `json:"groups,omitempty"`
 	DraftRevision DraftRevision     `json:"draft_revision"`
 	ChannelID     string            `json:"channel_id"`
@@ -110,6 +115,7 @@ func ReplaceModelText(name, find, replacement string) (string, int, error) {
 }
 
 type FormalBatchRow struct {
+	Adjustment       *QuoteAdjustment      `json:"adjustment,omitempty"`
 	ReferenceTargets []ReferenceTargetEdit `json:"reference_targets,omitempty"`
 	BillingType      *BillingType          `json:"billing_type,omitempty"`
 	Multiplier       *Money                `json:"multiplier,omitempty"`

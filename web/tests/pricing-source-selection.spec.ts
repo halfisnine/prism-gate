@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 import {quoteSources} from './pricing-source-helpers';
 const admin='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${admin}`};
@@ -21,7 +22,7 @@ async function setup(r:APIRequestContext){
 test('多渠道报价来源可直接进入：选择状态与价格完整可见、全选保留权重、生成结果及手填保存不改路由',async({page,request},info)=>{
  const {d,model,ids}=await setup(request);await login(page);await page.getByLabel('选择报价模型 统一报价模型',{exact:true}).check();await page.getByRole('button',{name:'批量参考定价',exact:true}).click();const modal=page.getByRole('dialog',{name:'批量定价',exact:true});
  await modal.getByRole('button',{name:'选择报价来源（1/2）',exact:true}).click();const group=await quoteSources(modal,'统一报价模型');
- await expect(group.getByRole('columnheader')).toHaveText(['用于计算报价','渠道','目标模型','渠道价格','倍率','倍率后价格','价格权重','状态']);await expect(group).toContainText('不影响目标映射和请求调用');
+ await expect(group.getByRole('columnheader')).toHaveText(['用于计算报价','渠道','目标模型','渠道价格','定价参数','调整后价格','价格权重','状态']);await expect(group).toContainText('不影响目标映射和请求调用');
  await expect(group.locator('tbody tr').first()).toContainText('2 元/次');await expect(group.locator('tbody tr').last()).toContainText('4 元/次');
  await group.getByRole('button',{name:'全部用于计算',exact:true}).click();await expect(group.getByRole('checkbox').first()).toBeChecked();await expect(group.getByRole('checkbox').last()).toBeChecked();for(const [i,v] of ['1','3'].entries())await expect(group.locator('tbody input[aria-label^="价格权重"]').nth(i)).toHaveValue(v);
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('7');
@@ -30,7 +31,7 @@ test('多渠道报价来源可直接进入：选择状态与价格完整可见�
  await write(request,`channels/${ids[0]}/pricing-snapshots`,{draft_revision:d.revision,content:JSON.stringify({success:true,group_ratio:{default:1},data:[{model_name:'native',quota_type:1,model_price:6,enable_groups:['default']}]})});await modal.getByRole('button',{name:'刷新渠道价格',exact:true}).click();await expect(summary).not.toContainText('生成报价：7');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('7');page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('9');
  await group.getByRole('button',{name:'清空选择',exact:true}).click();await expect(group.getByRole('status')).toContainText('未选择报价来源');for(const [i,v] of ['1','3'].entries())await expect(group.locator('tbody input[aria-label^="价格权重"]').nth(i)).toHaveValue(v);await expect(group.locator('.pricing-source-summary')).not.toContainText('生成报价：7');
  await modal.getByLabel('按次正式报价',{exact:true}).fill('8');await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.locator('.batch-operation-feedback')).toContainText('未选择报价来源');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].channel_bindings).toEqual(model.channel_bindings);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>({enabled:t.enabled,weight:t.weight}))).toEqual([{enabled:false,weight:'1'},{enabled:false,weight:'3'}]);expect(saved.config.prices[0].usd_per_request).toBe('8');
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].channel_bindings).toEqual(model.channel_bindings);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>({enabled:t.enabled,weight:t.weight}))).toEqual([{enabled:false,weight:'1'},{enabled:false,weight:'3'}]);expect(saved.config.prices[0].usd_per_request).toBe('8');
 });
 test('模型定价页统一报价来源用语，全选与清空不重置权重，手动金额和映射保持',async({page,request})=>{
  const {d,model,ids}=await setup(request);await login(page);await page.getByRole('button',{name:'参考定价 统一报价模型',exact:true}).click();const editor=page.locator('.model-composer-dialog');

@@ -2355,3 +2355,19 @@ dialog.management-dialog.model-append-dialog { width: 760px; height: fit-content
   min-width: 0;
   width: 0;
 }
+
+/* Supplier quality adds a column; keep the existing five-column sizing scoped
+   to tables without it, and scroll the larger table within its binding card. */
+.model-composer-dialog .binding-target-table.has-quality {
+  table-layout: auto;
+  min-width: 920px;
+}
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(n) { width: auto; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(1) { width: 30px; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(2) { min-width: 230px; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(3) { min-width: 220px; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(4) { width: 85px; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(5) { width: 80px; }
+.model-composer-dialog .binding-target-table.has-quality th:nth-child(6) { width: 145px; }
+.model-composer-dialog .binding-target-table.has-quality td,
+.model-composer-dialog .binding-target-table.has-quality th { white-space: nowrap; }

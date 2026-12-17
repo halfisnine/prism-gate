@@ -28,7 +28,7 @@ export async function send<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
       : AbortSignal.timeout(timeoutMS),
   }).catch((e: unknown) => {
-    const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+(?:\/reference)?)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|models\/batch-mapping\/apply$|prices\/reference-batch\/apply$|history\/restore$)/.test(path);
+    const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+(?:\/reference)?)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|models\/batch-mapping\/apply$|prices\/reference-batch\/apply$|history\/restore$|channels\/[^/]+\/quality-source$)/.test(path);
     if (mutation) throw new Error("保存结果暂未确认，输入已保留。请刷新并核对当前生效配置，再决定是否重新提交。");
     throw e;
   });
@@ -114,6 +114,18 @@ function managementMessage(error?: {
     missing_or_duplicate: "所选模型不存在或重复，请刷新后重新选择。",
   };
   const field = error?.fields?.[0];
+  if(field?.field==="quote_adjustment") return "定价调整无效：请填写最多9位小数的加减金额，选择适用价格项，并确保结果不为负数或超出范围。";
+  if (field?.field === "quality_source") {
+    const qualityMessages: Record<string,string> = {
+      invalid_source_or_range: "请选择 NewAPI 性能统计，范围支持 1、3、6、12、24 小时和 7 天。",
+      invalid_url: "质量接口需填写完整的 http/https 地址；请移除地址中的查询参数、账号或密码。统计范围通过页面选择。",
+      invalid_summary_path: "质量接口地址应以 /api/perf-metrics/summary 结尾。",
+      pricing_auth_requires_same_origin: "无法复用认证：请先保存价格来源，并保证质量接口与价格接口使用相同的协议、域名和端口。",
+      unsupported_adapter: "当前仅支持 NewAPI 渠道的性能统计接口。",
+    };
+    return qualityMessages[field.code] || "质量来源配置无效，请核对接口和认证方式。";
+  }
+  if (field?.field === "quality_headers") return field.code === "clear_for_new_origin" ? "质量接口已跨站点，请勾选清除原有请求头，再填写新站点认证。" : "独立请求头仅在「独立请求头」认证方式下使用。";
   if(field?.field==="pricing_source" && field.code==="sub2api_group_id_required") return "请先测试获取分组，再选择对应分组ID保存价格来源。";
   if(field?.field==="pricing_source") return "价格来源配置无效：支持NewAPI和Sub2API，请检查完整URL、来源模式、分组及大于0的金额换算。";
   if(field?.field==="pricing_headers") return field.code==="clear_for_new_origin" ? "价格地址跨源变化，请明确清除原请求头并按需重新填写。" : "请求头无效：请检查重复名称、空User-Agent、非法字符或受保护传输头。";

@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
 async function live(r:APIRequestContext){return(await(await r.get('/api/admin/live/draft',{headers})).json()).data;}
@@ -75,7 +76,7 @@ test('批量每模型汇总全部目标来源，模板精简，手工补项保�
  await plain.getByLabel('添加报价项',{exact:true}).selectOption('audio_output');await plain.getByLabel('音频输出正式报价',{exact:true}).fill('0');
  await plain.getByLabel('音频输出正式报价',{exact:true}).fill('');await expect(plain.getByLabel('音频输出正式报价',{exact:true})).toBeVisible();await plain.getByLabel('音频输出正式报价',{exact:true}).fill('0');
  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});expect(await modal.locator('.batch-row > td').evaluateAll(es=>es.every(el=>getComputedStyle(el).whiteSpace==='nowrap'))).toBe(true);await page.screenshot({path:info.outputPath(`optional-batch-${width}.png`),fullPage:true});}
- await page.setViewportSize({width:1440,height:1000});const done=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await modal.getByRole('button',{name:'保存并生效',exact:true}).click();expect((await done).status()).toBe(200);
+ await page.setViewportSize({width:1440,height:1000});const done=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await saveMapping(modal);expect((await done).status()).toBe(200);
  const after=await live(request);expect(after.config.prices.find((p:any)=>p.model_id===ids.plain).audio_output_usd_per_million).toBe('0');expect(after.config.prices.find((p:any)=>p.model_id===ids.audio)).toEqual(d.config.prices.find((p:any)=>p.model_id===ids.audio));
 });
 
@@ -87,6 +88,6 @@ test('批量各行独立显隐；手工模板默认两项，补项后应用保�
  await expect(template.locator('.batch-amount')).toHaveCount(2);await template.getByLabel('添加报价项',{exact:true}).selectOption('cache_read');await expect(template.getByLabel('缓存读正式报价',{exact:true})).toBeEnabled();
  await template.getByLabel('输入正式报价',{exact:true}).fill('1');await template.getByLabel('输出正式报价',{exact:true}).fill('2');await template.getByLabel('缓存读正式报价',{exact:true}).fill('0');page.once('dialog',d=>d.accept());await template.getByRole('button',{name:'应用到2个已选模型',exact:true}).click();
  await expect(plain.getByLabel('缓存读正式报价',{exact:true})).toHaveValue('0');await expect(audio.getByLabel('缓存读正式报价',{exact:true})).toHaveValue('0');
- const done=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await modal.getByRole('button',{name:'保存并生效',exact:true}).click();expect((await done).status()).toBe(200);
+ const done=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await saveMapping(modal);expect((await done).status()).toBe(200);
  const d=await live(request);for(const id of Object.values(ids))expect(d.config.prices.find((p:any)=>p.model_id===id)).toMatchObject({input_usd_per_million:'1',output_usd_per_million:'2',cache_read_usd_per_million:'0'});
 });

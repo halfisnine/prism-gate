@@ -1,3 +1,5 @@
+import {saveMapping} from "./pricing-source-helpers";
+import {applyCandidateNameRule} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 import {quoteSources} from './pricing-source-helpers';
 import {createServer} from 'node:http';
@@ -8,11 +10,11 @@ const source=(amount=3)=>JSON.stringify({success:true,group_ratio:{default:1},da
 async function setup(r:APIRequestContext,name='流程渠道',remote?:string){let d=await live(r);d=await write(r,'channels',{draft_revision:d.revision,name,adapter:'newapi',base_url:remote||'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]});const ch=d.config.channels.at(-1).id;d=await write(r,`channels/${ch}/pricing-source`,{draft_revision:d.revision,source:{mode:remote?'remote':'import',...(remote?{url:remote+'/api/pricing'}:{}),group:'default',units_per_cny:'1',display_multiplier:'1'}},'PUT');if(!remote)await write(r,`channels/${ch}/pricing-snapshots`,{draft_revision:d.revision,content:source()});return {d,ch};}
 async function login(p:Page,section='channels'){await p.goto('/admin/#'+section);await p.getByLabel('管理员 Key').fill(admin);await p.getByRole('button',{name:'登录',exact:true}).click();}
 async function open(p:Page,name='流程渠道'){await p.getByRole('button',{name:'批量映射 '+name,exact:true}).click();return p.getByRole('dialog',{name:'批量映射定价',exact:true});}
-async function add(modal:any,names:string){await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill(names);await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();}
+async function add(modal:any,names:string){await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill(names);await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();await applyCandidateNameRule(modal);await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();}
 test('原名直接保存：自动选中、默认不定价、主表紧凑且查看来源不改配置',async({page,request},info)=>{
  const {d}=await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');
  await expect(modal.getByLabel('选择批量模型1',{exact:true})).toBeChecked();await expect(modal.getByLabel('批量对外名字1',{exact:true})).toHaveValue('token');
- await expect(modal.getByRole('columnheader')).toHaveText(['选择 / 目标原名','对外模型名称','处理方式','上游支持协议','报价来源','目标来源价','当前正式价','倍率','本次报价','状态','操作']);
+ await expect(modal.getByRole('columnheader')).toHaveText(['选择 / 目标原名','对外模型名称','处理方式','上游支持协议','报价来源','目标来源价','当前正式价','定价参数','本次报价','状态','操作']);
  await expect(modal.locator('.batch-source-price').first()).toContainText('缓存读');expect(await live(request)).toEqual(d);
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
@@ -26,7 +28,7 @@ test('原名直接保存：自动选中、默认不定价、主表紧凑且查�
   await modal.locator('.batch-row').last().locator('.batch-write-price-cell').scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath(`main-flow-${width}.png`),fullPage:true,animations:'disabled'});
  }
- await expect(modal.getByLabel('保存摘要',{exact:true})).toContainText('新建2组');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await expect(modal.getByLabel('保存摘要',{exact:true})).toContainText('新建2组');await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request);expect(saved.config.models.map((m:any)=>m.public_name)).toEqual(['token','request']);expect(saved.config.prices).toHaveLength(0);expect(saved.config.models.every((m:any)=>!m.reference_pricing)).toBe(true);
 });
 test('混合计费生成、复杂价手填与跳过：每组独立计费，覆盖取消及唯一报价',async({page,request})=>{
@@ -36,7 +38,7 @@ test('混合计费生成、复杂价手填与跳过：每组独立计费，覆�
  await expect(token.getByLabel('正式计费方式',{exact:true})).toHaveValue('token');await expect(token.getByLabel('输入正式报价',{exact:true})).toHaveValue('2');await expect(token.getByLabel('缓存读正式报价',{exact:true})).toHaveValue('0');await expect(req.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');
  await req.getByLabel('按次正式报价',{exact:true}).fill('8');page.once('dialog',x=>x.dismiss());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(req.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');
  await complex.getByLabel('按次正式报价',{exact:true}).fill('9');expect(await live(request)).toEqual(d);
- await expect(modal.getByLabel('保存摘要',{exact:true})).toContainText('更新报价3组 · 跳过1行');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await expect(modal.getByLabel('保存摘要',{exact:true})).toContainText('更新报价3组 · 跳过1行');await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request);expect(saved.config.models).toHaveLength(3);expect(saved.config.prices).toHaveLength(3);const t=saved.config.models.find((m:any)=>m.public_name==='token');expect(saved.config.prices.find((p:any)=>p.model_id===t.id).input_usd_per_million).toBe('2');expect(t.reference_pricing.targets[0].weight).toBe('1');expect(t.reference_pricing.billing_type).toBe('token');
 });
 test('多目标需选择参与：同名归组只存一份报价，保留各目标路由身份',async({page,request})=>{
@@ -45,14 +47,14 @@ test('多目标需选择参与：同名归组只存一份报价，保留各目�
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-operation-feedback')).toContainText('未选择报价来源');await expect(modal.locator('.batch-price-editor section')).toHaveCount(1);
  await modal.locator('.batch-group-container > summary').click();const group=modal.locator('.batch-model-groups details').first();await group.locator('summary').click();await group.getByLabel('模型参考类型 shared',{exact:true}).selectOption('token');await group.getByRole('checkbox').first().check();await group.getByRole('textbox').last().fill('0');
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-row').first().getByLabel('输入正式报价',{exact:true})).toHaveValue('2');
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models).toHaveLength(1);expect(saved.config.models[0].channel_bindings[0].routes).toHaveLength(2);expect(saved.config.prices).toHaveLength(1);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>t.enabled)).toEqual([true,false]);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models).toHaveLength(1);expect(saved.config.models[0].channel_bindings[0].routes).toHaveLength(2);expect(saved.config.prices).toHaveLength(1);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>t.enabled)).toEqual([true,false]);
 });
 test('必要时一次取价，刷新不覆盖报价，来源变化和409均保留本地输入',async({page,request})=>{
  let calls=0,amount=3;const server=createServer((_req,res)=>{calls++;res.setHeader('Content-Type','application/json');res.end(source(amount));});await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const a=server.address();if(!a||typeof a==='string')throw Error('listen');
  try{const {d}=await setup(request,'远程流程',`http://127.0.0.1:${a.port}`);await login(page);const modal=await open(page,'远程流程');await add(modal,'request');expect(calls).toBe(0);await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');expect(calls).toBe(1);
- amount=5;await modal.getByRole('button',{name:'刷新渠道价格',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'来源价格已刷新'})).toBeVisible();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal.getByRole('alert')).toContainText('快照已变化');expect(await live(request)).toEqual(d);
+ amount=5;await modal.getByRole('button',{name:'刷新渠道价格',exact:true}).click();await expect(modal.getByRole('status').filter({hasText:'来源价格已刷新'})).toBeVisible();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');await saveMapping(modal);await expect(modal.getByRole('alert')).toContainText('快照已变化');expect(await live(request)).toEqual(d);
  page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('5');await modal.getByRole('button',{name:'刷新配置并保留输入',exact:true}).click();
- const current=await live(request);await write(request,'channels',{draft_revision:current.revision,name:'并发渠道',adapter:'newapi',base_url:'https://other.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]});await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal.getByRole('alert')).toContainText('输入已保留');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('5');
+ const current=await live(request);await write(request,'channels',{draft_revision:current.revision,name:'并发渠道',adapter:'newapi',base_url:'https://other.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]});await saveMapping(modal);await expect(modal.getByRole('alert')).toContainText('输入已保留');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('5');
  }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
 test('单模型一键生成并启用定价，手动视图显示完整来源，切换不覆盖或联网',async({page,request})=>{
@@ -71,7 +73,7 @@ test('多目标未选择也可刷新来源，全选清空保留价格权重并�
  await modal.locator('.batch-group-container > summary').click();const group=modal.locator('.batch-model-groups details').first();await group.locator('summary').click();await group.getByRole('checkbox').nth(1).check();await group.getByRole('textbox').last().fill('2');
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-row').first().getByLabel('按次正式报价',{exact:true})).toHaveValue('5');
  await group.getByRole('button',{name:'全部用于计算',exact:true}).click();for(const box of await group.getByRole('checkbox').all())await expect(box).toBeChecked();await expect(group.getByRole('textbox').last()).toHaveValue('2');await group.getByRole('button',{name:'清空选择',exact:true}).click();for(const box of await group.getByRole('checkbox').all())await expect(box).not.toBeChecked();
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>({enabled:t.enabled,weight:t.weight}))).toEqual([{enabled:false,weight:'1'},{enabled:false,weight:'2'}]);expect(saved.config.prices[0].usd_per_request).toBe('5');expect(saved.config.prices[0].reference_evidence.rule.targets.some((t:any)=>t.enabled)).toBe(true);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].reference_pricing.targets.map((t:any)=>({enabled:t.enabled,weight:t.weight}))).toEqual([{enabled:false,weight:'1'},{enabled:false,weight:'2'}]);expect(saved.config.prices[0].usd_per_request).toBe('5');expect(saved.config.prices[0].reference_evidence.rule.targets.some((t:any)=>t.enabled)).toBe(true);
  }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
 
@@ -89,19 +91,18 @@ test('常用设置默认可用：替换保护手工名称、系数生成报价�
  await add(modal,'request');const name=modal.getByLabel('批量对外名字1',{exact:true});await expect(name).toHaveValue('public');
  await expect(modal.getByLabel('报价倍率1',{exact:true})).toHaveValue('1.5');await modal.getByLabel('报价倍率1',{exact:true}).fill('2');await expect(common.getByLabel('批量倍率',{exact:true})).toHaveValue('2');await common.getByLabel('批量倍率',{exact:true}).fill('1.5');
  await name.fill('手工名称');await common.getByLabel('批量替换文本',{exact:true}).fill('public-final');await expect(name).toHaveValue('手工名称');
- page.once('dialog',d=>d.dismiss());await common.getByRole('button',{name:'重新应用文本替换',exact:true}).click();await expect(name).toHaveValue('手工名称');
- page.once('dialog',d=>d.accept());await common.getByRole('button',{name:'重新应用文本替换',exact:true}).click();await expect(name).toHaveValue('public-final');
+ await common.getByLabel('批量查找文本',{exact:true}).fill('手工名称');await common.getByRole('button',{name:'应用文本替换',exact:true}).click();await expect(name).toHaveValue('public-final');
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('4.5');
  for(const width of [1920,1440,942,390]){
   await page.setViewportSize({width,height:844});await common.scrollIntoViewIfNeeded();
   expect(await common.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   for(const label of ['批量查找文本','批量替换文本','批量参考计费类型','批量倍率']){
-   const field=common.getByLabel(label,{exact:true});await expect(field).toBeVisible();
+   const field=common.getByLabel(label,{exact:true});await field.scrollIntoViewIfNeeded();await expect(field).toBeVisible();
    expect(await field.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=document.documentElement.clientWidth&&r.top>=0&&r.bottom<=window.innerHeight;})).toBe(true);
   }
   await page.screenshot({path:info.outputPath(`common-settings-${width}.png`),fullPage:true,animations:'disabled'});
  }
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request),model=saved.config.models.find((m:any)=>m.public_name==='public-final');expect(model.reference_pricing.multiplier).toBe('1.5');expect(model.protocols).toEqual(['openai_chat']);expect(saved.config.prices.find((p:any)=>p.model_id===model.id).usd_per_request).toBe('4.5');
 });
 
@@ -139,7 +140,7 @@ test('按来源生成报价同步计费方式，未完成手填可重新生成�
  await modal.getByLabel('选择批量模型1',{exact:true}).uncheck();await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
  await expect(modal.getByRole('status').filter({hasText:'已生成0个模型组报价'})).toContainText('missing');
  await modal.getByLabel('选择批量模型1',{exact:true}).check();await modal.getByLabel('选择批量模型2',{exact:true}).uncheck();
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request);expect(saved.config.models.map((m:any)=>m.public_name)).toEqual(['token']);expect(saved.config.prices[0].billing_type).toBe('token');expect(saved.config.prices[0].input_usd_per_million).toBe('3.6');expect(saved.config.prices[0].cache_read_usd_per_million).toBe('0');
 });
 
@@ -155,14 +156,14 @@ test('已有模型填入按次建议时确认切换，取消保留原按量价�
  await expect(row.getByLabel('输入正式报价',{exact:true})).toHaveValue('2');expect(await live(request)).toEqual(d);
  page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();
  await expect(row.getByLabel('正式计费方式',{exact:true})).toHaveValue('request');await expect(row.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');await expect(row.getByLabel('输入正式报价',{exact:true})).toHaveCount(0);
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request),p=saved.config.prices.find((v:any)=>v.model_id===m.id);expect(p.billing_type).toBe('request');expect(p.usd_per_request).toBe('3');expect(p.input_usd_per_million).toBeNull();expect(p.output_usd_per_million).toBeNull();expect(p.cache_read_usd_per_million).toBeNull();expect(saved.config.models[0].channel_bindings).toEqual(m.channel_bindings);
 });
 
 test('单目标改名后直接生成：默认参考类型取来源，按量按次混合批次均可填写',async({page,request},info)=>{
  const {d}=await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');
 
- await modal.getByLabel('批量查找文本',{exact:true}).fill('token');await modal.getByLabel('批量替换文本',{exact:true}).fill('token-renamed');
+ await modal.getByLabel('批量查找文本',{exact:true}).fill('token');await modal.getByLabel('批量替换文本',{exact:true}).fill('token-renamed');await modal.getByRole('button',{name:'应用文本替换',exact:true}).click();
  await modal.getByRole('button',{name:'选择匹配行',exact:true}).click();
  await modal.getByLabel('选择批量模型2',{exact:true}).check();
  // No manual reference-type selection: each group follows its source type.
@@ -172,7 +173,7 @@ test('单目标改名后直接生成：默认参考类型取来源，按量按�
  const token=modal.locator('.batch-row').first(),req=modal.locator('.batch-row').nth(1);
  await expect(token.getByLabel('正式计费方式',{exact:true})).toHaveValue('token');await expect(token.getByLabel('输入正式报价',{exact:true})).toHaveValue('2');await expect(token.getByLabel('输出正式报价',{exact:true})).toHaveValue('4');await expect(token.getByLabel('缓存读正式报价',{exact:true})).toHaveValue('0');await expect(req.getByLabel('按次正式报价',{exact:true})).toHaveValue('3');
  expect(await live(request)).toEqual(d);await page.screenshot({path:info.outputPath('auto-source-billing.png'),fullPage:true,animations:'disabled'});
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request);expect(saved.config.models.map((m:any)=>({name:m.public_name,billing:m.reference_pricing.billing_type}))).toEqual([{name:'token-renamed',billing:'token'},{name:'request',billing:'request'}]);expect(saved.config.prices.map((p:any)=>p.billing_type)).toEqual(['token','request']);
 });
 
@@ -200,7 +201,7 @@ test('已保存参考类型和权重不自动改写，提示后手动切换才�
  const m=d.config.models.at(-1),b=m.channel_bindings[0];d=await write(request,`models/${m.id}/reference`,{draft_revision:d.revision,reference:{billing_type:'request',multiplier:'1.5',targets:[{association_id:b.association_id,target_id:b.routes[0].target_route_id,enabled:true,weight:'0.25'}]},price:{billing_type:'request',input:null,output:null,cache_read:null,cache_write:null,per_request:'9',free_confirmed:false}},'PUT');
  await login(page,'models');await page.getByLabel('选择报价模型 保留参考规则',{exact:true}).check();await page.getByRole('button',{name:'批量参考定价',exact:true}).click();const modal=page.getByRole('dialog',{name:'批量定价',exact:true});
  await expect(modal.getByLabel('批量参考计费类型',{exact:true})).toHaveValue('request');await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByRole('status').filter({hasText:'已生成0个模型组报价'})).toContainText('来源计费方式与参考按次不一致');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('9');expect(await live(request)).toEqual(d);
- await modal.getByLabel('批量参考计费类型',{exact:true}).selectOption('token');page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('输入正式报价',{exact:true})).toHaveValue('3');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);
+ await modal.getByLabel('批量参考计费类型',{exact:true}).selectOption('token');page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('输入正式报价',{exact:true})).toHaveValue('3');await saveMapping(modal);await expect(modal).toHaveCount(0);
  const saved=await live(request),ref=saved.config.models[0].reference_pricing;expect(ref.billing_type).toBe('token');expect(ref.multiplier).toBe('1.5');expect(ref.targets[0].weight).toBe('0.25');expect(saved.config.models[0].channel_bindings).toEqual(m.channel_bindings);
 });
 
@@ -208,7 +209,7 @@ test('单目标尚无快照时，生成使用本次取回的计费类型并只�
  let calls=0;const server=createServer((_req,res)=>{calls++;res.setHeader('Content-Type','application/json');res.end(source());});await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const a=server.address();if(!a||typeof a==='string')throw Error('listen');
  try{
  const {d}=await setup(request,'先参与后获取',`http://127.0.0.1:${a.port}`);await login(page);const modal=await open(page,'先参与后获取');await add(modal,'token');expect(calls).toBe(0);await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.getByLabel('输入正式报价',{exact:true})).toHaveValue('2');expect(calls).toBe(1);expect(await live(request)).toEqual(d);
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].reference_pricing.billing_type).toBe('token');expect(saved.config.prices[0].input_usd_per_million).toBe('2');expect(calls).toBe(1);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models[0].reference_pricing.billing_type).toBe('token');expect(saved.config.prices[0].input_usd_per_million).toBe('2');expect(calls).toBe(1);
  }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
 
@@ -232,7 +233,7 @@ test('从渠道发现选择六个模型后一键生成报价，无需额外勾�
  const feedback=modal.locator('.batch-operation-feedback');for(const width of [1440,390]){await page.setViewportSize({width,height:844});await feedback.scrollIntoViewIfNeeded();expect(await feedback.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})).toBe(true);expect(await modal.locator('.batch-row td').evaluateAll(es=>es.every(e=>getComputedStyle(e).whiteSpace==='nowrap'))).toBe(true);const statusBox=(await feedback.boundingBox())!,tableBox=(await modal.locator('.batch-table-scroll').boundingBox())!;expect(statusBox.y+statusBox.height).toBeLessThanOrEqual(tableBox.y);await page.screenshot({path:info.outputPath(`discovery-preview-${width}.png`),fullPage:true,animations:'disabled'});}
  await page.setViewportSize({width:1440,height:1000});
  const order=await modal.locator('.batch-row .batch-model-name').allTextContents();for(const [i,name] of order.entries()){const row=modal.locator('.batch-row').nth(i),n=names.indexOf(name)+1;expect(n).toBeGreaterThan(0);await expect(row.getByLabel('正式计费方式',{exact:true})).toHaveValue('token');await expect(row.getByLabel('输入正式报价',{exact:true})).toHaveValue(String(n*2));await expect(row.getByLabel('输出正式报价',{exact:true})).toHaveValue(String(n*4));await expect(row.getByLabel('缓存读正式报价',{exact:true})).toHaveValue('0');}
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models).toHaveLength(6);expect(saved.config.prices).toHaveLength(6);expect(saved.config.models.every((m:any)=>m.reference_pricing.billing_type==='token'&&m.reference_pricing.targets.length===1&&m.reference_pricing.targets[0].enabled&&m.reference_pricing.targets[0].weight==='1')).toBe(true);expect(saved.config.prices.every((p:any)=>p.billing_type==='token'&&p.cache_read_usd_per_million==='0')).toBe(true);expect(discoveryCalls).toBe(1);expect(otherCalls).toBe(0);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models).toHaveLength(6);expect(saved.config.prices).toHaveLength(6);expect(saved.config.models.every((m:any)=>m.reference_pricing.billing_type==='token'&&m.reference_pricing.targets.length===1&&m.reference_pricing.targets[0].enabled&&m.reference_pricing.targets[0].weight==='1')).toBe(true);expect(saved.config.prices.every((p:any)=>p.billing_type==='token'&&p.cache_read_usd_per_million==='0')).toBe(true);expect(discoveryCalls).toBe(1);expect(otherCalls).toBe(0);
  }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
 
@@ -240,7 +241,7 @@ test('生成取消保留手工价与未提交参考计划，未选目标保持',
  const {d}=await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');await modal.getByLabel('选择批量模型2',{exact:true}).uncheck();const row=modal.locator('.batch-row').first();
  await row.getByLabel('按次正式报价',{exact:true}).fill('8');page.once('dialog',x=>x.dismiss());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-operation-feedback')).toContainText('已保留原有报价输入');await expect(row.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');await expect(modal.locator('.batch-quote-source-cell').first()).toHaveText('自动使用该目标');expect(await live(request)).toEqual(d);
  await modal.getByLabel('选择批量模型1',{exact:true}).uncheck();await modal.getByLabel('选择批量模型2',{exact:true}).check();await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-row').nth(1).getByLabel('按次正式报价',{exact:true})).toHaveValue('3');expect(await live(request)).toEqual(d);
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models.map((m:any)=>m.public_name)).toEqual(['request']);expect(saved.config.prices[0].usd_per_request).toBe('3');expect(saved.config.models[0].reference_pricing.targets[0].enabled).toBe(true);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.models.map((m:any)=>m.public_name)).toEqual(['request']);expect(saved.config.prices[0].usd_per_request).toBe('3');expect(saved.config.models[0].reference_pricing.targets[0].enabled).toBe(true);
 });
 
 test('单目标无参与开关，改名后自动生成，不保存时配置保持',async({page,request})=>{
@@ -248,11 +249,11 @@ test('单目标无参与开关，改名后自动生成，不保存时配置保�
 });
 
 test('多目标清空选择保留手工报价和权重，不影响映射保存',async({page,request})=>{
- await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');for(const i of [1,2])await modal.getByLabel(`批量对外名字${i}`,{exact:true}).fill('手工多目标');const group=await quoteSources(modal,'手工多目标');await group.getByRole('textbox').last().fill('2.5');await group.getByRole('button',{name:'全部用于计算',exact:true}).click();await group.getByRole('button',{name:'清空选择',exact:true}).click();await expect(group.getByRole('textbox').last()).toHaveValue('2.5');await modal.getByLabel('按次正式报价',{exact:true}).fill('8');await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.locator('.batch-operation-feedback')).toContainText('未选择报价来源');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const d=await live(request);expect(d.config.models[0].channel_bindings[0].routes).toHaveLength(2);expect(d.config.models[0].reference_pricing.targets.every((t:any)=>!t.enabled)).toBe(true);expect(d.config.prices[0].usd_per_request).toBe('8');
+ await setup(request);await login(page);const modal=await open(page);await add(modal,'token\nrequest');for(const i of [1,2])await modal.getByLabel(`批量对外名字${i}`,{exact:true}).fill('手工多目标');const group=await quoteSources(modal,'手工多目标');await group.getByRole('textbox').last().fill('2.5');await group.getByRole('button',{name:'全部用于计算',exact:true}).click();await group.getByRole('button',{name:'清空选择',exact:true}).click();await expect(group.getByRole('textbox').last()).toHaveValue('2.5');await modal.getByLabel('按次正式报价',{exact:true}).fill('8');await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.locator('.batch-operation-feedback')).toContainText('未选择报价来源');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');await saveMapping(modal);await expect(modal).toHaveCount(0);const d=await live(request);expect(d.config.models[0].channel_bindings[0].routes).toHaveLength(2);expect(d.config.models[0].reference_pricing.targets.every((t:any)=>!t.enabled)).toBe(true);expect(d.config.prices[0].usd_per_request).toBe('8');
 });
 
 test('取消生成后可以保存原手工价，未采用的参考计划不导致来源冲突',async({page,request})=>{
- await setup(request);await login(page);const modal=await open(page);await add(modal,'token');await modal.getByLabel('按次正式报价',{exact:true}).fill('8');page.once('dialog',x=>x.dismiss());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-quote-source-cell').first()).toHaveText('自动使用该目标');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.prices[0].billing_type).toBe('request');expect(saved.config.prices[0].usd_per_request).toBe('8');expect(saved.config.models[0].reference_pricing?.targets.some((t:any)=>t.enabled)??false).toBe(false);
+ await setup(request);await login(page);const modal=await open(page);await add(modal,'token');await modal.getByLabel('按次正式报价',{exact:true}).fill('8');page.once('dialog',x=>x.dismiss());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-quote-source-cell').first()).toHaveText('自动使用该目标');await expect(modal.getByLabel('按次正式报价',{exact:true})).toHaveValue('8');await saveMapping(modal);await expect(modal).toHaveCount(0);const saved=await live(request);expect(saved.config.prices[0].billing_type).toBe('request');expect(saved.config.prices[0].usd_per_request).toBe('8');expect(saved.config.models[0].reference_pricing?.targets.some((t:any)=>t.enabled)??false).toBe(false);
 });
 
 test('跨渠道部分采用后可保存，未采用参考计划不误报快照变化',async({page,request})=>{
@@ -263,5 +264,5 @@ test('跨渠道部分采用后可保存，未采用参考计划不误报快照�
  const before=structuredClone(d);await login(page,'models');for(const name of ['有效组','保留组'])await page.getByLabel('选择报价模型 '+name,{exact:true}).check();await page.getByRole('button',{name:'批量参考定价',exact:true}).click();const modal=page.getByRole('dialog',{name:'批量定价',exact:true});
  await modal.getByLabel('批量参考计费类型',{exact:true}).selectOption('token');page.once('dialog',x=>x.accept());await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByRole('button',{name:'按来源生成报价',exact:true})).toBeEnabled();await expect(modal.locator('.batch-operation-feedback')).toContainText('已生成1个模型组报价');await expect(modal.locator('.batch-operation-feedback')).toContainText('1组暂未生成');
  await expect(modal.getByRole('region',{name:'正式报价：有效组',exact:true}).getByLabel('输入正式报价',{exact:true})).toHaveValue('2');await expect(modal.getByRole('region',{name:'正式报价：保留组',exact:true}).getByLabel('按次正式报价',{exact:true})).toHaveValue('8');expect(await live(request)).toEqual(before);
- await modal.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(modal).toHaveCount(0);d=await live(request);const good=d.config.models.find((m:any)=>m.public_name==='有效组'),kept=d.config.models.find((m:any)=>m.public_name==='保留组');expect(d.config.prices.find((p:any)=>p.model_id===good.id).input_usd_per_million).toBe('2');expect(d.config.prices.find((p:any)=>p.model_id===kept.id).usd_per_request).toBe('8');expect(kept.reference_pricing?.targets.some((t:any)=>t.enabled)??false).toBe(false);
+ await saveMapping(modal);await expect(modal).toHaveCount(0);d=await live(request);const good=d.config.models.find((m:any)=>m.public_name==='有效组'),kept=d.config.models.find((m:any)=>m.public_name==='保留组');expect(d.config.prices.find((p:any)=>p.model_id===good.id).input_usd_per_million).toBe('2');expect(d.config.prices.find((p:any)=>p.model_id===kept.id).usd_per_request).toBe('8');expect(kept.reference_pricing?.targets.some((t:any)=>t.enabled)??false).toBe(false);
 });

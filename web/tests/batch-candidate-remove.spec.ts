@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 import {quoteSources} from './pricing-source-helpers';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
@@ -13,7 +14,7 @@ async function setup(r:APIRequestContext){
 async function login(p:Page,section='channels'){await p.goto('/admin/#'+section);await p.getByLabel('管理员 Key').fill(key);await p.getByRole('button',{name:'登录',exact:true}).click();}
 async function open(p:Page){await p.getByRole('button',{name:'批量映射 remove-channel',exact:true}).click();return p.getByRole('dialog',{name:'批量映射定价',exact:true});}
 async function add(modal:any,names:string){if(!await modal.getByLabel('批量目标模型',{exact:true}).isVisible())await modal.getByText('手工输入目标模型（尚未验证调用权限）',{exact:true}).click();await modal.getByLabel('批量目标模型',{exact:true}).fill(names);await modal.getByRole('button',{name:'添加手工目标',exact:true}).click();}
-async function save(p:Page,modal:any,path='/models/batch-mapping/apply'){const pending=p.waitForResponse(r=>r.url().endsWith(path));await modal.getByRole('button',{name:'保存并生效',exact:true}).click();const response=await pending;expect(response.status(),await response.text()).toBe(200);await expect(modal).not.toBeVisible();return response.request().postDataJSON();}
+async function save(p:Page,modal:any,path='/models/batch-mapping/apply'){const pending=p.waitForResponse(r=>r.url().endsWith(path));await saveMapping(modal);const response=await pending;expect(response.status(),await response.text()).toBe(200);await expect(modal).not.toBeVisible();return response.request().postDataJSON();}
 
 test('移除候选同步计数、过滤及重加，最终保存排除已移除项并保留已有模型',async({page,request},info)=>{
  const {d}=await setup(request);await login(page);const modal=await open(page);await add(modal,'alpha\nbeta\nmapped');

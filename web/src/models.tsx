@@ -1,3 +1,5 @@
+import {TargetQualityProvider,TargetQuality} from "./channel-quality";
+import {ModelBatchRenameModal} from "./model-batch-rename";
 import { AddPriceField, PriceFieldVisibility, type PriceField } from "./optional-price-fields";
 import {durationPrice} from './cache-write';
 import { ModelPricingWorkbench, repricingHint } from "./model-pricing-workbench";
@@ -104,6 +106,7 @@ export function ModelsWorkspace({
   const [referenceBatch,setReferenceBatch]=useState(false);
   const [referenceModel,setReferenceModel]=useState<EditableModel|null>(null);
   const [bulkDeleting,setBulkDeleting]=useState(false);
+  const [bulkRenaming,setBulkRenaming]=useState(false),[renameDirty,setRenameDirty]=useState(false);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
@@ -185,9 +188,9 @@ export function ModelsWorkspace({
     [],
   );
   useEffect(() => {
-    onDirtyChange(dirty || !!editing || batch);
+    onDirtyChange(dirty || !!editing || batch || renameDirty);
     return () => onDirtyChange(false);
-  }, [dirty, !!editing, batch, onDirtyChange]);
+  }, [dirty, !!editing, batch, renameDirty, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
@@ -403,6 +406,7 @@ export function ModelsWorkspace({
           <button className="button" disabled={busy} onClick={()=>guard(()=>setReferenceBatch(true))}>批量参考定价</button>
  <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
           <button className="button danger" disabled={busy} onClick={()=>guard(()=>setBulkDeleting(true))}>批量删除（{selectedRows.length}）</button>
+          <button className="button" disabled={busy} onClick={()=>guard(()=>setBulkRenaming(true))}>批量改名（{selectedRows.length}）</button>
           <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
           {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
         </div>}
@@ -903,6 +907,7 @@ export function ModelsWorkspace({
         </div>
       </section>
       {bulkDeleting && <ConfigDeleteModal entity={selectedRows.map(row=>({kind:"model" as const,id:row.id,name:row.public_name}))} draft={draft} revision={draft.revision} credential={credential} onClose={()=>setBulkDeleting(false)} onDeleted={async next=>{setBulkDeleting(false);await saved(next);}} onError={fail}/>}
+      {bulkRenaming&&<ModelBatchRenameModal models={selectedRows} draft={draft} credential={credential} onClose={()=>setBulkRenaming(false)} onSaved={saved} onDirtyChange={setRenameDirty} onUnauthorized={onUnauthorized}/>}
       {deleting && <ConfigDeleteModal entity={{kind:"model",id:deleting.id,name:deleting.public_name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {discovery && (
         <DiscoveryModal
@@ -1641,11 +1646,12 @@ export function ModelEditor({
                     {outputLimitControls}
                   </div>}
                   <div className="table-scroll">
-                    <table className="binding-target-table">
+                    <TargetQualityProvider channel={ch} credential={credential}><table className={`binding-target-table${ch?.adapter==="newapi"&&ch.quality_source?.enabled?" has-quality":""}`}>
                       <thead>
                         <tr>
                           <th>启用</th>
                           <th>下游目标模型</th>
+ {ch?.adapter==="newapi"&&ch.quality_source?.enabled&&<th>供应商质量</th>}
                           <th>内部调度权重</th>
                           <th>{binding.routing_strategy === "priority" ? "优先顺序" : "预期比例"}</th>
                           <th>操作</th>
@@ -1695,6 +1701,7 @@ export function ModelEditor({
                                 }
                               />
                             </td>
+                            {ch?.adapter==="newapi"&&ch.quality_source?.enabled&&<td><TargetQuality channel={ch} model={route.downstream_name} credential={credential}/></td>}
                             <td>
                               <input
                                 type="number"
@@ -1784,7 +1791,7 @@ export function ModelEditor({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></TargetQualityProvider>
                   </div>
                   <div className="binding-add-actions">
                     <button

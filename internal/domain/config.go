@@ -40,6 +40,7 @@ type BusinessConfig struct {
 	Settings      Settings    `json:"settings"`
 }
 type Channel struct {
+	QualitySource      *QualitySource    `json:"quality_source,omitempty"`
 	QuotaMode          string            `json:"quota_mode,omitempty"`
 	PricingSource      *PricingSource    `json:"pricing_source,omitempty"`
 	ID                 string            `json:"id"`

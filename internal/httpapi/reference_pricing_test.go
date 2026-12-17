@@ -122,3 +122,39 @@ func TestSourceTestReadOnlyHeaderPatchAndManualImport(t *testing.T) {
 	}
 	f.call("GET", "live/channels/"+ch+"/pricing-snapshots", nil, 404, nil)
 }
+
+func TestPricingHeadersExplicitReadOnlyReveal(t *testing.T) {
+	f := entitySetup(t)
+	id := f.channel()
+	f.publish()
+	d := f.live()
+	cookie, token := "fake-reveal-cookie", "Bearer fake-reveal-token"
+	req := domain.PricingSourceWrite{DraftRevision: d.Revision, Source: domain.PricingSource{Mode: "remote", URL: "https://supplier.test/api/pricing", Group: "default", UnitsPerCNY: *priceMoney(t, "1"), DisplayMultiplier: *priceMoney(t, "1")}, Headers: map[string]*string{"Cookie": &cookie, "Authorization": &token}}
+	f.call("PUT", "live/channels/"+id+"/pricing-source", req, 200, &d)
+	count, ver, audits := f.count("pricing_secrets"), f.count("config_versions"), f.count("operation_audits")
+	var revealed domain.PricingHeadersView
+	f.call("POST", "live/channels/"+id+"/pricing-source/headers", domain.RevisionRequest{DraftRevision: d.Revision}, 200, &revealed)
+	if revealed.Headers["Cookie"] != cookie || revealed.Headers["Authorization"] != token {
+		t.Fatal("missing revealed header")
+	}
+	for _, path := range []string{"live/draft", "channels"} {
+		body := f.call("GET", path, nil, 200, nil)
+		if strings.Contains(body, cookie) || strings.Contains(body, token) {
+			t.Fatal("secret leaked through ordinary config")
+		}
+	}
+	f.call("POST", "live/channels/"+id+"/pricing-source/headers", domain.RevisionRequest{DraftRevision: d.Revision - 1}, 409, nil)
+	f.call("GET", "live/channels/"+id+"/pricing-source/headers", nil, 405, nil)
+	f.call("POST", "live/channels/ch_unknown/pricing-source/headers", domain.RevisionRequest{DraftRevision: d.Revision}, 404, nil)
+	res, e := http.Get(f.http.URL + "/api/admin/live/channels/" + id + "/pricing-source/headers")
+	if e != nil {
+		t.Fatal(e)
+	}
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatal("reveal without admin auth")
+	}
+	if f.live().Revision != d.Revision || f.count("pricing_secrets") != count || f.count("config_versions") != ver || f.count("operation_audits") != audits || f.count("pricing_snapshots") != 0 {
+		t.Fatal("reveal changed persistence")
+	}
+}

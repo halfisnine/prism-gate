@@ -122,6 +122,11 @@ func validateConfig(c BusinessConfig, maxSeconds int, global *map[Adapter][]Comp
 				return e
 			}
 		}
+		if ch.QualitySource != nil {
+			if e := ch.QualitySource.Validate(); e != nil {
+				return e
+			}
+		}
 		channels[ch.ID] = ch
 		identities[ch.RouteIdentityID] = true
 	}

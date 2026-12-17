@@ -198,6 +198,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if s.manageMappingBatch(w, r) {
 		return
 	}
+	if s.manageQuality(w, r) {
+		return
+	}
 	if s.manageReferencePricing(w, r) {
 		return
 	}

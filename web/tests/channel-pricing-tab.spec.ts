@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test, expect, type APIRequestContext, type Page} from './isolated-service';
 const admin = 'foundation-test-admin-' + 'a'.repeat(32), headers = {Authorization: `Bearer ${admin}`};
 async function live(r: APIRequestContext) {return (await (await r.get('/api/admin/live/draft', {headers})).json()).data;}
@@ -23,7 +24,7 @@ test('渠道价格来源页签：顺序、按钮、输入保留、独立保存�
   await expect(card.getByRole('button',{name:/价格来源/})).toHaveCount(0);
   await card.getByRole('button',{name:'渠道设置',exact:true}).click();
   const editor = page.getByRole('dialog',{name:'渠道配置与凭据池',exact:true}), source = editor.getByRole('region',{name:'渠道价格来源',exact:true});
-  await expect(editor.locator('.channel-tabs > button')).toHaveText(['凭据与 Key 池','基本配置','价格来源','调度策略','请求头与 IP','错误处理']);
+  await expect(editor.locator('.channel-tabs > button')).toHaveText(['凭据与 Key 池','基本配置','价格来源','渠道质量','调度策略','请求头与 IP','错误处理']);
   await editor.getByRole('button',{name:'基本配置',exact:true}).click();
   await editor.getByLabel('渠道名称',{exact:true}).fill('渠道改名暂存');
   await editor.getByRole('button',{name:'价格来源',exact:true}).click();
@@ -56,7 +57,7 @@ test('渠道价格来源页签：顺序、按钮、输入保留、独立保存�
     await page.screenshot({path:info.outputPath(`channel-source-tab-${width}.png`)});
   }
   await editor.getByRole('button',{name:'基本配置',exact:true}).click();
-  await editor.getByRole('button',{name:'保存并生效',exact:true}).click(); await expect(editor).toHaveCount(0);
+  await saveMapping(editor); await expect(editor).toHaveCount(0);
   d = await live(request); expect(d.config.channels[0].name).toBe('渠道改名暂存'); expect(d.config.channels[0].pricing_source.units_per_cny).toBe('20');
   await page.getByRole('button',{name:'渠道设置',exact:true}).click(); await editor.getByRole('button',{name:'价格来源',exact:true}).click();
   await expect(source.getByLabel('渠道金额换算',{exact:true})).toHaveValue('20');
