@@ -1,3 +1,4 @@
+import {useTargetFilter,TargetFilterControls} from "./target-filter";
 import { useModelDiscovery } from "./model-discovery-cache";
 import { ProbeChat } from "./probe-chat";
 import { ModelTargetPicker } from "./model-target-picker";
@@ -45,7 +46,6 @@ export function DiscoveryModal({
     [key, setKey] = useState(""),
     [selected, setSelected] = useState<Record<string, DiscoveredModel>>({}),
     [selectionNotice, setSelectionNotice] = useState(""),
-    [query, setQuery] = useState(""),
     [billingFilter, setBillingFilter] = useState<BillingKind | "">(""),
     [page, setPage] = useState(0);
   const {result, error, busy, refresh} = useModelDiscovery(channel, draft, credential, !!onSelect);
@@ -57,10 +57,9 @@ export function DiscoveryModal({
     await refresh(protocol, key);
     setPage(0);
   }
-  const rows = (result?.items || []).filter((m) =>
-      m.name.toLowerCase().includes(query.toLowerCase()) && (!billingFilter || sourceBilling(sourceFor(m.name)) === billingFilter),
-    ),
-    picked = Object.values(selected);
+  const targetFilter=useTargetFilter(result?.items??[],channel.id,draft);
+  const rows=targetFilter.filtered.filter(m=>!billingFilter||sourceBilling(sourceFor(m.name))===billingFilter),picked=Object.values(selected);
+  function clearFilteredSelection(kind:'mapping'|'search'='search'){if(kind==='mapping')setSelected({});setPage(0);setSelectionNotice('');}
   const selectionLimit = 128;
   function selectAll() {
     const next = { ...selected };
@@ -135,7 +134,7 @@ export function DiscoveryModal({
           </div>
         )}
         <div className="discovery-selection-toolbar">
-          <label>计费方式<select aria-label="发现计费方式" value={billingFilter} onChange={e => {setBillingFilter(e.target.value as BillingKind | ""); setPage(0); setSelectionNotice("");}}>
+          <label>计费方式<select aria-label="发现计费方式" value={billingFilter} onChange={e => {setBillingFilter(e.target.value as BillingKind | ""); clearFilteredSelection();}}>
             <option value="">全部计费方式</option>{Object.entries(billingLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           <button className="button" disabled={prices.loading || !channel.pricing_source} onClick={() => void prices.refresh()}>{prices.loading ? "正在读取价格…" : "获取价格信息"}</button>
@@ -148,19 +147,10 @@ export function DiscoveryModal({
               {result.truncated ? " · 结果达到上限，可继续手工添加" : ""}
               。清单按渠道共用，协议能力按发现结果展示，需实际拨测确认。
             </p>
-            <input
-              aria-label="搜索发现模型"
-              value={query}
-              placeholder="搜索下游模型"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(0);
-                setSelectionNotice("");
-              }}
-            />
+            <TargetFilterControls filter={targetFilter} onChange={clearFilteredSelection} searchLabel="搜索发现模型"/>
             <div className="discovery-selection-toolbar">
               <button className="button" disabled={busy || !rows.length || rows.every(model => !!selected[model.name]) || picked.length >= selectionLimit} onClick={selectAll}>全选</button>
-              <button className="button" disabled={busy || !picked.length} onClick={() => { setSelected({}); setSelectionNotice(""); }}>取消全选</button>
+              <button className="button" disabled={busy || targetFilter.pending || !!targetFilter.error || !picked.length} onClick={() => { setSelected({}); setSelectionNotice(""); }}>取消全选</button>
               <span className="hint">全选当前筛选结果（含其他页），单次最多{selectionLimit}个。</span>
             </div>
             {selectionNotice && <p className="hint" role="status">{selectionNotice}</p>}
@@ -242,7 +232,7 @@ export function DiscoveryModal({
         {onSelect && (
           <button
             className="primary"
-            disabled={busy || !picked.length}
+            disabled={busy || targetFilter.pending || !!targetFilter.error || !picked.length}
             onClick={() => onSelect(picked)}
           >
             将所选加入目标路由

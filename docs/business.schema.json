@@ -332,6 +332,16 @@
     "BatchQuoteBasis": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -368,6 +378,16 @@
     "BatchReferenceTarget": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "association_id": {
           "type": "string"
         },
@@ -406,6 +426,25 @@
         "downstream_name",
         "enabled",
         "weight"
+      ],
+      "type": "object"
+    },
+    "BatchRenameRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ModelRename"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "items"
       ],
       "type": "object"
     },
@@ -544,6 +583,16 @@
             "$ref": "#/$defs/Protocol"
           },
           "type": "array"
+        },
+        "quality_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualitySource"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "quota_error_response": {
           "anyOf": [
@@ -775,6 +824,212 @@
         "name",
         "action",
         "fields"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "caller_request_id": {
+          "type": "string"
+        },
+        "content_inspected": {
+          "type": "boolean"
+        },
+        "declared_request_bytes": {
+          "type": "integer"
+        },
+        "dropped_events": {
+          "type": "integer"
+        },
+        "effective_events": {
+          "type": "integer"
+        },
+        "end_reason": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/DiagnosticEvent"
+          },
+          "type": "array"
+        },
+        "heartbeats": {
+          "type": "integer"
+        },
+        "http_protocol": {
+          "type": "string"
+        },
+        "inbound": {
+          "$ref": "#/$defs/DiagnosticBody"
+        },
+        "last_read_at": {
+          "type": "string"
+        },
+        "last_write_at": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "outbound": {
+          "$ref": "#/$defs/DiagnosticBody"
+        },
+        "parameters": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "path": {
+          "type": "string"
+        },
+        "provider_request_id": {
+          "type": "string"
+        },
+        "received_bytes": {
+          "type": "integer"
+        },
+        "received_events": {
+          "type": "integer"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/DiagnosticSample"
+          },
+          "type": "array"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "terminal_seen": {
+          "type": "boolean"
+        },
+        "timeouts_seconds": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "usage_seen": {
+          "type": "boolean"
+        },
+        "user_agent": {
+          "type": "string"
+        },
+        "write_error": {
+          "type": "string"
+        },
+        "written_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "declared_request_bytes",
+        "request_id",
+        "attempt",
+        "layer",
+        "started_at",
+        "end_reason",
+        "events",
+        "dropped_events",
+        "received_events",
+        "heartbeats",
+        "effective_events",
+        "received_bytes",
+        "written_bytes",
+        "content_inspected",
+        "terminal_seen",
+        "usage_seen",
+        "inbound",
+        "outbound"
+      ],
+      "type": "object"
+    },
+    "DiagnosticBody": {
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "compressed_bytes": {
+          "type": "integer"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "original_bytes": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "complete",
+        "state",
+        "original_bytes",
+        "compressed_bytes"
+      ],
+      "type": "object"
+    },
+    "DiagnosticEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "elapsed_us": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "at",
+        "elapsed_us"
+      ],
+      "type": "object"
+    },
+    "DiagnosticSample": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "base64": {
+          "type": "string"
+        },
+        "captured_bytes": {
+          "type": "integer"
+        },
+        "original_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "original_bytes",
+        "captured_bytes",
+        "base64"
       ],
       "type": "object"
     },
@@ -1151,6 +1406,16 @@
     "FormalBatchRow": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "anyOf": [
             {
@@ -2056,6 +2321,15 @@
         "cleanup_failures": {
           "type": "integer"
         },
+        "diagnostic_failures": {
+          "type": "integer"
+        },
+        "dropped_diagnostic_bodies": {
+          "type": "integer"
+        },
+        "dropped_diagnostics": {
+          "type": "integer"
+        },
         "dropped_metadata": {
           "type": "integer"
         },
@@ -2082,6 +2356,9 @@
         }
       },
       "required": [
+        "diagnostic_failures",
+        "dropped_diagnostic_bodies",
+        "dropped_diagnostics",
         "last_cleanup_at",
         "cleanup_failures",
         "metadata_queued",
@@ -2485,6 +2762,16 @@
     "MappingBatchRequest": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -2580,6 +2867,16 @@
     "MappingGroup": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "anyOf": [
             {
@@ -3134,6 +3431,22 @@
         "protocol",
         "prompt",
         "max_output_tokens"
+      ],
+      "type": "object"
+    },
+    "ModelRename": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "public_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "public_name"
       ],
       "type": "object"
     },
@@ -4031,6 +4344,21 @@
       ],
       "type": "object"
     },
+    "PricingHeadersView": {
+      "additionalProperties": false,
+      "properties": {
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "headers"
+      ],
+      "type": "object"
+    },
     "PricingResult": {
       "additionalProperties": false,
       "properties": {
@@ -4390,6 +4718,487 @@
       ],
       "type": "object"
     },
+    "QualityDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "fetched_at": {
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/QualityGroup"
+          },
+          "type": "array"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "model_name": {
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/QualityPoint"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualityMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model_name",
+        "hours",
+        "fetched_at",
+        "groups"
+      ],
+      "type": "object"
+    },
+    "QualityDetailTestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualitySourceWrite"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "model"
+      ],
+      "type": "object"
+    },
+    "QualityFetchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualitySourceWrite"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "hours": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "draft_revision"
+      ],
+      "type": "object"
+    },
+    "QualityGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "avg_latency_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_tps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_ttft_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/QualityPoint"
+          },
+          "type": "array"
+        },
+        "success_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "group",
+        "success_rate",
+        "avg_latency_ms",
+        "avg_tps",
+        "avg_ttft_ms",
+        "series"
+      ],
+      "type": "object"
+    },
+    "QualityMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "avg_latency_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_tps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_ttft_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "success_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "success_rate",
+        "avg_latency_ms",
+        "avg_tps",
+        "avg_ttft_ms"
+      ],
+      "type": "object"
+    },
+    "QualityModel": {
+      "additionalProperties": false,
+      "properties": {
+        "avg_latency_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_tps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_ttft_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_name": {
+          "type": "string"
+        },
+        "recent_success_rates": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "recent_success_series": {
+          "items": {
+            "$ref": "#/$defs/QualityPoint"
+          },
+          "type": "array"
+        },
+        "success_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model_name",
+        "success_rate",
+        "avg_latency_ms",
+        "avg_tps",
+        "avg_ttft_ms"
+      ],
+      "type": "object"
+    },
+    "QualityPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "avg_latency_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_tps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg_ttft_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "success_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "success_rate",
+        "avg_latency_ms",
+        "avg_tps",
+        "avg_ttft_ms"
+      ],
+      "type": "object"
+    },
+    "QualityResult": {
+      "additionalProperties": false,
+      "properties": {
+        "fetched_at": {
+          "type": "string"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/QualityModel"
+          },
+          "type": "array"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fetched_at",
+        "hours",
+        "models"
+      ],
+      "type": "object"
+    },
+    "QualitySnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "last_attempt_at": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualityResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "result",
+        "last_attempt_at"
+      ],
+      "type": "object"
+    },
+    "QualitySource": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string"
+        },
+        "header_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hours": {
+          "type": "integer"
+        },
+        "secret_ref": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "format",
+        "url",
+        "hours",
+        "auth"
+      ],
+      "type": "object"
+    },
+    "QualitySourceWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "clear_headers": {
+          "type": "boolean"
+        },
+        "draft_revision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "headers": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "source": {
+          "$ref": "#/$defs/QualitySource"
+        }
+      },
+      "required": [
+        "draft_revision",
+        "source"
+      ],
+      "type": "object"
+    },
     "QuotaDefaultsRequest": {
       "additionalProperties": false,
       "properties": {
@@ -4547,6 +5356,27 @@
         "message",
         "regex",
         "reason"
+      ],
+      "type": "object"
+    },
+    "QuoteAdjustment": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
       ],
       "type": "object"
     },
@@ -4848,6 +5678,16 @@
     "ReferenceItem": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "association_id": {
           "type": "string"
         },
@@ -4911,6 +5751,16 @@
     "ReferencePricing": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "billing_type": {
           "$ref": "#/$defs/BillingType"
         },
@@ -4985,6 +5835,16 @@
     "ReferenceTarget": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "association_id": {
           "type": "string"
         },
@@ -5019,6 +5879,16 @@
     "ReferenceTargetEdit": {
       "additionalProperties": false,
       "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "channel_id": {
           "type": "string"
         },

@@ -47,7 +47,7 @@ func New(c bootstrap.Config, repo store.Repository, assets fs.FS, version string
 	s.samplerContext, s.cancelSampler = context.WithCancel(context.Background())
 	s.samplerDone = make(chan struct{})
 	s.engine = gateway.New(c, s.snapshots, s.states, repo)
-	s.logs = requestlog.New(repo, c.Limits.LogsDatabaseBytes)
+	s.logs = requestlog.New(repo, c.Limits.LogsDatabaseBytes, c.Limits.DiagnosticSummaryBytes, c.Limits.DiagnosticBodyBytes)
 	s.engine.Observe, s.engine.ObserveAttempt = s.logs.Request, s.logs.Attempt
 	s.sampleResources(s.samplerContext)
 	return s
@@ -186,7 +186,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if s.manageTools(w, r) {
 		return
 	}
-	if s.manageLogs(w, r) {
+	if s.manageDiagnostics(w, r) || s.manageLogs(w, r) {
 		return
 	}
 	if s.manageErrorRules(w, r) {
@@ -196,6 +196,9 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.manageMappingBatch(w, r) {
+		return
+	}
+	if s.manageQuality(w, r) {
 		return
 	}
 	if s.manageReferencePricing(w, r) {

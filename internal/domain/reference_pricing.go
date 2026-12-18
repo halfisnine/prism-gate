@@ -31,6 +31,9 @@ type PricingSource struct {
 	SecretRef         string            `json:"secret_ref,omitempty"`
 	HeaderNames       []string          `json:"header_names,omitempty"`
 }
+type PricingHeadersView struct {
+	Headers map[string]string `json:"headers"`
+}
 type PricingSourceWrite struct {
 	DraftRevision DraftRevision `json:"draft_revision"`
 	Source        PricingSource `json:"source"`
@@ -150,6 +153,7 @@ type PricingFetchRequest struct {
 	Content       string              `json:"content,omitempty"`
 }
 type ReferenceTarget struct {
+	Adjustment *QuoteAdjustment `json:"adjustment,omitempty"`
 	// Missing multiplier inherits the legacy model multiplier, never multiplies it again.
 	Multiplier    *Money `json:"multiplier,omitempty"`
 	AssociationID string `json:"association_id"`
@@ -158,6 +162,7 @@ type ReferenceTarget struct {
 	Weight        Money  `json:"weight"`
 }
 type ReferencePricing struct {
+	Adjustment  *QuoteAdjustment  `json:"adjustment,omitempty"`
 	BillingType BillingType       `json:"billing_type"`
 	Multiplier  Money             `json:"multiplier"`
 	Targets     []ReferenceTarget `json:"targets"`
@@ -288,11 +293,17 @@ func PatchPricingHeaders(old map[string]string, updates map[string]*string, clea
 	return out, ValidatePricingHeaders(out)
 }
 func (r ReferencePricing) Validate(m Model) error {
+	if e := r.Adjustment.Validate(); e != nil {
+		return e
+	}
 	if (r.BillingType != RequestBilling && r.BillingType != TokenBilling) || r.Multiplier < 0 || len(r.Targets) > MaxModelRoutes*MaxChannels {
 		return Invalid("reference_pricing", "invalid")
 	}
 	seen := map[string]bool{}
 	for _, t := range r.Targets {
+		if e := t.Adjustment.Validate(); e != nil {
+			return e
+		}
 		key := t.AssociationID + "/" + t.TargetID
 		if t.Multiplier != nil && *t.Multiplier < 0 {
 			return Invalid("reference_pricing", "invalid_multiplier")
@@ -372,6 +383,10 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 		if factor < 0 {
 			return out, Invalid("reference_pricing", "invalid_multiplier")
 		}
+		adjustment := it.Adjustment
+		if adjustment == nil {
+			adjustment = rule.Adjustment
+		}
 		p := it.Price
 		q := p.QuoteAmounts.DurationAmounts()
 		values := []*Money{q.Input, q.Output, q.CacheRead, q.CacheWrite, q.AudioInput, q.AudioOutput, q.CacheWrite1h, q.CacheWrite12h}
@@ -394,7 +409,16 @@ func ReferenceAverage(rule ReferencePricing, items []ReferenceItem) (ReferenceRe
 			}
 			term := new(big.Rat).Mul(MoneyRat(*v), w)
 			sums[i].Add(sums[i], term)
-			scaledSums[i].Add(scaledSums[i], new(big.Rat).Mul(term, MoneyRat(factor)))
+			field := QuoteAmountFields[i]
+			if rule.BillingType == RequestBilling {
+				field = "per_request"
+			}
+			adjusted, e := AdjustQuoteAmount(*v, factor, adjustment, field)
+			if e != nil {
+				out.Error = "来源价调整无效：请核对加减金额，结果不能为负数或超出范围。"
+				return out, nil
+			}
+			scaledSums[i].Add(scaledSums[i], new(big.Rat).Mul(adjusted, w))
 		}
 	}
 	if weight.Sign() == 0 {

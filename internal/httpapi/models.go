@@ -26,6 +26,19 @@ func (s *Server) manageModels(w http.ResponseWriter, r *http.Request) bool {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	if path == "models/batch-rename" && r.Method == http.MethodPost {
+		var req domain.BatchRenameRequest
+		if !readManagementJSON(w, r, &req) {
+			return true
+		}
+		result, err := s.repo.RenameModels(ctx, req)
+		if err != nil {
+			s.managementError(w, err)
+		} else {
+			data(w, result)
+		}
+		return true
+	}
 	if path == "models/batch-delete" && r.Method == http.MethodPost {
 		var req domain.BatchDeleteRequest
 		if !readManagementJSON(w, r, &req) {

@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/adapter"
 	"github.com/halfisnine/prism-gate/internal/bootstrap"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"github.com/halfisnine/prism-gate/internal/keystate"
@@ -26,6 +28,7 @@ type Repository interface {
 	ResolveSecret(context.Context, string, string) (string, error)
 }
 type Metadata struct {
+	Diagnostic                   *domain.Diagnostic
 	TestConfigSource             string
 	TestBaseVersion              *domain.VersionID
 	Source                       string
@@ -133,11 +136,22 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			meta.TestBaseVersion = &test.baseVersion
 		}
 	}
+	diag := diagnostic.New(meta.RequestID, r.Header.Get("X-Diagnostic-Trace-ID"), r.Header.Get("X-Silvermoon-Request-ID"), 0)
+	diag.RequestInfo(r)
+	diag.Event("request_arrived", "")
+	stopDiagnostic := diag.Watch(r.Context(), "inbound_context_done")
+	if diagnostic.ID(r.Header.Get("X-Silvermoon-Request-ID")) != "" {
+		w.Header().Set("X-PrismGate-Request-ID", meta.RequestID)
+	}
 	var pinned *snapshot.Snapshot
 	var original []byte
+	diagnosticAbnormal := false
+	bodyReadComplete := false
 	var lastHeaders http.Header
 	var lastResponseHeaders http.Header
 	var lastBody []byte
+	outboundDiagnosticSaved := false
+	w = diag.ObserveWriter(w)
 	captureDownstream := func(f *FinalRecord) {
 		f.DownstreamBody, f.DownstreamBodyTruncated = boundedCopy(lastBody)
 		f.DownstreamLength = int64(len(lastBody))
@@ -157,7 +171,25 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 				meta.StopReason = "success"
 			}
 		}
+		stopDiagnostic()
+		diag.Event("request_ended", meta.Reason)
 		meta.Duration = time.Since(started)
+		reason := meta.Reason
+		if reason == "" && meta.Status > 0 && meta.Status < 400 {
+			reason = "success"
+		}
+		if meta.Reason == "" && diagnosticAbnormal {
+			reason = "missing_terminal"
+		}
+		record := diag.Finish(reason)
+		if meta.Reason != "" || meta.Status >= 400 || diagnosticAbnormal {
+			record.Inbound = diagnostic.Compress(original)
+			record.Inbound.Complete = bodyReadComplete && record.Inbound.Complete
+			if len(lastBody) > 0 && !outboundDiagnosticSaved {
+				record.Outbound = diagnostic.Compress(lastBody)
+			}
+		}
+		meta.Diagnostic = &record
 		if test != nil {
 			meta.Source = "model_test"
 			if meta.Status >= 200 && meta.Status < 300 && meta.Reason == "" {
@@ -286,7 +318,9 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	}
 	request := &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.RequestBodyBytes}
 	defer request.close()
+	diag.Event("request_body_read_start", "")
 	if _, err = io.CopyBuffer(request, r.Body, make([]byte, 32<<10)); err != nil {
+		original, _ = request.prefix(min(request.size, int64(diagnostic.BodyLimit)))
 		deadline, hasDeadline := ctx.Deadline()
 		if ctx.Err() != nil || hasDeadline && !time.Now().Before(deadline) {
 			fail(504, "total_timeout", "请求总时长已到期。")
@@ -297,6 +331,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		}
 		return
 	}
+	diag.Event("request_body_read_done", "")
 	reserve := request.size*3 + (512 << 10)
 	if e.ObserveAttempt != nil {
 		reserve += 512 << 10
@@ -312,11 +347,15 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		return
 	}
 	original = raw
+	bodyReadComplete = true
+	diag.Inspect(raw)
+	diag.Event("parse_start", "")
 	fields, model, stream, err := parseInference(protocol, r, raw)
 	if err != nil {
 		fail(400, "invalid_request", "需要合法JSON对象和非空model字段。")
 		return
 	}
+	diag.Event("parse_done", "")
 	meta.Model = model
 	meta.Stream = stream
 	if protocol == domain.Responses {
@@ -728,11 +767,15 @@ routingLoop:
 				meta.OutboundURL = destination
 				lastHeaders = outboundHeaders(headers, destination, len(body))
 				lastBody = body
+				outboundDiagnosticSaved = false
 				lastResponseHeaders = nil
 				var result *attemptResponse
 				var attemptErr error
 				var persistedID string
-				callCtx, callCancel := context.WithTimeout(ctx, remainingAuthorization)
+				attemptDiag := diagnostic.New(meta.RequestID, r.Header.Get("X-Diagnostic-Trace-ID"), r.Header.Get("X-Silvermoon-Request-ID"), seq)
+				attemptDiag.Timeouts(timeouts)
+				diag.Event("attempt_start", strconv.Itoa(seq))
+				callCtx, callCancel := context.WithTimeout(diagnostic.With(ctx, attemptDiag), remainingAuthorization)
 				if stream {
 					result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, publicModel.PublicName, func(status int, raw []byte) adapter.Classification {
 						return requestSnapshot.Classify(ch.ID, status, raw)
@@ -849,6 +892,27 @@ routingLoop:
 					}
 					attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
 					attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
+					endReason := classification.Category
+					if attemptErr != nil {
+						endReason = resultReason(attemptErr)
+						attemptDiag.Event("attempt_error", attemptErr.Error())
+					}
+					if r.Context().Err() != nil {
+						attemptDiag.Event("inbound_context_done", r.Context().Err().Error())
+					}
+					attemptRecord := attemptDiag.Finish(endReason)
+					if result != nil && result.sse && !attemptRecord.TerminalSeen && attemptErr == nil {
+						attemptRecord.EndReason = "missing_terminal"
+						diagnosticAbnormal = true
+					}
+					if test != nil || attemptErr != nil || classification.Category != "success" || attemptRecord.EndReason == "missing_terminal" {
+						attemptRecord.Outbound = diagnostic.Compress(body)
+						outboundDiagnosticSaved = attemptRecord.Outbound.State == "pending"
+					}
+					if attemptRecord.EndReason == "success" {
+						attemptRecord.Samples = nil
+					}
+					attempt.Diagnostic = &attemptRecord
 					if result != nil {
 						attempt.Status = result.response.StatusCode
 					}

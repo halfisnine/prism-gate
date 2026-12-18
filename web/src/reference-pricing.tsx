@@ -1,3 +1,4 @@
+import {parsePricingCurl, pricingCurlText, type ImportedPricingCurl} from "./pricing-curl";
 import { AddPriceField, populatedPriceFields, usePriceFields, priceFields, type PriceField } from "./optional-price-fields";
 import {durationAmounts} from './cache-write';
 import {formalFromInput} from './tiered-pricing';
@@ -9,6 +10,7 @@ import type {
   PricingResult,
   PricingSource,
   PricingSourceWrite,
+  PricingHeadersView,
   Price,
   QuoteAmounts,
   TieredQuote,
@@ -17,6 +19,7 @@ import { QuoteMode, TieredFields, tierRange } from "./tiered-pricing";
 import { ApiError, send } from "./api";
 import { Modal } from "./ui";
 import { PriceGroupPicker } from "./price-group-picker";
+import {PriceGroupScope,priceGroupID,priceInGroup} from './price-group-scope';
 
 const browserUA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0";
@@ -202,6 +205,8 @@ export function PricingSourcePanel({
     [content, setContent] = useState(""),
     [storedContent, setStoredContent] = useState(""),
     [result, setResult] = useState<PricingResult | null>(null),
+    [resultGroup,setResultGroup]=useState(''),
+    [groupScope,setGroupScope]=useState('selected'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -210,6 +215,9 @@ export function PricingSourcePanel({
   // Track edits against what this editor opened with, independently of the
   // page's configuration snapshot used for revision checks.
   const [sourceBaseline, setSourceBaseline] = useState(() => JSON.stringify(source));
+  const [curlOpen,setCurlOpen]=useState(false),[curlExport,setCurlExport]=useState<string|null>(null);
+  const [authOpen,setAuthOpen]=useState(false),[showHeaders,setShowHeaders]=useState(false),[headerBusy,setHeaderBusy]=useState(false);
+  const [savedHeaders,setSavedHeaders]=useState<Record<string,string>|null>(null);
   const seq = useRef(0);
   useEffect(
     () => () => {
@@ -225,7 +233,7 @@ export function PricingSourcePanel({
     clear ||
     headers.some((h) => !emptyCookiePreset(h) && (h.remove || h.value || h.original !== h.name));
   const unsavedInput = dirty || (content.trim() !== "" && content !== storedContent);
-  useEffect(() => onStateChange({dirty: unsavedInput, busy}), [unsavedInput, busy, onStateChange]);
+  useEffect(() => onStateChange({dirty: unsavedInput, busy:busy||headerBusy}), [unsavedInput, busy, headerBusy, onStateChange]);
   // Only the editor's explicitly accepted revision is passed here. Advance after
   // Key-only saves, but keep the original CAS basis if the source changed.
   useEffect(() => {
@@ -233,11 +241,44 @@ export function PricingSourcePanel({
     if (draft.revision > current.revision && JSON.stringify(next) === JSON.stringify(persisted))
       setCurrent(draft);
   }, [draft, current.revision, persisted, channel.id]);
+  useEffect(()=>{setShowHeaders(false);setSavedHeaders(null);},[persisted?.secret_ref,current.revision]);
+  async function storedHeaders():Promise<Record<string,string>> {
+    if(!persisted?.secret_ref)return {};
+    return (await send<PricingHeadersView>(`channels/${channel.id}/pricing-source/headers`,credential,'POST',{draft_revision:current.revision})).headers;
+  }
+  async function toggleHeaders(){
+    if(showHeaders){setShowHeaders(false);setSavedHeaders(null);return;}
+    setHeaderBusy(true);setError('');
+    try{setSavedHeaders(clear?{}:await storedHeaders());setShowHeaders(true);}
+    catch(e){setError(errorMessage(e));onError(e);}finally{setHeaderBusy(false);}
+  }
+  function importCurl(parsed:ImportedPricingCurl){
+    setSource({...source,mode:'remote',url:parsed.url,cache_write_choices:undefined});
+    setHeaders(withCookiePreset(Object.entries(parsed.headers).map(([name,value])=>({original:'',name,value,remove:false,editing:true})),'remote'));
+    setClear(true);setSavedHeaders(null);setShowHeaders(false);setResult(null);setPage(0);setError('');setAuthOpen(true);setCurlOpen(false);
+    setNotice(`已填入价格 URL 和 ${Object.keys(parsed.headers).length} 项请求头，待测试和保存。分组及金额换算沿用当前设置。${parsed.ignored.length?'已跳过传输专用头：'+parsed.ignored.join('、')+'。':''}`);
+  }
+  async function copyCurl(){
+    setHeaderBusy(true);setError('');
+    try{
+      if(persisted?.secret_ref&&!clear&&new URL(source.url).origin!==new URL(persisted.url).origin)
+        throw new Error('价格地址跨源变化，请先清除原请求头并填写新地址的认证，再复制 cURL。');
+      const req=request();const merged:Record<string,string>=Object.assign(Object.create(null),clear?{}:await storedHeaders());
+      for(const [name,value] of Object.entries(req.headers??{})){
+        const previous=Object.keys(merged).find(k=>k.toLowerCase()===name.toLowerCase());if(previous)delete merged[previous];
+        if(value!==null)merged[name]=value;
+      }
+      if(!Object.keys(merged).some(k=>k.toLowerCase()==='user-agent'))merged['User-Agent']=browserUA;
+      if(!Object.keys(merged).some(k=>k.toLowerCase()==='accept'))merged.Accept='application/json';
+      const text=pricingCurlText(source.url,merged);
+      try{await navigator.clipboard.writeText(text);setNotice('cURL 已复制，可直接用于核对本次价格请求。');}catch{setCurlExport(text);}
+    }catch(e){setError(errorMessage(e));onError(e);}finally{setHeaderBusy(false);}
+  }
   function close() {
-    if (!busy) onClose();
+    if (!busy&&!headerBusy) onClose();
   }
   function request(candidateSource = source): PricingSourceWrite {
-    const updates: Record<string, string | null> = {},
+    const updates: Record<string, string | null> = Object.create(null),
       seen = new Set<string>();
     for (const h of headers) {
       if (emptyCookiePreset(h)) continue;
@@ -312,19 +353,22 @@ export function PricingSourcePanel({
     try {
       if (store && dirty)
         throw new Error("请先保存来源配置，再拉取或导入快照。");
+      const candidate=!store?request(candidateSource):undefined;
+      const fetchedGroup=candidate?.source.group??persisted?.group??candidateSource.group;
       const out = await send<PricingResult>(
         `channels/${channel.id}/${store ? "pricing-snapshots" : "pricing-source/test"}`,
         credential,
         "POST",
         {
           draft_revision: current.revision,
-          ...(!store ? { candidate: request(candidateSource) } : {}),
+          ...(candidate ? { candidate } : {}),
           ...(source.mode === "import" && content ? { content } : {}),
         },
         35000,
       );
       if (task !== seq.current) return;
       setResult(out);
+      setResultGroup(fetchedGroup);setGroupScope('selected');
       if (store) setStoredContent(content);
       setPage(0);
       setNotice(
@@ -341,7 +385,8 @@ export function PricingSourcePanel({
       setBusy(false);
     }
   }
-  const rows = (result?.items ?? []).filter((p) =>
+  const scopedItems=(result?.items??[]).filter(p=>groupScope==='all'||!!result&&priceInGroup(p,resultGroup,result));
+  const rows = scopedItems.filter((p) =>
     p.model_name.toLowerCase().includes(query.toLowerCase()),
   );
   return (
@@ -373,6 +418,7 @@ export function PricingSourcePanel({
             />
           </label>
         </div>
+        {source.mode==='remote'&&<div className="source-curl-actions"><button className="button" disabled={busy||headerBusy} onClick={()=>setCurlOpen(true)}>导入 cURL</button><button className="button" disabled={busy||headerBusy} onClick={()=>void copyCurl()}>复制 cURL</button><span className="hint">粘贴浏览器复制的 cURL，自动填写地址与请求头</span></div>}
         <div className="source-group-row">
           <label>
             价格分组
@@ -384,7 +430,7 @@ export function PricingSourcePanel({
               onChange={group => setSource({...source, group, ...(group !== source.group ? {cache_write_choices: undefined} : {})})}
             />
           </label>
-          <button className="button" disabled={busy} title="读取价格和分组清单，不保存配置或快照。" onClick={() => void fetchPrices(false)}>测试获取与解析</button>
+          <button className="button" disabled={busy||headerBusy} title="读取价格和分组清单，不保存配置或快照。" onClick={() => void fetchPrices(false)}>测试获取与解析</button>
         </div>
         <div className="form-grid source-conversion-fields">
           <label title="多少渠道金额等于人民币1元，按渠道实际充值比例填写。">
@@ -416,14 +462,15 @@ export function PricingSourcePanel({
           <p className="hint">渠道金额换算表示“多少渠道金额等于人民币1元”；页面系数用于接口金额与页面标价不同的情况，通常填1。请用网站显示的一条价格核对，充值折扣不会自动叠加。</p>
           {channel.adapter === "sub2api" && <p className="hint">先测试读取分组，再选择调用Key所属分组并重新测试；公开分组不代表Key有使用权限。按量价格自动从每Token换算到每百万Token，专属倍率替代默认分组倍率；阶梯、分时和不同缓存写时长价格需手动定价。</p>}
         </details>
-        <details className="source-settings-details source-auth-settings">
+        <details className="source-settings-details source-auth-settings" open={authOpen} onToggle={e=>setAuthOpen(e.currentTarget.open)}>
           <summary>认证与请求头 <span>{headers.filter(h => !emptyCookiePreset(h) && !h.remove && (h.original || h.value)).length ? `已配置 ${headers.filter(h => !emptyCookiePreset(h) && !h.remove && (h.original || h.value)).length} 项` : "无需登录时可跳过"}</span></summary>
         <div className="source-auth-content">
         <p className="hint">
-          可添加Cookie、Authorization、new-api-user、Referer等。已有值留空保留，删除需勾选。请求头值加密保存。
+          可添加Cookie、Authorization、new-api-user、Referer等。已有值留空保留，删除需勾选。请求头值加密保存，可点击显示核对。
         </p>
         {channel.adapter === "sub2api" && <p className="hint">模型广场需要登录时，Authorization应填写网站登录令牌（Bearer …），与调用模型的API Key不同；未开放模型广场的站点无法在线获取。</p>}
-        <div className="table-scroll">
+        <div className="source-auth-actions"><button className="button" aria-pressed={showHeaders} disabled={busy||headerBusy} onClick={()=>void toggleHeaders()}>{headerBusy?'读取中…':showHeaders?'隐藏请求头值':'显示请求头值'}</button></div>
+        <div className="table-scroll source-headers-table">
           <table>
             <thead>
               <tr>
@@ -453,9 +500,9 @@ export function PricingSourcePanel({
                         password managers can ignore autocomplete="off". */}
                     {h.editing ? <input
                       aria-label={`请求头值${i + 1}`}
-                      type="password"
+                      type={showHeaders?"text":"password"}
                       autoComplete="new-password"
-                      autoFocus
+                      autoFocus={headers.length===1}
                       placeholder={
                         h.original ? "已配置，留空保留" : "填写请求头值"
                       }
@@ -468,7 +515,7 @@ export function PricingSourcePanel({
                         )
                       }
                     /> : <div className="source-header-value">
-                      <span className="hint">{h.original ? "已配置，留空保留" : "未填写"}</span>
+                      <span className={showHeaders?"source-header-plain":"hint"} title={showHeaders?(h.value||(!clear&&savedHeaders?Object.entries(savedHeaders).find(([name])=>name.toLowerCase()===h.original.toLowerCase())?.[1]:undefined)):undefined}>{showHeaders?(h.value||(!clear&&savedHeaders?Object.entries(savedHeaders).find(([name])=>name.toLowerCase()===h.original.toLowerCase())?.[1]:undefined)||(h.original&&!clear?"已配置，留空保留":"未填写")):(h.original?"已配置，留空保留":h.value?"已填写":"未填写")}</span>
                       <button
                         className="text-link"
                         aria-label={`${h.original ? "修改" : "填写"}请求头值${i + 1}`}
@@ -567,13 +614,15 @@ export function PricingSourcePanel({
         {notice && <p role="status">{notice}</p>}
         {result && (
           <>
+            {priceGroupID(channel.adapter==='sub2api'?source.group.trim():source.group,result)!==priceGroupID(resultGroup,result)&&<p className="error" role="status">价格分组已修改；下方仍是 {resultGroup} 分组的上次解析结果，请重新测试获取。</p>}
+            {!Object.hasOwn(result.groups,priceGroupID(resultGroup,result))&&<p className="error" role="alert">未找到所选价格分组，请选择有效分组并重新获取；显示全部可查看诊断记录。</p>}
             {result.items.some(p => p.cache_write_options?.length) && <p className="hint">缓存读采用来源提供的首项；普通、1小时、12小时缓存写分别保留，各阶梯独立取价。重新保存快照后，显式生成并保存正式报价才会更新报价。</p>}
             <p>
-              共{result.items.length}个模型，可用
-              {result.items.filter((p) => !p.error).length}个 ·{" "}
+              共{scopedItems.length}个模型，可用
+              {scopedItems.filter((p) => !p.error).length}个{scopedItems.length!==result.items.length&&`（全部${result.items.length}个）`} ·{" "}
               {result.fetched_at}
             </p>
-            <input
+            <div className="source-model-filter"><PriceGroupScope value={groupScope} onChange={value=>{setGroupScope(value);setPage(0);}} group={resultGroup} catalog={result}/><input
               aria-label="搜索来源模型"
               placeholder="搜索模型名称"
               value={query}
@@ -581,7 +630,7 @@ export function PricingSourcePanel({
                 setQuery(e.target.value);
                 setPage(0);
               }}
-            />
+            /></div>
             <div className="table-scroll reference-result source-pricing-result">
               <table>
                 <thead>
@@ -634,16 +683,24 @@ export function PricingSourcePanel({
         )}
       </div>
       <div className="dialog-footer source-settings-footer">
-        <button className="button source-snapshot-action" disabled={busy} title="来源配置更改后请先保存，再获取价格快照。" onClick={() => void fetchPrices(true)}>
+        <button className="button source-snapshot-action" disabled={busy||headerBusy} title="来源配置更改后请先保存，再获取价格快照。" onClick={() => void fetchPrices(true)}>
           {source.mode === "import" ? "导入价格快照" : "拉取并保存价格快照"}
         </button>
-        <button className="button" disabled={busy} onClick={close}>
+        <button className="button" disabled={busy||headerBusy} onClick={close}>
           关闭
         </button>
-        <button className="primary" disabled={busy} onClick={() => void save()}>
+        <button className="primary" disabled={busy||headerBusy} onClick={() => void save()}>
           保存来源配置
         </button>
       </div>
+      {curlOpen&&<CurlImportModal onClose={()=>setCurlOpen(false)} onImport={importCurl}/>}
+      {curlExport!==null&&<Modal title="复制价格请求 cURL" className="pricing-curl-dialog" onClose={()=>setCurlExport(null)}><div className="dialog-body"><p className="hint">剪贴板不可用，可选中下方内容手动复制。</p><textarea aria-label="价格请求 cURL" readOnly value={curlExport} rows={10} onFocus={e=>e.target.select()}/></div><div className="dialog-footer"><button className="button" onClick={()=>setCurlExport(null)}>关闭</button></div></Modal>}
     </>
   );
+}
+
+function CurlImportModal({onClose,onImport}:{onClose:()=>void;onImport:(result:ImportedPricingCurl)=>void}){
+ const [text,setText]=useState(''),[error,setError]=useState('');
+ async function paste(){try{setText(await navigator.clipboard.readText());setError('');}catch{setError('未能读取剪贴板，请在输入框内按 Ctrl+V 粘贴。');}}
+ return <Modal title="导入价格请求 cURL" className="pricing-curl-dialog" onClose={onClose}><div className="dialog-body"><p className="hint">在浏览器开发者工具的请求上选择「复制为 cURL」，将整段命令粘贴到这里。</p><textarea aria-label="粘贴价格请求 cURL" value={text} rows={10} maxLength={131072} autoComplete="off" spellCheck={false} onChange={e=>setText(e.target.value)}/>{error&&<p className="error" role="alert">{error}</p>}<p className="hint">填入后替换价格地址和请求头，分组及金额换算沿用当前设置。</p></div><div className="dialog-footer"><button className="button" onClick={()=>void paste()}>粘贴剪贴板</button><button className="button" onClick={onClose}>取消</button><button className="primary" disabled={!text.trim()} onClick={()=>{try{onImport(parsePricingCurl(text));}catch(e){setError(e instanceof Error?e.message:'cURL 格式无效。');}}}>解析并填入</button></div></Modal>;
 }

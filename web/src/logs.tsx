@@ -1,3 +1,4 @@
+import { RequestDiagnostics } from "./request-diagnostics";
 import { RequestTrend } from "./request-trend";
 import { policySummary } from "./routing-policy";
 import { auditAction, auditObject } from "./audit-presentation";
@@ -962,6 +963,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 </div>
               </section>
             )}
+            <RequestDiagnostics id={p.id} credential={p.credential} onUnauthorized={p.onUnauthorized}/>
             <RequestTimeline
               detail={detail!}
               draft={p.draft}

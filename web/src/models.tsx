@@ -1,3 +1,5 @@
+import {TargetQualityProvider,TargetQuality} from "./channel-quality";
+import {ModelBatchRenameModal} from "./model-batch-rename";
 import { AddPriceField, PriceFieldVisibility, type PriceField } from "./optional-price-fields";
 import {durationPrice} from './cache-write';
 import { ModelPricingWorkbench, repricingHint } from "./model-pricing-workbench";
@@ -94,6 +96,19 @@ function errorText(e: unknown) {
     return "生效配置已被其他操作修改，输入已保留。请放弃当前修改并刷新后重试。";
   return e instanceof Error ? e.message : "请求失败，请重试。";
 }
+function rowsForDraft(snapshot: Draft): ModelRow[] {
+  return snapshot.config.models.map((model) => {
+    const price = snapshot.config.prices.find((item) => item.model_id === model.id);
+    return {
+      ...model,
+      channel_bindings: modelBindings(model),
+      pricing_enabled: !!price,
+      price: price ?? { model_id: model.id, currency: "CNY", billing_type: "token", input_usd_per_million: null, output_usd_per_million: null, cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: null, free_confirmed: false },
+      published: true,
+      publish_errors: [],
+    };
+  });
+}
 export function ModelsWorkspace({
   credential,
   draft,
@@ -104,10 +119,13 @@ export function ModelsWorkspace({
   const [referenceBatch,setReferenceBatch]=useState(false);
   const [referenceModel,setReferenceModel]=useState<EditableModel|null>(null);
   const [bulkDeleting,setBulkDeleting]=useState(false);
+  const [bulkRenaming,setBulkRenaming]=useState(false),[renameDirty,setRenameDirty]=useState(false);
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(true);
+    [loading, setBusy] = useState(true),
+    [refreshing, setRefreshing] = useState(false);
+  const busy = loading || refreshing;
   const [view, setView] = useState("models");
   const [expandedPrices, setExpandedPrices] = useState<Record<string, boolean>>(
     {},
@@ -142,6 +160,7 @@ export function ModelsWorkspace({
     [syncPreview, setSyncPreview] = useState(false);
   const [cursors, setCursors] = useState<string[]>([""]),
     [position, setPosition] = useState(0);
+  const [reload, setReload] = useState(0);
   const requestSeq = useRef(0),
     dirty = Object.keys(edits).length > 0;
   function fail(e: unknown) {
@@ -166,18 +185,48 @@ export function ModelsWorkspace({
       if (seq === requestSeq.current) setBusy(false);
     }
   }
+  async function refreshModels() {
+    setRefreshing(true);
+    try {
+      const next = await get<Draft>("draft", credential);
+      setBusy(true);
+      onDraft(next);
+      setReload((value) => value + 1);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  async function adoptSavedDraft(next: Draft) {
+    // A confirmed write and its version form one snapshot, even while the list is loading.
+    requestSeq.current++;
+    setBusy(true);
+    const rows = new Map(rowsForDraft(next).map((row) => [row.id, row]));
+    setPage((current) => !current || current.draft_revision > next.revision ? current : {
+      ...current,
+      draft_revision: next.revision,
+      active_version: next.base_version_id,
+      items: current.items.flatMap((row) => rows.has(row.id) ? [rows.get(row.id)!] : []),
+    });
+    onDraft(next);
+    setReload((value) => value + 1);
+  }
   useEffect(() => {
     if (dirty) {
       setError("生效配置已刷新，当前未保存输入仍保留；保存前请确认版本。");
       return;
     }
+    // Lock actions throughout the debounce and ignore results from an older query.
+    requestSeq.current++;
+    setBusy(true);
     const timer = setTimeout(() => {
       setCursors([""]);
       setPosition(0);
       void load();
     }, 100);
     return () => clearTimeout(timer);
-  }, [channel, query, draft.revision]);
+  }, [channel, query, draft.revision, reload]);
   useEffect(
     () => () => {
       requestSeq.current++;
@@ -185,9 +234,9 @@ export function ModelsWorkspace({
     [],
   );
   useEffect(() => {
-    onDirtyChange(dirty || !!editing || batch);
+    onDirtyChange(dirty || !!editing || batch || renameDirty);
     return () => onDirtyChange(false);
-  }, [dirty, !!editing, batch, onDirtyChange]);
+  }, [dirty, !!editing, batch, renameDirty, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
     const guard = (e: BeforeUnloadEvent) => {
@@ -247,11 +296,9 @@ export function ModelsWorkspace({
       });
       setEdits({});
       setSelected({});
-      onDraft(next);
-      await load();
+      await adoptSavedDraft(next);
     } catch (e) {
       fail(e);
-    } finally {
       setBusy(false);
     }
   }
@@ -259,16 +306,12 @@ export function ModelsWorkspace({
     setEditing(null);
     setBatch(false);
     setSelected({});
-    onDraft(next ?? (await get<Draft>("draft", credential)));
-    await load();
+    await adoptSavedDraft(next ?? (await get<Draft>("draft", credential)));
   }
   const shown = (page?.items || []).filter(
     (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
-  const allRows:ModelRow[]=draft.config.models.map(m=>{
-    const bindings=modelBindings(m),p=draft.config.prices.find(p=>p.model_id===m.id);
-    return {...m,channel_bindings:bindings,pricing_enabled:!!p,price:p??{model_id:m.id,currency:"CNY",billing_type:"token",input_usd_per_million:null,output_usd_per_million:null,cache_read_usd_per_million:null,cache_write_usd_per_million:null,usd_per_request:null,free_confirmed:false},published:true,publish_errors:[]};
-  });
+  const allRows = rowsForDraft(draft);
   const matchingRows=allRows.filter(m=>{
     const bindings=modelBindings(m),needle=query.toLowerCase();
     const matches=[m.public_name,m.display_name??"",...bindings.flatMap(b=>[draft.config.channels.find(c=>c.id===b.channel_id)?.name??"",...b.routes.map(t=>t.downstream_name)])].some(value=>value.toLowerCase().includes(needle));
@@ -371,9 +414,7 @@ export function ModelsWorkspace({
               <option value="token">已配置定价·按 Token</option>
               <option value="request">已配置定价·按次</option>
             </select>
-            <button className="button" disabled={busy} onClick={() => guard(() => {
-              void get<Draft>("draft", credential).then(next => {onDraft(next);void load();}).catch(fail);
-            })}>刷新</button>
+            <button className="button" disabled={busy} onClick={() => guard(() => { void refreshModels(); })}>刷新</button>
             <button className="button" disabled={busy} onClick={() => guard(() => setSyncPreview(true))}>报价同步预览</button>
             <button
               className="primary"
@@ -403,6 +444,7 @@ export function ModelsWorkspace({
           <button className="button" disabled={busy} onClick={()=>guard(()=>setReferenceBatch(true))}>批量参考定价</button>
  <button className="button" disabled={!pricedSelectedRows.length || busy} onClick={() => guard(() => setBatch(true))}>批量改价 <span className="selected-counter">{pricedSelectedRows.length}</span></button>
           <button className="button danger" disabled={busy} onClick={()=>guard(()=>setBulkDeleting(true))}>批量删除（{selectedRows.length}）</button>
+          <button className="button" disabled={busy} onClick={()=>guard(()=>setBulkRenaming(true))}>批量改名（{selectedRows.length}）</button>
           <button className="text-link" onClick={() => setSelected({})}>取消选择</button>
           {!pricedSelectedRows.length && <span className="bulk-pricing-hint">所选模型尚未开启定价，请在模型编辑中开启。</span>}
         </div>}
@@ -503,6 +545,7 @@ export function ModelsWorkspace({
                           <div className="model-inline-price-editor">
                             <select
                               aria-label={`${row.public_name} 计费方式`}
+                              disabled={busy}
                               value={mode}
                               onChange={(event) =>
                                 edit(row, {
@@ -529,6 +572,7 @@ export function ModelsWorkspace({
                                   {f !== requestField && <span>{priceLabels[f]}</span>}
                                   <input
                                     aria-label={`${row.public_name} ${priceLabels[f]}报价`}
+                                    disabled={busy}
                                     inputMode="decimal"
                                     placeholder="未配置"
                                     value={
@@ -903,6 +947,7 @@ export function ModelsWorkspace({
         </div>
       </section>
       {bulkDeleting && <ConfigDeleteModal entity={selectedRows.map(row=>({kind:"model" as const,id:row.id,name:row.public_name}))} draft={draft} revision={draft.revision} credential={credential} onClose={()=>setBulkDeleting(false)} onDeleted={async next=>{setBulkDeleting(false);await saved(next);}} onError={fail}/>}
+      {bulkRenaming&&<ModelBatchRenameModal models={selectedRows} draft={draft} credential={credential} onClose={()=>setBulkRenaming(false)} onSaved={saved} onDirtyChange={setRenameDirty} onUnauthorized={onUnauthorized}/>}
       {deleting && <ConfigDeleteModal entity={{kind:"model",id:deleting.id,name:deleting.public_name}} draft={draft} revision={page?.draft_revision ?? draft.revision} credential={credential} onClose={() => setDeleting(null)} onDeleted={async next => { setDeleting(null); await saved(next); }} onError={fail}/>}
       {discovery && (
         <DiscoveryModal
@@ -962,12 +1007,12 @@ export function ModelsWorkspace({
           revision={page?.draft_revision ?? draft.revision}
           credential={credential}
           onClose={() => setEditing(null)}
-          onSave={async d=>{onDraft(d);await load();}}
+          onSave={adoptSavedDraft}
           onError={fail}
         />
       )}
-      {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
- {referenceModel&&<ModelEditor row={referenceModel} initialPricing draft={draft} channels={draft.config.channels} revision={draft.revision} credential={credential} onSave={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
+      {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={adoptSavedDraft} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
+ {referenceModel&&<ModelEditor row={referenceModel} initialPricing draft={draft} channels={draft.config.channels} revision={draft.revision} credential={credential} onSave={adoptSavedDraft} onClose={()=>setReferenceModel(null)} onError={fail}/>}
  {syncPreview && (
         <CatalogPreview
           credential={credential}
@@ -1641,11 +1686,12 @@ export function ModelEditor({
                     {outputLimitControls}
                   </div>}
                   <div className="table-scroll">
-                    <table className="binding-target-table">
+                    <TargetQualityProvider channel={ch} credential={credential}><table className={`binding-target-table${ch?.adapter==="newapi"&&ch.quality_source?.enabled?" has-quality":""}`}>
                       <thead>
                         <tr>
                           <th>启用</th>
                           <th>下游目标模型</th>
+ {ch?.adapter==="newapi"&&ch.quality_source?.enabled&&<th>供应商质量</th>}
                           <th>内部调度权重</th>
                           <th>{binding.routing_strategy === "priority" ? "优先顺序" : "预期比例"}</th>
                           <th>操作</th>
@@ -1695,6 +1741,7 @@ export function ModelEditor({
                                 }
                               />
                             </td>
+                            {ch?.adapter==="newapi"&&ch.quality_source?.enabled&&<td><TargetQuality channel={ch} model={route.downstream_name} credential={credential}/></td>}
                             <td>
                               <input
                                 type="number"
@@ -1784,7 +1831,7 @@ export function ModelEditor({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></TargetQualityProvider>
                   </div>
                   <div className="binding-add-actions">
                     <button

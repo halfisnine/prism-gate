@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"io"
 	"net"
 	"net/http"
@@ -98,6 +99,10 @@ var errTransport = errors.New("downstream_transport_error")
 
 // No absent WroteRequest inference: only actual failed handshake evidence.
 func (e *Engine) dispatch(req *http.Request) (*http.Response, error) {
+	req.Header = req.Header.Clone()
+	req.Header.Del("X-Diagnostic-Trace-ID")
+	req.Header.Del("X-Silvermoon-Request-ID")
+	req = diagnostic.From(req.Context()).Trace(req)
 	var failed atomic.Bool
 	trace := &httptrace.ClientTrace{TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
 		if err != nil {

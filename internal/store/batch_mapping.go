@@ -93,10 +93,13 @@ func editBatchReferenceTargets(m domain.Model, rule *domain.ReferencePricing, ed
 			return domain.Invalid("reference_targets", "invalid_reference_or_duplicate")
 		}
 		seen[key] = true
-		next := domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: edit.Enabled, Weight: edit.Weight, Multiplier: edit.Multiplier}
+		next := domain.ReferenceTarget{AssociationID: b.ID, TargetID: target.ID, Enabled: edit.Enabled, Weight: edit.Weight, Multiplier: edit.Multiplier, Adjustment: edit.Adjustment}
 		found := false
 		for i, old := range rule.Targets {
 			if old.AssociationID == b.ID && old.TargetID == target.ID {
+				if next.Adjustment == nil {
+					next.Adjustment = old.Adjustment
+				}
 				if next.Multiplier == nil {
 					next.Multiplier = old.Multiplier
 				}
@@ -209,13 +212,19 @@ func prepareMappings(c domain.BusinessConfig, req domain.MappingBatchRequest) (m
 		p.indices = append(p.indices, mi)
 		m := &p.config.Models[mi]
 		r := batchRule(*m, req.BillingType, req.Multiplier)
+		if m.ReferencePricing == nil {
+			r.Adjustment = req.Adjustment
+		}
+		if g.Adjustment != nil {
+			r.Adjustment = g.Adjustment
+		}
 		if g.BillingType != nil {
 			r.BillingType = *g.BillingType
 		}
 		if g.Multiplier != nil {
 			r.Multiplier = *g.Multiplier
 		}
-		touched := g.BillingType != nil || g.Multiplier != nil || len(g.ReferenceTargets) > 0
+		touched := (req.Adjustment != nil && m.ReferencePricing == nil) || g.Adjustment != nil || g.BillingType != nil || g.Multiplier != nil || len(g.ReferenceTargets) > 0
 		for i, row := range req.Rows {
 			if row.Action == "skip" || p.items[i].PublicName != g.PublicName {
 				continue
@@ -293,7 +302,7 @@ func batchBasis(m domain.Model, snapshots map[string]string, original *domain.Mo
 		return nil
 	}
 	r := m.ReferencePricing
-	out := &domain.BatchQuoteBasis{BillingType: r.BillingType, Multiplier: r.Multiplier, Targets: []domain.BatchReferenceTarget{}, Snapshots: snapshots}
+	out := &domain.BatchQuoteBasis{Adjustment: r.Adjustment, BillingType: r.BillingType, Multiplier: r.Multiplier, Targets: []domain.BatchReferenceTarget{}, Snapshots: snapshots}
 	if original != nil {
 		out.ModelID = original.ID
 	}
@@ -315,6 +324,7 @@ func batchBasis(m domain.Model, snapshots map[string]string, original *domain.Mo
 					v.Enabled = rt.Enabled
 					v.Weight = rt.Weight
 					v.Multiplier = rt.Multiplier
+					v.Adjustment = rt.Adjustment
 					break
 				}
 			}
@@ -324,7 +334,7 @@ func batchBasis(m domain.Model, snapshots map[string]string, original *domain.Mo
 	return out
 }
 func resolveBatchBasis(m domain.Model, basis *domain.BatchQuoteBasis, revision domain.DraftRevision) (domain.ReferencePricing, error) {
-	r := domain.ReferencePricing{BillingType: basis.BillingType, Multiplier: basis.Multiplier, Targets: []domain.ReferenceTarget{}}
+	r := domain.ReferencePricing{Adjustment: basis.Adjustment, BillingType: basis.BillingType, Multiplier: basis.Multiplier, Targets: []domain.ReferenceTarget{}}
 	if basis.ModelID != "" && basis.ModelID != m.ID {
 		return r, domain.ErrConflict
 	}
@@ -346,7 +356,7 @@ func resolveBatchBasis(m domain.Model, basis *domain.BatchQuoteBasis, revision d
 			return r, domain.ErrConflict
 		}
 		seen[key] = true
-		r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: route.ID, Enabled: t.Enabled, Weight: t.Weight, Multiplier: t.Multiplier})
+		r.Targets = append(r.Targets, domain.ReferenceTarget{AssociationID: b.ID, TargetID: route.ID, Enabled: t.Enabled, Weight: t.Weight, Multiplier: t.Multiplier, Adjustment: t.Adjustment})
 	}
 	return r, r.Validate(m)
 }
@@ -397,7 +407,7 @@ func mappingIdentity(req domain.MappingBatchRequest) any {
 func formalIdentity(req domain.FormalBatchRequest) any {
 	ids := []any{}
 	for _, r := range req.Rows {
-		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected, r.BillingType, r.Multiplier, r.ReferenceTargets})
+		ids = append(ids, []any{r.ModelID, r.Selected == nil || *r.Selected, r.BillingType, r.Multiplier, r.Adjustment, r.ReferenceTargets})
 	}
 	return ids
 }
@@ -592,13 +602,16 @@ func (s *SQLStore) PreviewFormalBatch(ctx context.Context, req domain.FormalBatc
 		seen[row.ModelID] = true
 		m := d.Config.Models[mi]
 		rule := batchRule(m, domain.RequestBilling, domain.Money(domain.MoneyScale))
+		if row.Adjustment != nil {
+			rule.Adjustment = row.Adjustment
+		}
 		if row.BillingType != nil {
 			rule.BillingType = *row.BillingType
 		}
 		if row.Multiplier != nil {
 			rule.Multiplier = *row.Multiplier
 		}
-		if row.BillingType != nil || row.Multiplier != nil || len(row.ReferenceTargets) > 0 {
+		if row.Adjustment != nil || row.BillingType != nil || row.Multiplier != nil || len(row.ReferenceTargets) > 0 {
 			if e := editBatchReferenceTargets(m, &rule, row.ReferenceTargets); e != nil {
 				return out, e
 			}
@@ -659,7 +672,7 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 				return nil, domain.Invalid("model_ids", "missing_or_duplicate")
 			}
 			seen[r.ModelID] = true
-			if r.Price == nil && r.BillingType == nil && r.Multiplier == nil && len(r.ReferenceTargets) == 0 {
+			if r.Price == nil && r.BillingType == nil && r.Multiplier == nil && r.Adjustment == nil && len(r.ReferenceTargets) == 0 {
 				continue
 			}
 			m := c.Models[mi]
@@ -668,6 +681,9 @@ func (s *SQLStore) ApplyFormalBatch(ctx context.Context, req domain.FormalBatchR
 				billing = r.Price.BillingType
 			}
 			rule := batchRule(m, billing, domain.Money(domain.MoneyScale))
+			if r.Adjustment != nil {
+				rule.Adjustment = r.Adjustment
+			}
 			if r.BillingType != nil {
 				rule.BillingType = *r.BillingType
 			}

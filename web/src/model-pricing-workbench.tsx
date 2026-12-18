@@ -1,3 +1,4 @@
+import {QuoteAdjustmentControls} from "./quote-adjustment";
 import { PriceVisibilityContext } from "./optional-price-fields";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, get, send } from "./api";
@@ -9,7 +10,7 @@ import { billingLabels, sourceBilling, SourcePriceValue, useSourcePrices } from 
 import { MultipliedSourcePrice, calculationFormula } from "./source-multipliers";
 export const repricingHint = "目标映射已变化，请重新核对价格参与项和权重，并重新计算。当前正式报价保持不变。";
 function initialRule(model: Model | undefined, billing: PriceInput["billing_type"]): ReferencePricing {
-    return { billing_type: model?.reference_pricing?.billing_type ?? billing,
+    return { adjustment:model?.reference_pricing?.adjustment, billing_type: model?.reference_pricing?.billing_type ?? billing,
         multiplier: model?.reference_pricing?.multiplier ?? "1",
         targets: model ? modelBindings(model).flatMap(b => b.routes.map(t => model.reference_pricing?.targets.find(v => v.association_id === b.association_id && v.target_id === t.target_route_id) ?? { association_id: b.association_id, target_id: t.target_route_id, enabled: false, weight: "1" })) : [] };
 }
@@ -193,7 +194,7 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
         const item = result?.items.find(i => i.association_id === t.association_id && i.target_id === t.target_id);
         return sum + (item?.status === "included" && t.enabled ? Number(t.weight) : 0);
     }, 0);
-    const formula = result ? calculationFormula(result, rule.multiplier) : "";
+    const formula = result ? calculationFormula(result, rule.multiplier,rule.adjustment) : "";
     const multiplierValues=[...new Set(rule.targets.map(t=>t.multiplier??rule.multiplier))];
     const multiple=rule.targets.length>1,selected=rule.targets.filter(t=>t.enabled&&Number(t.weight)>0).length;
     return <div className="model-pricing-workbench reference-pricing">
@@ -213,17 +214,19 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
       {weighted&&multiple&&<strong>用哪些目标的价格计算报价</strong>}
       <div hidden={!weighted} className="pricing-rule-toolbar">
         <label><span>参考计费类型</span><select aria-label="参考计费类型" disabled={busy} value={rule.billing_type} onChange={e => update({ ...rule, billing_type: e.target.value as "request" | "token" })}><option value="request">按次</option><option value="token">按量</option></select></label>
-        <label><span>统一设置倍率</span><input aria-label="倍率" disabled={busy} inputMode="decimal" placeholder={multiplierValues.length>1?"多个值":undefined} value={multiplierValues.length>1?"":multiplierValues[0]??rule.multiplier} onChange={e => update({ ...rule, targets:rule.targets.map(t=>({...t,multiplier:e.target.value})) })}/></label>
+        <QuoteAdjustmentControls prefix="统一" value={rule.targets[0]?.adjustment??rule.adjustment} multiplier={multiplierValues.length>1?"":multiplierValues[0]??rule.multiplier} multiplierLabel="倍率" multiplierPlaceholder={multiplierValues.length>1?"多个值":undefined} mixed={new Set(rule.targets.map(t=>JSON.stringify(t.adjustment??rule.adjustment??{mode:"multiply"}))).size>1} billing={rule.billing_type} disabled={busy} onChange={adjustment=>update({...rule,targets:rule.targets.map(t=>({...t,adjustment}))})} onMultiplier={value=>update({...rule,targets:rule.targets.map(t=>({...t,multiplier:value}))})}/>
+
       </div>
-      <p hidden={!weighted||!multiple} className="hint">来源原价先乘该来源倍率，再按价格权重加权；统一设置只填入各来源，不重复相乘。价格权重与请求调度权重独立。</p>
+      <p hidden={!weighted||!multiple} className="hint">来源原价先按倍率或加减金额调整，再按价格权重加权；统一设置只填入各来源，不重复相乘。价格权重与请求调度权重独立。</p>
       {weighted&&multiple&&!selected&&<p className="pricing-source-warning" role="status">未选择报价来源，请选择来源或手工填写报价。</p>}
       <div className="table-scroll model-pricing-ledger" tabIndex={0} aria-label="全部目标价格明细">
-        <table><thead><tr>{["渠道", "目标模型", "来源计费类型", "目标来源价（人民币）", "倍率", "倍率后价格", "用于计算报价", "价格权重", "计算占比", "状态"].map((t,i) => <th hidden={i>=6&&(!weighted||!multiple)} key={t}>{t}</th>)}</tr></thead>
+        <table><thead><tr>{["渠道", "目标模型", "来源计费类型", "目标来源价（人民币）", "定价参数", "调整后价格", "用于计算报价", "价格权重", "计算占比", "状态"].map((t,i) => <th hidden={i>=6&&(!weighted||!multiple)} key={t}>{t}</th>)}</tr></thead>
         <tbody>{rule.targets.map((t, index) => {
             const b = model && modelBindings(model).find(b => b.association_id === t.association_id), target = b?.routes.find(r => r.target_route_id === t.target_id), ch = draft.config.channels.find(c => c.id === b?.channel_id), item = result?.items.find(i => i.association_id === t.association_id && i.target_id === t.target_id), source=displaySnapshots[b?.channel_id??""]?.items.find(p=>p.model_name===target?.downstream_name)??item?.price;
             return <tr key={`${t.association_id}/${t.target_id}`}><td title={ch?.name}>{ch?.name ?? "—"}</td><td title={target?.downstream_name}>{target?.downstream_name ?? "—"}</td>
             <td>{billingLabels[sourceBilling(source)]}</td><td><SourcePriceValue price={source} channel={ch} snapshot={displaySnapshots[b?.channel_id??""]} error={sourceCatalog.errors[b?.channel_id??""]}/></td>
-            <td><input aria-label={`来源倍率 ${target?.downstream_name}`} inputMode="decimal" disabled={busy} value={t.multiplier??rule.multiplier} onChange={e=>update({...rule,targets:rule.targets.map((v,i)=>i===index?{...v,multiplier:e.target.value}:v)})}/></td><td><MultipliedSourcePrice price={source} multiplier={t.multiplier??rule.multiplier}/></td>
+            <td><QuoteAdjustmentControls prefix={`来源 ${target?.downstream_name}`} value={t.adjustment??rule.adjustment} multiplier={t.multiplier??rule.multiplier} multiplierLabel={`来源倍率 ${target?.downstream_name}`} billing={rule.billing_type} disabled={busy} onChange={adjustment=>update({...rule,targets:rule.targets.map((v,i)=>i===index?{...v,adjustment}:v)})} onMultiplier={multiplier=>update({...rule,targets:rule.targets.map((v,i)=>i===index?{...v,multiplier}:v)})}/></td><td><MultipliedSourcePrice price={source} multiplier={t.multiplier??rule.multiplier} adjustment={t.adjustment??rule.adjustment}/></td>
+
             <td hidden={!weighted||!multiple}><input type="checkbox" aria-label={`用于计算报价 ${target?.downstream_name}`} disabled={busy} checked={t.enabled} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, enabled: e.target.checked } : v) })}/></td>
             <td hidden={!weighted||!multiple}><input aria-label={`价格权重 ${target?.downstream_name}`} disabled={busy} inputMode="decimal" value={t.weight} onChange={e => update({ ...rule, targets: rule.targets.map((v, i) => i === index ? { ...v, weight: e.target.value } : v) })}/></td>
             <td hidden={!weighted||!multiple}>{result && total && item?.status === "included" ? `${(Number(t.weight) / total * 100).toFixed(2)}%` : "—"}</td>

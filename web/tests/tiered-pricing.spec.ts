@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 import {modelBindings} from '../src/model-bindings';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
@@ -61,7 +62,7 @@ test('批量参考生成完整阶梯、逐档编辑保存；旧批量固定改�
  const {id,name}=await setup(request);await login(page);await page.getByLabel(`选择报价模型 ${name}`,{exact:true}).check();await page.getByRole('button',{name:'批量参考定价',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'批量定价',exact:true});
  await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();await expect(modal.getByText('编辑阶梯·2档',{exact:true})).toBeVisible();await modal.getByText('编辑阶梯·2档',{exact:true}).click();await modal.getByLabel('第2档输入报价',{exact:true}).fill('3.5');
- const response=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await modal.getByRole('button',{name:'保存并生效',exact:true}).click();expect((await response).status()).toBe(200);await expect(modal).not.toBeVisible();
+ const response=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await saveMapping(modal);expect((await response).status()).toBe(200);await expect(modal).not.toBeVisible();
  const price=(await live(request)).config.prices.find((p:any)=>p.model_id===id);expect(price.tiered.tiers[1].input).toBe('3.5');
  await page.getByLabel(`选择报价模型 ${name}`,{exact:true}).check();await page.getByRole('button',{name:/^批量改价/}).click();const fixed=page.getByRole('dialog',{name:'批量改价',exact:true});await fixed.getByRole('button',{name:'计算预览',exact:true}).click();await expect(fixed).toContainText('阶梯报价，请编辑完整阶梯；本次跳过');
  expect((await live(request)).config.prices.find((p:any)=>p.model_id===id)).toEqual(price);

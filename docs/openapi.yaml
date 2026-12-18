@@ -260,6 +260,47 @@ paths:
         '422': { description: 参数或已发布模型/协议无效 }
         '429': { description: 管理并发2已满 }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/diagnostics/{id}:
+    get:
+      operationId: getRequestDiagnostics
+      summary: Query persistent request observations by local, caller or trace ID
+      description: 管理员只读；精确匹配任一关联ID，最多100条，保留7天，no-store。摘要不含完整正文；端点仅返回本层观察，不能判定客户内部取消原因。存储失败见health计数。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$' } }
+      responses:
+        '200':
+          description: Bounded diagnostic records and logging health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      records: { type: array, items: { $ref: './business.schema.json#/$defs/Diagnostic' } }
+                      health: { $ref: './business.schema.json#/$defs/LogHealth' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Record not available; may predate diagnostics or have failed to persist }
+        '410': { description: Diagnostic is outside seven-day retention }
+  /api/admin/diagnostics/{id}/body:
+    get:
+      operationId: downloadDiagnosticRequestBody
+      summary: Download a complete bounded request body from compressed evidence
+      description: 管理员只读下载；gzip二进制独立保存，读取核对SHA256、长度及8MiB解压上限；不完整/容量不足有明确状态。返回application/octet-stream及attachment/no-store，不在普通列表内加载正文。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: attempt, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 10000 } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [inbound, outbound] } }
+      responses:
+        '200':
+          description: Original body, at most 8MiB
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Body missing, not required, or could not be saved; inspect summary state }
+        '410': { description: Body is outside seven-day retention }
   /api/admin/logs:
     get:
       operationId: listRequestLogs
@@ -756,6 +797,66 @@ paths:
         "413": { description: 管理正文超过1MiB }
         "422": { description: ID无效、重复、为空或超过数量上限，整批零写入 }
         "429": { description: 管理操作并发槽位已满 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/models/batch-rename:
+    post:
+      operationId: BatchRenameModels
+      summary: 批量修改对外模型名称
+      description: >-
+        明确指定1至2000个不重复model_id及最终public_name；整批校验最终命名空间，允许批内交换名。
+        仅修改public_name，模型稳定ID、映射、报价、定价规则和依据均保留；对实际修改记录model.update审计。
+        任一对象、名称、重名或revision校验失败整批零写入。仅修改草稿，不自动发布。全相同名称不写版本或审计。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchRenameRequest" }
+      responses:
+        "200":
+          description: 整批改名成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定模型不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 名称或ID无效、重复或超过数量上限，整批零写入 }
+        "429": { description: 管理操作繁忙 }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/admin/live/models/batch-rename:
+    post:
+      operationId: liveBatchRenameModels
+      summary: 批量修改对外模型名称
+      description: >-
+        明确指定1至2000个不重复model_id及最终public_name；整批校验最终命名空间，允许批内交换名。
+        仅修改public_name，模型稳定ID、映射、报价、定价规则和依据均保留；对实际修改记录model.update审计。
+        任一对象、名称、重名或revision校验失败整批零写入。一次保存并生效，仅生成一个配置版本。全相同名称不写版本或审计。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./business.schema.json#/$defs/BatchRenameRequest" }
+      responses:
+        "200":
+          description: 整批改名成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "./business.schema.json#/$defs/Draft" }
+        "400": { description: JSON格式无效，零写入 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: 至少一个指定模型不存在，整批零写入 }
+        "409": { description: 配置revision过期，整批零写入 }
+        "413": { description: 管理正文超过1MiB }
+        "422": { description: 名称或ID无效、重复或超过数量上限，整批零写入 }
+        "429": { description: 管理操作繁忙 }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/admin/models/batch-delete:
     post:
@@ -2372,6 +2473,137 @@ paths:
         '200': { description: data包含version_id、config和相对上一存留版本的changes }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/admin/live/channels/{channel_id}/quality-source:
+    put:
+      summary: 保存渠道质量来源，CAS即时生效；独立请求头加密保存
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './business.schema.json#/$defs/QualitySourceWrite'}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/Draft'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+  /api/admin/live/channels/{channel_id}/quality-source/test:
+    post:
+      summary: 只读测试质量来源，不保存配置或快照
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './business.schema.json#/$defs/QualityFetchRequest'}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/QualitySnapshot'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+  /api/admin/live/channels/{channel_id}/quality-detail/test:
+    post:
+      summary: 使用本次测试来源只读获取模型质量明细，不要求保存来源
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './business.schema.json#/$defs/QualityDetailTestRequest'}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/QualityDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+  /api/admin/live/channels/{channel_id}/quality-snapshots:
+    get:
+      summary: 读取或刷新供应商质量快照；刷新失败返回200并在error中标记，保留result上次成功结果
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+        - {name: hours, in: query, schema: {type: integer, enum: [1, 3, 6, 12, 24, 168]}, description: 省略使用来源默认范围}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/QualitySnapshot'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+    post:
+      summary: 读取或刷新供应商质量快照；刷新失败返回200并在error中标记，保留result上次成功结果
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './business.schema.json#/$defs/QualityFetchRequest'}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/QualitySnapshot'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+  /api/admin/live/channels/{channel_id}/quality-detail:
+    get:
+      summary: 按需获取精确模型的分组质量、TTFT和时间序列，不保存
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+        - {name: hours, in: query, schema: {type: integer, enum: [1, 3, 6, 12, 24, 168]}, description: 省略使用来源默认范围}
+        - {name: model, in: query, required: true, schema: {type: string}, description: 完整且精确的目标模型名}
+      responses:
+        '200':
+          description: 成功；质量仅供查看，不影响报价或调度。缺失指标为null；最近状态无时间戳时不推断时间。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/QualityDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 版本或来源已变化，请重新读取配置}
+        '422': {description: 来源、范围、认证或下游质量格式无效}
+
   /api/admin/live/channels/{channel_id}/pricing-source:
     put:
       summary: 保存NewAPI或Sub2API价格来源及加密请求头
@@ -2402,6 +2634,30 @@ paths:
           description: 配置版本或参与来源快照已变化，保留输入并重新预览
         '422':
           description: 来源、认证、价格格式、金额或权重校验失败
+  /api/admin/live/channels/{channel_id}/pricing-source/headers:
+    post:
+      summary: 管理员主动查看已保存的价格来源请求头
+      description: 只读操作，要求当前配置revision；解密后再次核对revision。响应no-store，普通配置API仍不包含请求头值，不创建版本、凭据、快照或修改配置。
+      security: [{AdminBearer: []}]
+      parameters:
+        - {name: channel_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './business.schema.json#/$defs/RevisionRequest'}
+      responses:
+        '200':
+          description: 仅向已认证管理员返回该渠道当前价格来源的请求头值
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: './business.schema.json#/$defs/PricingHeadersView'}
+        '401': {description: 未通过管理认证}
+        '404': {description: 渠道或价格来源不存在}
+        '409': {description: 当前配置版本已变化}
   /api/admin/live/channels/{channel_id}/pricing-source/test:
     post:
       summary: 只读测试NewAPI或Sub2API价格获取与解析
@@ -2566,7 +2822,9 @@ paths:
         groups 每个 public_name 至多一项，显式 billing_type/multiplier 更新该模型参考参数；reference_targets[].multiplier 可逐来源覆盖模型倍率，不二次相乘，省略的批量局部编辑保留已有来源倍率。
         每个模型组只有一份可选 price。行级 reference_enabled/reference_weight 按精确渠道和目标更新，
         skip 不提交该行修改，已有参与项继续属于全模型计算。重复目标和冲突协议/报价拒绝。
-        basis 保留各来源倍率、已有模型/关联/目标稳定ID及来源快照；未保存候选显式标记candidate并绑定candidate_revision，正式ID在应用事务内解析。同名重建或候选基础版本变化时旧basis不能重绑定。
+        adjustment 可设置 multiply 或 add；add.amount为最多9位精确正负小数，fields省略或空表示全部适用项，可多选input/output/cache_read/cache_write/cache_write_1h/cache_write_12h/audio_input/audio_output/per_request。
+        每个来源先在人民币原价上加减，再按价格权重汇总；缺项不补零，覆盖全部阶梯及各缓存时长，任一参与来源出现负数或溢出则阻止生成。逐来源adjustment覆盖模型级配置，省略保持既有值。
+        basis 保留各来源倍率及金额调整、已有模型/关联/目标稳定ID及来源快照；未保存候选显式标记candidate并绑定candidate_revision，正式ID在应用事务内解析。同名重建或候选基础版本变化时旧basis不能重绑定。
       security: [{AdminBearer: []}]
       requestBody:
         required: true
@@ -2619,7 +2877,7 @@ paths:
   /api/admin/live/prices/reference-batch/preview:
     post:
       summary: 已有模型按本次明确参考类型及系数批量报价预览
-      description: 行中省略 billing_type/multiplier 保留原值；reference_targets[].multiplier 可独立设置来源倍率，计算为Σ原价×来源倍率×价格权重/Σ价格权重，来源未设置倍率时继承模型倍率。倍率同时进入报价依据，不改变调度。selected=false 不提交。
+      description: 行中省略 billing_type/multiplier 保留原值；reference_targets[].multiplier 可独立设置来源倍率，计算为Σ原价×来源倍率×价格权重/Σ价格权重，来源未设置倍率时继承模型倍率。可选adjustment.mode=add时，amount在各来源人民币原价上按fields（默认全部）精确加减，然后加权；缺项不补零，任一来源负数或溢出阻止计算，涵盖全部阶梯/缓存时长/音频。逐来源adjustment优先，省略保持既有值。定价参数同时进入报价依据，不改变调度。selected=false 不提交。
       security: [{AdminBearer: []}]
       requestBody:
         required: true

@@ -1,0 +1,33 @@
+# Isolated validation template. Keep existing production TLS, routing and access controls when integrating.
+worker_processes 1;
+pid /tmp/request-diagnostics-nginx.pid;
+error_log /evidence/error.log warn;
+events { worker_connections 128; }
+http {
+    log_format request_diagnostic escape=json
+        '{"trace_id":"$request_id","silvermoon_request_id":"$upstream_http_x_oneapi_request_id",'
+        '"ended_at_epoch":"$msec","request_seconds":"$request_time",'
+        '"upstream_seconds":"$upstream_response_time","upstream_header_seconds":"$upstream_header_time",'
+        '"method":"$request_method","path":"$uri","protocol":"$server_protocol",'
+        '"status":$status,"complete":"$request_completion",'
+        '"request_bytes":$request_length,"body_bytes_sent":$body_bytes_sent,'
+        '"upstream_bytes_received":"$upstream_bytes_received","user_agent":"$http_user_agent"}';
+    server {
+        listen 127.0.0.1:__PORT__;
+        client_max_body_size 8m;
+        access_log /evidence/access.jsonl request_diagnostic;
+        location / {
+            proxy_pass http://127.0.0.1:__SILVERMOON_PORT__;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            # Always replace an external caller's trace value at the trusted entrance.
+            proxy_set_header X-Diagnostic-Trace-ID $request_id;
+            proxy_buffering off;
+            proxy_next_upstream off;
+            proxy_read_timeout 3750s;
+            proxy_send_timeout 3750s;
+            send_timeout 3750s;
+        }
+    }
+}

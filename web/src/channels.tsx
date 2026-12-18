@@ -1,3 +1,4 @@
+import {ChannelQualityPanel} from "./channel-quality";
 import { BatchMappingModal } from "./batch-mapping";
 import { PricingSourcePanel, priceCurrencyLabel, priceUnit } from "./reference-pricing";
 import { ConfigDeleteModal } from "./config-delete";
@@ -660,6 +661,7 @@ function ChannelEditorForm({
   const [revision, setRevision] = useState(initialRevision);
   const [keyDirty, setKeyDirty] = useState(false);
   const [sourceState, setSourceState] = useState({dirty: false, busy: false});
+ const [qualityState,setQualityState]=useState({dirty:false,busy:false});
   const channelBaseline = useRef(row);
   const [initialKeyText, setInitialKeyText] = useState("");
   const [initialKeyName, setInitialKeyName] = useState("");
@@ -780,27 +782,27 @@ function ChannelEditorForm({
       setRevision(next.revision);
     onDraft(next);
   }
-  function sourceSaved(next: Draft) {
+  function independentSaved(next: Draft,field:"pricing_source"|"quality_source") {
     // Accept only our pricing-source change; unrelated concurrent channel edits
     // must still fail CAS when the local channel configuration is saved.
     const updated = next.config.channels.find(c => c.id === row?.id);
-    if (updated && channelBaseline.current && channelSignature({...updated, pricing_source: channelBaseline.current.pricing_source}) === channelSignature(channelBaseline.current)) {
+    if (updated && channelBaseline.current && channelSignature({...updated, [field]: channelBaseline.current[field]}) === channelSignature(channelBaseline.current)) {
       channelBaseline.current = updated;
       setRevision(next.revision);
     }
     onDraft(next);
   }
   function closeEditor() {
-    if (busy || keyDirty || sourceState.busy) return;
-    if ((configDirty || sourceState.dirty) && !window.confirm("放弃当前未保存的渠道配置或价格来源设置并关闭？"))
+    if (busy || keyDirty || sourceState.busy || qualityState.busy) return;
+    if ((configDirty || sourceState.dirty || qualityState.dirty) && !window.confirm("放弃当前未保存的渠道配置、价格来源或质量设置并关闭？"))
       return;
     onClose();
   }
   function selectChannel(id: string) {
-    if (keyDirty || busy || sourceState.busy || ruleEditing) return false;
+    if (keyDirty || busy || sourceState.busy || qualityState.busy || ruleEditing) return false;
     if (
-      (configDirty || sourceState.dirty) &&
-      !window.confirm("切换渠道会放弃当前未保存的渠道配置或价格来源设置，是否继续？")
+      (configDirty || sourceState.dirty || qualityState.dirty) &&
+      !window.confirm("切换渠道会放弃当前未保存的渠道配置、价格来源或质量设置，是否继续？")
     )
       return false;
     onSelectChannel(id);
@@ -946,6 +948,7 @@ function ChannelEditorForm({
           ["keys", "凭据与 Key 池"],
           ["basic", "基本配置"],
           ["pricing", "价格来源"],
+          ["quality", "渠道质量"],
           ["routing", "调度策略"],
           ["headers", "请求头与 IP"],
           ["error", "错误处理"],
@@ -954,7 +957,7 @@ function ChannelEditorForm({
             key={id}
             disabled={
               busy ||
-              sourceState.busy ||
+              sourceState.busy || qualityState.busy ||
               keyDirty ||
               ruleEditing ||
               (allKeys && id !== "keys")
@@ -973,7 +976,7 @@ function ChannelEditorForm({
       </div>
       <div
         className={`dialog-body${tab === "keys" ? " key-workspace-body" : ""}`}
-        style={tab === "pricing" ? {display: "none"} : undefined}
+        style={tab === "pricing" || tab === "quality" ? {display: "none"} : undefined}
       >
         {!row && !allKeys && <section hidden={tab !== "keys"} className="initial-channel-keys">
           <p className="hint">Key 暂存在本次表单中，与渠道一起保存并生效；切换页签保留，取消不写入。重复 Key 自动合并。最多1000个、文件最多1MiB。</p>
@@ -1444,12 +1447,13 @@ function ChannelEditorForm({
       <section className="channel-pricing-tab pricing-source-dialog" hidden={tab !== "pricing"} aria-label="渠道价格来源">
         {row && (row.adapter === "newapi" || row.adapter === "sub2api") ? <PricingSourcePanel
           channel={row} credential={credential} draft={{...draft, revision}}
-          onSaved={sourceSaved} onClose={closeEditor} onError={onError}
+          onSaved={d=>independentSaved(d,"pricing_source")} onClose={closeEditor} onError={onError}
           onStateChange={setSourceState}
         /> : <div className="dialog-body"><p className="hint">{!row ? "请先保存渠道，再配置价格来源。" : "当前 NewAPI 和 Sub2API 渠道支持价格来源。"}</p></div>}
       </section>
-      {tab !== "pricing" && <div className="dialog-footer">
-        {row && <button className="text-link danger" disabled={busy || keyDirty || sourceState.busy} onClick={() => setDeleteOpen(true)}>删除渠道</button>}
+      <section className="channel-quality-tab" hidden={tab!=="quality"} aria-label="渠道质量设置">{row&&row.adapter==="newapi"?<ChannelQualityPanel channel={row} credential={credential} draft={{...draft,revision}} active={tab==="quality"} onSaved={d=>independentSaved(d,"quality_source")} onClose={closeEditor} onError={onError} onStateChange={setQualityState}/>:<div className="dialog-body"><p className="hint">{!row?"请先保存渠道，再配置渠道质量。":"当前仅支持 NewAPI 性能统计接口，其他渠道类型暂未适配。"}</p></div>}</section>
+      {tab !== "pricing" && tab!=="quality" && <div className="dialog-footer">
+        {row && <button className="text-link danger" disabled={busy || keyDirty || sourceState.busy || qualityState.busy} onClick={() => setDeleteOpen(true)}>删除渠道</button>}
         {tab === "keys" && (row || allKeys) ? (
           <>
             <span className="hint">
@@ -1468,16 +1472,16 @@ function ChannelEditorForm({
         ) : (
           <>
             {sourceState.dirty && <span className="hint">价格来源有未保存更改，请先保存来源配置或导入价格快照。</span>}
-            <button className="button" disabled={busy || sourceState.busy} onClick={sourceState.dirty ? closeEditor : onClose}>
+            <button className="button" disabled={busy || sourceState.busy || qualityState.busy} onClick={closeEditor}>
               取消
             </button>
             {row && <button className="button" disabled={busy || maxSeconds===null || ruleEditing || quotaLoading} onClick={() => void save(true)}>测试本次编辑</button>}
             <button
               className="primary"
               disabled={
-                busy || sourceState.busy || sourceState.dirty || maxSeconds === null || ruleEditing || quotaLoading
+                busy || sourceState.busy || sourceState.dirty || qualityState.busy || qualityState.dirty || maxSeconds === null || ruleEditing || quotaLoading
               }
-              title={sourceState.dirty ? "请先保存来源配置或导入价格快照" : undefined}
+              title={qualityState.dirty?"请先保存质量设置":sourceState.dirty ? "请先保存来源配置或导入价格快照" : undefined}
               onClick={() => void save()}
             >
               保存并生效

@@ -8,6 +8,9 @@ import (
 )
 
 func (l *Logger) Request(m gateway.Metadata) {
+	if m.Diagnostic != nil {
+		l.SubmitDiagnostic(*m.Diagnostic)
+	}
 	result := "error"
 	if m.Status > 0 && m.Status < 400 && m.Reason == "" {
 		result = "success"
@@ -59,6 +62,9 @@ func (l *Logger) Request(m gateway.Metadata) {
 	l.Submit(domain.LogEvent{Request: r}, snap)
 }
 func (l *Logger) Attempt(a gateway.Attempt) {
+	if a.Diagnostic != nil {
+		l.SubmitDiagnostic(*a.Diagnostic)
+	}
 	r := &domain.LogAttempt{TestConfigSource: a.TestConfigSource, TestBaseVersion: a.TestBaseVersion, DraftRevision: a.DraftRevision, Source: a.Source, ClassificationEvidence: a.Classification.Evidence, RoutingAction: a.RoutingAction, RoutingReason: a.RoutingReason, AssociationID: a.AssociationID, Stream: a.Stream, ResponseCommitted: a.Committed, RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
 	for _, key := range []string{"error.code", "response.error.code", "data.error.code"} {
 		if code := a.Classification.Evidence[key]; code != "" {

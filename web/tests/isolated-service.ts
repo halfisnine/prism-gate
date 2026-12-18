@@ -1,9 +1,21 @@
-import { test as base } from '@playwright/test';
+import { test as base, expect, type Page, type Locator } from '@playwright/test';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-export { expect } from '@playwright/test';
+export { expect };
 export type { APIRequestContext, Locator, Page } from '@playwright/test';
+
+// Edited channel forms require an explicit discard before another drawer can open.
+export async function discardChannelChanges(page: Page, editor: Locator) {
+  const shown = page.waitForEvent('dialog');
+  const click = editor.getByRole('button', {name: '取消', exact: true}).click();
+  const confirmation = await shown;
+  expect(confirmation.type()).toBe('confirm');
+  expect(confirmation.message()).toContain('未保存的渠道配置');
+  await confirmation.accept();
+  await click;
+  await expect(editor).toBeHidden();
+}
 
 // All console tests use a real service and a disposable database per test.
 // A failed capacity or destructive case cannot contaminate later tests.

@@ -1,0 +1,50 @@
+// Isolated transport/diagnostic fixture. Fixed test authentication; billing is not executed.
+package main
+import(
+ "bytes"
+ "context"
+ "fmt"
+ "io"
+ "net"
+ "net/http"
+ "os"
+ "os/signal"
+ "path/filepath"
+ "syscall"
+ "time"
+ "github.com/QuantumNous/new-api/common"
+ "github.com/QuantumNous/new-api/constant"
+ "github.com/QuantumNous/new-api/controller"
+ "github.com/QuantumNous/new-api/middleware"
+ "github.com/QuantumNous/new-api/model"
+ "github.com/QuantumNous/new-api/relay/channel"
+ "github.com/QuantumNous/new-api/relay/channel/openai"
+ relaycommon "github.com/QuantumNous/new-api/relay/common"
+ "github.com/QuantumNous/new-api/relaykit/types"
+ "github.com/QuantumNous/new-api/service"
+ "github.com/QuantumNous/new-api/setting/operation_setting"
+ "github.com/gin-gonic/gin"
+ "github.com/glebarez/sqlite"
+ "gorm.io/gorm"
+)
+func must(e error){if e!=nil{panic(e)}}
+func main(){
+ dir,gate,key,state:=os.Args[1],os.Args[2],os.Args[3],os.Args[4];must(os.MkdirAll(dir,0700));db,e:=gorm.Open(sqlite.Open(filepath.Join(dir,"data.sqlite")),&gorm.Config{});must(e);sqlDB,e:=db.DB();must(e);sqlDB.SetMaxOpenConns(1);defer sqlDB.Close()
+ store,e:=model.NewRequestDiagnosticStore(db,32<<20,64<<20);must(e);sink:=model.NewRequestDiagnosticSink(store);model.DiagnosticSink=sink
+ defer func(){ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel();must(sink.Close(ctx))}()
+ constant.StreamingTimeout=15;operation_setting.GetGeneralSetting().PingIntervalEnabled=false;service.InitHttpClient();must(os.Setenv("REQUEST_DIAGNOSTIC_PEER_ORIGINS",gate));gin.SetMode(gin.TestMode)
+ router:=gin.New();router.Use(middleware.RequestId(),middleware.BodyStorageCleanup(),middleware.RequestDiagnostics())
+ router.GET("/healthz",func(c *gin.Context){c.Status(200)})
+ router.GET("/api/log/diagnostics/:request_id",func(c *gin.Context){if c.GetHeader("Authorization")!="Bearer fixture-admin"{c.AbortWithStatus(401);return};c.Next()},controller.GetRequestDiagnostics)
+ router.POST("/v1/chat/completions",func(c *gin.Context){
+  if c.GetHeader("Authorization")!="Bearer fixture-client"{c.AbortWithStatus(401);return}
+  storage,e:=common.GetBodyStorage(c);if e!=nil{c.AbortWithStatus(400);return};raw,e:=storage.Bytes();if e!=nil{c.AbortWithStatus(400);return};var input struct{Stream bool};if common.Unmarshal(raw,&input)!=nil{c.AbortWithStatus(400);return}
+  request,e:=http.NewRequestWithContext(c.Request.Context(),"POST",gate+"/v1/chat/completions",bytes.NewReader(raw));if e!=nil{c.AbortWithStatus(500);return};request.Header.Set("Authorization","Bearer "+key);request.Header.Set("Content-Type","application/json")
+  info:=&relaycommon.RelayInfo{ChannelMeta:&relaycommon.ChannelMeta{UpstreamModelName:"gpt-test"},StartTime:time.Now(),IsStream:input.Stream,RelayFormat:types.RelayFormatOpenAI};info.SetEstimatePromptTokens(3)
+  response,e:=channel.DoRequest(c,request,info);if e!=nil{c.AbortWithStatus(502);return};defer response.Body.Close()
+  if input.Stream{_,_=openai.OaiStreamHandler(c,info,response)}else{c.Header("Content-Type",response.Header.Get("Content-Type"));c.Status(response.StatusCode);_,_=io.Copy(c.Writer,response.Body)}
+ })
+ listener,e:=net.Listen("tcp","127.0.0.1:0");must(e);server:=&http.Server{Handler:router,ReadHeaderTimeout:10*time.Second};go func(){_ = server.Serve(listener)}()
+ raw,e:=common.Marshal(map[string]string{"url":"http://"+listener.Addr().String(),"admin_token":"fixture-admin"});must(e);must(os.WriteFile(state,raw,0600));fmt.Println("isolated silvermoon transport ready")
+ stopped,stop:=signal.NotifyContext(context.Background(),syscall.SIGTERM,syscall.SIGINT);defer stop();<-stopped.Done();ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel();_ = server.Shutdown(ctx)
+}

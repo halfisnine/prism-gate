@@ -1,3 +1,4 @@
+import {saveMapping} from "./pricing-source-helpers";
 import {test,expect,type APIRequestContext,type Page} from './isolated-service';
 const key='foundation-test-admin-'+'a'.repeat(32),headers={Authorization:`Bearer ${key}`};
 async function live(r:APIRequestContext){return(await(await r.get('/api/admin/live/draft',{headers})).json()).data;}
@@ -57,7 +58,7 @@ test('多时长报价保存409保留所有输入及原配置',async({page,reques
 test('批量定价完整采用缓存写各时长并保存',async({page,request})=>{
  const {id}=await setup(request);await login(page);await page.getByLabel('选择报价模型 duration-public',{exact:true}).check();await page.getByRole('button',{name:'批量参考定价',exact:true}).click();const modal=page.getByRole('dialog',{name:'批量定价',exact:true});await modal.getByRole('button',{name:'按来源生成报价',exact:true}).click();
  for(const [kind,want]of [['普通','1.25'],['1小时','2'],['12小时','0']])await expect(modal.getByLabel(`缓存写·${kind}正式报价`,{exact:true})).toHaveValue(want);
- await modal.getByLabel('缓存写·1小时正式报价',{exact:true}).fill('3');const response=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await modal.getByRole('button',{name:'保存并生效',exact:true}).click();expect((await response).status()).toBe(200);await expect(modal).not.toBeVisible();
+ await modal.getByLabel('缓存写·1小时正式报价',{exact:true}).fill('3');const response=page.waitForResponse(r=>r.url().endsWith('/prices/reference-batch/apply'));await saveMapping(modal);expect((await response).status()).toBe(200);await expect(modal).not.toBeVisible();
  expect((await live(request)).config.prices.find((p:any)=>p.model_id===id)).toMatchObject({cache_write_usd_per_million:'1.25',cache_write_1h_usd_per_million:'3',cache_write_12h_usd_per_million:'0',cache_write_mode:'duration'});
 });
 

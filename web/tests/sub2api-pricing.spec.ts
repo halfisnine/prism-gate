@@ -95,7 +95,7 @@ test('Sub2API价格来源：读取分组、固定单价、快照、复杂价格�
     await expect(options.getByRole('option').first()).toContainText('Claude测试组');
     await source.getByText('配置渠道参考价格，保存来源或快照不会修改正式报价。', {exact: true}).click();
     await expect(options).toHaveCount(0);
-    await expect(source.getByRole('row').filter({ hasText: 'fixed-token' })).toContainText('请先选择');
+    await expect(source.getByRole('alert')).toContainText('未找到所选价格分组');await source.getByLabel('价格分组范围',{exact:true}).selectOption('all');await expect(source.getByRole('row').filter({ hasText: 'fixed-token' })).toContainText('请先选择');
     expect((await draft()).revision).toBe(initial.revision);
     await picker.fill('Claude');
     await expect(options.getByRole('option')).toHaveCount(1);

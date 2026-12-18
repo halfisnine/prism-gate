@@ -1,0 +1,15 @@
+# Configure access_log to this dedicated JSONL path when adapting the template.
+# Merge these requirements into the existing nginx rotation rule; do not install a second overlapping rule.
+/var/log/nginx/silvermoon-diagnostic.jsonl {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+    sharedscripts
+    postrotate
+        /usr/sbin/nginx -s reopen
+    endscript
+}

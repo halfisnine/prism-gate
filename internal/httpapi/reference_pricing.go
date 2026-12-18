@@ -28,7 +28,7 @@ func readPricingJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 func (s *Server) manageReferencePricing(w http.ResponseWriter, r *http.Request) bool {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/admin/"), "/")
 	exportRoute := len(parts) == 1 && parts[0] == "pricing-export"
-	sourceRoute := len(parts) >= 3 && len(parts) <= 4 && parts[0] == "channels" && (parts[2] == "pricing-source" && (len(parts) == 3 || parts[3] == "test") || parts[2] == "pricing-snapshots" && len(parts) == 3)
+	sourceRoute := len(parts) >= 3 && len(parts) <= 4 && parts[0] == "channels" && (parts[2] == "pricing-source" && (len(parts) == 3 || (parts[3] == "test" || parts[3] == "headers")) || parts[2] == "pricing-snapshots" && len(parts) == 3)
 	referenceRoute := (len(parts) == 3 || len(parts) == 4) && parts[0] == "models" && parts[2] == "reference" && (len(parts) == 3 || parts[3] == "preview")
 	if !sourceRoute && !referenceRoute && !exportRoute {
 		return false
@@ -88,6 +88,37 @@ func (s *Server) manageReferencePricing(w http.ResponseWriter, r *http.Request) 
 		}
 		if ch.ID == "" {
 			s.managementError(w, domain.ErrNotFound)
+			return true
+		}
+		if len(parts) == 4 && parts[2] == "pricing-source" && parts[3] == "headers" {
+			var req domain.RevisionRequest
+			if !readManagementJSON(w, r, &req) {
+				return true
+			}
+			if req.DraftRevision != d.Revision {
+				s.managementError(w, domain.ErrConflict)
+				return true
+			}
+			if ch.PricingSource == nil {
+				s.managementError(w, domain.ErrNotFound)
+				return true
+			}
+			headers, err := s.repo.ResolvePricingHeaders(ctx, ch.ID, ch.PricingSource.SecretRef)
+			if err != nil {
+				s.storageError(w)
+				return true
+			}
+			latest, err := s.repo.Draft(ctx)
+			if err != nil {
+				s.managementError(w, err)
+				return true
+			}
+			if latest.Revision != d.Revision {
+				s.managementError(w, domain.ErrConflict)
+				return true
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			data(w, domain.PricingHeadersView{Headers: headers})
 			return true
 		}
 		if method == "GET" {

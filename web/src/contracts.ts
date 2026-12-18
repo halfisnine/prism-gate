@@ -68,6 +68,7 @@ export type BatchPriceResult = {
   no_changes: boolean;
 };
 export type BatchQuoteBasis = {
+  adjustment?: QuoteAdjustment | null;
   model_id?: string;
   candidate_revision?: DraftRevision;
   billing_type: BillingType;
@@ -76,6 +77,7 @@ export type BatchQuoteBasis = {
   snapshots: Record<string, string>;
 };
 export type BatchReferenceTarget = {
+  adjustment?: QuoteAdjustment | null;
   multiplier?: Money | null;
   association_id?: string;
   target_id?: string;
@@ -84,6 +86,10 @@ export type BatchReferenceTarget = {
   downstream_name: string;
   enabled: boolean;
   weight: Money;
+};
+export type BatchRenameRequest = {
+  draft_revision: DraftRevision;
+  items: Array<ModelRename>;
 };
 export type BillingType = "token" | "request";
 export type BusinessConfig = {
@@ -100,6 +106,7 @@ export type CacheWriteOption = {
   price: Money;
 };
 export type Channel = {
+  quality_source?: QualitySource | null;
   quota_mode?: string;
   pricing_source?: PricingSource | null;
   id: string;
@@ -148,6 +155,59 @@ export type ConfigDifference = {
   name: string;
   action: string;
   fields: Array<string>;
+};
+export type Diagnostic = {
+  method?: string;
+  path?: string;
+  user_agent?: string;
+  http_protocol?: string;
+  declared_request_bytes: number;
+  last_read_at?: string;
+  last_write_at?: string;
+  samples?: Array<DiagnosticSample>;
+  request_id: string;
+  trace_id?: string;
+  caller_request_id?: string;
+  provider_request_id?: string;
+  attempt: number;
+  layer: string;
+  started_at: string;
+  end_reason: string;
+  events: Array<DiagnosticEvent>;
+  dropped_events: number;
+  parameters?: Record<string, unknown>;
+  timeouts_seconds?: Record<string, number>;
+  received_events: number;
+  heartbeats: number;
+  effective_events: number;
+  received_bytes: number;
+  written_bytes: number;
+  write_error?: string;
+  content_inspected: boolean;
+  terminal_seen: boolean;
+  usage_seen: boolean;
+  inbound: DiagnosticBody;
+  outbound: DiagnosticBody;
+};
+export type DiagnosticBody = {
+  complete: boolean;
+  state: string;
+  original_bytes: number;
+  compressed_bytes: number;
+  sha256?: string;
+  encoding?: string;
+};
+export type DiagnosticEvent = {
+  name: string;
+  at: string;
+  elapsed_us: number;
+  detail?: string;
+};
+export type DiagnosticSample = {
+  at: string;
+  original_bytes: number;
+  captured_bytes: number;
+  base64: string;
 };
 export type DiscardRequest = {
   expected_draft_revision: DraftRevision;
@@ -234,6 +294,7 @@ export type FormalBatchRequest = {
   preview_token?: string;
 };
 export type FormalBatchRow = {
+  adjustment?: QuoteAdjustment | null;
   reference_targets?: Array<ReferenceTargetEdit>;
   billing_type?: BillingType | null;
   multiplier?: Money | null;
@@ -422,6 +483,9 @@ export type LogFragment = {
   json: boolean;
 };
 export type LogHealth = {
+  diagnostic_failures: number;
+  dropped_diagnostic_bodies: number;
+  dropped_diagnostics: number;
   last_cleanup_at: string;
   cleanup_failures: number;
   metadata_queued: number;
@@ -505,6 +569,7 @@ export type MappingBatchItem = {
   error?: string;
 };
 export type MappingBatchRequest = {
+  adjustment?: QuoteAdjustment | null;
   groups?: Array<MappingGroup>;
   draft_revision: DraftRevision;
   channel_id: string;
@@ -525,6 +590,7 @@ export type MappingBatchResult = {
   preview_token: string;
 };
 export type MappingGroup = {
+  adjustment?: QuoteAdjustment | null;
   reference_targets?: Array<ReferenceTargetEdit>;
   public_name: string;
   billing_type?: BillingType | null;
@@ -631,6 +697,10 @@ export type ModelProbeRequest = {
   expected_active_version?: VersionID;
   prompt: string;
   max_output_tokens: number;
+};
+export type ModelRename = {
+  model_id: string;
+  public_name: string;
 };
 export type ModelRow = {
   legacy_association_id?: string;
@@ -784,6 +854,9 @@ export type PricingFetchRequest = {
   candidate?: PricingSourceWrite | null;
   content?: string;
 };
+export type PricingHeadersView = {
+  headers: Record<string, string>;
+};
 export type PricingResult = {
   group_names?: Record<string, string>;
   items: Array<SourcePrice>;
@@ -861,6 +934,82 @@ export type PublishRequest = {
   source_version?: VersionID;
   note: string;
 };
+export type QualityDetail = {
+  model_name: string;
+  hours: number;
+  fetched_at: string;
+  summary?: QualityMetrics | null;
+  series?: Array<QualityPoint>;
+  groups: Array<QualityGroup>;
+};
+export type QualityDetailTestRequest = {
+  draft_revision: DraftRevision;
+  hours?: number;
+  model: string;
+  candidate?: QualitySourceWrite | null;
+};
+export type QualityFetchRequest = {
+  draft_revision: DraftRevision;
+  hours?: number;
+  candidate?: QualitySourceWrite | null;
+};
+export type QualityGroup = {
+  group: string;
+  success_rate: number | null;
+  avg_latency_ms: number | null;
+  avg_tps: number | null;
+  avg_ttft_ms: number | null;
+  series: Array<QualityPoint>;
+};
+export type QualityMetrics = {
+  success_rate: number | null;
+  avg_latency_ms: number | null;
+  avg_tps: number | null;
+  avg_ttft_ms: number | null;
+};
+export type QualityModel = {
+  model_name: string;
+  success_rate: number | null;
+  avg_latency_ms: number | null;
+  avg_tps: number | null;
+  avg_ttft_ms: number | null;
+  recent_success_rates?: Array<number | null>;
+  recent_success_series?: Array<QualityPoint>;
+};
+export type QualityPoint = {
+  ts: number;
+  success_rate: number | null;
+  avg_latency_ms: number | null;
+  avg_tps: number | null;
+  avg_ttft_ms: number | null;
+};
+export type QualityResult = {
+  fetched_at: string;
+  hours: number;
+  window_start?: number | null;
+  window_end?: number | null;
+  models: Array<QualityModel>;
+};
+export type QualitySnapshot = {
+  result: QualityResult | null;
+  last_attempt_at: string;
+  error?: string;
+};
+export type QualitySource = {
+  enabled: boolean;
+  format: string;
+  url: string;
+  hours: number;
+  auth: string;
+  secret_ref?: string;
+  header_names?: Array<string>;
+};
+export type QualitySourceWrite = {
+  draft_revision: DraftRevision;
+  source: QualitySource;
+  headers?: Record<string, string | null>;
+  clear_headers?: boolean;
+};
 export type QuotaDefaultsRequest = {
   adapter: Adapter;
 };
@@ -900,6 +1049,11 @@ export type QuotaRule = {
   regex: boolean;
   reason: string;
 };
+export type QuoteAdjustment = {
+  mode: string;
+  amount?: string;
+  fields?: Array<string>;
+};
 export type QuoteAmounts = {
   input: Money | null;
   output: Money | null;
@@ -938,6 +1092,7 @@ export type ReferenceEvidence = {
   suggested?: FormalQuote | null;
 };
 export type ReferenceItem = {
+  adjustment?: QuoteAdjustment | null;
   multiplier?: Money | null;
   association_id: string;
   target_id: string;
@@ -951,6 +1106,7 @@ export type ReferenceItem = {
   fetched_at?: string;
 };
 export type ReferencePricing = {
+  adjustment?: QuoteAdjustment | null;
   billing_type: BillingType;
   multiplier: Money;
   targets: Array<ReferenceTarget>;
@@ -965,6 +1121,7 @@ export type ReferenceResult = {
   warning?: string;
 };
 export type ReferenceTarget = {
+  adjustment?: QuoteAdjustment | null;
   multiplier?: Money | null;
   association_id: string;
   target_id: string;
@@ -972,6 +1129,7 @@ export type ReferenceTarget = {
   weight: Money;
 };
 export type ReferenceTargetEdit = {
+  adjustment?: QuoteAdjustment | null;
   multiplier?: Money | null;
   channel_id: string;
   downstream_name: string;
