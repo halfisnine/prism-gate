@@ -25,3 +25,11 @@
 - 主线程直接执行测试；accept_request_diagnostics对四文件最小diff及复现/目标用例证据聚焦审查，未发现阻断。独立验收复用accept_request_diagnostics（gpt-6.1-sol/high）：一次四文件聚焦审查及最终报告增量核读后接受；代理未跑测试，无可靠usage不估算Token费用。保留批量改名原CI原因未确认的边界，未把本地结果当作远端CI已通过。
 
 产品源码未变，现有开发预览无需重建；没有生产操作或业务配置写入。最终提交与远程检查结果以会话交接为准，不将本地测试通过等同于GitHub CI通过。
+
+## 正则超时用例的速度依赖修正
+
+用户后续CI在`874839b`上211项通过、仅`bulk-workflow-discovery.spec.ts`一项失败：目录搜索期待“耗时过长”，但没有alert。旧用例通过让某个正则匹配特定文本来期待超过1秒；此条件会随浏览器引擎优化及机器速度变化，不是确定的超时前置条件。在限时内完成的搜索本来不应显示超时错误。
+
+仅修改上述用例：在其独立page的初始化脚本中包装原生Worker，对安全标记查询不投递任务，其他查询及Worker创建/消息仍使用原生实现。由产品已有的真实1秒定时器终止该Worker并显示超时，测试同时断言：两个入口均提示、确实终止对应Worker、添加按钮禁用、正常查询恢复且错误清除。普通/非法正则、渠道内映射过滤、跨筛选勾选、单行和不写配置等原检查保留。移除依赖实际慢匹配的样本，不增加更大输入、不延长测试等待、不加重试；产品搜索和超时实现未变。
+
+本轮证据位于`.dev/private/ci-regex-timeout/`：`repeat.log`及`repeat-report.json`为同一完整用例独立重复5次全部通过（52.9秒，0失败/0flaky/0跳过），每轮均验证发现与目录两种入口。容器、真实服务与独立SQLite测试方式沿用上轮；命令为`node node_modules/@playwright/test/cli.js test tests/bulk-workflow-discovery.spec.ts --repeat-each=5 --workers=1 --reporter=list,json --output=../.dev/private/ci-regex-timeout/repeat-results`。`related.log`及`related-report.json`为相关发现、会话缓存、候选选择与分组目录4项全部通过（29.7秒，0失败/0flaky/0跳过），命令为`node node_modules/@playwright/test/cli.js test tests/model-discovery-picker.spec.ts tests/discovery-selection.spec.ts tests/price-group-scope.spec.ts --workers=1 --reporter=list,json --output=../.dev/private/ci-regex-timeout/related-results`。独立验收复用accept_request_diagnostics（gpt-6.1-sol/high）一轮聚焦复核接受，代理未跑测试。本轮不把上一版本的212项本地通过当作修改后的完整重跑结果。
