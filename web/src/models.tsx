@@ -110,7 +110,9 @@ export function ModelsWorkspace({
   const [deleting, setDeleting] = useState<ModelRow | null>(null);
   const [page, setPage] = useState<ModelPage | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(true);
+    [loading, setBusy] = useState(true),
+    [refreshing, setRefreshing] = useState(false);
+  const busy = loading || refreshing;
   const [view, setView] = useState("models");
   const [expandedPrices, setExpandedPrices] = useState<Record<string, boolean>>(
     {},
@@ -145,6 +147,7 @@ export function ModelsWorkspace({
     [syncPreview, setSyncPreview] = useState(false);
   const [cursors, setCursors] = useState<string[]>([""]),
     [position, setPosition] = useState(0);
+  const [reload, setReload] = useState(0);
   const requestSeq = useRef(0),
     dirty = Object.keys(edits).length > 0;
   function fail(e: unknown) {
@@ -169,18 +172,34 @@ export function ModelsWorkspace({
       if (seq === requestSeq.current) setBusy(false);
     }
   }
+  async function refreshModels() {
+    setRefreshing(true);
+    try {
+      const next = await get<Draft>("draft", credential);
+      setBusy(true);
+      onDraft(next);
+      setReload((value) => value + 1);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setRefreshing(false);
+    }
+  }
   useEffect(() => {
     if (dirty) {
       setError("生效配置已刷新，当前未保存输入仍保留；保存前请确认版本。");
       return;
     }
+    // Lock actions throughout the debounce and ignore results from an older query.
+    requestSeq.current++;
+    setBusy(true);
     const timer = setTimeout(() => {
       setCursors([""]);
       setPosition(0);
       void load();
     }, 100);
     return () => clearTimeout(timer);
-  }, [channel, query, draft.revision]);
+  }, [channel, query, draft.revision, reload]);
   useEffect(
     () => () => {
       requestSeq.current++;
@@ -374,9 +393,7 @@ export function ModelsWorkspace({
               <option value="token">已配置定价·按 Token</option>
               <option value="request">已配置定价·按次</option>
             </select>
-            <button className="button" disabled={busy} onClick={() => guard(() => {
-              void get<Draft>("draft", credential).then(next => {onDraft(next);void load();}).catch(fail);
-            })}>刷新</button>
+            <button className="button" disabled={busy} onClick={() => guard(() => { void refreshModels(); })}>刷新</button>
             <button className="button" disabled={busy} onClick={() => guard(() => setSyncPreview(true))}>报价同步预览</button>
             <button
               className="primary"
@@ -507,6 +524,7 @@ export function ModelsWorkspace({
                           <div className="model-inline-price-editor">
                             <select
                               aria-label={`${row.public_name} 计费方式`}
+                              disabled={busy}
                               value={mode}
                               onChange={(event) =>
                                 edit(row, {
@@ -533,6 +551,7 @@ export function ModelsWorkspace({
                                   {f !== requestField && <span>{priceLabels[f]}</span>}
                                   <input
                                     aria-label={`${row.public_name} ${priceLabels[f]}报价`}
+                                    disabled={busy}
                                     inputMode="decimal"
                                     placeholder="未配置"
                                     value={
