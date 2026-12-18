@@ -96,6 +96,19 @@ function errorText(e: unknown) {
     return "生效配置已被其他操作修改，输入已保留。请放弃当前修改并刷新后重试。";
   return e instanceof Error ? e.message : "请求失败，请重试。";
 }
+function rowsForDraft(snapshot: Draft): ModelRow[] {
+  return snapshot.config.models.map((model) => {
+    const price = snapshot.config.prices.find((item) => item.model_id === model.id);
+    return {
+      ...model,
+      channel_bindings: modelBindings(model),
+      pricing_enabled: !!price,
+      price: price ?? { model_id: model.id, currency: "CNY", billing_type: "token", input_usd_per_million: null, output_usd_per_million: null, cache_read_usd_per_million: null, cache_write_usd_per_million: null, usd_per_request: null, free_confirmed: false },
+      published: true,
+      publish_errors: [],
+    };
+  });
+}
 export function ModelsWorkspace({
   credential,
   draft,
@@ -185,6 +198,20 @@ export function ModelsWorkspace({
       setRefreshing(false);
     }
   }
+  async function adoptSavedDraft(next: Draft) {
+    // A confirmed write and its version form one snapshot, even while the list is loading.
+    requestSeq.current++;
+    setBusy(true);
+    const rows = new Map(rowsForDraft(next).map((row) => [row.id, row]));
+    setPage((current) => !current || current.draft_revision > next.revision ? current : {
+      ...current,
+      draft_revision: next.revision,
+      active_version: next.base_version_id,
+      items: current.items.flatMap((row) => rows.has(row.id) ? [rows.get(row.id)!] : []),
+    });
+    onDraft(next);
+    setReload((value) => value + 1);
+  }
   useEffect(() => {
     if (dirty) {
       setError("生效配置已刷新，当前未保存输入仍保留；保存前请确认版本。");
@@ -269,11 +296,9 @@ export function ModelsWorkspace({
       });
       setEdits({});
       setSelected({});
-      onDraft(next);
-      await load();
+      await adoptSavedDraft(next);
     } catch (e) {
       fail(e);
-    } finally {
       setBusy(false);
     }
   }
@@ -281,16 +306,12 @@ export function ModelsWorkspace({
     setEditing(null);
     setBatch(false);
     setSelected({});
-    onDraft(next ?? (await get<Draft>("draft", credential)));
-    await load();
+    await adoptSavedDraft(next ?? (await get<Draft>("draft", credential)));
   }
   const shown = (page?.items || []).filter(
     (r) => billing === "all" || (billing === "unpriced" ? !r.pricing_enabled : r.pricing_enabled && r.price.billing_type === billing),
   );
-  const allRows:ModelRow[]=draft.config.models.map(m=>{
-    const bindings=modelBindings(m),p=draft.config.prices.find(p=>p.model_id===m.id);
-    return {...m,channel_bindings:bindings,pricing_enabled:!!p,price:p??{model_id:m.id,currency:"CNY",billing_type:"token",input_usd_per_million:null,output_usd_per_million:null,cache_read_usd_per_million:null,cache_write_usd_per_million:null,usd_per_request:null,free_confirmed:false},published:true,publish_errors:[]};
-  });
+  const allRows = rowsForDraft(draft);
   const matchingRows=allRows.filter(m=>{
     const bindings=modelBindings(m),needle=query.toLowerCase();
     const matches=[m.public_name,m.display_name??"",...bindings.flatMap(b=>[draft.config.channels.find(c=>c.id===b.channel_id)?.name??"",...b.routes.map(t=>t.downstream_name)])].some(value=>value.toLowerCase().includes(needle));
@@ -986,12 +1007,12 @@ export function ModelsWorkspace({
           revision={page?.draft_revision ?? draft.revision}
           credential={credential}
           onClose={() => setEditing(null)}
-          onSave={async d=>{onDraft(d);await load();}}
+          onSave={adoptSavedDraft}
           onError={fail}
         />
       )}
-      {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
- {referenceModel&&<ModelEditor row={referenceModel} initialPricing draft={draft} channels={draft.config.channels} revision={draft.revision} credential={credential} onSave={async d=>{onDraft(d);await load();}} onClose={()=>setReferenceModel(null)} onError={fail}/>}
+      {referenceBatch&&<BatchMappingModal models={selectedRows} credential={credential} draft={draft} onSaved={adoptSavedDraft} onClose={()=>setReferenceBatch(false)} onError={fail}/>}
+ {referenceModel&&<ModelEditor row={referenceModel} initialPricing draft={draft} channels={draft.config.channels} revision={draft.revision} credential={credential} onSave={adoptSavedDraft} onClose={()=>setReferenceModel(null)} onError={fail}/>}
  {syncPreview && (
         <CatalogPreview
           credential={credential}

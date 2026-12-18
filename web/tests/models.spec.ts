@@ -804,3 +804,30 @@ test("编辑模型锁定打开时版本，晚到的列表刷新不得绕过真�
     await page.unroute(pattern);
   }
 });
+
+test('保存确认后列表仍在加载时重开使用最新协议，晚到结果不回退',async({page,request})=>{
+ const name='ui-saved-protocol-snapshot';
+ const ch=await channel(request,'保存快照渠道',['openai_chat','openai_responses','anthropic_messages','gemini']);
+ const id=await model(request,ch,name);await login(page);
+ const row=page.locator('.model-summary-table tbody tr').filter({hasText:name});await expect(row).toBeVisible();
+ await expect(page.locator('.model-toolbar-right').getByRole('button',{name:'刷新',exact:true})).toBeEnabled();
+ let release!:()=>void,observed!:()=>void;const gate=new Promise<void>(r=>release=r),started=new Promise<void>(r=>observed=r);
+ const pattern='**/api/admin/live/models?*';
+ await page.route(pattern,async route=>{const response=await route.fetch();observed();await gate;await route.fulfill({response});});
+ try{
+  await page.locator('.model-toolbar-right').getByRole('button',{name:'刷新',exact:true}).click();await started;
+  await row.getByRole('button',{name:'编辑',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'编辑模型与报价',exact:true});
+  await editor.getByRole('button',{name:'上游支持协议（可多选）',exact:true}).click();
+  const menu=editor.getByRole('group',{name:'上游支持协议（可多选）',exact:true});
+  for(const label of ['Responses','Claude Messages','Gemini'])await menu.getByLabel(label,{exact:true}).check();
+  await editor.getByRole('button',{name:'上游支持协议（可多选）',exact:true}).press('Escape');
+  await saveModelMapping(editor);await closeModelEditor(editor);
+  const saved=await draft(request);expect(saved.config.models.find((m:any)=>m.id===id).protocols).toHaveLength(4);
+  await row.getByRole('button',{name:'编辑',exact:true}).click();await expect(editor.locator('.model-protocol-count')).toHaveText('+2');
+  release();await page.unrouteAll({behavior:'wait'});
+  await expect(page.locator('.model-toolbar-right').getByRole('button',{name:'刷新',exact:true})).toBeEnabled();
+  await closeModelEditor(editor);await row.getByRole('button',{name:'编辑',exact:true}).click();await expect(editor.locator('.model-protocol-count')).toHaveText('+2');
+  await closeModelEditor(editor);expect(await draft(request)).toEqual(saved);
+ }finally{release();await page.unrouteAll({behavior:'wait'});}
+});
