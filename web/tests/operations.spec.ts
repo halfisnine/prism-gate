@@ -1,6 +1,7 @@
 import {
   test,
   expect,
+  discardChannelChanges,
   type APIRequestContext,
   type Page,
 } from "./isolated-service";
@@ -47,7 +48,7 @@ async function keyRows(request: APIRequestContext, ch: string) {
   ).data.items;
 }
 
-test("渠道四页签、保护上限与头IP保存取消及409", async ({
+test("渠道设置、保护上限与头IP保存取消及409", async ({
   page,
   request,
 }, info) => {
@@ -107,7 +108,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
     buffer: Buffer.from("192.0.2.21\n192.0.2.22"),
   });
   const before = await draft(request);
-  await edit.getByRole("button", { name: "取消", exact: true }).click();
+  await discardChannelChanges(page, edit);
   expect((await draft(request)).revision).toBe(before.revision);
   expect(
     (await draft(request)).config.channels.find((c: any) => c.id === ch.id)
@@ -131,7 +132,7 @@ test("渠道四页签、保护上限与头IP保存取消及409", async ({
   await expect(edit.getByLabel("渠道名称", { exact: true })).toHaveValue(
     "keep-after-conflict",
   );
-  await edit.getByRole("button", { name: "取消", exact: true }).click();
+  await discardChannelChanges(page, edit);
   await page.screenshot({
     path: info.outputPath("channels-desktop.png"),
     fullPage: true,
@@ -389,7 +390,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     .click();
   await edit.getByRole("button", { name: "请求头与 IP", exact: true }).click();
   await edit.getByRole("button", { name: "暂存批量换绑", exact: true }).click();
-  await edit.getByRole("button", { name: "取消", exact: true }).click();
+  await discardChannelChanges(page, edit);
   expect((await keyRows(request, ch))[0].bound_ip).toBe("192.0.2.103");
   await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page
@@ -415,7 +416,7 @@ test("手机IP文件、首次分配与单批换绑、移除及取消", async ({
     .click();
   await edit.getByRole("button", { name: "保存并生效", exact: true }).click();
   await expect(edit.getByRole("alert")).toBeVisible();
-  await edit.getByRole("button", { name: "取消", exact: true }).click();
+  await discardChannelChanges(page, edit);
   await row.getByRole("button", { name: "渠道设置", exact: true }).click();
   await page.getByLabel("Key所属渠道", { exact: true }).selectOption(ch);
   await expect(page.locator(".key-card-list > .key-card")).toHaveCount(2);

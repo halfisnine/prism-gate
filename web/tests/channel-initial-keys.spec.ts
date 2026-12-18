@@ -1,4 +1,4 @@
-import { test, expect } from "./isolated-service";
+import { test, expect, discardChannelChanges } from "./isolated-service";
 const admin="foundation-test-admin-"+"a".repeat(32),headers={Authorization:`Bearer ${admin}`};
 
 test("新建渠道Key页签：暂存切换/文件/去重、原子保存、取消及409保留",async({page,request},info)=>{
@@ -23,12 +23,12 @@ test("新建渠道Key页签：暂存切换/文件/去重、原子保存、取消
   let d=await live();const channel=d.config.channels.find((c:any)=>c.name==='initial-ui'),keys=d.config.keys.filter((k:any)=>k.channel_id===channel.id);
   expect(keys).toHaveLength(2);expect(keys.every((k:any)=>k.name==='初始凭据'&&k.note==='暂存备注')).toBe(true);expect(JSON.stringify(d)).not.toContain('key-a');
   editor=await open();await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('cancelled-key');
-  await editor.getByRole('button',{name:'取消',exact:true}).click();expect(await live()).toEqual(d);
+  await discardChannelChanges(page, editor);expect(await live()).toEqual(d);
   editor=await open();await editor.getByLabel('渠道名称',{exact:true}).fill('initial-conflict');await editor.getByLabel('Base URL',{exact:true}).fill('https://example.test');
   await editor.getByRole('button',{name:'凭据与 Key 池',exact:true}).click();await editor.getByLabel('新渠道 Key（每行一个）',{exact:true}).fill('retained-key');
   const response=await request.post('/api/admin/live/channels',{headers,data:{draft_revision:d.revision,name:'initial-concurrent',adapter:'newapi',base_url:'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]}});expect(response.status()).toBe(200);
   d=await live();await editor.getByRole('button',{name:'保存并生效',exact:true}).click();await expect(editor.getByRole('alert')).toBeVisible();
   await expect(editor.getByLabel('新渠道 Key（每行一个）',{exact:true})).toHaveValue('retained-key');expect(await live()).toEqual(d);
   await page.setViewportSize({width:390,height:844});expect(await editor.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath('initial-keys-mobile.png')});
-  await editor.getByRole('button',{name:'取消',exact:true}).click();expect(await live()).toEqual(d);
+  await discardChannelChanges(page, editor);expect(await live()).toEqual(d);
 });
