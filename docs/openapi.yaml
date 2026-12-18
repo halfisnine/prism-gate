@@ -260,6 +260,47 @@ paths:
         '422': { description: 参数或已发布模型/协议无效 }
         '429': { description: 管理并发2已满 }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/diagnostics/{id}:
+    get:
+      operationId: getRequestDiagnostics
+      summary: Query persistent request observations by local, caller or trace ID
+      description: 管理员只读；精确匹配任一关联ID，最多100条，保留7天，no-store。摘要不含完整正文；端点仅返回本层观察，不能判定客户内部取消原因。存储失败见health计数。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$' } }
+      responses:
+        '200':
+          description: Bounded diagnostic records and logging health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      records: { type: array, items: { $ref: './business.schema.json#/$defs/Diagnostic' } }
+                      health: { $ref: './business.schema.json#/$defs/LogHealth' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Record not available; may predate diagnostics or have failed to persist }
+        '410': { description: Diagnostic is outside seven-day retention }
+  /api/admin/diagnostics/{id}/body:
+    get:
+      operationId: downloadDiagnosticRequestBody
+      summary: Download a complete bounded request body from compressed evidence
+      description: 管理员只读下载；gzip二进制独立保存，读取核对SHA256、长度及8MiB解压上限；不完整/容量不足有明确状态。返回application/octet-stream及attachment/no-store，不在普通列表内加载正文。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: attempt, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 10000 } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [inbound, outbound] } }
+      responses:
+        '200':
+          description: Original body, at most 8MiB
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Body missing, not required, or could not be saved; inspect summary state }
+        '410': { description: Body is outside seven-day retention }
   /api/admin/logs:
     get:
       operationId: listRequestLogs

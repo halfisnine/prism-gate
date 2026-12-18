@@ -1540,3 +1540,19 @@
   .page-overview .overview-activity .log-event { gap: 6px; font-size: 13px; }
   .page-overview .overview-activity .log-event time { font-size: 11px; }
 }
+
+.persistent-diagnostics > summary { display:flex; align-items:center; gap:12px; cursor:pointer; white-space:nowrap; overflow:auto; }
+.persistent-diagnostic-record { margin-top:10px; padding-top:8px; border-top:1px solid var(--border,#e2e8f0); }
+.persistent-diagnostic-record > summary { cursor:pointer; font-size:13px; white-space:nowrap; overflow:auto; }
+.persistent-diagnostic-facts { display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; margin:8px 0; font-size:12px; }
+.persistent-diagnostic-facts > span { white-space:nowrap; }
+.persistent-diagnostic-line { margin:4px 0; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.persistent-diagnostic-line code { font-size:12px; }
+.persistent-diagnostics .table-scroll { overflow-x:auto; margin-top:8px; }
+.persistent-diagnostics table { width:100%; border-collapse:collapse; font-size:12px; }
+.persistent-diagnostics td,.persistent-diagnostics th { padding:5px 8px; white-space:nowrap; text-align:left; }
+.persistent-diagnostic-detail { max-width:320px; overflow:hidden; text-overflow:ellipsis; }
+
+.persistent-diagnostics .diagnostic-actions { align-items:center; flex-wrap:wrap; }
+.request-log-drawer .persistent-diagnostics .diagnostic-actions button { flex:0 0 auto; white-space:nowrap; }
+.persistent-diagnostics .diagnostic-actions > .hint { flex:1 1 220px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

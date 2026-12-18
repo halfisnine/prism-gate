@@ -26,6 +26,7 @@ type SQLStore struct {
 	logsLimit      int64
 	databaseTLS    bool
 	config, logs   *database
+	diagnostics    *database
 	unlock         func()
 	aead           cipher.AEAD
 	fingerprintKey []byte
@@ -249,6 +250,9 @@ func (s *SQLStore) Ping(ctx context.Context) error {
 }
 func (s *SQLStore) Close() error {
 	var errs []error
+	if s.diagnostics != nil && s.diagnostics != s.logs {
+		errs = append(errs, s.diagnostics.Close())
+	}
 	for _, db := range []*database{s.config, s.logs} {
 		if db != nil {
 			errs = append(errs, db.Close())

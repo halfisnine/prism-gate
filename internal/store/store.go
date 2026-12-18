@@ -9,6 +9,11 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	StartDiagnostics(context.Context, int64, int64) error
+	WriteDiagnostics(context.Context, []domain.Diagnostic) error
+	CleanupDiagnostics(context.Context, time.Time) (int, error)
+	Diagnostics(context.Context, string) ([]domain.Diagnostic, error)
+	DiagnosticBody(context.Context, string, int, string) ([]byte, error)
 	WriteQualitySource(context.Context, string, domain.QualitySourceWrite) (domain.Draft, error)
 	ResolveQualityHeaders(context.Context, string, string) (map[string]string, error)
 	SaveQualitySnapshot(context.Context, string, domain.DraftRevision, string, int, int64, domain.QualitySnapshot) (domain.QualitySnapshot, error)

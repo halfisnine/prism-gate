@@ -116,15 +116,18 @@ type LogEvent struct {
 	Attempt *LogAttempt `json:"attempt,omitempty"`
 }
 type LogHealth struct {
-	LastCleanupAt    string `json:"last_cleanup_at"`
-	CleanupFailures  uint64 `json:"cleanup_failures"`
-	MetadataQueued   int    `json:"metadata_queued"`
-	SnapshotsQueued  int    `json:"snapshots_queued"`
-	DroppedMetadata  uint64 `json:"dropped_metadata"`
-	DroppedSnapshots uint64 `json:"dropped_snapshots"`
-	StorageFailures  uint64 `json:"storage_failures"`
-	UncleanShutdown  bool   `json:"unclean_shutdown"`
-	LastErrorAt      string `json:"last_error_at"`
+	DiagnosticFailures      uint64 `json:"diagnostic_failures"`
+	DroppedDiagnosticBodies uint64 `json:"dropped_diagnostic_bodies"`
+	DroppedDiagnostics      uint64 `json:"dropped_diagnostics"`
+	LastCleanupAt           string `json:"last_cleanup_at"`
+	CleanupFailures         uint64 `json:"cleanup_failures"`
+	MetadataQueued          int    `json:"metadata_queued"`
+	SnapshotsQueued         int    `json:"snapshots_queued"`
+	DroppedMetadata         uint64 `json:"dropped_metadata"`
+	DroppedSnapshots        uint64 `json:"dropped_snapshots"`
+	StorageFailures         uint64 `json:"storage_failures"`
+	UncleanShutdown         bool   `json:"unclean_shutdown"`
+	LastErrorAt             string `json:"last_error_at"`
 }
 type LogBatch struct {
 	Events    []LogEvent

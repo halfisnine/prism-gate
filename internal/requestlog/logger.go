@@ -19,6 +19,8 @@ type Storage interface {
 }
 type Logger struct {
 	inflightSnapshots int
+	diagnostics       []domain.Diagnostic
+	diagnosticBytes   int
 	mu                sync.Mutex
 	events            []domain.LogEvent
 	snapshots         []domain.FailureSnapshot
@@ -29,7 +31,7 @@ type Logger struct {
 	cancel            context.CancelFunc
 }
 
-func New(storage Storage, limit int64) *Logger {
+func New(storage Storage, limit int64, diagnosticLimits ...int64) *Logger {
 	l := &Logger{storage: storage, wake: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}), events: make([]domain.LogEvent, 0, MetadataCapacity), snapshots: make([]domain.FailureSnapshot, 0, SnapshotCapacity)}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	h, err := storage.StartLogs(ctx, limit)
@@ -41,6 +43,19 @@ func New(storage Storage, limit int64) *Logger {
 	}
 	worker, cancelWorker := context.WithCancel(context.Background())
 	l.cancel = cancelWorker
+	if ds, ok := storage.(interface {
+		StartDiagnostics(context.Context, int64, int64) error
+	}); ok {
+		summary, body := int64(128<<20), int64(512<<20)
+		if len(diagnosticLimits) == 2 {
+			summary, body = diagnosticLimits[0], diagnosticLimits[1]
+		}
+		initCtx, finish := context.WithTimeout(context.Background(), 3*time.Second)
+		if ds.StartDiagnostics(initCtx, summary, body) != nil {
+			l.health.DiagnosticFailures++
+		}
+		finish()
+	}
 	go l.run(worker)
 	return l
 }
@@ -117,7 +132,7 @@ func (l *Logger) flush(ctx context.Context) bool {
 	if n > BatchSize {
 		n = BatchSize
 	}
-	if n == 0 && len(l.snapshots) == 0 {
+	if n == 0 && len(l.snapshots) == 0 && len(l.diagnostics) == 0 {
 		l.mu.Unlock()
 		return false
 	}
@@ -125,6 +140,9 @@ func (l *Logger) flush(ctx context.Context) bool {
 	copy(l.events, l.events[n:])
 	clear(l.events[len(l.events)-n:])
 	l.events = l.events[:len(l.events)-n]
+	diagnostics := l.diagnostics
+	l.diagnostics = nil
+	l.diagnosticBytes = 0
 	l.inflightSnapshots = len(l.snapshots)
 	l.snapshots = make([]domain.FailureSnapshot, 0, SnapshotCapacity)
 	l.mu.Unlock()
@@ -142,6 +160,21 @@ func (l *Logger) flush(ctx context.Context) bool {
 		l.health.LastErrorAt = time.Now().UTC().Format(time.RFC3339Nano)
 		l.mu.Unlock()
 	}
+	if len(diagnostics) > 0 {
+		if ds, ok := l.storage.(interface {
+			WriteDiagnostics(context.Context, []domain.Diagnostic) error
+		}); ok {
+			job, done := context.WithTimeout(ctx, 5*time.Second)
+			err := ds.WriteDiagnostics(job, diagnostics)
+			done()
+			if err != nil {
+				l.mu.Lock()
+				l.health.DiagnosticFailures++
+				l.health.DroppedDiagnostics += uint64(len(diagnostics))
+				l.mu.Unlock()
+			}
+		}
+	}
 	return true
 }
 func (l *Logger) maintain(ctx context.Context) bool {
@@ -153,6 +186,24 @@ func (l *Logger) maintain(ctx context.Context) bool {
 	}
 	job, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	diagnosticMore := false
+	if ds, ok := l.storage.(interface {
+		CleanupDiagnostics(context.Context, time.Time) (int, error)
+	}); ok {
+		for range 4 {
+			n, e := ds.CleanupDiagnostics(job, time.Now())
+			diagnosticMore = n == 200
+			if e != nil {
+				l.mu.Lock()
+				l.health.DiagnosticFailures++
+				l.mu.Unlock()
+				break
+			}
+			if !diagnosticMore {
+				break
+			}
+		}
+	}
 	var err error
 	var n int
 	for i := 0; i < 4; i++ {
@@ -167,7 +218,7 @@ func (l *Logger) maintain(ctx context.Context) bool {
 	if err != nil {
 		l.health.CleanupFailures++
 	}
-	return err != nil || n == 200
+	return err != nil || n == 200 || diagnosticMore
 }
 func (l *Logger) run(ctx context.Context) {
 	defer close(l.done)
@@ -216,4 +267,32 @@ func (l *Logger) Close(ctx context.Context) {
 		l.cancel()
 		<-l.done
 	}
+}
+
+// Bodies have an independent compressed queue budget; a large snapshot never evicts a summary event.
+func (l *Logger) SubmitDiagnostic(d domain.Diagnostic) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	select {
+	case <-l.stop:
+		l.health.DroppedDiagnostics++
+		return
+	default:
+	}
+	if len(l.diagnostics) >= 256 {
+		l.health.DroppedDiagnostics++
+		return
+	}
+	for _, b := range []*domain.DiagnosticBody{&d.Inbound, &d.Outbound} {
+		if len(b.Data)+l.diagnosticBytes > 16<<20 {
+			if b.State == "pending" {
+				b.State = "queue_budget"
+				l.health.DroppedDiagnosticBodies++
+			}
+			b.Data = nil
+		} else {
+			l.diagnosticBytes += len(b.Data)
+		}
+	}
+	l.diagnostics = append(l.diagnostics, d)
 }

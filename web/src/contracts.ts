@@ -156,6 +156,59 @@ export type ConfigDifference = {
   action: string;
   fields: Array<string>;
 };
+export type Diagnostic = {
+  method?: string;
+  path?: string;
+  user_agent?: string;
+  http_protocol?: string;
+  declared_request_bytes: number;
+  last_read_at?: string;
+  last_write_at?: string;
+  samples?: Array<DiagnosticSample>;
+  request_id: string;
+  trace_id?: string;
+  caller_request_id?: string;
+  provider_request_id?: string;
+  attempt: number;
+  layer: string;
+  started_at: string;
+  end_reason: string;
+  events: Array<DiagnosticEvent>;
+  dropped_events: number;
+  parameters?: Record<string, unknown>;
+  timeouts_seconds?: Record<string, number>;
+  received_events: number;
+  heartbeats: number;
+  effective_events: number;
+  received_bytes: number;
+  written_bytes: number;
+  write_error?: string;
+  content_inspected: boolean;
+  terminal_seen: boolean;
+  usage_seen: boolean;
+  inbound: DiagnosticBody;
+  outbound: DiagnosticBody;
+};
+export type DiagnosticBody = {
+  complete: boolean;
+  state: string;
+  original_bytes: number;
+  compressed_bytes: number;
+  sha256?: string;
+  encoding?: string;
+};
+export type DiagnosticEvent = {
+  name: string;
+  at: string;
+  elapsed_us: number;
+  detail?: string;
+};
+export type DiagnosticSample = {
+  at: string;
+  original_bytes: number;
+  captured_bytes: number;
+  base64: string;
+};
 export type DiscardRequest = {
   expected_draft_revision: DraftRevision;
   expected_active_version: VersionID;
@@ -430,6 +483,9 @@ export type LogFragment = {
   json: boolean;
 };
 export type LogHealth = {
+  diagnostic_failures: number;
+  dropped_diagnostic_bodies: number;
+  dropped_diagnostics: number;
   last_cleanup_at: string;
   cleanup_failures: number;
   metadata_queued: number;

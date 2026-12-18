@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/halfisnine/prism-gate/internal/adapter"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"io"
 	"net/http"
@@ -138,19 +139,23 @@ func (e *Engine) call(ctx context.Context, destination string, headers http.Head
 	started := time.Now()
 	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
 	defer cancel(nil)
+	stopDiagnostic := diagnostic.From(ctx).Watch(attemptCtx, "attempt_context_done")
+	defer stopDiagnostic()
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, destination, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.GetBody = nil // Non-idempotent POST: no automatic Transport replay.
 	req.Header = headers
-	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { cancel(errFirstResponse) })
+	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { diagnostic.From(ctx).Event("first_response_timeout", ""); cancel(errFirstResponse) })
 	defer first.Stop()
 	response, err := e.dispatch(req)
 	if err != nil {
 		return nil, errors.Join(err, context.Cause(attemptCtx))
 	}
+	response.Body = diagnostic.From(ctx).Body(response.Body)
 	defer response.Body.Close()
+	diagnostic.From(ctx).Headers(response.Header)
 	result := &attemptResponse{response: response, body: &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}}
 	var b [1]byte
 	n, readErr := response.Body.Read(b[:])
@@ -170,6 +175,9 @@ func (e *Engine) call(ctx context.Context, destination string, headers http.Head
 			err = errors.Join(errResponseRead, err, context.Cause(attemptCtx))
 		}
 		return result, err
+	}
+	if probe, e := result.body.prefix(snapshotBodyLimit); e == nil {
+		diagnostic.From(ctx).ObserveJSON(probe)
 	}
 	return result, nil
 }

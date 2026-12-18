@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/halfisnine/prism-gate/internal/adapter"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/finalerror"
 	"github.com/halfisnine/prism-gate/internal/jsonfield"
@@ -175,7 +176,9 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 	started := time.Now()
 	attemptCtx, cancel := context.WithCancelCause(context.WithValue(ctx, dialTimeoutKey{}, time.Duration(t.Connect)*time.Second))
 	defer cancel(nil)
-	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { cancel(errFirstResponse) })
+	stopDiagnostic := diagnostic.From(ctx).Watch(attemptCtx, "attempt_context_done")
+	defer stopDiagnostic()
+	first := time.AfterFunc(time.Duration(t.First)*time.Second, func() { diagnostic.From(ctx).Event("first_response_timeout", ""); cancel(errFirstResponse) })
 	defer first.Stop()
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, destination, bytes.NewReader(body))
 	if err != nil {
@@ -187,7 +190,9 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 	if err != nil {
 		return nil, errors.Join(err, context.Cause(attemptCtx))
 	}
+	response.Body = diagnostic.From(ctx).Body(response.Body)
 	defer response.Body.Close()
+	diagnostic.From(ctx).Headers(response.Header)
 	result := &attemptResponse{response: response, body: &spool{disk: &e.disk, dir: e.dir, limit: e.config.Limits.ResponseBodyBytes}}
 	media, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if media != "text/event-stream" {
@@ -228,7 +233,7 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			_, _ = result.body.Write(raw)
 		}
 	}
-	idle := time.AfterFunc(time.Duration(t.Idle)*time.Second, func() { cancel(errStreamIdle) })
+	idle := time.AfterFunc(time.Duration(t.Idle)*time.Second, func() { diagnostic.From(ctx).Event("stream_idle_timeout", ""); cancel(errStreamIdle) })
 	defer idle.Stop()
 	reader, err := newSSEReader(idleReader{response.Body, idle, time.Duration(t.Idle) * time.Second}, int(e.config.Limits.SSEFirstBytes), int(e.config.Limits.SSEEventBytes), &e.parse)
 	if err != nil {
@@ -254,11 +259,13 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			return context.Cause(attemptCtx)
 		}
 		n, err := w.Write(raw)
+		diagnostic.From(ctx).Write(n, err)
 		result.upstreamBytes += int64(n)
 		if err == nil {
 			err = controller.Flush()
 		}
 		if err != nil {
+			diagnostic.From(ctx).Write(0, err)
 			return errors.Join(errStreamWrite, err, context.Cause(attemptCtx))
 		}
 		return nil
@@ -279,6 +286,7 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			return result, errors.Join(errResponseRead, context.Cause(attemptCtx))
 		}
 		if readErr != nil {
+			diagnostic.From(ctx).Event("provider_read_end", readErr.Error())
 			if readErr == io.EOF && result.committed {
 				return result, nil
 			}
@@ -288,6 +296,7 @@ func (e *Engine) callStream(ctx context.Context, w http.ResponseWriter, destinat
 			result.classification = adapter.Classification{Category: "provider_error"}
 			return result, errors.Join(errResponseRead, readErr, context.Cause(attemptCtx))
 		}
+		diagnostic.From(ctx).Frame(frame.raw, frame.data, frame.heartbeat, frame.done)
 		if len(frame.data) > 0 && !bytes.Equal(frame.data, []byte("[DONE]")) {
 			classification := classify(response.StatusCode, frame.data)
 			kind, _ := jsonfield.Field(frame.data, "type")

@@ -827,6 +827,212 @@
       ],
       "type": "object"
     },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "caller_request_id": {
+          "type": "string"
+        },
+        "content_inspected": {
+          "type": "boolean"
+        },
+        "declared_request_bytes": {
+          "type": "integer"
+        },
+        "dropped_events": {
+          "type": "integer"
+        },
+        "effective_events": {
+          "type": "integer"
+        },
+        "end_reason": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/DiagnosticEvent"
+          },
+          "type": "array"
+        },
+        "heartbeats": {
+          "type": "integer"
+        },
+        "http_protocol": {
+          "type": "string"
+        },
+        "inbound": {
+          "$ref": "#/$defs/DiagnosticBody"
+        },
+        "last_read_at": {
+          "type": "string"
+        },
+        "last_write_at": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "outbound": {
+          "$ref": "#/$defs/DiagnosticBody"
+        },
+        "parameters": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "path": {
+          "type": "string"
+        },
+        "provider_request_id": {
+          "type": "string"
+        },
+        "received_bytes": {
+          "type": "integer"
+        },
+        "received_events": {
+          "type": "integer"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/DiagnosticSample"
+          },
+          "type": "array"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "terminal_seen": {
+          "type": "boolean"
+        },
+        "timeouts_seconds": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "usage_seen": {
+          "type": "boolean"
+        },
+        "user_agent": {
+          "type": "string"
+        },
+        "write_error": {
+          "type": "string"
+        },
+        "written_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "declared_request_bytes",
+        "request_id",
+        "attempt",
+        "layer",
+        "started_at",
+        "end_reason",
+        "events",
+        "dropped_events",
+        "received_events",
+        "heartbeats",
+        "effective_events",
+        "received_bytes",
+        "written_bytes",
+        "content_inspected",
+        "terminal_seen",
+        "usage_seen",
+        "inbound",
+        "outbound"
+      ],
+      "type": "object"
+    },
+    "DiagnosticBody": {
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "compressed_bytes": {
+          "type": "integer"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "original_bytes": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "complete",
+        "state",
+        "original_bytes",
+        "compressed_bytes"
+      ],
+      "type": "object"
+    },
+    "DiagnosticEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "elapsed_us": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "at",
+        "elapsed_us"
+      ],
+      "type": "object"
+    },
+    "DiagnosticSample": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "base64": {
+          "type": "string"
+        },
+        "captured_bytes": {
+          "type": "integer"
+        },
+        "original_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "original_bytes",
+        "captured_bytes",
+        "base64"
+      ],
+      "type": "object"
+    },
     "DiscardRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2115,6 +2321,15 @@
         "cleanup_failures": {
           "type": "integer"
         },
+        "diagnostic_failures": {
+          "type": "integer"
+        },
+        "dropped_diagnostic_bodies": {
+          "type": "integer"
+        },
+        "dropped_diagnostics": {
+          "type": "integer"
+        },
         "dropped_metadata": {
           "type": "integer"
         },
@@ -2141,6 +2356,9 @@
         }
       },
       "required": [
+        "diagnostic_failures",
+        "dropped_diagnostic_bodies",
+        "dropped_diagnostics",
         "last_cleanup_at",
         "cleanup_failures",
         "metadata_queued",

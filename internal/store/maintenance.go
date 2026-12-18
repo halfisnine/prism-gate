@@ -110,7 +110,7 @@ func (s *SQLStore) StorageBytes(ctx context.Context) (int64, error) {
 		}
 		defer tx.Rollback()
 		var n int64
-		if err = tx.QueryRowContext(ctx, `SELECT COALESCE(sum(pg_total_relation_size(c.oid)),0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='prismgate_logs' AND c.relkind IN('r','m')`).Scan(&n); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COALESCE(sum(pg_total_relation_size(c.oid)),0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='prismgate_logs' AND c.relkind IN('r','m') AND c.relname NOT IN('diagnostic_records','diagnostic_bodies','diagnostic_budget')`).Scan(&n); err != nil {
 			return 0, err
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE log_budget SET used_bytes=?,reserved_bytes=0 WHERE id=1`, n); err != nil {

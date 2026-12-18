@@ -162,3 +162,53 @@ func TestCleanupBoundedAndRequestsContinuation(t *testing.T) {
 		t.Fatal("cleanup failure not visible or retry lost")
 	}
 }
+
+// Diagnostic storage failures must not roll back the independently persisted request summaries.
+type diagnosticFailStorage struct{ fakeStorage }
+
+func (s *diagnosticFailStorage) StartDiagnostics(context.Context, int64, int64) error { return nil }
+func (s *diagnosticFailStorage) WriteDiagnostics(context.Context, []domain.Diagnostic) error {
+	return errors.New("diagnostic disk full")
+}
+func TestDiagnosticFailureKeepsOrdinaryRequestLog(t *testing.T) {
+	s := &diagnosticFailStorage{}
+	l := New(s, 1<<20)
+	l.SubmitDiagnostic(domain.Diagnostic{RequestID: "request", Layer: "prism_gate"})
+	l.Submit(domain.LogEvent{Request: &domain.LogRequest{ID: "request", Result: "canceled"}}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	l.Close(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := false
+	for _, b := range s.batches {
+		for _, e := range b.Events {
+			if e.Request != nil && e.Request.ID == "request" {
+				found = true
+			}
+		}
+	}
+	if !found || l.Health().DiagnosticFailures != 1 || l.Health().DroppedDiagnostics != 1 {
+		t.Fatal("request log lost or diagnostic loss hidden", found, l.Health())
+	}
+}
+
+type diagnosticCleanupStorage struct {
+	fakeStorage
+	calls int
+}
+
+func (s *diagnosticCleanupStorage) CleanupLogs(context.Context, time.Time) (int, error) {
+	return 0, nil
+}
+func (s *diagnosticCleanupStorage) CleanupDiagnostics(context.Context, time.Time) (int, error) {
+	s.calls++
+	return 200, nil
+}
+func TestDiagnosticBacklogRequestsBoundedCatchup(t *testing.T) {
+	s := &diagnosticCleanupStorage{}
+	l := &Logger{storage: s}
+	if !l.maintain(context.Background()) || s.calls != 4 {
+		t.Fatal("diagnostic backlog did not schedule catchup", s.calls)
+	}
+}

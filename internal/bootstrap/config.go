@@ -48,18 +48,20 @@ type Config struct {
 		DSNFile string `yaml:"dsn_file,omitempty"`
 	} `yaml:"storage"`
 	Limits struct {
-		SSEFirstBytes        int64         `yaml:"sse_first_bytes"`
-		SSEEventBytes        int64         `yaml:"sse_event_bytes"`
-		InferenceConcurrency int           `yaml:"inference_concurrency"`
-		AdmissionQueue       int           `yaml:"admission_queue"`
-		AdmissionWait        time.Duration `yaml:"admission_wait"`
-		RequestBodyBytes     int64         `yaml:"request_body_bytes"`
-		ResponseBodyBytes    int64         `yaml:"response_body_bytes"`
-		MaxRequestDuration   time.Duration `yaml:"max_request_duration"`
-		ParseMemoryBytes     int64         `yaml:"parse_memory_bytes"`
-		TemporaryBytes       int64         `yaml:"temporary_bytes"`
-		SnapshotBytes        int64         `yaml:"snapshot_bytes"`
-		LogsDatabaseBytes    int64         `yaml:"logs_database_bytes"`
+		SSEFirstBytes          int64         `yaml:"sse_first_bytes"`
+		SSEEventBytes          int64         `yaml:"sse_event_bytes"`
+		InferenceConcurrency   int           `yaml:"inference_concurrency"`
+		AdmissionQueue         int           `yaml:"admission_queue"`
+		AdmissionWait          time.Duration `yaml:"admission_wait"`
+		RequestBodyBytes       int64         `yaml:"request_body_bytes"`
+		ResponseBodyBytes      int64         `yaml:"response_body_bytes"`
+		MaxRequestDuration     time.Duration `yaml:"max_request_duration"`
+		ParseMemoryBytes       int64         `yaml:"parse_memory_bytes"`
+		TemporaryBytes         int64         `yaml:"temporary_bytes"`
+		SnapshotBytes          int64         `yaml:"snapshot_bytes"`
+		DiagnosticSummaryBytes int64         `yaml:"diagnostic_summary_bytes"`
+		DiagnosticBodyBytes    int64         `yaml:"diagnostic_body_bytes"`
+		LogsDatabaseBytes      int64         `yaml:"logs_database_bytes"`
 	} `yaml:"limits"`
 	Shutdown struct {
 		DrainTimeout    time.Duration `yaml:"drain_timeout"`
@@ -87,6 +89,8 @@ func Defaults() Config {
 	c.Limits.TemporaryBytes = 128 << 20
 	c.Limits.SnapshotBytes = 16 << 20
 	c.Limits.LogsDatabaseBytes = 512 << 20
+	c.Limits.DiagnosticSummaryBytes = 128 << 20
+	c.Limits.DiagnosticBodyBytes = 512 << 20
 	c.Shutdown.DrainTimeout = 120 * time.Second
 	c.Shutdown.LogFlushTimeout = 5 * time.Second
 	return c
@@ -129,6 +133,11 @@ func Load(path string) (Config, error) {
 }
 
 func (c Config) Validate() error {
+	for _, n := range []int64{c.Limits.DiagnosticSummaryBytes, c.Limits.DiagnosticBodyBytes} {
+		if n < 1<<20 || n > 64<<30 {
+			return errors.New("invalid diagnostic storage budget")
+		}
+	}
 	if c.Responses.Retention <= 0 || c.Responses.Retention > 365*24*time.Hour || c.Responses.Capacity < 1 || c.Responses.Capacity > 1000000 {
 		return errors.New("invalid responses retention or capacity")
 	}
