@@ -36,9 +36,18 @@ func TestSQLiteOldKeyProtectionMigration(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	d,e:=s.WriteChannel(ctx,"",domain.ChannelWrite{DraftRevision:1,ChannelInput:domain.ChannelInput{Name:"old schema key",Adapter:domain.NewAPI,BaseURL:"https://example.test",Enabled:true,Protocols:[]domain.Protocol{domain.Chat}}},3600);if e!=nil{t.Fatal(e)}
-	imp,e:=s.ImportKeys(ctx,domain.KeyImport{DraftRevision:d.Revision,ChannelID:d.Config.Channels[0].ID,Format:"single",Content:"old-unprotected-key"});if e!=nil{t.Fatal(e)};oldID:=imp.Items[0].KeyID
-	if _,e=s.ChangeState(ctx,oldID,1,false,"manual old state",false);e!=nil{t.Fatal(e)}
+	d, e := s.WriteChannel(ctx, "", domain.ChannelWrite{DraftRevision: 1, ChannelInput: domain.ChannelInput{Name: "old schema key", Adapter: domain.NewAPI, BaseURL: "https://example.test", Enabled: true, Protocols: []domain.Protocol{domain.Chat}}}, 3600)
+	if e != nil {
+		t.Fatal(e)
+	}
+	imp, e := s.ImportKeys(ctx, domain.KeyImport{DraftRevision: d.Revision, ChannelID: d.Config.Channels[0].ID, Format: "single", Content: "old-unprotected-key"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	oldID := imp.Items[0].KeyID
+	if _, e = s.ChangeState(ctx, oldID, 1, false, "manual old state", false); e != nil {
+		t.Fatal(e)
+	}
 	if _, e = s.config.ExecContext(ctx, `ALTER TABLE key_states DROP COLUMN prevent_auto_disable`); e != nil {
 		t.Fatal(e)
 	}
@@ -48,7 +57,10 @@ func TestSQLiteOldKeyProtectionMigration(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer s.Close()
-	old,e:=s.ReadState(ctx,oldID);if e!=nil||old.PreventAutoDisable||old.Enabled||old.Revision!=2||old.Reason!="manual old state"{t.Fatal("old state changed during migration",old,e)}
+	old, e := s.ReadState(ctx, oldID)
+	if e != nil || old.PreventAutoDisable || old.Enabled || old.Revision != 2 || old.Reason != "manual old state" {
+		t.Fatal("old state changed during migration", old, e)
+	}
 	if e = s.migrate(ctx); e != nil {
 		t.Fatal("second migration", e)
 	}
@@ -125,12 +137,14 @@ func keyProtectionContract(t *testing.T, a, b *SQLStore) string {
 	if _, e = b.SetKeyProtection(ctx, id, state.Revision-1, false); !errors.Is(e, domain.ErrConflict) {
 		t.Fatal("stale protection overwrote latest", e)
 	}
-	previousRevision:=state.Revision
+	previousRevision := state.Revision
 	state, e = a.SetKeyProtection(ctx, id, state.Revision, false)
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _,err:=svc.Change(ctx,id,previousRevision,false,"late quota before unprotect",true);!errors.Is(err,domain.ErrConflict){t.Fatal("old quota crossed protection revision",err)}
+	if _, err := svc.Change(ctx, id, previousRevision, false, "late quota before unprotect", true); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("old quota crossed protection revision", err)
+	}
 	state, e = svc.Change(ctx, id, state.Revision, false, "quota", true)
 	if e != nil || state.Enabled {
 		t.Fatal(state, e)
