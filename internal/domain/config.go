@@ -197,6 +197,7 @@ const (
 	AuditPublish       AuditAction = "config.publish"
 	AuditEnable        AuditAction = "key.enable"
 	AuditDisable       AuditAction = "key.disable"
+	AuditKeyProtection AuditAction = "key.protection"
 	AuditImport        AuditAction = "key.import"
 	AuditRebind        AuditAction = "ip.rebind"
 	AuditChannelCreate AuditAction = "channel.create"
@@ -212,22 +213,24 @@ const (
 
 // Audits only accept this small, typed metadata set; no arbitrary JSON or secrets.
 type AuditDetails struct {
-	ClientIP        string    `json:"client_ip,omitempty"`
-	IPsReleased     int       `json:"ips_released,omitempty"`
-	SecretsReleased int       `json:"secrets_released,omitempty"`
-	VersionsDeleted int       `json:"versions_deleted,omitempty"`
-	AuthEpoch       int64     `json:"auth_epoch,omitempty"`
-	Maintenance     *bool     `json:"maintenance,omitempty"`
-	PreviousVersion VersionID `json:"previous_version,omitempty"`
-	SourceVersion   VersionID `json:"source_version,omitempty"`
-	Retired         int       `json:"retired,omitempty"`
-	BeforeEnabled   *bool     `json:"before_enabled,omitempty"`
-	AfterEnabled    *bool     `json:"after_enabled,omitempty"`
-	BeforeIP        string    `json:"before_ip,omitempty"`
-	AfterIP         string    `json:"after_ip,omitempty"`
-	Created         int       `json:"created,omitempty"`
-	Duplicate       int       `json:"duplicate,omitempty"`
-	Invalid         int       `json:"invalid,omitempty"`
+	BeforeProtection *bool     `json:"before_protection,omitempty"`
+	AfterProtection  *bool     `json:"after_protection,omitempty"`
+	ClientIP         string    `json:"client_ip,omitempty"`
+	IPsReleased      int       `json:"ips_released,omitempty"`
+	SecretsReleased  int       `json:"secrets_released,omitempty"`
+	VersionsDeleted  int       `json:"versions_deleted,omitempty"`
+	AuthEpoch        int64     `json:"auth_epoch,omitempty"`
+	Maintenance      *bool     `json:"maintenance,omitempty"`
+	PreviousVersion  VersionID `json:"previous_version,omitempty"`
+	SourceVersion    VersionID `json:"source_version,omitempty"`
+	Retired          int       `json:"retired,omitempty"`
+	BeforeEnabled    *bool     `json:"before_enabled,omitempty"`
+	AfterEnabled     *bool     `json:"after_enabled,omitempty"`
+	BeforeIP         string    `json:"before_ip,omitempty"`
+	AfterIP          string    `json:"after_ip,omitempty"`
+	Created          int       `json:"created,omitempty"`
+	Duplicate        int       `json:"duplicate,omitempty"`
+	Invalid          int       `json:"invalid,omitempty"`
 }
 type AuditEvent struct {
 	EntityName    string        `json:"entity_name,omitempty"`

@@ -36,6 +36,7 @@ type LogRequest struct {
 	InstanceID        string         `json:"instance_id,omitempty"`
 	Stream            bool           `json:"stream"`
 	ResponseCommitted bool           `json:"response_committed"`
+	BusinessStarted   *bool          `json:"business_started,omitempty"`
 	ID                string         `json:"id"`
 	StartedAt         string         `json:"started_at"`
 	UpstreamSlot      string         `json:"upstream_slot"`
@@ -59,6 +60,8 @@ type LogRequest struct {
 	CaptureState      string         `json:"capture_state"`
 }
 type LogAttempt struct {
+	QuotaProtection        *bool             `json:"quota_protection,omitempty"`
+	QuotaAction            string            `json:"quota_action,omitempty"`
 	ChannelName            string            `json:"channel_name,omitempty"`
 	KeyName                string            `json:"key_name,omitempty"`
 	TestConfigSource       string            `json:"test_config_source,omitempty"`
@@ -72,6 +75,7 @@ type LogAttempt struct {
 	InstanceID             string            `json:"instance_id,omitempty"`
 	Stream                 bool              `json:"stream"`
 	ResponseCommitted      bool              `json:"response_committed"`
+	BusinessStarted        *bool             `json:"business_started,omitempty"`
 	RequestID              string            `json:"request_id"`
 	Sequence               int               `json:"sequence"`
 	StartedAt              string            `json:"started_at"`

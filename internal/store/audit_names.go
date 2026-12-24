@@ -50,7 +50,7 @@ func nameAuditInTransaction(ctx context.Context, tx *dbTx, event *domain.AuditEv
 		return nil
 	}
 	event.EntityName = auditSystemName(event.EntityID)
-	if event.EntityName != "" || event.Action != domain.AuditEnable && event.Action != domain.AuditDisable {
+	if event.EntityName != "" || event.Action != domain.AuditEnable && event.Action != domain.AuditDisable && event.Action != domain.AuditKeyProtection {
 		return nil
 	}
 	// State changes are immediate, independent of draft publication. Capture the

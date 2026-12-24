@@ -3,7 +3,7 @@ import type { AuditAction } from "./contracts";
 export const auditActions: Record<AuditAction, string> = {
   "admin.login": "管理员登录",
   "config.discard": "放弃草稿", "config.publish": "发布配置", "config.rollback": "恢复配置",
-  "key.enable": "启用 Key", "key.disable": "停用 Key", "key.import": "导入 Key",
+  "key.protection": "修改 Key 自动停用保护", "key.enable": "启用 Key", "key.disable": "停用 Key", "key.import": "导入 Key",
   "key.retire": "退役 Key", "key.update": "修改 Key", "ip.rebind": "重新分配 IP",
   "channel.create": "新增渠道", "channel.update": "修改渠道", "channel.delete": "删除渠道",
   "settings.update": "修改设置", "model.update": "保存模型", "price.update": "修改报价",

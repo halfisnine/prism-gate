@@ -24,9 +24,22 @@ func main(){
  dir,provider,state:=os.Args[1],os.Args[2],os.Args[3];must(os.MkdirAll(dir,0700));ctx:=context.Background();repo,e:=store.OpenSQLite(ctx,filepath.Join(dir,"data"));must(e);defer repo.Close()
  cfg:=bootstrap.Defaults();cfg.Storage.DataDir=filepath.Join(dir,"data");cfg.Auth.AdminKey=strings.Repeat("fixture-admin-",4);key:=strings.Repeat("fixture-relay-",4);cfg.Auth.UpstreamKeys=[]bootstrap.UpstreamKey{{ID:"upstream-a",Value:key},{ID:"upstream-b",Value:strings.Repeat("fixture-unused-",4)}}
  d,e:=repo.WriteChannel(ctx,"",domain.ChannelWrite{DraftRevision:1,ChannelInput:domain.ChannelInput{Name:"fixture-only",Adapter:domain.NewAPI,BaseURL:provider,Enabled:true,Protocols:[]domain.Protocol{domain.Chat}}},3600);must(e);channelID:=d.Config.Channels[0].ID
- _,e=repo.ImportKeys(ctx,domain.KeyImport{DraftRevision:d.Revision,ChannelID:channelID,Format:"single",Content:"fixture-provider-key-never-production"});must(e)
+ retryFixture:=os.Getenv("PRISMGATE_FIXTURE_HEARTBEAT_FAILOVER")=="1"
+ keyFormat,keyContent:="single","fixture-provider-key-never-production";if retryFixture{keyFormat="lines";keyContent+="\nfixture-provider-key-two"}
+ _,e=repo.ImportKeys(ctx,domain.KeyImport{DraftRevision:d.Revision,ChannelID:channelID,Format:keyFormat,Content:keyContent});must(e)
+ backupID:=""
+ if retryFixture{
+  d,e=repo.Draft(ctx);must(e);d,e=repo.WriteChannel(ctx,"",domain.ChannelWrite{DraftRevision:d.Revision,ChannelInput:domain.ChannelInput{Name:"fixture-backup",Adapter:domain.NewAPI,BaseURL:provider,Enabled:true,Protocols:[]domain.Protocol{domain.Chat}}},3600);must(e)
+  for _,ch:=range d.Config.Channels{if ch.Name=="fixture-backup"{backupID=ch.ID}}
+  _,e=repo.ImportKeys(ctx,domain.KeyImport{DraftRevision:d.Revision,ChannelID:backupID,Format:"single",Content:"fixture-backup-key"});must(e)
+ }
  d,e=repo.Draft(ctx);must(e)
- _,e=repo.WriteModel(ctx,"",domain.ModelWrite{DraftRevision:d.Revision,ModelInput:domain.ModelInput{PublicName:"public-fixture",ChannelID:channelID,Protocols:[]domain.Protocol{domain.Chat},RoutingStrategy:domain.RoundRobin,RoutingPolicy:domain.LegacyRoutingPolicy(),Routes:[]domain.TargetRoute{{DownstreamName:"target-fixture",Enabled:true,Weight:1}}}});must(e)
+ input:=domain.ModelInput{PublicName:"public-fixture",ChannelID:channelID,Protocols:[]domain.Protocol{domain.Chat},RoutingStrategy:domain.RoundRobin,RoutingPolicy:domain.LegacyRoutingPolicy(),Routes:[]domain.TargetRoute{{DownstreamName:"target-fixture",Enabled:true,Weight:1}}}
+ if retryFixture{
+  input.ChannelID="";input.RoutingStrategy="";input.Routes=nil;input.ChannelStrategy=domain.Weighted;input.RoutingPolicy=domain.DefaultRoutingPolicy();input.RoutingPolicy.Triggers.RateLimit=false
+  input.ChannelBindings=[]domain.ModelChannel{{ChannelID:channelID,Enabled:true,Weight:1000,RoutingStrategy:domain.RoundRobin,Routes:[]domain.TargetRoute{{DownstreamName:"target-fixture",Enabled:true,Weight:1}}},{ChannelID:backupID,Enabled:true,Weight:1,RoutingStrategy:domain.RoundRobin,Routes:[]domain.TargetRoute{{DownstreamName:"target-fixture",Enabled:true,Weight:1}}}}
+ }
+ _,e=repo.WriteModel(ctx,"",domain.ModelWrite{DraftRevision:d.Revision,ModelInput:input});must(e)
  d,e=repo.Draft(ctx);must(e);active,e:=repo.ActiveVersion(ctx);must(e);manager:=snapshot.New(repo,cfg.Limits.SnapshotBytes,3600);_,e=manager.Publish(ctx,domain.PublishRequest{ExpectedDraftRevision:d.Revision,ExpectedActiveVersion:domain.VersionID(active)});must(e)
  api:=httpapi.New(cfg,repo,web.Assets(),"diagnostic-isolated-fixture");defer api.Close();listener,e:=net.Listen("tcp","127.0.0.1:0");must(e)
  server:=&http.Server{Handler:api.Handler(),ReadHeaderTimeout:10*time.Second};go func(){_ = server.Serve(listener)}()

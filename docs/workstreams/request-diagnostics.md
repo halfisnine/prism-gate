@@ -1,5 +1,7 @@
 # 请求中断持久诊断（2026-12-17）
 
+2026-12-24 范围补充：本历史交付最初保存的完整gzip正文主要是网关入站请求和发给供应商的请求。后续已实现异常供应商响应的头尾预览、8MiB内有界全文存储及页面查看／下载，详见[同版本实施与证据](diagnostic-bodies-key-protection.md)；历史未采集的响应结尾不能补造。
+
 用户确认三段链路关联、分阶段耗时、取消与读写事实、完整异常正文和用量依据。仅开发及隔离验证；不授权生产重启、部署或收费模型重放。Prism Gate沿用codex/channel-quality，Silvermoon从已核实合并的最新origin/custom/main建立20261217_request-diagnostics。
 
 ## 契约

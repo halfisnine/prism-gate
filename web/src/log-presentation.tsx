@@ -167,9 +167,11 @@ export function RequestTimeline({
                 首包 {logMillis(a.first_response_ms)} ·{" "}
                 {!a.stream
                   ? "非流式"
-                  : a.response_committed
-                    ? "SSE已提交，禁止重放"
-                    : "SSE未提交"}{" "}
+                  : a.business_started
+                    ? "已输出业务，不再切换"
+                    : a.response_committed
+                      ? a.business_started == null ? "SSE已提交（业务状态未记录）" : "HTTP已开始，未输出业务"
+                      : "SSE未提交"}{" "}
                 · 点击查看本次报文
               </small>
             </button>

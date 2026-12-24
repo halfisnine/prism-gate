@@ -111,7 +111,7 @@ func TestSSEPrecommitQuotaUsesNextKeyAndSameTarget(t *testing.T) {
 		mu.Unlock()
 		w.Header().Set("Content-Type", "text/event-stream")
 		if r.Header.Get("Authorization") == "Bearer downstream-a" {
-			_, _ = io.WriteString(w, ": hidden-heartbeat\n\ndata: {\"response\":{\"error\":{\"code\":\"insufficient_user_quota\",\"message\":\"wallet quota insufficient\"}}}\n\n")
+			_, _ = io.WriteString(w, "data: {\"response\":{\"error\":{\"code\":\"insufficient_user_quota\",\"message\":\"wallet quota insufficient\"}}}\n\n")
 			return
 		}
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\ndata: [DONE]\n\n")
@@ -216,7 +216,7 @@ func TestSSEHeartbeatsDoNotExtendFirstBusinessDeadline(t *testing.T) {
 	f.publish()
 	started := time.Now()
 	status, _, m := f.native("/v1/chat/completions", `{"model":"public-a","stream":true}`, nil)
-	if status != 504 || m.Committed || m.Attempts != 1 || m.Reason != "first_response_timeout" || time.Since(started) > 2500*time.Millisecond {
+	if status != 200 || !m.Committed || m.FirstResponseMS != nil || m.Attempts != 1 || m.Reason != "first_response_timeout" || time.Since(started) > 2500*time.Millisecond {
 		t.Fatal(status, m, time.Since(started))
 	}
 	select {

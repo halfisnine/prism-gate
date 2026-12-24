@@ -10,12 +10,15 @@ async function live(r: APIRequestContext) { return (await (await r.get('/api/adm
 async function write(r: APIRequestContext, path: string, data: unknown, method = 'POST') {
   const res = await r.fetch('/api/admin/live/' + path, { method, headers, data }); expect(res.status(), await res.text()).toBe(200); return (await res.json()).data;
 }
-async function setup(r: APIRequestContext) {
+async function setup(r: APIRequestContext, mapped = true) {
   let d = await live(r);
   d = await write(r, 'channels', { draft_revision: d.revision, name: '缓存来源展示', adapter: 'newapi', base_url: 'https://cache.example.test', enabled: true, protocols: ['openai_chat'], timeouts: {}, error_rules: [] });
   const ch = d.config.channels.at(-1).id;
   d = await write(r, `channels/${ch}/pricing-source`, { draft_revision: d.revision, source: { mode: 'import', group: 'default', units_per_cny: '1', display_multiplier: '1' } }, 'PUT');
   await write(r, `channels/${ch}/pricing-snapshots`, { draft_revision: d.revision, content });
+  // This view test also needs independent, previously unmapped price rows.
+  // Mapped targets intentionally reuse one public model and one shared quote.
+  if (!mapped) return { d, ch, model: null };
   d = await write(r, 'models', { draft_revision: d.revision, public_name: 'cache-public', protocols: ['openai_chat'], channel_id: '', routes: [], channel_bindings: [{ association_id: '', channel_id: ch, enabled: true, weight: 1, routing_strategy: 'round_robin', routes: ['cache-full', 'cache-missing'].map(name => ({ target_route_id: '', downstream_name: name, enabled: true, weight: 1 })) }], price: { currency: 'CNY', billing_type: 'token', input_usd_per_million: '8', output_usd_per_million: '16', cache_read_usd_per_million: '0.8', cache_write_usd_per_million: '10', usd_per_request: null, free_confirmed: false } });
   const m = d.config.models.at(-1), b = m.channel_bindings[0];
   d = await write(r, `models/${m.id}/reference`, { draft_revision: d.revision, reference: { billing_type: 'token', multiplier: '1.5', targets: b.routes.map((t: any, i: number) => ({ association_id: b.association_id, target_id: t.target_route_id, enabled: i === 0, weight: '1' })) } }, 'PUT');
@@ -38,7 +41,7 @@ async function singleLine(p: Page, table: Locator, screenshot: (width: number) =
   await p.setViewportSize({ width: 1440, height: 1000 });
 }
 test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0与未提供分别显示', async ({ page, request }, info) => {
-  const { d } = await setup(request);
+  const { d } = await setup(request, false);
   await login(page, 'channels'); await page.getByRole('button', { name: '批量映射 缓存来源展示', exact: true }).click();
   const batch = page.getByRole('dialog', { name: '批量映射定价', exact: true });
 
@@ -75,6 +78,7 @@ test('渠道批量与价格来源：缓存来源/参考/建议完整可见，0�
 });
 test('模型与报价：打开即见每个目标缓存来源，加权和建议四项对应，批量模型入口同步展示', async ({ page, request }, info) => {
   const { d, model } = await setup(request);
+  if (!model) throw new Error("Expected the mapped-model fixture");
   await login(page, 'models');
   const modelRow = page.locator('.pricing-workbench-table tbody tr').filter({hasText: 'cache-public'});
   await expect(modelRow.locator('.model-price-summary')).toHaveText('输入 8 / 输出 16 元/百万 Token');

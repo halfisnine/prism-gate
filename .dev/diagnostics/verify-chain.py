@@ -53,15 +53,29 @@ class Supplier(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         mode = payload.get("fixture_mode", "normal")
+        auth = self.headers.get("Authorization", "")
         with self.lock:
+            ordinal = 1 + sum(call["mode"] == mode for call in self.calls)
             self.calls.append({"mode": mode, "model": payload["model"], "internal_headers_absent": not self.headers.get("X-Diagnostic-Trace-ID") and not self.headers.get("X-Silvermoon-Request-ID")})
-        self.send_response(200)
+        retry_failure = (mode == "retry_key" and ordinal == 1) or (mode == "retry_channel" and auth.startswith("Bearer fixture-provider-key"))
+        self.send_response(503 if retry_failure and mode == "retry_channel" else 200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Connection", "close")
         self.end_headers()
         identifier = "fixture-provider-" + uuid.uuid4().hex
         try:
             self.wfile.write(b": keepalive\n\n")
+            self.wfile.flush()
+            if retry_failure:
+                error = {"error": {"code": "insufficient_user_quota", "message": "wallet quota insufficient"}} if mode == "retry_key" else {"error": {"type": "overloaded_error", "message": "retry-intermediate-must-not-leak"}}
+                self.wfile.write(json.dumps(error).encode())
+                self.wfile.flush()
+                return
+            if mode in ("bare_error", "standard_error"):
+                error = json.dumps({"error": {"code": "rate_limit_exceeded", "type": "rate_limit_error", "message": "fixture overloaded"}}).encode()
+                self.wfile.write(error if mode == "bare_error" else b"data: " + error + b"\n\n")
+                self.wfile.flush()
+                return
             for delta in ({"role": "assistant"}, {"content": " "}):
                 self.wfile.write(("data: " + json.dumps({"id": identifier, "object": "chat.completion.chunk", "model": "target-fixture", "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}) + "\n\n").encode())
             self.wfile.flush()
@@ -72,7 +86,7 @@ class Supplier(http.server.BaseHTTPRequestHandler):
                     time.sleep(.05)
                     self.wfile.write(b": waiting\n\n")
                     self.wfile.flush()
-            elif mode == "normal":
+            elif mode in ("normal", "retry_key", "retry_channel"):
                 self.wfile.write(("data: " + json.dumps({"id": identifier, "object": "chat.completion.chunk", "model": "target-fixture", "choices": [{"index": 0, "delta": {"content": "fixture-answer"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 3, "completion_tokens": 1}}) + "\n\ndata: [DONE]\n\n").encode())
                 self.wfile.flush()
             # "abrupt" deliberately returns EOF without a protocol terminal.
@@ -95,6 +109,7 @@ def main():
     parser.add_argument("--silvermoon-root", type=Path, required=True)
     parser.add_argument("--artifacts", type=Path, required=True)
     parser.add_argument("--browser-script", type=Path)
+    parser.add_argument("--heartbeat-failover", action="store_true", help="Also verify heartbeat-only Key/channel retries with isolated fixture credentials")
     args = parser.parse_args()
     artifacts = args.artifacts.resolve()
     artifacts.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -118,7 +133,10 @@ def main():
             state = artifacts / (name + "-state.json")
             output = (artifacts / (name + ".log")).open("wb")
             files.append(output)
-            process = subprocess.Popen([str(binary), *parameters, str(state)], stdout=output, stderr=subprocess.STDOUT)
+            fixture_environment = dict(os.environ)
+            if name == "gateway" and args.heartbeat_failover:
+                fixture_environment["PRISMGATE_FIXTURE_HEARTBEAT_FAILOVER"] = "1"
+            process = subprocess.Popen([str(binary), *parameters, str(state)], env=fixture_environment, stdout=output, stderr=subprocess.STDOUT)
             processes.append(process)
             value = wait_json(state, process)
             if name == "gateway":
@@ -151,7 +169,11 @@ def main():
             path.chmod(0o600)
         sources = {"prism": reader.Source("prism", gate["url"], artifacts / "prism.token", 5), "silvermoon": reader.Source("silvermoon", silver["url"], artifacts / "silvermoon.token", 5)}
         cases = []
-        for mode in ("normal", "cancel", "abrupt"):
+        modes = ["normal", "cancel", "abrupt", "bare_error", "standard_error"]
+        if args.heartbeat_failover:
+            modes += ["retry_key", "retry_channel"]
+        successful_modes = ("normal", "retry_key", "retry_channel")
+        for mode in modes:
             body = json.dumps({"model": "public-fixture", "stream": True, "messages": [{"role": "system", "content": "isolated fixture text " * 70000}], "reasoning_effort": "xhigh", "stop": ["tail-marker"], "fixture_mode": mode}).encode()
             request = urllib.request.Request(base + "/v1/chat/completions", body, {"Authorization": "Bearer fixture-client", "Content-Type": "application/json", "X-Diagnostic-Trace-ID": "untrusted-external-trace"})
             response = opener.open(request, timeout=10)
@@ -163,7 +185,15 @@ def main():
             else:
                 text = response.read()
                 response.close()
-                assert (b"fixture-answer" in text) == (mode == "normal")
+                assert (b"fixture-answer" in text) == (mode in successful_modes)
+                if mode.startswith("retry_"):
+                    assert b"retry-intermediate-must-not-leak" not in text and b"wallet quota insufficient" not in text
+                if mode in ("bare_error", "standard_error"):
+                    assert b"rate_limit_exceeded" in text and b"fixture overloaded" in text, text
+                    assert b"gateway_internal_error" not in text, text
+                    # Preserve actual Silvermoon behavior as evidence, including
+                    # its generated terminal; this fixture does not settle billing.
+                    (artifacts / (mode + "-client.sse")).write_bytes(text)
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 report = reader.collect(sources, silver_id)
@@ -176,18 +206,40 @@ def main():
             assert silver_record["trace_id"] != "untrusted-external-trace"
             assert all(r["trace_id"] == silver_record["trace_id"] for r in prism_records)
             assert silver_record["peer_request_ids"]
-            if mode != "normal":
+            if mode not in successful_modes:
                 assert silver_record["inbound"]["state"] == "stored"
                 assert any(r["outbound"]["state"] == "stored" for r in prism_records)
                 original = sources["silvermoon"].body(silver_record, "inbound")
                 assert original == body
                 assert json.loads(original)["stop"] == ["tail-marker"]
-            if mode == "normal":
+            if mode in successful_modes:
                 assert silver_record["end_reason"] == "success"
                 assert silver_record["effective_events"] > 0
+                if mode.startswith("retry_"):
+                    prism = next(r for r in prism_records if r["attempt"] == 0)
+                    detail = json.loads(sources["prism"].get("/api/admin/logs/" + prism["request_id"]))["data"]
+                    assert detail["request"]["status"] == 200 and detail["request"]["result"] == "success"
+                    assert detail["request"]["business_started"] is True
+                    assert len(detail["attempts"]) == 2
+                    first, last = detail["attempts"]
+                    assert first["response_committed"] and first["business_started"] is False
+                    assert first["routing_action"] == ("next_key" if mode == "retry_key" else "next_channel")
+                    assert first["status"] == (200 if mode == "retry_key" else 503)
+                    assert last["business_started"] and last["category"] == "success"
+                    if mode == "retry_key":
+                        assert first["channel_id"] == last["channel_id"] and first["target_id"] == last["target_id"]
+                        assert first["key_id"] != last["key_id"]
+                    else:
+                        assert first["channel_id"] != last["channel_id"]
+                    assert prism["end_reason"] == "success"
+                    (artifacts / (mode + "-log.json")).write_text(json.dumps(detail, ensure_ascii=False, indent=2))
             elif mode == "abrupt":
                 assert silver_record["end_reason"] == "missing_terminal"
                 assert any(r["end_reason"] == "missing_terminal" for r in prism_records)
+            elif mode in ("bare_error", "standard_error"):
+                assert silver_record["end_reason"] != "success", silver_record
+                assert any(r["attempt"] == 0 and r["end_reason"] == "downstream_error" for r in prism_records)
+                assert any(r["attempt"] == 1 and r["heartbeats"] > 0 and any(e["name"] == "finished" and e.get("detail") == "rate_limited" for e in r["events"]) for r in prism_records)
             else:
                 assert silver_record["end_reason"] != "success"
                 assert any(r["end_reason"] != "success" for r in prism_records)
@@ -195,8 +247,14 @@ def main():
             assert report["nginx"]["records"]
             (artifacts / (mode + "-diagnostics.json")).write_text(json.dumps(report, ensure_ascii=False, indent=2))
             cases.append({"mode": mode, "silvermoon_id": silver_id, "trace_id": silver_record["trace_id"], "prism_id": silver_record["peer_request_ids"][0], "original_bytes": len(body), "records": len(report["records"]), "nginx_records": len(report["nginx"]["records"]), "end_reason": silver_record["end_reason"]})
+            if mode in ("bare_error", "standard_error"):
+                cases[-1]["client_received_error"] = True
+                cases[-1]["silvermoon_appended_done"] = b"data: [DONE]" in text
+                result_line = f"fixture_stream_result request_id={silver_id} returned_error=false"
+                assert result_line in (artifacts / "silvermoon.log").read_text()
+                cases[-1]["silvermoon_handler_returned_error"] = False
         assert all(call["internal_headers_absent"] and call["model"] == "target-fixture" for call in Supplier.calls)
-        assert len(Supplier.calls) == 3, Supplier.calls
+        assert len(Supplier.calls) == (9 if args.heartbeat_failover else 5), Supplier.calls
         result = {"passed": True, "cases": cases, "supplier_calls": Supplier.calls, "paid_calls": 0, "nginx_image": image, "boundary": "formal transport, SSE and persistence; fixed Silvermoon fixture authentication, no billing settlement"}
         (artifacts / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))
         if args.browser_script:

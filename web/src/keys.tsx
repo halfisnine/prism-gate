@@ -7,6 +7,7 @@ import type {
   Draft,
   KeyPage,
   KeyView,
+  KeyState,
   ImportResult,
   StateResults,
   RetirementResult,
@@ -302,6 +303,7 @@ export function KeysWorkspace(
                   </div>
                 </div>
                 <div className="key-card-state">
+                  {k.prevent_auto_disable && <span className="badge green" title="命中欠费规则时不会自动关闭；管理员仍可手动停用">禁止自动停用</span>}
                   <span className={`badge ${k.enabled ? "green" : "amber"}`}>
                     {k.enabled ? "已启用" : "已停用"}
                   </span>
@@ -380,7 +382,7 @@ export function KeysWorkspace(
         </div>
       </section>
       <p className="hint">
-        仅明确欠费自动停用；管理员可以手动启停，立即生效。启用不恢复已退役成员资格；拨测不会自动启用。
+        未开启保护的 Key 仅在明确欠费时自动停用；管理员可以手动启停，立即生效。启用不恢复已退役成员资格；拨测不会自动启用。
       </p>
       {probe &&
         draft.config.channels.find((c) => c.id === probe.channel_id) && (
@@ -619,12 +621,15 @@ function KeyDetail({
   onChanged: () => Promise<void>;
   onClose: () => void;
 }) {
+  const [runtime,setRuntime]=useState<KeyState>({key_id:row.id,enabled:row.enabled,revision:row.state_revision,reason:row.disabled_reason,updated_at:row.state_updated_at,prevent_auto_disable:row.prevent_auto_disable}),[protection,setProtection]=useState(row.prevent_auto_disable);
   const [name, setName] = useState(row.name),
     [note, setNote] = useState(row.note),
     [replacement, setReplacement] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [impact, setImpact] = useState<RetirementResult | null>(null);
+  async function readState(){setBusy(true);setError('');try{const list=await get<KeyPage>(`keys?query=${encodeURIComponent(row.id)}`,credential);const latest=list.items.find(k=>k.id===row.id);if(!latest)throw new Error('当前Key已不在生效配置中，请关闭后刷新。');setRuntime({key_id:latest.id,enabled:latest.enabled,revision:latest.state_revision,reason:latest.disabled_reason,updated_at:latest.state_updated_at,prevent_auto_disable:latest.prevent_auto_disable});}catch(e){setError(managementError(e));onError(e);}finally{setBusy(false);}}
+  async function saveProtection(){setBusy(true);setError('');try{const result=await send<KeyState>(`keys/${row.id}/auto-disable-protection`,credential,'PATCH',{expected_revision:runtime.revision,prevent_auto_disable:protection});setRuntime(result);await onChanged();}catch(e){setError(e instanceof ApiError&&e.status===409?'Key状态已变化，保护选项已保留。请重新读取Key状态后核对并重试。':managementError(e));onError(e);}finally{setBusy(false);}}
   async function save(replace = false) {
     setBusy(true);
     setError("");
@@ -696,13 +701,13 @@ function KeyDetail({
             <div>
               <dt>运行状态</dt>
               <dd>
-                {row.enabled ? "已启用" : "已停用"} · revision{" "}
-                {row.state_revision}
+                {runtime.enabled ? "已启用" : "已停用"} · revision{" "}
+                {runtime.revision}
               </dd>
             </div>
             <div>
               <dt>停用原因</dt>
-              <dd>{row.disabled_reason || "—"}</dd>
+              <dd>{runtime.reason || "—"}</dd>
             </div>
             <div>
               <dt>固定IP</dt>
@@ -716,6 +721,13 @@ function KeyDetail({
               </dd>
             </div>
           </dl>
+        </section>
+        <section className="key-detail-section" aria-label="自动停用保护">
+          <h3>自动停用保护</h3>
+          <label className="checkbox-label"><input type="checkbox" aria-label="禁止自动停用" checked={!!protection} disabled={busy} onChange={e=>setProtection(e.target.checked)}/>禁止自动停用</label>
+          <p className="hint">命中欠费规则时保持此 Key 启用；本次请求仍按已有策略切换。管理员可手动停用。给已停用Key加保护不会自动启用。</p>
+          <p className="hint">当前保存状态：{runtime.prevent_auto_disable?'已保护':'未保护'} · Key仍为{runtime.enabled?'启用':'停用'}</p>
+          <div className="diagnostic-actions"><button className="button" disabled={busy||protection===runtime.prevent_auto_disable||!!impact} onClick={()=>void saveProtection()}>保存自动停用保护</button><button className="button" disabled={busy} onClick={()=>void readState()}>重新读取Key状态</button></div>
         </section>
         <section
           className="key-detail-section key-detail-fields"

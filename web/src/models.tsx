@@ -1681,7 +1681,7 @@ export function ModelEditor({
                         </label>
                         <button className="button" onClick={() => patch({statusInput: defaultTargetStatuses.join(", ")})}>恢复默认状态码</button>
                       </div>
-                      <p className="hint">默认 429、500、502、503、504，可填写 400–599；留空关闭 HTTP 换目标。明确欠费优先停用并更换本渠道 Key，目标不变；其他状态码不自动停用 Key。目标用尽后按模型级策略决定是否换渠道。</p>
+                      <p className="hint">默认 429、500、502、503、504，可填写 400–599；留空关闭 HTTP 换目标。明确欠费时，仅未开启“禁止自动停用”的 Key 会自动停用；是否更换本渠道 Key 按现有策略和预算，目标不变；其他状态码不自动停用 Key。目标用尽后按模型级策略决定是否换渠道。</p>
                       <p className="hint">按优先级使用下方尝试预算；选择此策略会为兼容原策略的模型填入默认预算。切换共用总调用次数和总时长，可能增加调用与费用。流式已输出或 Responses 续接不切换。</p>
                     {outputLimitControls}
                   </div>}

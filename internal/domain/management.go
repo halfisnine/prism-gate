@@ -89,6 +89,7 @@ type ReplacementResult struct {
 	Retired       RetirementResult `json:"retired"`
 }
 type KeyView struct {
+	PreventAutoDisable   bool          `json:"prevent_auto_disable"`
 	BoundIP              string        `json:"bound_ip"`
 	IPRewriteEnabled     bool          `json:"ip_rewrite_enabled"`
 	DisabledReason       string        `json:"disabled_reason"`

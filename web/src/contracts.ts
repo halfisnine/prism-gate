@@ -5,8 +5,10 @@ export type AttemptPolicy = {
   mode: AttemptMode;
   max_attempts?: number;
 };
-export type AuditAction = "admin.login" | "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback" | "cluster.maintenance" | "cluster.rotate" | "resources.collect";
+export type AuditAction = "admin.login" | "config.discard" | "config.publish" | "key.enable" | "key.disable" | "key.protection" | "key.import" | "ip.rebind" | "channel.create" | "channel.update" | "channel.delete" | "key.retire" | "key.update" | "settings.update" | "model.update" | "price.update" | "config.rollback" | "cluster.maintenance" | "cluster.rotate" | "resources.collect";
 export type AuditDetails = {
+  before_protection?: boolean | null;
+  after_protection?: boolean | null;
   client_ip?: string;
   ips_released?: number;
   secrets_released?: number;
@@ -188,6 +190,10 @@ export type Diagnostic = {
   usage_seen: boolean;
   inbound: DiagnosticBody;
   outbound: DiagnosticBody;
+  response?: DiagnosticBody | null;
+  response_preview?: DiagnosticPreview | null;
+  response_attempt?: number;
+  response_read_complete: boolean;
 };
 export type DiagnosticBody = {
   complete: boolean;
@@ -203,10 +209,26 @@ export type DiagnosticEvent = {
   elapsed_us: number;
   detail?: string;
 };
+export type DiagnosticPreview = {
+  sha256?: string;
+  state: string;
+  total_bytes: number;
+  head_bytes: number;
+  tail_bytes: number;
+};
+export type DiagnosticPreviewResult = {
+  total_bytes: number;
+  omitted_bytes: number;
+  segments: Array<DiagnosticSegment>;
+};
 export type DiagnosticSample = {
   at: string;
   original_bytes: number;
   captured_bytes: number;
+  base64: string;
+};
+export type DiagnosticSegment = {
+  offset: number;
   base64: string;
 };
 export type DiscardRequest = {
@@ -378,6 +400,10 @@ export type KeyPage = {
   next_cursor: string | null;
   draft_revision: DraftRevision;
 };
+export type KeyProtectionWrite = {
+  expected_revision: StateRevision;
+  prevent_auto_disable: boolean | null;
+};
 export type KeyReplace = {
   draft_revision: DraftRevision;
   name: string;
@@ -385,6 +411,7 @@ export type KeyReplace = {
   credential: string;
 };
 export type KeyState = {
+  prevent_auto_disable: boolean;
   key_id: string;
   enabled: boolean;
   revision: StateRevision;
@@ -392,6 +419,7 @@ export type KeyState = {
   updated_at: string;
 };
 export type KeyView = {
+  prevent_auto_disable: boolean;
   bound_ip: string;
   ip_rewrite_enabled: boolean;
   disabled_reason: string;
@@ -407,6 +435,8 @@ export type KeyView = {
   published_member: boolean;
 };
 export type LogAttempt = {
+  quota_protection?: boolean | null;
+  quota_action?: string;
   channel_name?: string;
   key_name?: string;
   test_config_source?: string;
@@ -420,6 +450,7 @@ export type LogAttempt = {
   instance_id?: string;
   stream: boolean;
   response_committed: boolean;
+  business_started?: boolean | null;
   request_id: string;
   sequence: number;
   started_at: string;
@@ -527,6 +558,7 @@ export type LogRequest = {
   instance_id?: string;
   stream: boolean;
   response_committed: boolean;
+  business_started?: boolean | null;
   id: string;
   started_at: string;
   upstream_slot: string;

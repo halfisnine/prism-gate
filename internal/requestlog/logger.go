@@ -283,7 +283,10 @@ func (l *Logger) SubmitDiagnostic(d domain.Diagnostic) {
 		l.health.DroppedDiagnostics++
 		return
 	}
-	for _, b := range []*domain.DiagnosticBody{&d.Inbound, &d.Outbound} {
+	for _, b := range []*domain.DiagnosticBody{&d.Inbound, &d.Outbound, d.Response} {
+		if b == nil {
+			continue
+		}
 		if len(b.Data)+l.diagnosticBytes > 16<<20 {
 			if b.State == "pending" {
 				b.State = "queue_budget"
@@ -292,6 +295,14 @@ func (l *Logger) SubmitDiagnostic(d domain.Diagnostic) {
 			b.Data = nil
 		} else {
 			l.diagnosticBytes += len(b.Data)
+		}
+	}
+	if p := d.ResponsePreview; p != nil {
+		if len(p.Data)+l.diagnosticBytes > 16<<20 {
+			p.Data = nil
+			p.State = "queue_budget"
+		} else {
+			l.diagnosticBytes += len(p.Data)
 		}
 	}
 	l.diagnostics = append(l.diagnostics, d)

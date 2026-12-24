@@ -92,7 +92,7 @@ def collect(sources, identifier, body_dir=None):
                     pending.extend((other, value) for value in related if isinstance(value, str) and ID.fullmatch(value))
             if body_dir is None:
                 continue
-            for kind in ("inbound", "outbound"):
+            for kind in ("inbound", "outbound", "response"):
                 if record.get(kind, {}).get("state") != "stored" or (name != "prism" and kind != "inbound"):
                     continue
                 try:

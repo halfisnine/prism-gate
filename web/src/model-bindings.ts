@@ -16,6 +16,17 @@ export function modelBindings(model: Model): ModelChannel[] {
       : [];
 }
 
+// A downstream name may belong to several public models within the same channel.
+export function channelTargetModels(models: Model[], channelID: string): Map<string, Model[]> {
+  const index = new Map<string, Model[]>();
+  for (const model of models) {
+    const names = new Set(modelBindings(model).filter(b => b.channel_id === channelID)
+      .flatMap(b => b.routes.map(r => r.downstream_name)));
+    for (const name of names) index.set(name, [...(index.get(name) ?? []), model]);
+  }
+  return index;
+}
+
 // A displayed share always names its request protocol; mixed-protocol candidates differ.
 export function bindingShare(
   model: Model,

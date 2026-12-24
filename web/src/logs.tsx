@@ -848,8 +848,9 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                   "SSE 流式已提交": !r.stream
                     ? "非流式"
                     : r.response_committed
-                      ? "是（提交后不重放）"
+                      ? "是（HTTP 响应已开始）"
                       : "否",
+                  "SSE 业务事件已输出": !r.stream ? "—" : r.business_started == null ? "未记录" : r.business_started ? "是（不再切换）" : "否",
                 }).map(([k, v]) => (
                   <div
                     key={k}
@@ -974,6 +975,7 @@ export function LogDrawer(p: Props & { id: string; onClose: () => void }) {
                 setError("");
               }}
             />
+            {selected?.quota_action&&<p className="hint" aria-label="本次欠费Key处理">欠费处理：{{protected_skip:'因保护标记跳过自动停用',disabled:'已自动停用Key',state_conflict:'Key状态已变化，未执行本次自动停用',state_unavailable:'Key状态处理结果未确认'}[selected.quota_action]||selected.quota_action} · 当时保护：{selected.quota_protection===undefined||selected.quota_protection===null?'未记录':selected.quota_protection?'已开启':'未开启'}</p>}
             {selected && <details className="diagnostic-identities log-section">
               <summary>尝试 {selected.sequence} 的技术标识（排障时展开）</summary>
               <dl className="log-meta">

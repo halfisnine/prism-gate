@@ -37,6 +37,7 @@
         "config.publish",
         "key.enable",
         "key.disable",
+        "key.protection",
         "key.import",
         "ip.rebind",
         "channel.create",
@@ -70,6 +71,16 @@
         "after_ip": {
           "type": "string"
         },
+        "after_protection": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "auth_epoch": {
           "type": "integer"
         },
@@ -85,6 +96,16 @@
         },
         "before_ip": {
           "type": "string"
+        },
+        "before_protection": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "client_ip": {
           "type": "string"
@@ -900,6 +921,32 @@
         "request_id": {
           "type": "string"
         },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiagnosticBody"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "response_attempt": {
+          "type": "integer"
+        },
+        "response_preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiagnosticPreview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "response_read_complete": {
+          "type": "boolean"
+        },
         "samples": {
           "items": {
             "$ref": "#/$defs/DiagnosticSample"
@@ -952,7 +999,8 @@
         "terminal_seen",
         "usage_seen",
         "inbound",
-        "outbound"
+        "outbound",
+        "response_read_complete"
       ],
       "type": "object"
     },
@@ -1009,6 +1057,56 @@
       ],
       "type": "object"
     },
+    "DiagnosticPreview": {
+      "additionalProperties": false,
+      "properties": {
+        "head_bytes": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "tail_bytes": {
+          "type": "integer"
+        },
+        "total_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "total_bytes",
+        "head_bytes",
+        "tail_bytes"
+      ],
+      "type": "object"
+    },
+    "DiagnosticPreviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "omitted_bytes": {
+          "type": "integer"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/DiagnosticSegment"
+          },
+          "type": "array"
+        },
+        "total_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_bytes",
+        "omitted_bytes",
+        "segments"
+      ],
+      "type": "object"
+    },
     "DiagnosticSample": {
       "additionalProperties": false,
       "properties": {
@@ -1029,6 +1127,22 @@
         "at",
         "original_bytes",
         "captured_bytes",
+        "base64"
+      ],
+      "type": "object"
+    },
+    "DiagnosticSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "base64": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "offset",
         "base64"
       ],
       "type": "object"
@@ -1877,6 +1991,29 @@
       ],
       "type": "object"
     },
+    "KeyProtectionWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "$ref": "#/$defs/StateRevision"
+        },
+        "prevent_auto_disable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "prevent_auto_disable"
+      ],
+      "type": "object"
+    },
     "KeyReplace": {
       "additionalProperties": false,
       "properties": {
@@ -1910,6 +2047,9 @@
         "key_id": {
           "type": "string"
         },
+        "prevent_auto_disable": {
+          "type": "boolean"
+        },
         "reason": {
           "type": "string"
         },
@@ -1921,6 +2061,7 @@
         }
       },
       "required": [
+        "prevent_auto_disable",
         "key_id",
         "enabled",
         "revision",
@@ -1962,6 +2103,9 @@
         "note": {
           "type": "string"
         },
+        "prevent_auto_disable": {
+          "type": "boolean"
+        },
         "published_member": {
           "type": "boolean"
         },
@@ -1973,6 +2117,7 @@
         }
       },
       "required": [
+        "prevent_auto_disable",
         "bound_ip",
         "ip_rewrite_enabled",
         "disabled_reason",
@@ -1994,6 +2139,16 @@
       "properties": {
         "association_id": {
           "type": "string"
+        },
+        "business_started": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "capture_state": {
           "type": "string"
@@ -2053,6 +2208,19 @@
         },
         "key_name": {
           "type": "string"
+        },
+        "quota_action": {
+          "type": "string"
+        },
+        "quota_protection": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "reason": {
           "type": "string"
@@ -2465,6 +2633,16 @@
         },
         "attempts": {
           "type": "integer"
+        },
+        "business_started": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "capture_state": {
           "type": "string"

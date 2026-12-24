@@ -46,9 +46,25 @@ func (s *Server) manageDiagnostics(w http.ResponseWriter, r *http.Request) bool 
 		raw, err = s.repo.DiagnosticBody(ctx, parts[0], attempt, r.URL.Query().Get("kind"))
 		if err == nil {
 			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("Content-Disposition", "attachment; filename=request-body.bin")
+			filename := "request-body.bin"
+			if r.URL.Query().Get("kind") == "response" {
+				filename = "response-body.bin"
+			}
+			w.Header().Set("Content-Disposition", "attachment; filename="+filename)
 			w.WriteHeader(200)
 			_, _ = w.Write(raw)
+			return true
+		}
+	} else if parts[1] == "preview" {
+		attempt, e := strconv.Atoi(r.URL.Query().Get("attempt"))
+		if e != nil || attempt < 0 || attempt > 10000 {
+			writeError(w, 400, "invalid_attempt", "尝试序号无效。")
+			return true
+		}
+		var result any
+		result, err = s.repo.DiagnosticPreview(ctx, parts[0], attempt)
+		if err == nil {
+			data(w, result)
 			return true
 		}
 	} else {
