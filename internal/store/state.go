@@ -12,7 +12,7 @@ func readState(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, id string) (domain.KeyState, error) {
 	state := domain.KeyState{KeyID: id}
-	err := q.QueryRowContext(ctx, `SELECT enabled,revision,reason,updated_at FROM key_states WHERE key_id=?`, id).Scan(&state.Enabled, &state.Revision, &state.Reason, &state.UpdatedAt)
+	err := q.QueryRowContext(ctx, `SELECT enabled,revision,reason,updated_at,prevent_auto_disable FROM key_states WHERE key_id=?`, id).Scan(&state.Enabled, &state.Revision, &state.Reason, &state.UpdatedAt, &state.PreventAutoDisable)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = domain.ErrNotFound
 	}
@@ -54,6 +54,9 @@ func (s *SQLStore) ChangeState(ctx context.Context, id string, expected domain.S
 	if before.Revision != expected || quota && !before.Enabled {
 		return out, domain.ErrConflict
 	}
+	if quota && before.PreventAutoDisable {
+		return before, nil
+	}
 	stamp := time.Now().UTC().Format(time.RFC3339Nano)
 	result, err := tx.ExecContext(ctx, `UPDATE key_states SET enabled=?,revision=revision+1,reason=?,updated_at=? WHERE key_id=? AND revision=? AND (?=0 OR enabled=1)`, enabled, reason, stamp, id, expected, quota)
 	if err != nil {
@@ -66,7 +69,7 @@ func (s *SQLStore) ChangeState(ctx context.Context, id string, expected domain.S
 	if n != 1 {
 		return out, domain.ErrConflict
 	}
-	out = domain.KeyState{KeyID: id, Enabled: enabled, Revision: expected + 1, Reason: reason, UpdatedAt: stamp}
+	out = domain.KeyState{KeyID: id, Enabled: enabled, Revision: expected + 1, Reason: reason, UpdatedAt: stamp, PreventAutoDisable: before.PreventAutoDisable}
 	action := domain.AuditDisable
 	if enabled {
 		action = domain.AuditEnable

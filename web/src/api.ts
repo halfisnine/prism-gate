@@ -28,6 +28,7 @@ export async function send<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMS)])
       : AbortSignal.timeout(timeoutMS),
   }).catch((e: unknown) => {
+    if(method!=='GET'&&path.endsWith('/auto-disable-protection'))throw new Error('保护设置结果暂未确认，选项已保留。请重新读取Key状态核对后再决定是否重试。');
     const mutation = method !== "GET" && /^(draft$|channels(?:\/[^/]+)?$|models(?:\/[^/]+(?:\/reference)?)?$|keys\/(?:import|[^/]+(?:\/replace)?)$|prices(?:\/apply)?$|models\/batch-mapping\/apply$|prices\/reference-batch\/apply$|history\/restore$|channels\/[^/]+\/quality-source$)/.test(path);
     if (mutation) throw new Error("保存结果暂未确认，输入已保留。请刷新并核对当前生效配置，再决定是否重新提交。");
     throw e;

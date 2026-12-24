@@ -28,9 +28,10 @@ var compressors = make(chan struct{}, 2)
 
 type contextKey struct{}
 type Recorder struct {
-	mu      sync.Mutex
-	started time.Time
-	value   domain.Diagnostic
+	mu       sync.Mutex
+	started  time.Time
+	value    domain.Diagnostic
+	response *responseCapture
 }
 
 func New(id, trace, caller string, attempt int) *Recorder {
@@ -282,6 +283,10 @@ func (r *Recorder) Finish(reason string) domain.Diagnostic {
 	out := r.value
 	out.Events = append([]domain.DiagnosticEvent(nil), out.Events...)
 	out.Samples = append([]domain.DiagnosticSample(nil), out.Samples...)
+	if reason != "success" && r.response != nil {
+		out.Response, out.ResponsePreview, out.ResponseReadComplete = r.response.finish(true)
+		r.response = nil
+	}
 
 	return out
 }
@@ -358,6 +363,11 @@ func (r *Recorder) Body(body io.ReadCloser) io.ReadCloser {
 	if r == nil {
 		return body
 	}
+	r.mu.Lock()
+	if r.response == nil {
+		r.response = newResponseCapture()
+	}
+	r.mu.Unlock()
 	return &observedBody{ReadCloser: body, r: r}
 }
 
@@ -369,6 +379,9 @@ type observedBody struct {
 func (b *observedBody) Read(p []byte) (int, error) {
 	n, e := b.ReadCloser.Read(p)
 	b.r.mu.Lock()
+	if b.r.response != nil {
+		b.r.response.add(p[:n], e)
+	}
 	if n > 0 {
 		b.r.value.ReceivedBytes += int64(n)
 		b.r.value.LastReadAt = time.Now().UTC().Format(time.RFC3339Nano)

@@ -16,11 +16,16 @@ type IPInput struct {
 	RebindKeys []string `json:"rebind_keys,omitempty"`
 }
 type KeyState struct {
-	KeyID     string        `json:"key_id"`
-	Enabled   bool          `json:"enabled"`
-	Revision  StateRevision `json:"revision"`
-	Reason    string        `json:"reason"`
-	UpdatedAt string        `json:"updated_at"`
+	PreventAutoDisable bool          `json:"prevent_auto_disable"`
+	KeyID              string        `json:"key_id"`
+	Enabled            bool          `json:"enabled"`
+	Revision           StateRevision `json:"revision"`
+	Reason             string        `json:"reason"`
+	UpdatedAt          string        `json:"updated_at"`
+}
+type KeyProtectionWrite struct {
+	ExpectedRevision   StateRevision `json:"expected_revision"`
+	PreventAutoDisable *bool         `json:"prevent_auto_disable"`
 }
 type StateItem struct {
 	KeyID            string        `json:"key_id"`

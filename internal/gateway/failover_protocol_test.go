@@ -69,7 +69,7 @@ func TestFailoverFourProtocolsJSONAndSSE(t *testing.T) {
 									io.WriteString(w, tc.start)
 									w.(http.Flusher).Flush()
 								}
-								io.WriteString(w, ": hidden\n\ndata: "+quotaError+"\n\n"+tc.end)
+								io.WriteString(w, "data: "+quotaError+"\n\n"+tc.end)
 								return
 							}
 							io.WriteString(w, tc.start+tc.end)

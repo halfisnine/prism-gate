@@ -42,7 +42,7 @@ func main(){
   request,e:=http.NewRequestWithContext(c.Request.Context(),"POST",gate+"/v1/chat/completions",bytes.NewReader(raw));if e!=nil{c.AbortWithStatus(500);return};request.Header.Set("Authorization","Bearer "+key);request.Header.Set("Content-Type","application/json")
   info:=&relaycommon.RelayInfo{ChannelMeta:&relaycommon.ChannelMeta{UpstreamModelName:"gpt-test"},StartTime:time.Now(),IsStream:input.Stream,RelayFormat:types.RelayFormatOpenAI};info.SetEstimatePromptTokens(3)
   response,e:=channel.DoRequest(c,request,info);if e!=nil{c.AbortWithStatus(502);return};defer response.Body.Close()
-  if input.Stream{_,_=openai.OaiStreamHandler(c,info,response)}else{c.Header("Content-Type",response.Header.Get("Content-Type"));c.Status(response.StatusCode);_,_=io.Copy(c.Writer,response.Body)}
+  if input.Stream{_,handlerError:=openai.OaiStreamHandler(c,info,response);fmt.Printf("fixture_stream_result request_id=%s returned_error=%t\n",c.GetString(common.RequestIdKey),handlerError!=nil)}else{c.Header("Content-Type",response.Header.Get("Content-Type"));c.Status(response.StatusCode);_,_=io.Copy(c.Writer,response.Body)}
  })
  listener,e:=net.Listen("tcp","127.0.0.1:0");must(e);server:=&http.Server{Handler:router,ReadHeaderTimeout:10*time.Second};go func(){_ = server.Serve(listener)}()
  raw,e:=common.Marshal(map[string]string{"url":"http://"+listener.Addr().String(),"admin_token":"fixture-admin"});must(e);must(os.WriteFile(state,raw,0600));fmt.Println("isolated silvermoon transport ready")

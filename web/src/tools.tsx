@@ -160,6 +160,7 @@ export function DiscoveryModal({
                   <tr>
                     <th>选择</th>
                     <th>下游模型名称</th>
+                    {targetFilter.mapping !== "unmapped" && <th>已映射对外模型</th>}
                     <th>计费方式</th>
                     <th>协议能力</th>
                   </tr>
@@ -185,6 +186,7 @@ export function DiscoveryModal({
                         />
                       </td>
                       <td>{m.name}</td>
+                      {targetFilter.mapping !== "unmapped" && <td>{targetFilter.mappedModels.get(m.name)?.map(model => model.public_name).join(" / ") || "未映射"}</td>}
                       <td title={sourceFor(m.name)?.error || (sourceFor(m.name) ? '来自本渠道价格目录' : '价格目录尚未提供可确认的计费方式')}>{billingLabels[sourceBilling(sourceFor(m.name))]}</td>
                       <td>
                         {m.protocols.map((p) => names[p]).join(" / ")}

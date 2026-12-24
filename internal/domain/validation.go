@@ -177,7 +177,7 @@ func oneOf(value string, values ...string) bool {
 	return false
 }
 func ValidAuditAction(action AuditAction) bool {
-	return oneOf(string(action), string(AuditAdminLogin), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect))
+	return oneOf(string(action), string(AuditAdminLogin), string(AuditDiscard), string(AuditPublish), string(AuditEnable), string(AuditDisable), string(AuditKeyProtection), string(AuditImport), string(AuditRebind), string(AuditChannelCreate), string(AuditChannelUpdate), string(AuditChannelDelete), string(AuditKeyRetire), string(AuditKeyUpdate), string(AuditSettings), string(AuditModel), string(AuditPrice), string(AuditRollback), string(AuditMaintenance), string(AuditRotate), string(AuditCollect))
 }
 
 func (a AuditEvent) Validate() error {

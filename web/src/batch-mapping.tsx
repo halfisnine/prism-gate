@@ -1,7 +1,7 @@
 import {QuoteAdjustmentControls} from "./quote-adjustment";
 import {PriceCatalogSelection} from "./price-catalog-selection";
 import {NameTransformControls,NameTransformInput,namePreview,emptyNameTransform,nameTransformError,transformName} from "./name-transform";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   BatchQuoteBasis,
   QuoteAdjustment,
@@ -28,7 +28,7 @@ import {
   QuoteValues,
 } from "./reference-pricing";
 import { BatchPriceFields, BillingSelect, quoteError, sameQuote } from "./batch-price-fields";
-import { modelBindings } from "./model-bindings";
+import { channelTargetModels, modelBindings } from "./model-bindings";
 import { sourceBilling, SourcePriceValue, useSourcePrices } from "./source-prices";
 import { MultipliedSourcePrice, calculationFormula } from "./source-multipliers";
 type Props = {
@@ -54,6 +54,7 @@ type Row = {
   nameRuleVersion?:number;
 
   modelID?: string;
+  importedModelID?: string;
   reported?: Protocol[];
 };
 type GroupEdit = {adjustment?:QuoteAdjustment;price:FormalQuote;applyPrice:boolean;quoteBasis?:BatchQuoteBasis;billingType:"request"|"token";multiplier:string;ruleEdited?:boolean;billingEdited?:boolean;referenceTargets?:ReferenceTargetEdit[]};
@@ -129,6 +130,7 @@ export function BatchMappingModal({
     current.config.channels.find((c) => c.id === channel?.id)?.protocols ??
     channel?.protocols ??
     [];
+  const mappedModels = useMemo(() => channelTargetModels(current.config.models, channel?.id ?? ""), [current.config.models, channel?.id]);
   const groupLeaderByKey=new Map<string,Row>();
   for(const r of rows){const key=channel?r.publicName:r.modelID!,old=groupLeaderByKey.get(key);if(!old||!active(old)&&active(r))groupLeaderByKey.set(key,r);}
   const activeGroupLeaders=[...groupLeaderByKey.values()].filter(active);
@@ -171,30 +173,38 @@ export function BatchMappingModal({
   function addModels(items: DiscoveredModel[]) {
     if (!channel) return;
     invalidate();
+    setError("");
     setRows((prev) => {
       const out = [...prev];
       for (const m of items) {
-        if (out.some((r) => r.name === m.name)) continue;
-        const name = m.name;
-        const allowed =
-          m.reported_capabilities && m.protocols.length
-            ? protocols.filter((p) => m.protocols.includes(p))
-            : protocols;
-        out.push({
-          key: m.name,
-          name: m.name,
-          publicName: name,
-          manual: false,
-          selected: true,
-          action: "create",
-          protocols: allowed,
-          reported: m.reported_capabilities ? m.protocols : undefined,
-          addReference: savedReference(name,m.name)?.enabled??false,
-          referenceWeight: savedReference(name,m.name)?.weight??"1",
-        });
+        const existing = mappedModels.get(m.name) ?? [];
+        for (const model of existing.length ? existing : [undefined]) {
+          const name = model?.public_name ?? m.name;
+          // Preserve local edits on a repeated import, while allowing one target
+          // to populate each of its existing public models independently.
+          if (out.some(r => r.name === m.name && (model ? r.importedModelID === model.id || r.publicName === name : !r.importedModelID))) continue;
+          const allowed =
+            m.reported_capabilities && m.protocols.length
+              ? protocols.filter((p) => m.protocols.includes(p))
+              : protocols;
+          out.push({
+            key: JSON.stringify([m.name, model?.id ?? null]),
+            name: m.name,
+            publicName: name,
+            manual: false,
+            selected: true,
+            action: model ? "modify" : "create",
+            protocols: model?.protocols ?? allowed,
+            importedModelID: model?.id,
+            reported: m.reported_capabilities ? m.protocols : undefined,
+            addReference: savedReference(name,m.name)?.enabled??false,
+            referenceWeight: savedReference(name,m.name)?.weight??"1",
+          });
+        }
       }
       return out;
     });
+    setNotice(items.some(m=>mappedModels.has(m.name)) ? "已映射目标已带入对应对外模型、当前正式价及定价参数；同一目标的多个对外模型分别列出，重复添加保留本次编辑。" : "已加入本次列表，重复添加保留本次编辑。");
   }
   function changeRow(key: string, patch: Partial<Row>, structural = true) {
     if(patch.publicName!==undefined)patch={...patch,nameRuleVersion};

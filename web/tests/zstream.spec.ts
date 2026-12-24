@@ -161,8 +161,10 @@ test("原生流式协议的真实日志、提交状态与渠道能力沿用既�
       .getByRole("button", { name: "详情", exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "请求详情", exact: true });
-    await expect(dialog).toContainText("SSE已提交");
-    await expect(dialog).toContainText("是（提交后不重放）");
+    await expect(dialog).toContainText("已输出业务，不再切换");
+    await expect(dialog).toContainText("是（HTTP 响应已开始）");
+    await expect(dialog).toContainText("SSE 业务事件已输出");
+    await expect(dialog).toContainText("是（不再切换）");
     await dialog
       .getByRole("button", { name: "对上游响应", exact: true })
       .click();

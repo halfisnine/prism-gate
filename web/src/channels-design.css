@@ -1571,7 +1571,7 @@ input.channel-toggle-input {
 .key-probe-modal .form-grid > label > .model-target-picker {
   margin-top: 7px;
 }
-.key-detail-drawer input,
+.key-detail-drawer input:not([type="checkbox"]),
 .key-detail-drawer textarea,
 .key-probe-modal input,
 .key-probe-modal select {
@@ -1586,7 +1586,7 @@ input.channel-toggle-input {
   background: #fff;
   padding: 6px 10px;
 }
-.key-detail-drawer input,
+.key-detail-drawer input:not([type="checkbox"]),
 .key-probe-modal input,
 .key-probe-modal select {
   height: 34px;
@@ -1595,6 +1595,12 @@ input.channel-toggle-input {
 .key-detail-drawer textarea {
   min-height: 64px;
   resize: vertical;
+}
+.key-detail-drawer .key-detail-section > .checkbox-label {
+  flex-direction: row;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 20px;
 }
 .key-detail-drawer .key-replacement-controls {
   display: flex;
@@ -1750,3 +1756,18 @@ input.channel-toggle-input {
 .channel-pricing-tab .reference-pricing td { white-space: nowrap; }
 .management-dialog.channel-config-drawer > .channel-tabs { overflow-x: auto; }
 .management-dialog.channel-config-drawer > .channel-tabs > button { flex-shrink: 0; }
+.page-channels .channel-toolbar {
+  flex-wrap: wrap;
+}
+.page-channels .channel-toolbar > input {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: none;
+}
+.page-channels .channel-model-search-summary {
+  flex-basis: 100%;
+  color: var(--channel-muted);
+  font-size: 12px;
+}
+
+.key-card-state { flex-wrap: wrap; }

@@ -275,14 +275,14 @@ func (s *SQLStore) InitialModelStates(ctx context.Context, version domain.Versio
 		args = append(args, ch)
 	}
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(channels)), ",")
-	rows, err := tx.QueryContext(ctx, `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM version_members f JOIN version_members a ON a.key_id=f.key_id AND a.channel_id=f.channel_id JOIN app_meta m ON m.active_version_id=a.version_id LEFT JOIN key_states k ON k.key_id=f.key_id WHERE f.version_id=? AND f.channel_id IN (`+placeholders+`)`, args...)
+	rows, err := tx.QueryContext(ctx, `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at,k.prevent_auto_disable FROM version_members f JOIN version_members a ON a.key_id=f.key_id AND a.channel_id=f.channel_id JOIN app_meta m ON m.active_version_id=a.version_id LEFT JOIN key_states k ON k.key_id=f.key_id WHERE f.version_id=? AND f.channel_id IN (`+placeholders+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
 	states := map[string]domain.KeyState{}
 	for rows.Next() {
 		var k domain.KeyState
-		if err = rows.Scan(&k.KeyID, &k.Enabled, &k.Revision, &k.Reason, &k.UpdatedAt); err != nil {
+		if err = rows.Scan(&k.KeyID, &k.Enabled, &k.Revision, &k.Reason, &k.UpdatedAt, &k.PreventAutoDisable); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -356,9 +356,9 @@ func (s *SQLStore) InitialDraftModelStates(ctx context.Context, revision domain.
 		args = append(args, ch)
 	}
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(channels)), ",")
-	query := `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM json_each(?,'$.keys') d JOIN key_states k ON k.key_id=json_extract(d.value,'$.id') WHERE json_extract(d.value,'$.channel_id') IN (` + marks + `)`
+	query := `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at,k.prevent_auto_disable FROM json_each(?,'$.keys') d JOIN key_states k ON k.key_id=json_extract(d.value,'$.id') WHERE json_extract(d.value,'$.channel_id') IN (` + marks + `)`
 	if s.Shared() {
-		query = `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at FROM jsonb_array_elements(?::jsonb->'keys') d JOIN key_states k ON k.key_id=d->>'id' WHERE d->>'channel_id' IN (` + marks + `)`
+		query = `SELECT k.key_id,k.enabled,k.revision,k.reason,k.updated_at,k.prevent_auto_disable FROM jsonb_array_elements(?::jsonb->'keys') d JOIN key_states k ON k.key_id=d->>'id' WHERE d->>'channel_id' IN (` + marks + `)`
 	}
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -367,7 +367,7 @@ func (s *SQLStore) InitialDraftModelStates(ctx context.Context, revision domain.
 	states := map[string]domain.KeyState{}
 	for rows.Next() {
 		var state domain.KeyState
-		if err = rows.Scan(&state.KeyID, &state.Enabled, &state.Revision, &state.Reason, &state.UpdatedAt); err != nil {
+		if err = rows.Scan(&state.KeyID, &state.Enabled, &state.Revision, &state.Reason, &state.UpdatedAt, &state.PreventAutoDisable); err != nil {
 			rows.Close()
 			return nil, err
 		}

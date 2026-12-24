@@ -1,0 +1,8 @@
+.diagnostic-body-viewer { width: min(1180px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+.diagnostic-body-viewer .dialog-body { min-width: 0; overflow-x: hidden; }
+.diagnostic-body-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.diagnostic-body-toolbar label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.diagnostic-body-toolbar input { max-width: 100%; min-width: 0; }
+.diagnostic-body-segment { min-width: 0; }
+.diagnostic-body-segment pre { max-height: 40vh; overflow: auto; white-space: pre; background: #f5f7fb; padding: 12px; border: 1px solid #e1e6ee; border-radius: 6px; font-size: 12px; }
+.persistent-diagnostic-body-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }

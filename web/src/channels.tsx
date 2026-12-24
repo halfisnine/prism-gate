@@ -4,7 +4,7 @@ import { PricingSourcePanel, priceCurrencyLabel, priceUnit } from "./reference-p
 import { ConfigDeleteModal } from "./config-delete";
 import { TargetProbeModal } from "./tools";
 import { draftConversationImpact } from "./routing-policy";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   Plus,
   Upload,
@@ -29,6 +29,7 @@ import type {
   Timeouts,
   TimeoutOverrides,
   LogOverview,
+  Model,
 } from "./contracts";
 import { ErrorRulesEditor } from "./error-rules";
 import { ChannelQuotaRulesEditor } from "./quota-rules";
@@ -56,6 +57,9 @@ const compactProtocolNames: Record<Protocol, string> = {
   gemini: "Gemini",
 };
 const strategyNames = {round_robin: "轮询", weighted: "加权", priority: "优先级"};
+function matchesMappedModel(model: Model, channelID: string, query: string) {
+  return !query || model.public_name.toLowerCase().includes(query) || modelBindings(model).find(b => b.channel_id === channelID)?.routes.some(r => r.downstream_name.toLowerCase().includes(query));
+}
 export function managementError(e: unknown) {
   if (e instanceof ApiError && e.status === 409)
     return "生效配置已被其他操作修改，输入已保留。请取消并刷新后重新编辑。";
@@ -72,6 +76,17 @@ export function ChannelsWorkspace(
   const [pool, setPool] = useState<LogOverview | null>(null);
   const [reload, setReload] = useState(0);
   const [adapter, setAdapter] = useState("");
+  const [modelQuery, setModelQuery] = useState("");
+  const modelTerm = modelQuery.trim().toLowerCase();
+  const [searchExpanded, setSearchExpanded] = useState<Record<string, boolean>>({});
+  const modelsByChannel = useMemo(() => {
+    const index = new Map<string, Model[]>();
+    for (const model of draft.config.models) for (const binding of modelBindings(model)) {
+      const models = index.get(binding.channel_id) ?? [];
+      models.push(model); index.set(binding.channel_id, models);
+    }
+    return index;
+  }, [draft.config.models]);
   const [batchChannel,setBatchChannel]=useState<Channel|null>(null);
   const [modelEdit, setModelEdit] = useState<EditableModel | "new" | null>(
     null,
@@ -130,11 +145,11 @@ export function ChannelsWorkspace(
     let cancelled = false;
     setBusy(true);
     get<ChannelPage>(
-      `channels?limit=50&query=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `channels?limit=50&query=${encodeURIComponent(query)}&model_query=${encodeURIComponent(modelQuery)}&adapter=${encodeURIComponent(adapter)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       credential,
     )
       .then((data) => {
-        if (!cancelled) setPage(data);
+        if (!cancelled) { setPage(data); setError(""); }
       })
       .catch((e) => {
         if (!cancelled) fail(e);
@@ -145,7 +160,7 @@ export function ChannelsWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [credential, cursor, draft.revision, query, reload]);
+  }, [credential, cursor, draft.revision, query, modelQuery, adapter, reload]);
   async function saved(next: Draft) {
     setEditor(null);
     setCursor("");
@@ -174,7 +189,7 @@ export function ChannelsWorkspace(
   const shown = (page?.items || []).filter(
     (c) => !adapter || c.adapter === adapter,
   );
-  const matching=draft.config.channels.filter(c=>(!adapter||c.adapter===adapter)&&(c.name+" "+c.base_url).toLowerCase().includes(query.toLowerCase()));
+  const matching=draft.config.channels.filter(c=>(!adapter||c.adapter===adapter)&&(c.name+" "+c.base_url).toLowerCase().includes(query.toLowerCase())&&(!modelTerm||(modelsByChannel.get(c.id)??[]).some(m=>matchesMappedModel(m,c.id,modelTerm))));
   const selectedRows=draft.config.channels.filter(c=>!!selected[c.id]);
   function openEditor(channel: Channel | "new", tab = "basic") {
     setEditorTab(tab);
@@ -254,6 +269,19 @@ export function ChannelsWorkspace(
             setPrevious([]);
           }}
         />
+        <input
+          aria-label="搜索已挂载模型"
+          placeholder="搜索对外模型或下游模型"
+          title="搜索已挂载的对外模型名或本渠道下游目标名，包含已关闭映射"
+          maxLength={256}
+          value={modelQuery}
+          onChange={e => {
+            setModelQuery(e.target.value);
+            setSearchExpanded({});
+            setCursor("");
+            setPrevious([]);
+          }}
+        />
         <div className="adapter-tabs">
           <span>适配器类型：</span>
           {["", ...new Set(draft.config.channels.map((c) => c.adapter))].map(
@@ -261,13 +289,14 @@ export function ChannelsWorkspace(
               <button
                 key={a}
                 className={adapter === a ? "active" : ""}
-                onClick={() => setAdapter(a)}
+                onClick={() => { setAdapter(a); setCursor(""); setPrevious([]); }}
               >
                 {a || `全部 (${draft.config.channels.length})`}
               </button>
             ),
           )}
         </div>
+        {!!modelTerm && <span className="channel-model-search-summary" role="status">匹配 {matching.length} 个渠道 · 下游名称仅匹配所属渠道</span>}
       </div>
       <div className="management-bulk-toolbar" aria-label="渠道批量操作">
         <button className="button" disabled={busy||!matching.length} onClick={()=>setSelected(Object.fromEntries(matching.map(c=>[c.id,c])))}>全选筛选结果（{matching.length}）</button>
@@ -289,9 +318,9 @@ export function ChannelsWorkspace(
         </div>
         <div className="channel-groups">
           {shown.map((ch) => {
-            const models = draft.config.models.filter((m) =>
-              modelBindings(m).some((b) => b.channel_id === ch.id),
-            );
+            const channelModels = modelsByChannel.get(ch.id) ?? [];
+            const models = channelModels.filter(m => matchesMappedModel(m, ch.id, modelTerm));
+            const isExpanded = modelTerm ? searchExpanded[ch.id] !== false : !!expanded[ch.id];
             const channelPool = pool?.key_pool_known ? pool.channels.find(c => c.id === ch.id) : undefined;
             const keyPoolStatus = channelPool ? `${channelPool.available}/${channelPool.keys} 已确认可用${channelPool.unknown ? " · 含未知状态" : ""}` : "状态未知";
             return (
@@ -299,18 +328,18 @@ export function ChannelsWorkspace(
                 <div className="channel-group-head">
                   <button
                     className="group-toggle"
-                    aria-label={`${!!expanded[ch.id] ? "收起" : "展开"}渠道 ${ch.name}`}
-                    aria-expanded={!!expanded[ch.id]}
+                    aria-label={`${isExpanded ? "收起" : "展开"}渠道 ${ch.name}`}
+                    aria-expanded={isExpanded}
                     onClick={() =>
-                      setExpanded((v) => ({
+                      (modelTerm ? setSearchExpanded : setExpanded)((v) => ({
                         ...v,
-                        [ch.id]: !v[ch.id],
+                        [ch.id]: !isExpanded,
                       }))
                     }
                   >
                     <ChevronDown
                       size={16}
-                      className={!!expanded[ch.id] ? "rotated" : ""}
+                      className={isExpanded ? "rotated" : ""}
                     />
                   </button>
                   <span
@@ -370,10 +399,10 @@ export function ChannelsWorkspace(
                     <button className="text-link danger" disabled={busy} aria-label={`删除渠道 ${ch.name}`} onClick={() => setDeleting(ch)}>删除</button>
                   </div>
                 </div>
-                {!!expanded[ch.id] && (
+                {isExpanded && (
                   <div className="table-scroll">
                     <div className="channel-table-caption">
-                      已挂载模型（{models.length}）
+                      <b>已挂载模型（{channelModels.length}）{!!modelTerm && ` · 匹配 ${models.length} 个`}</b>
                       <span>配置占比按行内协议计算</span>
                     </div>
                     <table className="channel-mapping-table">
@@ -487,7 +516,7 @@ export function ChannelsWorkspace(
                     </table>
                     {!models.length && (
                       <div className="empty compact-empty">
-                        尚未关联对外模型，可在模型与报价中配置。
+                        {modelTerm ? "未找到匹配的已挂载模型，请调整模型搜索条件。" : "尚未关联对外模型，可在模型与报价中配置。"}
                       </div>
                     )}
                   </div>
@@ -497,7 +526,7 @@ export function ChannelsWorkspace(
           })}
           {!shown.length && (
             <section className="card empty">
-              {busy ? "读取中…" : "暂无渠道，点击新增渠道开始配置。"}
+              {busy ? "读取中…" : modelTerm || query || adapter ? "未找到匹配的渠道或已挂载模型，请调整筛选条件。" : "暂无渠道，点击新增渠道开始配置。"}
             </section>
           )}
         </div>
@@ -505,7 +534,7 @@ export function ChannelsWorkspace(
       }
       <section className="card management-table-card">
         <div className="table-pagination">
-          <span>共 {draft.config.channels.length} 个渠道 · 每页最多50个</span>
+          <span>{modelTerm || query || adapter ? `匹配 ${matching.length} 个渠道 / 共 ${draft.config.channels.length} 个` : `共 ${draft.config.channels.length} 个渠道`} · 每页最多50个</span>
           <button
             className="button"
             disabled={!previous.length || busy}
@@ -998,7 +1027,7 @@ function ChannelEditorForm({
               <div>
                 <strong>凭据生效规则：Key 启停即时生效</strong>
                 ；录入、退役和备注等配置保存后立即生效。
-                仅明确欠费自动停用；已有 Responses 会话固定原渠道、原目标、原
+                未开启保护的 Key 仅在明确欠费时自动停用；已有 Responses 会话固定原渠道、原目标、原
                 Key。
               </div>
             </div>

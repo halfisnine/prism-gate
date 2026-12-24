@@ -245,9 +245,9 @@ func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q do
 	for _, k := range active.Keys {
 		am[k.ID] = k
 	}
-	querySQL := `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id AND json_extract(c.value,'$.ip_rewrite.enabled')=1 AND COALESCE(json_extract(c.value,'$.ip_rewrite.bindings.'||k.id),'')='')) AND instr(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT json_extract(c.value,'$.ip_rewrite.bindings.'||k.id) FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
+	querySQL := `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,s.prevent_auto_disable,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id AND json_extract(c.value,'$.ip_rewrite.enabled')=1 AND COALESCE(json_extract(c.value,'$.ip_rewrite.bindings.'||k.id),'')='')) AND instr(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT json_extract(c.value,'$.ip_rewrite.bindings.'||k.id) FROM json_each(?,'$.channels') c WHERE json_extract(c.value,'$.id')=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
 	if tx.pg {
-		querySQL = `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id AND c->'ip_rewrite'->>'enabled'='true' AND COALESCE(c->'ip_rewrite'->'bindings'->>k.id,'')='')) AND strpos(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT c->'ip_rewrite'->'bindings'->>k.id FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
+		querySQL = `SELECT k.seq,k.id,k.channel_id,s.enabled,s.revision,s.reason,s.updated_at,s.prevent_auto_disable,COALESCE(l.name,k.id),COALESCE(l.note,'') FROM key_secrets k JOIN key_states s ON s.key_id=k.id LEFT JOIN key_labels l ON l.key_id=k.id WHERE k.seq>? AND (?='' OR k.channel_id=?) AND (?='' OR ?='unbound' OR s.enabled=?) AND (?<>'unbound' OR EXISTS(SELECT 1 FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id AND c->'ip_rewrite'->>'enabled'='true' AND COALESCE(c->'ip_rewrite'->'bindings'->>k.id,'')='')) AND strpos(lower(COALESCE(l.name,k.id)||' '||k.id||' '||COALESCE((SELECT c->'ip_rewrite'->'bindings'->>k.id FROM jsonb_array_elements(?::jsonb->'channels') c WHERE c->>'id'=k.channel_id LIMIT 1),'')),lower(?))>0 ORDER BY k.seq LIMIT ?`
 	}
 	args := []any{q.Before, channel, channel, status, status, status == "enabled", status, draftRaw, draftRaw, query}
 	if Immediate(ctx) {
@@ -268,7 +268,7 @@ func (s *SQLStore) Keys(ctx context.Context, channel, status, query string, q do
 	for rows.Next() {
 		var seq int64
 		var v domain.KeyView
-		if err = rows.Scan(&seq, &v.ID, &v.ChannelID, &v.Enabled, &v.StateRevision, &v.DisabledReason, &v.StateUpdatedAt, &v.Name, &v.Note); err != nil {
+		if err = rows.Scan(&seq, &v.ID, &v.ChannelID, &v.Enabled, &v.StateRevision, &v.DisabledReason, &v.StateUpdatedAt, &v.PreventAutoDisable, &v.Name, &v.Note); err != nil {
 			return page, err
 		}
 		if len(page.Items) == q.Limit {

@@ -12,6 +12,7 @@ import (
 type Repository interface {
 	ReadState(context.Context, string) (domain.KeyState, error)
 	ChangeState(context.Context, string, domain.StateRevision, bool, string, bool) (domain.KeyState, error)
+	SetKeyProtection(context.Context, string, domain.StateRevision, bool) (domain.KeyState, error)
 }
 type Service struct {
 	repo      Repository
@@ -95,6 +96,12 @@ func (s *Service) Read(ctx context.Context, id string) (domain.KeyState, error) 
 	return s.syncLocked(ctx, id)
 }
 func (s *Service) Change(ctx context.Context, id string, expected domain.StateRevision, enabled bool, reason string, quota bool) (domain.KeyState, error) {
+	return s.mutate(ctx, id, expected, func() (domain.KeyState, error) { return s.repo.ChangeState(ctx, id, expected, enabled, reason, quota) })
+}
+func (s *Service) SetProtection(ctx context.Context, id string, expected domain.StateRevision, protect bool) (domain.KeyState, error) {
+	return s.mutate(ctx, id, expected, func() (domain.KeyState, error) { return s.repo.SetKeyProtection(ctx, id, expected, protect) })
+}
+func (s *Service) mutate(ctx context.Context, id string, expected domain.StateRevision, write func() (domain.KeyState, error)) (domain.KeyState, error) {
 	unlock, err := s.lock(ctx, id)
 	if err != nil {
 		return domain.KeyState{}, err
@@ -108,7 +115,7 @@ func (s *Service) Change(ctx context.Context, id string, expected domain.StateRe
 	}
 	s.pending[id] = true
 	s.mu.Unlock()
-	state, err := s.repo.ChangeState(ctx, id, expected, enabled, reason, quota)
+	state, err := write()
 	if err == nil {
 		s.apply(state)
 		s.mu.Lock()

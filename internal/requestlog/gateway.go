@@ -25,6 +25,10 @@ func (l *Logger) Request(m gateway.Metadata) {
 		result = "timeout"
 	}
 	r := &domain.LogRequest{TestConfigSource: m.TestConfigSource, TestBaseVersion: m.TestBaseVersion, Source: m.Source, DraftRevision: m.DraftRevision, RoutingPolicy: m.RoutingPolicy.Clone(), StopReason: m.StopReason, LastAttempt: m.LastAttempt, AssociationID: m.AssociationID, Stream: m.Stream, ResponseCommitted: m.Committed, ID: m.RequestID, StartedAt: m.StartedAt.UTC().Format(time.RFC3339Nano), UpstreamSlot: m.UpstreamSlot, Protocol: m.Protocol, Model: m.Model, ChannelID: m.Channel, TargetID: m.TargetID, TargetName: m.TargetName, KeyID: m.KeyID, Result: result, Status: m.Status, Reason: m.Reason, DurationMS: m.Duration.Milliseconds(), FirstResponseMS: m.FirstResponseMS, Attempts: m.Attempts, Accepted: m.Accepted, Usage: m.Usage}
+	if m.Stream {
+		started := m.BusinessStarted
+		r.BusinessStarted = &started
+	}
 	if m.RoutingPolicy != nil {
 		n := m.ChannelsTried
 		r.ChannelsTried = &n
@@ -66,6 +70,11 @@ func (l *Logger) Attempt(a gateway.Attempt) {
 		l.SubmitDiagnostic(*a.Diagnostic)
 	}
 	r := &domain.LogAttempt{TestConfigSource: a.TestConfigSource, TestBaseVersion: a.TestBaseVersion, DraftRevision: a.DraftRevision, Source: a.Source, ClassificationEvidence: a.Classification.Evidence, RoutingAction: a.RoutingAction, RoutingReason: a.RoutingReason, AssociationID: a.AssociationID, Stream: a.Stream, ResponseCommitted: a.Committed, RequestID: a.RequestID, Sequence: a.Attempts, StartedAt: a.StartedAt.UTC().Format(time.RFC3339Nano), ChannelID: a.Channel, TargetID: a.TargetID, TargetName: a.TargetName, KeyID: a.KeyID, Version: a.Version, StateRevision: a.StateRevision, Status: a.Status, Category: a.Classification.Category, ClassificationRule: a.Classification.RuleID, Reason: a.Classification.Reason, DurationMS: a.Duration.Milliseconds(), FirstResponseMS: a.FirstResponseMS, Usage: a.Usage}
+	r.QuotaProtection, r.QuotaAction = a.QuotaProtection, a.QuotaAction
+	if a.Stream {
+		started := a.BusinessStarted
+		r.BusinessStarted = &started
+	}
 	for _, key := range []string{"error.code", "response.error.code", "data.error.code"} {
 		if code := a.Classification.Evidence[key]; code != "" {
 			r.ErrorCode = code

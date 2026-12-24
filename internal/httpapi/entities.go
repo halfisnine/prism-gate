@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/halfisnine/prism-gate/internal/domain"
 )
@@ -141,6 +142,25 @@ func (s *Server) manageEntities(w http.ResponseWriter, r *http.Request) bool {
 	parts := strings.Split(path, "/")
 	if len(parts) >= 2 && domain.ValidID(parts[1]) {
 		id := parts[1]
+		if parts[0] == "keys" && len(parts) == 3 && parts[2] == "auto-disable-protection" && r.Method == http.MethodPatch {
+			var req domain.KeyProtectionWrite
+			if !readManagementJSON(w, r, &req) {
+				return true
+			}
+			if req.PreventAutoDisable == nil || req.ExpectedRevision < 1 || int64(req.ExpectedRevision) >= domain.MaxRevision {
+				s.managementError(w, domain.Invalid("protection", "required_or_invalid_revision"))
+				return true
+			}
+			result, err := s.states.SetProtection(ctx, id, req.ExpectedRevision, *req.PreventAutoDisable)
+			if errors.Is(err, domain.ErrStateUncertain) {
+				writeError(w, 503, "state_unavailable", "保护设置结果暂未确认，请重新读取Key状态后核对。")
+			} else if err != nil {
+				s.managementError(w, err)
+			} else {
+				data(w, result)
+			}
+			return true
+		}
 		if len(parts) == 2 && parts[0] == "channels" {
 			switch r.Method {
 			case http.MethodPatch:
@@ -252,9 +272,40 @@ func (s *Server) listChannels(ctx context.Context, w http.ResponseWriter, r *htt
 		writeError(w, 400, "invalid_query", "搜索条件过长。")
 		return
 	}
+	modelQuery := values.Get("model_query")
+	adapter := values.Get("adapter")
+	if len(values["model_query"]) > 1 || len(values["adapter"]) > 1 || len(modelQuery) > 256 || !utf8.ValidString(modelQuery) {
+		writeError(w, 400, "invalid_query", "模型搜索条件无效或过长。")
+		return
+	}
+	switch domain.Adapter(adapter) {
+	case "", domain.NewAPI, domain.Sub2API, domain.Compatible:
+	default:
+		writeError(w, 400, "invalid_query", "适配器筛选条件无效。")
+		return
+	}
+	modelQuery = strings.ToLower(strings.TrimSpace(modelQuery))
+	mappedChannels := map[string]bool{}
+	if modelQuery != "" {
+		for _, model := range draft.Config.Models {
+			publicMatch := strings.Contains(strings.ToLower(model.PublicName), modelQuery)
+			for _, binding := range model.Bindings() {
+				if publicMatch {
+					mappedChannels[binding.ChannelID] = true
+					continue
+				}
+				for _, target := range binding.Routes {
+					if strings.Contains(strings.ToLower(target.DownstreamName), modelQuery) {
+						mappedChannels[binding.ChannelID] = true
+						break
+					}
+				}
+			}
+		}
+	}
 	filtered := []domain.Channel{}
 	for _, ch := range draft.Config.Channels {
-		if strings.Contains(strings.ToLower(ch.Name+" "+ch.BaseURL), query) {
+		if strings.Contains(strings.ToLower(ch.Name+" "+ch.BaseURL), query) && (adapter == "" || string(ch.Adapter) == adapter) && (modelQuery == "" || mappedChannels[ch.ID]) {
 			filtered = append(filtered, ch)
 		}
 	}

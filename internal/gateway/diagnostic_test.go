@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/halfisnine/prism-gate/internal/diagnostic"
+	"github.com/halfisnine/prism-gate/internal/domain"
 )
 
 func TestDiagnosticCanceledStreamKeepsFullRequestWithoutReplaying(t *testing.T) {
@@ -70,6 +71,10 @@ func TestDiagnosticCanceledStreamKeepsFullRequestWithoutReplaying(t *testing.T) 
 		if e != nil || !strings.Contains(string(saved), "tail-stop") {
 			t.Fatal("actual supplier body lost", e)
 		}
+		responseRaw, err := diagnostic.Decode(*a.Diagnostic.Response)
+		if err != nil || !strings.Contains(string(responseRaw), "provider-id") || a.Diagnostic.Response.Complete {
+			t.Fatal("canceled SSE evidence absent or falsely complete", err, a.Diagnostic)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("missing attempt")
 	}
@@ -77,6 +82,26 @@ func TestDiagnosticCanceledStreamKeepsFullRequestWithoutReplaying(t *testing.T) 
 	case <-downClosed:
 	case <-time.After(time.Second):
 		t.Fatal("supplier body not closed")
+	}
+}
+
+func TestDiagnosticManagementLateValidationKeepsResponse(t *testing.T) {
+	for _, raw := range []string{`{"unexpected":"HTTP200 but no choices"}`, `{"choices":[{"message":{"content":"` + strings.Repeat("long-probe-text", 4000) + `"}}]}`} {
+		t.Run(raw[:20], func(t *testing.T) {
+			down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, raw) }))
+			defer down.Close()
+			f := setupEngine(t, down.URL, nil)
+			version, _ := f.repo.ActiveVersion(context.Background())
+			out := f.e.TestInference(httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"public-a"}`)), domain.Chat, domain.VersionID(version))
+			meta := <-f.events
+			if out.Success || meta.Reason == "" || meta.Diagnostic.EndReason != meta.Reason || meta.Diagnostic.Response == nil {
+				t.Fatal(out, meta.Reason, meta.Diagnostic)
+			}
+			got, e := diagnostic.Decode(*meta.Diagnostic.Response)
+			if e != nil || string(got) != raw {
+				t.Fatal("late validation lost original response", e)
+			}
+		})
 	}
 }
 func TestDiagnosticMissingTerminalDoesNotChangeLegacyResponse(t *testing.T) {
@@ -119,9 +144,49 @@ func TestDiagnosticNonStreamWriteFailureKeepsSupplierBody(t *testing.T) {
 	if a.Diagnostic.ReceivedBytes != int64(len(response)) || a.Diagnostic.LastReadAt == "" || !a.Diagnostic.UsageSeen || a.Diagnostic.EffectiveEvents != 1 {
 		t.Fatal(a.Diagnostic)
 	}
+	responseRaw, err := diagnostic.Decode(*meta.Diagnostic.Response)
+	if err != nil || string(responseRaw) != response {
+		t.Fatal("late write failure lost supplier response", err)
+	}
 	body, e := diagnostic.Decode(meta.Diagnostic.Outbound)
 	if e != nil || !strings.Contains(string(body), "question") {
 		t.Fatal("actual sent body lost after late write failure", e)
+	}
+}
+
+func TestDiagnosticLargeErrorResponseKeepsTailAndOriginalModel(t *testing.T) {
+	raw := `{"error":{"message":"` + strings.Repeat("中间内容", 20000) + `TAIL-ERROR"},"model":"target-a"}`
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500); io.WriteString(w, raw) }))
+	defer down.Close()
+	f := setupEngine(t, down.URL, nil)
+	attempts := make(chan Attempt, 1)
+	f.e.ObserveAttempt = func(a Attempt) { attempts <- a }
+	f.call(`{"model":"public-a"}`, nil)
+	a := <-attempts
+	if a.Diagnostic.Response == nil {
+		t.Fatal("response absent")
+	}
+	got, e := diagnostic.Decode(*a.Diagnostic.Response)
+	if e != nil || string(got) != raw {
+		t.Fatal("full response mismatch", e)
+	}
+	p := a.Diagnostic.ResponsePreview
+	if p == nil || p.TotalBytes != int64(len(raw)) || !strings.HasSuffix(string(p.Data), `TAIL-ERROR"},"model":"target-a"}`) {
+		t.Fatal("tail missing", p)
+	}
+}
+func TestDiagnosticBodyLimitDoesNotLimitAllowedResponse(t *testing.T) {
+	raw := `{"error":{"message":"` + strings.Repeat("x", diagnostic.BodyLimit) + `TAIL"}}`
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500); io.WriteString(w, raw) }))
+	defer down.Close()
+	f := setupEngine(t, down.URL, nil)
+	f.e.config.Limits.ResponseBodyBytes = 16 << 20
+	attempts := make(chan Attempt, 1)
+	f.e.ObserveAttempt = func(a Attempt) { attempts <- a }
+	_, _, meta := f.call(`{"model":"public-a"}`, nil)
+	a := <-attempts
+	if meta.Reason == "response_too_large" || a.Diagnostic.Response == nil || a.Diagnostic.Response.State != "body_limit" || !strings.HasSuffix(string(a.Diagnostic.ResponsePreview.Data), `TAIL"}}`) {
+		t.Fatal(meta.Reason, a.Diagnostic)
 	}
 }
 

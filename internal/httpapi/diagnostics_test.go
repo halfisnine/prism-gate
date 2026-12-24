@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"strings"
@@ -57,4 +59,43 @@ func TestDiagnosticAdminReadOnlyBodyAndCorrelation(t *testing.T) {
 	if e != nil || after.Revision != before.Revision {
 		t.Fatal("diagnostic read wrote config", e)
 	}
+}
+
+func TestDiagnosticResponsePreviewAndDownload(t *testing.T) {
+	f := entitySetup(t)
+	raw := append(bytes.Repeat([]byte("middle"), 16000), []byte("RESPONSE-END")...)
+	r := diagnostic.New(strings.Repeat("c", 32), "", "", 1)
+	body := r.Body(io.NopCloser(bytes.NewReader(raw)))
+	io.Copy(io.Discard, body)
+	body.Close()
+	d := r.Finish("provider_error")
+	if err := f.repo.WriteDiagnostics(context.Background(), []domain.Diagnostic{d}); err != nil {
+		t.Fatal(err)
+	}
+	var p domain.DiagnosticPreviewResult
+	f.call("GET", "diagnostics/"+d.RequestID+"/preview?attempt=1", nil, 200, &p)
+	if len(p.Segments) != 2 || !strings.HasSuffix(decodePreview(t, p.Segments[1].Data), "RESPONSE-END") {
+		t.Fatal(p)
+	}
+	f.call("GET", "diagnostics/"+d.RequestID+"/preview?attempt=bad", nil, 400, nil)
+	req, _ := http.NewRequest("GET", f.http.URL+"/api/admin/diagnostics/"+d.RequestID+"/body?attempt=1&kind=response", nil)
+	req.Header.Set("Authorization", "Bearer "+f.admin)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	got, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 || !bytes.Equal(got, raw) {
+		t.Fatal(resp.StatusCode)
+	}
+}
+
+func decodePreview(t *testing.T, s string) string {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }

@@ -43,7 +43,8 @@ type Metadata struct {
 	Stream                       bool
 	// Committed tracks SSE headers/data committed before terminal handling.
 
-	Committed bool
+	Committed       bool
+	BusinessStarted bool
 
 	FailureCapture                                            *FinalRecord
 	RequestID                                                 string
@@ -151,6 +152,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	var lastResponseHeaders http.Header
 	var lastBody []byte
 	outboundDiagnosticSaved := false
+	var lastResponseDiagnostic *diagnostic.Recorder
 	w = diag.ObserveWriter(w)
 	captureDownstream := func(f *FinalRecord) {
 		f.DownstreamBody, f.DownstreamBodyTruncated = boundedCopy(lastBody)
@@ -163,12 +165,27 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 	var localEvidence string
 	var localIncomplete bool
 	var root context.Context
+	output := &streamOutput{}
 	finalized := false
 	defer func() {
+		if output.committed {
+			meta.Status, meta.Committed = output.status, true
+		}
+		meta.BusinessStarted = output.businessStarted
 		if meta.StopReason == "" {
 			meta.StopReason = meta.Reason
 			if meta.StopReason == "" && meta.Status > 0 && meta.Status < 400 {
 				meta.StopReason = "success"
+			}
+		}
+		if test != nil {
+			if meta.Status >= 200 && meta.Status < 300 && meta.Reason == "" {
+				description := test.writer.describe(protocol)
+				if description.Truncated && !description.Stream {
+					meta.Reason, meta.StopReason = "response_limit", "response_limit"
+				} else if !description.Success {
+					meta.Reason, meta.StopReason = description.Category, description.Category
+				}
 			}
 		}
 		stopDiagnostic()
@@ -182,6 +199,12 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 			reason = "missing_terminal"
 		}
 		record := diag.Finish(reason)
+		if lastResponseDiagnostic != nil {
+			record.Response, record.ResponsePreview, record.ResponseReadComplete = lastResponseDiagnostic.TakeResponse(meta.Reason != "" || meta.Status >= 400 || diagnosticAbnormal)
+			if record.Response != nil {
+				record.ResponseAttempt = meta.Attempts
+			}
+		}
 		if meta.Reason != "" || meta.Status >= 400 || diagnosticAbnormal {
 			record.Inbound = diagnostic.Compress(original)
 			record.Inbound.Complete = bodyReadComplete && record.Inbound.Complete
@@ -192,14 +215,6 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		meta.Diagnostic = &record
 		if test != nil {
 			meta.Source = "model_test"
-			if meta.Status >= 200 && meta.Status < 300 && meta.Reason == "" {
-				description := test.writer.describe(protocol)
-				if description.Truncated && !description.Stream {
-					meta.Reason, meta.StopReason = "response_limit", "response_limit"
-				} else if !description.Success {
-					meta.Reason, meta.StopReason = description.Category, description.Category
-				}
-			}
 			meta.TestCapture = makeFinal(meta.Version, finalerror.Error{}, finalerror.Result{Status: meta.Status, Body: string(test.writer.body)}, r, original)
 			meta.TestCapture.ResponseLength = test.writer.size
 			captureDownstream(meta.TestCapture)
@@ -230,6 +245,11 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		}
 		if status < 500 || status == 501 {
 			result := finalerror.Result{Status: status, Body: inboundErrorBody(protocol, status, reason, message), Passthrough: true, Reason: "outside_scope"}
+			if output.committed {
+				terminal := finalerror.Error{Source: "inbound", Status: status, Code: reason}
+				e.sendStreamFinal(root, w, r, protocol, &meta, output, terminal, result, original, nil, nil, captureDownstream)
+				return
+			}
 			result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
 			meta.FailureCapture = makeFinal(meta.Version, finalerror.Error{Source: "inbound", Status: status, Code: reason}, result, r, original)
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -243,7 +263,7 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		switch reason {
 		case "routing_exhausted":
 			local = "routing_exhausted"
-		case "total_timeout":
+		case "total_timeout", "first_response_timeout", "stream_idle_timeout":
 			local = "total_timeout"
 		case "no_available_key":
 			local = "no_available_key"
@@ -254,6 +274,10 @@ func (e *Engine) Inference(w http.ResponseWriter, r *http.Request, slot string, 
 		result := finalerror.Resolve(protocol, terminal, nil, nil, nil)
 		if pinned != nil {
 			result = pinned.ResolveFinal(meta.Channel, protocol, terminal)
+		}
+		if output.committed {
+			e.sendStreamFinal(root, w, r, protocol, &meta, output, terminal, result, original, nil, nil, captureDownstream)
+			return
 		}
 		result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
 		meta.Status = result.Status
@@ -764,6 +788,7 @@ routingLoop:
 				meta.RoutingAction, meta.RoutingReason = "", ""
 				meta.Reason = ""
 				attemptStarted := time.Now()
+				diagnosticAbnormal = false
 				meta.OutboundURL = destination
 				lastHeaders = outboundHeaders(headers, destination, len(body))
 				lastBody = body
@@ -773,11 +798,15 @@ routingLoop:
 				var attemptErr error
 				var persistedID string
 				attemptDiag := diagnostic.New(meta.RequestID, r.Header.Get("X-Diagnostic-Trace-ID"), r.Header.Get("X-Silvermoon-Request-ID"), seq)
+				if lastResponseDiagnostic != nil {
+					lastResponseDiagnostic.TakeResponse(false)
+				}
+				lastResponseDiagnostic = attemptDiag
 				attemptDiag.Timeouts(timeouts)
 				diag.Event("attempt_start", strconv.Itoa(seq))
 				callCtx, callCancel := context.WithTimeout(diagnostic.With(ctx, attemptDiag), remainingAuthorization)
 				if stream {
-					result, attemptErr = e.callStream(callCtx, w, destination, headers, body, timeouts, protocol, publicModel.PublicName, func(status int, raw []byte) adapter.Classification {
+					result, attemptErr = e.callStream(callCtx, w, output, destination, headers, body, timeouts, protocol, publicModel.PublicName, func(status int, raw []byte) adapter.Classification {
 						return requestSnapshot.Classify(ch.ID, status, raw)
 					}, func(event []byte) error {
 						if protocol == domain.Responses && test == nil {
@@ -821,8 +850,8 @@ routingLoop:
 				}
 				if result != nil && result.sse {
 					classification = result.classification
-					meta.Committed = result.committed
 				}
+				meta.Committed, meta.BusinessStarted = output.committed, output.businessStarted
 				lastClass = classification
 				if result != nil && result.sse {
 					usage = result.usage
@@ -855,18 +884,33 @@ routingLoop:
 					}
 				}
 				var changeErr error
+				var quotaProtection *bool
+				quotaAction := ""
 				if !draftTest && classified && classification.Category == "quota_insufficient" && ctx.Err() == nil {
-					_, changeErr = e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
+					updated, err := e.states.Change(ctx, selected.ID, state.Revision, false, classification.Reason+":"+classification.RuleID, true)
+					changeErr = err
+					quotaAction = "state_unavailable"
+					if err == nil || errors.Is(err, domain.ErrConflict) {
+						value := updated.PreventAutoDisable
+						quotaProtection = &value
+						if err != nil {
+							quotaAction = "state_conflict"
+						} else if updated.PreventAutoDisable {
+							quotaAction = "protected_skip"
+						} else {
+							quotaAction = "disabled"
+						}
+					}
 				}
 				switchWhy := ""
-				if plan != nil && ctx.Err() == nil && changeErr == nil && !meta.Committed {
+				if plan != nil && ctx.Err() == nil && changeErr == nil && output.canSwitch() {
 					switchWhy = switchReason(routing, classification, attemptErr)
 				}
 				// A reconciled CAS conflict never permits revisiting this Key, but does allow progression.
-				if plan != nil && errors.Is(changeErr, domain.ErrConflict) && ctx.Err() == nil && !meta.Committed {
+				if plan != nil && errors.Is(changeErr, domain.ErrConflict) && ctx.Err() == nil && output.canSwitch() {
 					switchWhy = switchReason(routing, classification, attemptErr)
 				}
-				if plan != nil && binding.RoutingStrategy == domain.Priority && attemptErr == nil && result != nil && !meta.Committed && ctx.Err() == nil && changeErr == nil && classification.Category != "quota_insufficient" && binding.SwitchTargetOn(result.response.StatusCode) && targetIndex+1 < len(targets) {
+				if plan != nil && binding.RoutingStrategy == domain.Priority && attemptErr == nil && result != nil && output.canSwitch() && ctx.Err() == nil && changeErr == nil && classification.Category != "quota_insufficient" && binding.SwitchTargetOn(result.response.StatusCode) && targetIndex+1 < len(targets) {
 					switchWhy = "target_status"
 				}
 				meta.RoutingAction, meta.RoutingReason = "stop", classification.Category
@@ -891,6 +935,7 @@ routingLoop:
 						meta.Source = "model_test"
 					}
 					attempt := Attempt{Metadata: meta, StartedAt: attemptStarted, Classification: classification, Duration: time.Since(attemptStarted)}
+					attempt.QuotaProtection, attempt.QuotaAction = quotaProtection, quotaAction
 					attempt.FirstResponseMS, attempt.Usage = attemptFirst, usage
 					endReason := classification.Category
 					if attemptErr != nil {
@@ -943,11 +988,11 @@ routingLoop:
 					}
 					e.ObserveAttempt(attempt)
 				}
-				if result != nil && result.sse && result.committed {
+				if result != nil && result.sse && (output.businessStarted || output.writeFailed || attemptErr == nil && classification.Category == "success") {
 					if changeErr != nil && !errors.Is(changeErr, domain.ErrConflict) && !errors.Is(changeErr, domain.ErrNotFound) {
 						attemptErr = errors.Join(attemptErr, changeErr)
 					}
-					e.finishStream(ctx, w, r, protocol, &meta, result, attemptErr, pinned, ch.ID, original, captureDownstream)
+					e.finishStream(ctx, w, r, protocol, &meta, output, result, attemptErr, pinned, ch.ID, original, captureDownstream)
 					finalized = true
 					return
 				}
@@ -976,6 +1021,9 @@ routingLoop:
 						fragment, _ := result.body.prefix(snapshotBodyLimit)
 						localEvidence = string(fragment)
 						localIncomplete = true
+					}
+					if output.committed {
+						localEvidence, localIncomplete = attemptErr.Error(), false
 					}
 					status := 502
 					if errors.Is(attemptErr, errFirstResponse) || errors.Is(attemptErr, errStreamIdle) {
@@ -1053,8 +1101,13 @@ routingLoop:
 					return
 				}
 				finalized = true
+				if output.committed {
+					e.sendStreamFinal(ctx, w, r, protocol, &meta, output, terminal, result, original, last.errorFrame, nil, captureDownstream)
+					return
+				}
 				result.Body = finalerror.WithRequestID(protocol, result.Body, meta.RequestID)
-				if last.sse && result.Passthrough {
+				passthroughSSE := last.sse && result.Passthrough && len(last.errorFrame) > 0
+				if passthroughSSE {
 					result.Body = string(replaceErrorFrameData(last.errorFrame, result.Body))
 				}
 				meta.Final = makeFinal(meta.Version, terminal, result, r, original)
@@ -1062,7 +1115,7 @@ routingLoop:
 				meta.Status = result.Status
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
 				_ = controller.SetWriteDeadline(minimumDeadline(ctx, time.Now().Add(120*time.Second)))
-				if last.sse && result.Passthrough {
+				if passthroughSSE {
 					w.Header().Set("Content-Type", "text/event-stream")
 				}
 				w.WriteHeader(result.Status)

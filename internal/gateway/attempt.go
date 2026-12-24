@@ -19,6 +19,8 @@ const snapshotBodyLimit = 64 << 10
 // Attempt transfers bounded raw failure evidence to the observer. Successful
 // attempts carry metadata only. The future log writer owns its queue/retention.
 type Attempt struct {
+	QuotaProtection *bool
+	QuotaAction     string
 	Metadata
 	StartedAt                                                                     time.Time
 	RequestBytes, DownstreamBytes, ResponseBytes                                  int64

@@ -75,6 +75,9 @@ func (s *SQLStore) migrateSecrets(ctx context.Context, tx *dbTx) error {
 		}
 	}
 	var version int
+	if err := migrateKeyProtection(ctx, tx); err != nil {
+		return err
+	}
 	var nonce, body []byte
 	err := tx.QueryRowContext(ctx, `SELECT key_version,nonce,ciphertext FROM crypto_meta WHERE id=1`).Scan(&version, &nonce, &body)
 	if errors.Is(err, sql.ErrNoRows) {

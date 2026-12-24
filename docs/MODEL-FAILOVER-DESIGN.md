@@ -1,5 +1,9 @@
 # 对外模型跨渠道故障切换与尝试预算设计
 
+2026-12-24 后续版本新增单 Key“禁止自动停用”计划：受保护 Key 保留欠费识别与已有条件切换，跳过自动停用，管理员仍可手动启停；未保护 Key 维持现有行为。当前仅文档，尚未实现，见[版本开发文档](workstreams/diagnostic-bodies-key-protection.md)。
+
+2026-12-23 已确认增量：第6节的HTTP提交边界在纯心跳阶段由[心跳与故障切换专项](workstreams/sse-heartbeat-failover-alignment.md)覆盖；已输出业务事件及固定Responses续接仍禁止切换。其余模型策略、状态和预算继续沿用，实际开发与验证进度以专项记录为准。
+
 日期：2026-11-28。基线：`70cb15a`，分支 `codex/multi-channel-ui`。用户已确认本方案的业务方向，要求先设计、独立评审，再拆为 2–3 个 issue。本文件描述已确认目标。FO-001/002已分别独立验收，FO-003正式界面与联合交付已独立验收，实际进度见[专项清单](issues/model-failover/README.md)和[证据](evidence/FO-003.md)；原始代码基线仍见[多渠道记录](MULTI-CHANNEL-PLAN.md)。
 
 ## 1. 目标与不变规则

@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+func TestDiagnosticResponseQueueBudgetKeepsMetadata(t *testing.T) {
+	l := &Logger{stop: make(chan struct{}), diagnosticBytes: 16 << 20}
+	l.SubmitDiagnostic(domain.Diagnostic{RequestID: "queue-test", Response: &domain.DiagnosticBody{State: "pending", Data: []byte("full")}, ResponsePreview: &domain.DiagnosticPreview{State: "pending", Data: []byte("preview")}})
+	if len(l.diagnostics) != 1 || l.diagnostics[0].Response.State != "queue_budget" || l.diagnostics[0].ResponsePreview.State != "queue_budget" || l.health.DroppedDiagnostics != 0 {
+		t.Fatal(l.diagnostics, l.health)
+	}
+}
+
 type fakeStorage struct {
 	mu       sync.Mutex
 	batches  []domain.LogBatch

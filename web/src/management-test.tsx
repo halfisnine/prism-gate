@@ -100,7 +100,7 @@ export function ModelTestModal(p: {
       <strong>{p.candidate ? "测试本次编辑内容" : "测试当前生效配置"}</strong>
       <p className="hint">{p.candidate
         ? "使用本次表单的模型名、渠道、目标、报价和路由预算；不保存配置，不改变实际Key启停状态，不写Responses会话。欠费重试和切换仅作用于本次测试。"
-        : "按当前生效配置选择渠道和Key；明确欠费会停用对应Key，并按模型策略重试或故障切换。"}</p>
+        : "按当前生效配置选择渠道和Key；明确欠费会停用未开启“禁止自动停用”的对应Key，并按模型策略重试或故障切换。"}</p>
       {config && <>
         <p>{p.candidate ? `基于生效配置 v${config.config_version}` : `当前生效配置 v${config.config_version}`}</p>
         <label>协议

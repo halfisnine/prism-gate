@@ -177,3 +177,39 @@ func TestMissingAuthorityClearsUncertaintyAndRevokesCache(t *testing.T) {
 		t.Fatal("direct missing did not resolve", err)
 	}
 }
+
+func (a *authority) SetKeyProtection(ctx context.Context, id string, rev domain.StateRevision, protect bool) (domain.KeyState, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.changeError != nil {
+		return domain.KeyState{}, a.changeError
+	}
+	if a.state.Revision != rev {
+		return a.state, domain.ErrConflict
+	}
+	a.state.PreventAutoDisable = protect
+	a.state.Revision++
+	if a.commitUnknown {
+		return domain.KeyState{}, context.DeadlineExceeded
+	}
+	return a.state, nil
+}
+
+func TestProtectionUncertainCommitRequiresReconciliation(t *testing.T) {
+	r := &authority{state: domain.KeyState{KeyID: "key_a", Revision: 1, Enabled: true}, commitUnknown: true}
+	s := New(r)
+	s.Read(context.Background(), "key_a")
+	if _, e := s.SetProtection(context.Background(), "key_a", 1, true); !errors.Is(e, domain.ErrStateUncertain) || s.Healthy() {
+		t.Fatal(e)
+	}
+	if _, ok := s.Cached("key_a"); ok {
+		t.Fatal("uncertain state selectable")
+	}
+	if e := s.Reconcile(context.Background()); e != nil {
+		t.Fatal(e)
+	}
+	state, ok := s.Cached("key_a")
+	if !ok || !state.PreventAutoDisable {
+		t.Fatal(state, ok)
+	}
+}

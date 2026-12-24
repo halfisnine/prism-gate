@@ -1,5 +1,15 @@
 # PrismGate · 棱镜网关
 
+2026-12-24 已实现“诊断正文增强与 Key 自动停用保护”：异常响应保留头16KiB／尾48KiB预览，8MiB以内按条件gzip保存，日志详情支持按需全文搜索、字节定位、复制与原文下载；单Key可保存“禁止自动停用”，默认关闭，人工启停与原有有限切换继续。范围、验证及开发预览交付状态见[版本开发文档](docs/workstreams/diagnostic-bodies-key-protection.md)。
+
+2026-12-24 已映射目标选择后自动载入当前渠道对应的对外模型、正式报价和参考参数；多对外映射分别列出，重复添加保留本次编辑，保存沿用原配置保护。见[CMF-003](docs/workstreams/channel-mapping-search.md#cmf-003-已映射目标带入已有配置2026-12-24)。
+
+2026-12-23 渠道模型发现／价格目录增加“仅看已映射”，限定当前渠道；渠道管理增加对外名／本渠道下游名搜索，分页前组合筛选，搜索自动展开、清空恢复。见[专项设计与验收](docs/workstreams/channel-mapping-search.md)。
+
+2026-12-23 已确认心跳阶段保留故障切换：合法心跳首次以HTTP 200／SSE发送；仅心跳阶段沿用既有触发与预算，业务事件输出后固定调用；日志区分HTTP提交与业务输出。开发及验证进度见[专项对齐与实施记录](docs/workstreams/sse-heartbeat-failover-alignment.md)，覆盖前一日“心跳发出即禁止切换”的边界。
+
+2026-12-22 用户确认 SSE 心跳立即转发并 Flush，心跳不取消首业务超时，输出后禁止重放；兼容心跳后完整裸 JSON 错误并进入既有分类/文案链路。见[专项约定](docs/workstreams/sse-heartbeat-errors.md)。
+
 2026-12-15 操作审计增加操作类型/时间范围筛选及首页、上一页、下一页，使用真实筛选游标，保持紧凑单行与30天保留。见[专项约定](docs/workstreams/audit-query.md)。
 
 2026-12-15 用户新增管理员登录审计：主动成功登录由服务端记录，刷新及会话恢复不重复记录，沿用操作审计入口。见[专项约定](docs/workstreams/admin-login-audit.md)。

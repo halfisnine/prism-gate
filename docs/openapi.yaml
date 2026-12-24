@@ -260,6 +260,58 @@ paths:
         '422': { description: 参数或已发布模型/协议无效 }
         '429': { description: 管理并发2已满 }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/admin/keys/{id}/auto-disable-protection:
+    patch:
+      operationId: setKeyAutoDisableProtection
+      summary: Set per-Key automatic disable protection immediately
+      description: 仅修改Key运行策略，不修改业务配置。必须提交state expected_revision和显式布尔值；冲突409、结果不确定503。已停用Key加保护不自动启用，手动启停仍可用，命中欠费的识别与预算切换保留。记录保护前后值审计。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/KeyProtectionWrite' }
+      responses:
+        '200':
+          description: Authoritative Key runtime state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/KeyState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Key does not exist }
+        '409': { description: State revision conflict; preserve input and reread }
+        '422': { description: Missing protection choice or invalid revision }
+        '503': { description: State write outcome uncertain; reconcile before retry }
+  /api/admin/live/keys/{id}/auto-disable-protection:
+    patch:
+      operationId: liveSetKeyAutoDisableProtection
+      summary: Set per-Key automatic disable protection immediately
+      description: 仅修改Key运行策略，不修改业务配置。必须提交state expected_revision和显式布尔值；冲突409、结果不确定503。已停用Key加保护不自动启用，手动启停仍可用，命中欠费的识别与预算切换保留。记录保护前后值审计。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './business.schema.json#/$defs/KeyProtectionWrite' }
+      responses:
+        '200':
+          description: Authoritative Key runtime state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/KeyState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Key does not exist }
+        '409': { description: State revision conflict; preserve input and reread }
+        '422': { description: Missing protection choice or invalid revision }
+        '503': { description: State write outcome uncertain; reconcile before retry }
   /api/admin/diagnostics/{id}:
     get:
       operationId: getRequestDiagnostics
@@ -286,12 +338,12 @@ paths:
   /api/admin/diagnostics/{id}/body:
     get:
       operationId: downloadDiagnosticRequestBody
-      summary: Download a complete bounded request body from compressed evidence
+      summary: Download a bounded original request or supplier response body
       description: 管理员只读下载；gzip二进制独立保存，读取核对SHA256、长度及8MiB解压上限；不完整/容量不足有明确状态。返回application/octet-stream及attachment/no-store，不在普通列表内加载正文。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, maxLength: 128 } }
         - { name: attempt, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 10000 } }
-        - { name: kind, in: query, required: true, schema: { type: string, enum: [inbound, outbound] } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [inbound, outbound, response] } }
       responses:
         '200':
           description: Original body, at most 8MiB
@@ -301,6 +353,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Body missing, not required, or could not be saved; inspect summary state }
         '410': { description: Body is outside seven-day retention }
+  /api/admin/diagnostics/{id}/preview:
+    get:
+      operationId: getDiagnosticResponsePreview
+      summary: Read bounded original response head and tail
+      description: 管理员只读，no-store。开头16KiB和结尾48KiB以带原始字节偏移的独立片段返回；64KiB以内仅一个不重复片段。历史无采集时返回404，不用于错误识别。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: attempt, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 10000 } }
+      responses:
+        '200':
+          description: Original response preview, binary segments encoded as base64
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: './business.schema.json#/$defs/DiagnosticPreviewResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Preview not captured or not saved }
+        '410': { description: Record expired }
   /api/admin/logs:
     get:
       operationId: listRequestLogs
@@ -334,7 +406,7 @@ paths:
     get:
       operationId: getRequestLog
       summary: Get request log
-      description: 请求当时的元数据、最终原因与规则；尝试分页默认50、最大100，快照另行按需读取。历史不按新规则重算。
+      description: 请求当时的元数据、最终原因与规则；尝试分页默认50、最大100，快照另行按需读取。response_committed表示终止处理前HTTP/SSE已开始；可选business_started区分业务事件是否已经开始输出，旧记录缺失不补算。请求status为实际对外HTTP状态，attempt.status为供应商状态；HTTP200的流内错误仍是失败。历史不按新规则重算。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}$' } }
         - { name: after_attempt, in: query, schema: { type: integer, minimum: 0 } }
@@ -403,7 +475,7 @@ paths:
     post:
       operationId: forwardChat
       summary: Forward chat
-      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true先缓存首个完整业务事件再提交；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。提交后失败不重放、不改HTTP状态，仅发送适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：已填状态/错误码/消息AND匹配；至少配置业务错误码或有效消息，配置业务码时消息可为空以跳过消息匹配，禁止仅HTTP状态确认欠费；非空消息完整相等或有界RE2，positive_capture必须依附非空正则。保存并生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
+      description: 已发布配置的Chat JSON/SSE转发。固定目标/配置版本，渠道共享Key RR；只有适配器明确欠费才按发布的limited/all策略换Key，同一次HTTP共用总deadline；其他错误不重放。仅改model，工具/思考/缓存/多模态及未知字段保留；stream=true合法心跳立即发送并以HTTP200开始SSE；仅心跳阶段按现有策略及预算继续切换，业务事件开始输出后禁止切换；默认首检64KiB、后续单事件1MiB，心跳不重置首业务期限。业务输出后失败不重放；已开始SSE时不改HTTP状态，终止错误统一输出适用原生错误事件并结束；晚到明确欠费仍停用Key。默认16执行/8排队/2秒、请求和响应8MiB、暂存64KiB、解析32MiB、临时盘128MiB。最终原因只选择一次，按固定版本的渠道→全局规则改写成协议HTTP503；欠费关闭例外及未命中按原生错误或协议包装回退。入站4xx、成功和客户端取消不执行规则。渠道quota_rules为至多32条完整识别规则（包含可编辑预置项）：已填状态/错误码/消息AND匹配；至少配置业务错误码或有效消息，配置业务码时消息可为空以跳过消息匹配，禁止仅HTTP状态确认欠费；非空消息完整相等或有界RE2，positive_capture必须依附非空正则。保存并生效。NewAPI已核对的源码样本及未验证范围见docs/evidence/PG-007.md。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security:
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -438,7 +510,7 @@ paths:
     post:
       operationId: forwardMessages
       summary: Forward messages
-      description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；首业务事件前欠费可换Key，提交后不重放。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
+      description: Anthropic Messages原生JSON/SSE。仅改写model，保留工具、thinking、缓存控制、多模态和扩展字段；透传anthropic-version/beta并替换x-api-key。未登记文件资源引用400；仅心跳阶段欠费仍可按配置换Key；已输出业务事件后不重放，已开始的SSE保持HTTP状态。已进入推理引擎的最终错误JSON（含SSE错误data）根对象增加request_id，并在message末尾追加（请求编号：ID），与日志ID一致；不新增X-Request-ID。原生错误其余字段保留；引擎前认证/方法拒绝不在本期范围。
       security: &nativeSecurity
         - UpstreamBearer: []
         - UpstreamApiKey: []
@@ -492,7 +564,7 @@ paths:
                 previous_response_id: { type: [string, 'null'], maxLength: 1024 }
               additionalProperties: true
       responses:
-        '200': { description: 原生JSON或SSE；先提交关联再输出ID，已提交流失败输出原生error事件并结束，不重放 }
+        '200': { description: 原生JSON或SSE；先提交关联再输出ID；纯心跳阶段按既有策略切换，业务事件输出后失败输出原生error事件并结束，不重放；previous_response_id续接保持原关联 }
         '400': { description: 非法请求或未登记资源引用 }
         '401': { description: 接入鉴权失败或下游认证错误 }
         '404': { description: conversation_not_found（含其他槽位ID），或公开模型不存在 }
@@ -1220,6 +1292,8 @@ paths:
       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       - { in: query, name: cursor, schema: { type: string }, description: 列表返回的revision.offset游标；草稿变化后返回409 }
       - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按名称或地址搜索后分页 }
+      - { in: query, name: model_query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按已挂载对外名或当前渠道下游目标名搜索后分页；不区分大小写，去除首尾空白，最多256个UTF-8字节；包含关闭的关联和目标 }
+      - { in: query, name: adapter, schema: { type: string, enum: ['', newapi, sub2api, openai_compatible] }, description: 与名称及模型搜索组合，在分页之前按适配器筛选；省略或空值不限制 }
     get:
       operationId: listChannels
       summary: List channels
@@ -2121,6 +2195,8 @@ paths:
       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       - { in: query, name: cursor, schema: { type: string }, description: 列表返回的revision.offset游标；配置变化后返回409 }
       - { in: query, name: query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按名称或地址搜索后分页 }
+      - { in: query, name: model_query, schema: { type: string, maxLength: 256 }, description: 全部渠道中按已挂载对外名或当前渠道下游目标名搜索后分页；不区分大小写，去除首尾空白，最多256个UTF-8字节；包含关闭的关联和目标 }
+      - { in: query, name: adapter, schema: { type: string, enum: ['', newapi, sub2api, openai_compatible] }, description: 与名称及模型搜索组合，在分页之前按适配器筛选；省略或空值不限制 }
     get:
       operationId: liveListChannels
       summary: List channels
