@@ -390,8 +390,17 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return out, domain.Invalid("pagination", "invalid")
 	}
+	if q.ModelMatch != "" && q.ModelMatch != "exact" && q.ModelMatch != "prefix" {
+		return out, domain.Invalid("model_match", "invalid")
+	}
+	days, err := s.RequestLogRetentionDays(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.RetentionDays = days
+	cutoff := s.now().Add(-time.Duration(days) * 24 * time.Hour).Format(storedTime)
 	where := []string{"r.started_at>?"}
-	args := []any{s.logCutoff()}
+	args := []any{cutoff}
 	source := q.Source
 	if source == "" {
 		source = "business"
@@ -411,6 +420,13 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 		args = append(args, q.Before)
 	}
 	for _, f := range []struct{ column, value string }{{"model", q.Model}, {"protocol", q.Protocol}, {"channel_id", q.ChannelID}, {"result", q.Result}} {
+		if f.column == "model" && q.ModelMatch == "prefix" {
+			if prefix := strings.TrimSpace(f.value); prefix != "" {
+				where = append(where, "LOWER(r.model) LIKE LOWER(?) ESCAPE '!'")
+				args = append(args, strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(prefix)+"%")
+			}
+			continue
+		}
 		if f.column == "result" && f.value == "failed" {
 			where = append(where, "r.result<>'success'")
 			continue
@@ -488,18 +504,22 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 }
 func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (domain.LogDetail, error) {
 	out := domain.LogDetail{Attempts: []domain.LogAttempt{}}
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return out, err
+	}
 	if after < 0 || limit < 1 || limit > 100 {
 		return out, domain.Invalid("pagination", "invalid")
 	}
 	var raw, started string
-	err := s.logs.QueryRowContext(ctx, "SELECT log_json,started_at FROM requests WHERE request_id=?", id).Scan(&raw, &started)
+	err = s.logs.QueryRowContext(ctx, "SELECT log_json,started_at FROM requests WHERE request_id=?", id).Scan(&raw, &started)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, domain.ErrNotFound
 	}
 	if err != nil {
 		return out, err
 	}
-	if started <= s.logCutoff() {
+	if started <= cutoff {
 		return out, ErrLogExpired
 	}
 	if err = json.Unmarshal([]byte(raw), &out.Request); err != nil {
@@ -538,13 +558,17 @@ func (s *SQLStore) LogDetail(ctx context.Context, id string, after, limit int) (
 }
 func (s *SQLStore) LogSnapshot(ctx context.Context, id, request string) (domain.FailureSnapshot, error) {
 	var out domain.FailureSnapshot
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return out, err
+	}
 	var raw, started string
-	err := s.logs.QueryRowContext(ctx, "SELECT f.snapshot_json,e.started_at FROM failure_snapshots f JOIN log_expiry e ON e.request_id=f.request_id WHERE f.id=? AND f.request_id=?", id, request).Scan(&raw, &started)
+	err = s.logs.QueryRowContext(ctx, "SELECT f.snapshot_json,e.started_at FROM failure_snapshots f JOIN log_expiry e ON e.request_id=f.request_id WHERE f.id=? AND f.request_id=?", id, request).Scan(&raw, &started)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, domain.ErrNotFound
 	}
 	if err == nil {
-		if started <= s.logCutoff() {
+		if started <= cutoff {
 			return out, ErrLogExpired
 		}
 		err = json.Unmarshal([]byte(raw), &out)
@@ -558,6 +582,11 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 	if startErr != nil || endErr != nil || !end.After(start) || end.Sub(start) > 7*24*time.Hour {
 		return out, fmt.Errorf("invalid overview range")
 	}
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return out, err
+	}
+	cutoffTime, _ := time.Parse(storedTime, cutoff)
 	window := time.Hour
 	if end.Sub(start) > 24*time.Hour {
 		window = 6 * time.Hour
@@ -568,7 +597,7 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 		out.Minutes[i].Minute = start.Add(time.Duration(i) * window).Format(time.RFC3339)
 		out.Minutes[i].Buckets = make([]int64, len(LatencyBuckets)+1)
 	}
-	rows, err := s.logs.QueryContext(ctx, "SELECT stats_json FROM minute_stats WHERE channel_id='' AND minute>=? AND minute<? ORDER BY minute LIMIT 10081", from, to)
+	rows, err := s.logs.QueryContext(ctx, "SELECT stats_json FROM minute_stats WHERE channel_id='' AND minute>=? AND minute<? AND minute>=? ORDER BY minute LIMIT 10081", from, to, cutoffTime.Truncate(time.Minute).Format(time.RFC3339))
 	if err != nil {
 		return out, err
 	}
@@ -596,7 +625,7 @@ func (s *SQLStore) LogOverview(ctx context.Context, from, to string) (domain.Log
 		return out, err
 	}
 	rows.Close()
-	channelRows, err := s.logs.QueryContext(ctx, `SELECT channel_id,SUM(json_extract(stats_json,'$.requests')),SUM(json_extract(stats_json,'$.success')),SUM(json_extract(stats_json,'$.first_response_ms')),SUM(json_extract(stats_json,'$.known_first')),SUM(json_extract(stats_json,'$.attempts')),SUM(json_extract(stats_json,'$.attempt_failed')) FROM minute_stats WHERE channel_id<>'' AND minute>=? AND minute<? GROUP BY channel_id ORDER BY channel_id LIMIT 200`, from, to)
+	channelRows, err := s.logs.QueryContext(ctx, `SELECT channel_id,SUM(json_extract(stats_json,'$.requests')),SUM(json_extract(stats_json,'$.success')),SUM(json_extract(stats_json,'$.first_response_ms')),SUM(json_extract(stats_json,'$.known_first')),SUM(json_extract(stats_json,'$.attempts')),SUM(json_extract(stats_json,'$.attempt_failed')) FROM minute_stats WHERE channel_id<>'' AND minute>=? AND minute<? AND minute>=? GROUP BY channel_id ORDER BY channel_id LIMIT 200`, from, to, cutoffTime.Truncate(time.Minute).Format(time.RFC3339))
 	if err != nil {
 		return out, err
 	}

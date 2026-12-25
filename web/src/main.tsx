@@ -521,6 +521,7 @@ function App() {
                 </p>
               </section>
               <OperationsPanel
+                retentionDays={state!.draft.config.settings.request_log_retention_days ?? 7}
                 value={runtime.operations}
                 credential={credential}
                 clustered={runtime.mode === "cluster"}

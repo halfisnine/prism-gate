@@ -9,6 +9,7 @@ import (
 // Repository is independent of the SQL dialect. Cluster storage will implement
 // this boundary plus the transactional revision operations introduced in phase 2.
 type Repository interface {
+	RequestLogRetentionDays(context.Context) (int, error)
 	StartDiagnostics(context.Context, int64, int64) error
 	WriteDiagnostics(context.Context, []domain.Diagnostic) error
 	CleanupDiagnostics(context.Context, time.Time) (int, error)
@@ -65,7 +66,7 @@ type Repository interface {
 	DeleteModel(context.Context, string, domain.DraftRevision) (domain.Draft, error)
 	DeleteEntities(context.Context, string, domain.BatchDeleteRequest) (domain.Draft, error)
 	RenameModels(context.Context, domain.BatchRenameRequest) (domain.Draft, error)
-	Models(context.Context, string, string, int, int, domain.DraftRevision) (domain.ModelPage, error)
+	Models(context.Context, string, string, int, int, domain.DraftRevision, string) (domain.ModelPage, error)
 	WritePrices(context.Context, domain.PricesWrite) (domain.Draft, error)
 	PreviewPrices(context.Context, domain.BatchPriceRequest) (domain.BatchPriceResult, error)
 	ApplyPrices(context.Context, domain.BatchPriceRequest) (domain.BatchPriceResult, error)

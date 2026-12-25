@@ -539,6 +539,7 @@ export type LogOverview = {
   latency_upper_bounds_ms: Array<number>;
 };
 export type LogPage = {
+  retention_days?: number;
   items: Array<LogRequest>;
   next_cursor: string | null;
   health: LogHealth;
@@ -1249,6 +1250,7 @@ export type RuleResponse = {
   message: string;
 };
 export type Settings = {
+  request_log_retention_days?: number | null;
   global_quota_rules?: Record<string, Array<QuotaRule>>;
   pricing_export?: PricingExport | null;
   model_discovery_cache_minutes?: number | null;

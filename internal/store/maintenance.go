@@ -6,10 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
+
+	"github.com/halfisnine/prism-gate/internal/domain"
 )
 
-const RequestRetention = 7 * 24 * time.Hour
+// Legacy default also used when backfilling timestamp-less orphan records.
+const RequestRetention = domain.DefaultRequestLogRetentionDays * 24 * time.Hour
 const AuditRetention = 30 * 24 * time.Hour
 const storedTime = "2006-01-02T15:04:05.000000000Z"
 
@@ -22,7 +26,61 @@ func (s *SQLStore) now() time.Time {
 	}
 	return time.Now().UTC()
 }
-func (s *SQLStore) logCutoff() string { return s.now().Add(-RequestRetention).Format(storedTime) }
+func (s *SQLStore) RequestLogRetentionDays(ctx context.Context) (int, error) {
+	return s.readLogRetentionDays(ctx, s.config)
+}
+
+func (s *SQLStore) readLogRetentionDays(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) (int, error) {
+	expression := "json_extract(v.config_json,'$.settings.request_log_retention_days')"
+	kindExpression := "json_type(v.config_json,'$.settings.request_log_retention_days')"
+	if s.Shared() {
+		expression = "(v.config_json::jsonb->'settings'->'request_log_retention_days')::text"
+		kindExpression = "jsonb_typeof(v.config_json::jsonb->'settings'->'request_log_retention_days')"
+	}
+	var raw, kind sql.NullString
+	err := db.QueryRowContext(ctx, "SELECT "+expression+","+kindExpression+" FROM app_meta a JOIN config_versions v ON v.id=a.active_version_id WHERE a.id=1").Scan(&raw, &kind)
+	if err != nil {
+		return 0, err
+	}
+	if !kind.Valid || kind.String == "null" {
+		return domain.DefaultRequestLogRetentionDays, nil
+	}
+	if !raw.Valid || kind.String != "integer" && kind.String != "number" {
+		return 0, domain.Invalid("request_log_retention_days", "invalid")
+	}
+	days, err := strconv.Atoi(raw.String)
+	if err != nil || days < 1 || days > domain.MaxRequestLogRetentionDays {
+		return 0, domain.Invalid("request_log_retention_days", "invalid")
+	}
+	return days, nil
+}
+
+func (s *SQLStore) logCutoff(ctx context.Context) (string, error) {
+	days, err := s.RequestLogRetentionDays(ctx)
+	if err != nil {
+		return "", err
+	}
+	return s.now().Add(-time.Duration(days) * 24 * time.Hour).Format(storedTime), nil
+}
+
+// Hold the configuration mutation lock for a bounded cleanup batch. Publication
+// and cleanup serialize so an in-flight old policy cannot delete after a newer
+// retention extension is saved. SQLite has one config connection and a directory
+// lock; PostgreSQL uses the same advisory transaction lock as publication.
+func (s *SQLStore) cleanupRetention(ctx context.Context) (time.Duration, func(), error) {
+	tx, err := s.config.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, func() {}, err
+	}
+	days, err := s.readLogRetentionDays(ctx, tx)
+	if err != nil {
+		tx.Rollback()
+		return 0, func() {}, err
+	}
+	return time.Duration(days) * 24 * time.Hour, func() { _ = tx.Rollback() }, nil
+}
 
 func recordLogExpiry(ctx context.Context, tx *dbTx, id, started string) error {
 	if id == "" {
@@ -35,12 +93,17 @@ func recordLogExpiry(ctx context.Context, tx *dbTx, id, started string) error {
 // CleanupLogs runs on the same single bounded writer as log batches. One call
 // touches at most 200 request identities, including orphan attempts/snapshots.
 func (s *SQLStore) CleanupLogs(ctx context.Context, now time.Time) (int, error) {
+	retention, release, err := s.cleanupRetention(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
 	tx, err := s.logs.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT request_id FROM log_expiry WHERE started_at<=? ORDER BY started_at LIMIT 200`, now.UTC().Add(-RequestRetention).Format(storedTime))
+	rows, err := tx.QueryContext(ctx, `SELECT request_id FROM log_expiry WHERE started_at<=? ORDER BY started_at LIMIT 200`, now.UTC().Add(-retention).Format(storedTime))
 	if err != nil {
 		return 0, err
 	}
@@ -66,7 +129,7 @@ func (s *SQLStore) CleanupLogs(ctx context.Context, now time.Time) (int, error) 
 		}
 	}
 	// At most 200 minute/channel records per pass; no full-table VACUUM.
-	if _, err = tx.ExecContext(ctx, `DELETE FROM minute_stats WHERE (minute,channel_id) IN(SELECT minute,channel_id FROM minute_stats WHERE minute<? ORDER BY minute LIMIT 200)`, now.UTC().Add(-RequestRetention).Truncate(time.Minute).Format(time.RFC3339)); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM minute_stats WHERE (minute,channel_id) IN(SELECT minute,channel_id FROM minute_stats WHERE minute<? ORDER BY minute LIMIT 200)`, now.UTC().Add(-retention).Truncate(time.Minute).Format(time.RFC3339)); err != nil {
 		return 0, err
 	}
 	if err = tx.Commit(); err != nil {

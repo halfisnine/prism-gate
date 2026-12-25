@@ -120,6 +120,11 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	draft, err := s.repo.MutateDraft(ctx, req.DraftRevision, func(c *domain.BusinessConfig) ([]domain.AuditEvent, error) {
+		// Older settings clients do not know this field. Their saves must not
+		// silently shorten an administrator's existing retention policy.
+		if req.Settings.RequestLogRetentionDays == nil {
+			req.Settings.RequestLogRetentionDays = c.Settings.RequestLogRetentionDays
+		}
 		if err := domain.ValidateLegacyRuleTransition(c.Settings.ErrorRules, req.Settings.ErrorRules); err != nil {
 			return nil, err
 		}

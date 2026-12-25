@@ -52,7 +52,16 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	if r.URL.Path == "/api/admin/logs" {
-		q := domain.LogQuery{Source: query.Get("source"), Limit: limit, Model: query.Get("model"), Protocol: query.Get("protocol"), ChannelID: query.Get("channel_id"), KeyID: query.Get("key_id"), Result: query.Get("result"), ID: query.Get("id")}
+		days, policyErr := s.repo.RequestLogRetentionDays(ctx)
+		if policyErr != nil {
+			s.storageError(w)
+			return true
+		}
+		q := domain.LogQuery{Source: query.Get("source"), Limit: limit, Model: query.Get("model"), ModelMatch: query.Get("model_match"), Protocol: query.Get("protocol"), ChannelID: query.Get("channel_id"), KeyID: query.Get("key_id"), Result: query.Get("result"), ID: query.Get("id")}
+		if len(query["model_match"]) > 1 || q.ModelMatch != "" && q.ModelMatch != "exact" && q.ModelMatch != "prefix" {
+			writeError(w, 400, "invalid_filter", "模型名称匹配方式无效。")
+			return true
+		}
 		if raw := query.Get("before"); raw != "" {
 			q.Before, err = strconv.ParseInt(raw, 10, 64)
 			if err != nil || q.Before < 1 {
@@ -78,7 +87,7 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 		}
-		from, to := time.Now().Add(-7*24*time.Hour), time.Now().Add(time.Minute)
+		from, to := time.Now().Add(-time.Duration(days)*24*time.Hour), time.Now().Add(time.Minute)
 		if raw := query.Get("from"); raw != "" {
 			from, err = time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
@@ -93,8 +102,8 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 		}
-		if !from.Before(to) || to.Sub(from) > 8*24*time.Hour {
-			writeError(w, 400, "invalid_filter", "时间范围需在8天以内。")
+		if !from.Before(to) || to.Sub(from) > time.Duration(domain.MaxRequestLogRetentionDays+1)*24*time.Hour {
+			writeError(w, 400, "invalid_filter", "时间范围需在366天以内。")
 			return true
 		}
 		q.From, q.To = from.UTC().Format(logTimeLayout), to.UTC().Format(logTimeLayout)
@@ -131,7 +140,7 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 		out, err := s.repo.LogSnapshot(ctx, id+":"+suffix, id)
 		if err != nil {
 			if errors.Is(err, store.ErrLogExpired) {
-				writeError(w, 410, "log_expired", "日志或正文已超过7天保留期，不再提供。")
+				writeError(w, 410, "log_expired", "日志或正文已超过当前设置的保留期，不再提供。")
 			} else {
 				s.managementError(w, err)
 			}
@@ -151,7 +160,7 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 	out, err := s.repo.LogDetail(ctx, id, after, limit)
 	if err != nil {
 		if errors.Is(err, store.ErrLogExpired) {
-			writeError(w, 410, "log_expired", "日志或正文已超过7天保留期，不再提供。")
+			writeError(w, 410, "log_expired", "日志或正文已超过当前设置的保留期，不再提供。")
 		} else {
 			s.managementError(w, err)
 		}

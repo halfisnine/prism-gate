@@ -29,6 +29,7 @@ import {
   ChevronDown,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
   ChevronRight,
   Search,
   Info,
@@ -89,6 +90,9 @@ type Edit = {
   values: Record<string, string | null>;
   free_confirmed?: boolean;
 };
+type ModelNameSort = "" | "name_asc" | "name_desc";
+const nextNameSort: Record<ModelNameSort, ModelNameSort> = {"": "name_asc", name_asc: "name_desc", name_desc: ""};
+const nameSortAction: Record<ModelNameSort, string> = {"": "按模型名称升序排序", name_asc: "按模型名称降序排序", name_desc: "恢复模型默认顺序"};
 const priceValue = (p: Price, field: string) =>
   durationPrice(p)[field as keyof Price] as string | null;
 function errorText(e: unknown) {
@@ -151,6 +155,8 @@ export function ModelsWorkspace({
   const [channel, setChannel] = useState(""),
     [query, setQuery] = useState(""),
     [billing, setBilling] = useState("all");
+  const [nameSort, setNameSort] = useState<ModelNameSort>("");
+  const [displayedNameSort, setDisplayedNameSort] = useState<ModelNameSort>("");
   const [testModel,setTestModel]=useState<string|null>(null);
   const [edits, setEdits] = useState<Record<string, Edit>>({}),
     [selected, setSelected] = useState<Record<string, ModelRow>>({});
@@ -167,7 +173,7 @@ export function ModelsWorkspace({
     if (e instanceof ApiError && e.status === 401) onUnauthorized();
     setError(errorText(e));
   }
-  async function load(cursor = "") {
+  async function load(cursor = "", resetPagination = false) {
     const seq = ++requestSeq.current;
     setBusy(true);
     try {
@@ -177,8 +183,16 @@ export function ModelsWorkspace({
         query,
       });
       if (cursor) q.set("cursor", cursor);
+      if (nameSort) q.set("sort", nameSort);
       const data = await get<ModelPage>(`models?${q}`, credential);
-      if (seq === requestSeq.current) setPage(data);
+      if (seq === requestSeq.current) {
+        setPage(data);
+        setDisplayedNameSort(nameSort);
+        if (resetPagination) {
+          setCursors([""]);
+          setPosition(0);
+        }
+      }
     } catch (e) {
       if (seq === requestSeq.current) fail(e);
     } finally {
@@ -221,12 +235,10 @@ export function ModelsWorkspace({
     requestSeq.current++;
     setBusy(true);
     const timer = setTimeout(() => {
-      setCursors([""]);
-      setPosition(0);
-      void load();
+      void load("", true);
     }, 100);
     return () => clearTimeout(timer);
-  }, [channel, query, draft.revision, reload]);
+  }, [channel, query, nameSort, draft.revision, reload]);
   useEffect(
     () => () => {
       requestSeq.current++;
@@ -471,7 +483,22 @@ export function ModelsWorkspace({
                       }
                     />
                   </th>
-                  <th>对外公开模型 (PUBLIC ID)</th>
+                  <th aria-label="对外公开模型 (PUBLIC ID)" aria-sort={displayedNameSort === "name_asc" ? "ascending" : displayedNameSort === "name_desc" ? "descending" : "none"}>
+                    <button
+                      type="button"
+                      className="model-name-sort"
+                      aria-label={nameSortAction[displayedNameSort]}
+                      title={`对全部筛选结果按名称排序；点击${nameSortAction[displayedNameSort]}`}
+                      disabled={busy}
+                      onClick={() => guard(() => {
+                        setNameSort(nextNameSort[displayedNameSort]);
+                        setReload(value => value + 1);
+                      })}
+                    >
+                      对外公开模型 (PUBLIC ID)
+                      {displayedNameSort === "name_asc" ? <ArrowUp size={13} aria-hidden="true"/> : displayedNameSort === "name_desc" ? <ArrowDown size={13} aria-hidden="true"/> : <ArrowUpDown size={13} aria-hidden="true"/>}
+                    </button>
+                  </th>
                   <th>计费方式 / 正式报价</th>
                   <th>
                     下游渠道分发 &amp; 映射目标模型拓扑{" "}

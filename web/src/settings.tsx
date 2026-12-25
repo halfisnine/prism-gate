@@ -110,6 +110,13 @@ export function SettingsWorkspace({
   }, [credential]);
   async function save() {
     if (ruleEditing) return;
+	const retentionDays = form.request_log_retention_days ?? 7;
+	if (!channelScope && (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365)) {
+	  setError("请求日志保留天数请填写1至365天的整数。");
+	  return;
+	}
+	if (!channelScope && Number.isInteger(form.request_log_retention_days) && (form.request_log_retention_days ?? 7) >= 1 && (form.request_log_retention_days ?? 7) < (draft.config.settings.request_log_retention_days ?? 7) &&
+	  !window.confirm(`将请求日志保留期从 ${draft.config.settings.request_log_retention_days ?? 7} 天缩短为 ${form.request_log_retention_days} 天？超期日志、失败快照和诊断正文将停止展示，并由后台分批清理；清理后无法通过延长保留期找回。`)) return;
     setBusy(true);
     setError("");
     try {
@@ -452,10 +459,18 @@ export function SettingsWorkspace({
           {tab === "logs" && (
             <>
               <h2>日志与保留</h2>
+              <label>
+                请求日志保留天数
+                <input type="number" min="1" max="365" step="1"
+                  aria-label="请求日志保留天数" value={form.request_log_retention_days ?? 7}
+                  disabled={busy}
+                  onChange={e => setForm({...form, request_log_retention_days: Number(e.target.value)})}/>
+              </label>
+              <p className="hint">可设置 1～365 天，默认 7 天。保存并生效后无需重启，对已有和后续请求日志、失败快照、持久诊断及已保存正文统一生效。</p>
               <dl>
                 <div>
-                  <dt>请求日志</dt>
-                  <dd>保留7天</dd>
+                  <dt>当前生效保留期</dt>
+                  <dd>保留 {draft.config.settings.request_log_retention_days ?? 7} 天</dd>
                 </div>
                 <div>
                   <dt>成功请求正文</dt>
@@ -466,12 +481,16 @@ export function SettingsWorkspace({
                   <dd>有界保存请求/响应正文、原始错误和认证头原值</dd>
                 </div>
                 <div>
+                  <dt>操作审计</dt>
+                  <dd>保留 30 天</dd>
+                </div>
+                <div>
                   <dt>下游凭证</dt>
                   <dd>配置凭证加密，普通列表不返回明文</dd>
                 </div>
               </dl>
               <p className="hint">
-                日志采集与清理会在对应功能接入，本分区展示已确定的策略。
+                超期记录停止展示，后台按批清理，通常在下一轮清理时处理（最长约一小时开始，积压分批继续）。延长保留期无法恢复已清理的数据。保留天数不增加日志和正文的存储配额；配额不足仍可能存在采集缺口。
               </p>
             </>
           )}

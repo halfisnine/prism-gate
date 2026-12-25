@@ -142,11 +142,13 @@ type LogQuery struct {
 	Before                                                          int64
 	Limit                                                           int
 	Model, Protocol, ChannelID, KeyID, Result, From, To, ID, Source string
+	ModelMatch                                                      string
 }
 type LogPage struct {
-	Items      []LogRequest `json:"items"`
-	NextCursor *string      `json:"next_cursor"`
-	Health     LogHealth    `json:"health"`
+	RetentionDays int          `json:"retention_days,omitempty"`
+	Items         []LogRequest `json:"items"`
+	NextCursor    *string      `json:"next_cursor"`
+	Health        LogHealth    `json:"health"`
 }
 type LogDetail struct {
 	Request     LogRequest   `json:"request"`

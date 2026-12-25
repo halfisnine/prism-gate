@@ -70,6 +70,9 @@ func (s Settings) validateWithoutGlobalQuota(maxSeconds int) error {
 		return e
 	}
 	e := &ValidationError{}
+	if days := s.LogRetentionDays(); days < 1 || days > MaxRequestLogRetentionDays {
+		e.Fields = append(e.Fields, FieldError{"request_log_retention_days", "invalid"})
+	}
 	if s.ModelDiscoveryCacheMinutes != nil && (*s.ModelDiscoveryCacheMinutes < 1 || *s.ModelDiscoveryCacheMinutes > 1440) {
 		e.Fields = append(e.Fields, FieldError{"model_discovery_cache_minutes", "invalid"})
 	}

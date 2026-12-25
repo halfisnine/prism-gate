@@ -72,7 +72,7 @@ func (s *Server) manageDiagnostics(w http.ResponseWriter, r *http.Request) bool 
 		return true
 	}
 	if errors.Is(err, store.ErrLogExpired) {
-		writeError(w, 410, "log_expired", "诊断记录已超过7天保留期。")
+		writeError(w, 410, "log_expired", "诊断记录已超过当前设置的保留期。")
 	} else {
 		s.managementError(w, err)
 	}

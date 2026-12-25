@@ -134,6 +134,7 @@ type TimeoutOverrides struct {
 	Total   *int `json:"total_seconds,omitempty"`
 }
 type Settings struct {
+	RequestLogRetentionDays    *int                    `json:"request_log_retention_days,omitempty"`
 	GlobalQuotaRules           map[Adapter][]QuotaRule `json:"global_quota_rules,omitempty"`
 	PricingExport              *PricingExport          `json:"pricing_export,omitempty"`
 	ModelDiscoveryCacheMinutes *int                    `json:"model_discovery_cache_minutes,omitempty"`
@@ -141,6 +142,17 @@ type Settings struct {
 	Timeouts                   Timeouts                `json:"timeouts"`
 	ErrorRules                 []ErrorRule             `json:"error_rules"`
 }
+
+const DefaultRequestLogRetentionDays = 7
+const MaxRequestLogRetentionDays = 365
+
+func (s Settings) LogRetentionDays() int {
+	if s.RequestLogRetentionDays == nil {
+		return DefaultRequestLogRetentionDays
+	}
+	return *s.RequestLogRetentionDays
+}
+
 type ErrorRule struct {
 	LegacyExtraSlot bool         `json:"legacy_extra_slot,omitempty"`
 	LegacyID        string       `json:"legacy_id,omitempty"`

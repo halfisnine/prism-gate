@@ -3,7 +3,7 @@ import { AuditPanel } from "./audit-panel";
 
 function size(n: number | null | undefined) { return n == null ? "未知" : `${(n / 1048576).toFixed(2)} MiB`; }
 function stamp(value: string) { return value ? new Date(value).toLocaleString("zh-CN") : "未知"; }
-export function OperationsPanel({ value, credential, clustered }: { value: OperationsStatus; credential: string; clustered: boolean }) {
+export function OperationsPanel({ value, credential, clustered, retentionDays }: { retentionDays: number; value: OperationsStatus; credential: string; clustered: boolean }) {
   return <>
     <section className="card"><h2>资源与存储</h2>
       <p className="hint">资源每30秒、磁盘估计每60秒采样；页面只读缓存，不自动刷新。{value.sample_stale?"采样已过期，资源状态未知。":""}就绪展示可能延迟；实际请求独立确认运行状态。</p>
@@ -21,7 +21,7 @@ export function OperationsPanel({ value, credential, clustered }: { value: Opera
         <div><dt>日志清理</dt><dd>{stamp(value.log_health.last_cleanup_at)} · 失败{value.log_health.cleanup_failures}</dd></div>
         <div><dt>配置资源维护</dt><dd>{stamp(value.last_maintenance_at)} · {value.last_maintenance_at?(value.maintenance_ok?"最近一批完成":"最近一批失败或繁忙，下次重试"):"等待执行"}</dd></div>
       </dl>
-      <p className="hint">请求及失败正文保留7天，操作审计保留30天；当前Key停用摘要独立保留。日志预算不足时记录采集缺口，推理及配置状态仍独立处理。备份与恢复使用离线命令。</p>
+      <p className="hint">请求及失败正文保留 {retentionDays} 天，操作审计保留30天；当前Key停用摘要独立保留。日志预算不足时记录采集缺口，推理及配置状态仍独立处理。备份与恢复使用离线命令。</p>
       {clustered && !value.nodes_known && <p className="hint">集群节点摘要未知 · 等待有效心跳采样。</p>}
       {value.nodes_known && <><h3>集群节点摘要 · {stamp(value.nodes_sampled_at)}</h3><p className="hint">最多64个节点，30秒更新；超过90秒未更新的摘要过期，不作为流量授权依据。</p><div className="table-scroll"><table><thead><tr><th>实例</th><th>采样</th><th>RSS</th><th>并发 / 队列</th></tr></thead><tbody>{(value.nodes??[]).map(n=><tr key={n.instance_id}><td>{n.instance_id}</td><td>{stamp(n.sampled_at)}</td><td>{size(n.rss_bytes)}</td><td>{n.active} / {n.queued}</td></tr>)}</tbody></table></div></>}
     </section>

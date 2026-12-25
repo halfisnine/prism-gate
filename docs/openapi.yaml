@@ -11,6 +11,7 @@ info:
     schema7可选扩展：settings.global_quota_rules按newapi/sub2api/openai_compatible分组，每组最多32条；channel.quota_mode为空/local仅本渠道（旧行为），inherit本渠道优先后全局，disabled关闭识别且保留规则。编辑省略模式保留；不自动迁移或启用全局继承。命中来源channel.ID/global.ID写入实际尝试日志，纯preview返回rule_scope；preview可携带quota_mode/global_rules或scope=global。
     业务schema6完整保存渠道quota_rules；旧schema1–5读取时迁入预置欠费规则，空列表不隐式补回。渠道创建省略采用默认，编辑省略保留，显式[]清空。规则最多32条；name/preset/ignore_case/positive_capture见生成契约。
     业务schema7：ModelChannel.routing_strategy增加priority（要求模型failover预算模式），routes数组顺序即目标优先级；target_failover_statuses支持400–599并去重，省略/null默认429/500/502/503/504，[]关闭HTTP换目标。remove_output_token_limit默认false，只作用于此模型与渠道关联。明确欠费优先；HTTP换目标复用Key，预算不重置，SSE提交和Responses续接不切换。成功JSON/SSE仅改明确模型标识，日志保留实际下游身份与原文。
+    settings.request_log_retention_days可选，旧持久配置省略/null使用7天，范围1–365整数；设置PATCH省略/null保留当前值。保存后动态控制请求日志/失败快照/持久诊断及已保存正文的读取与分批清理；缩短会清理旧记录，延长不恢复已删除内容；审计仍30天，存储配额不变。
     settings.model_discovery_cache_minutes可选，省略/null使用20分钟，显式值1–1440；仅控制管理浏览器会话的渠道模型清单缓存，不改变发现协议或转发策略。
     Go DTO 生成 business.schema.json 和 web/src/contracts.ts，使用 contracts -check 校验一致性。
     金额为最多九位小数的非负 USD 字符串，最大 9223372036.854775807；计算舍入为半入。
@@ -316,7 +317,7 @@ paths:
     get:
       operationId: getRequestDiagnostics
       summary: Query persistent request observations by local, caller or trace ID
-      description: 管理员只读；精确匹配任一关联ID，最多100条，保留7天，no-store。摘要不含完整正文；端点仅返回本层观察，不能判定客户内部取消原因。存储失败见health计数。
+      description: 管理员只读；精确匹配任一关联ID，最多100条，按活动设置保留（默认7天），no-store。摘要不含完整正文；端点仅返回本层观察，不能判定客户内部取消原因。存储失败见health计数。
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$' } }
       responses:
@@ -334,7 +335,7 @@ paths:
                       health: { $ref: './business.schema.json#/$defs/LogHealth' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Record not available; may predate diagnostics or have failed to persist }
-        '410': { description: Diagnostic is outside seven-day retention }
+        '410': { description: Diagnostic is outside configured request-log retention }
   /api/admin/diagnostics/{id}/body:
     get:
       operationId: downloadDiagnosticRequestBody
@@ -352,7 +353,7 @@ paths:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Body missing, not required, or could not be saved; inspect summary state }
-        '410': { description: Body is outside seven-day retention }
+        '410': { description: Body is outside configured request-log retention }
   /api/admin/diagnostics/{id}/preview:
     get:
       operationId: getDiagnosticResponsePreview
@@ -377,13 +378,14 @@ paths:
     get:
       operationId: listRequestLogs
       summary: List request logs with historical channel and Key names
-      description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认最近7天，时间范围最多8天。source默认business，历史缺来源视为业务；management合并渠道/模型测试，all含全部。管理测试不进入业务聚合。采集缺口来自有界异步队列；不是计费账本。
+      description: 管理员请求元数据列表；不含正文、认证头或原始URL。默认50、最多100，before为数据库顺序游标；Key过滤包含所有尝试。默认查询当前设置保留期内（默认7天），时间范围最多366天，超期记录始终排除。LogPage.retention_days返回本次查询生效天数。source默认business，历史缺来源视为业务；management合并渠道/模型测试，all含全部。管理测试不进入业务聚合。采集缺口来自有界异步队列；不是计费账本。
       parameters:
         - { name: source, in: query, schema: { type: string, enum: [business, management, channel_test, model_test, all], default: business } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: before, in: query, schema: { type: integer, minimum: 1 } }
         - { name: id, in: query, description: 请求ID的字面前缀或完整值；忽略首尾空格并转小写，通配符无特殊含义，多条匹配沿用分页。, schema: { type: string, maxLength: 256 } }
-        - { name: model, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: model, in: query, description: 历史记录中的对外模型名称；匹配方式由model_match指定。, schema: { type: string, maxLength: 256 } }
+        - { name: model_match, in: query, description: 省略或空值保持精确匹配；prefix为字面前缀且忽略首尾空白与英文大小写，百分号和下划线无通配含义；不匹配中间片段，重复参数无效。, schema: { type: string, enum: [exact, prefix], default: exact } }
         - { name: protocol, in: query, schema: { type: string, enum: [openai_chat, openai_responses, anthropic_messages, gemini] } }
         - { name: channel_id, in: query, schema: { type: string, maxLength: 256 } }
         - { name: key_id, in: query, schema: { type: string, maxLength: 256 } }
@@ -423,7 +425,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '410':
-          description: 日志或失败快照已超过7天保留期，返回log_expired；物理清理前也不可读取
+          description: 日志或失败快照已超过当前设置保留期，返回log_expired；物理清理前也不可读取
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/logs/{id}/snapshot:
@@ -446,7 +448,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '410':
-          description: 日志或失败快照已超过7天保留期，返回log_expired；物理清理前也不可读取
+          description: 日志或失败快照已超过当前设置保留期，返回log_expired；物理清理前也不可读取
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/admin/overview:
@@ -1029,6 +1031,7 @@ paths:
       - { in: query, name: cursor, schema: { type: string }, description: 返回的revision.offset游标 }
       - { in: query, name: channel_id, schema: { type: string } }
       - { in: query, name: query, schema: { type: string }, description: 按公开或目标名称搜索 }
+      - { in: query, name: sort, schema: { type: string, enum: ["", name_asc, name_desc], default: "" }, description: 按公开名称不区分大小写排序后分页；省略保留配置顺序。翻页须保持相同筛选和排序参数。 }
     get:
       operationId: listModels
       summary: List models
@@ -1955,6 +1958,7 @@ paths:
       - { in: query, name: cursor, schema: { type: string }, description: 返回的revision.offset游标 }
       - { in: query, name: channel_id, schema: { type: string } }
       - { in: query, name: query, schema: { type: string }, description: 按公开或目标名称搜索 }
+      - { in: query, name: sort, schema: { type: string, enum: ["", name_asc, name_desc], default: "" }, description: 按公开名称不区分大小写排序后分页；省略保留配置顺序。翻页须保持相同筛选和排序参数。 }
     get:
       operationId: liveListModels
       summary: List models

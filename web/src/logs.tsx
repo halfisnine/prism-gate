@@ -239,14 +239,15 @@ type Props = {
   refreshToken: number;
 };
 export function LogsWorkspace(p: Props) {
-  const [filters, setFilters] = useState<Record<string, string>>({ source: "all" }),
-    [query, setQuery] = useState<Record<string, string>>({ source: "all" }),
+  const [filters, setFilters] = useState<Record<string, string>>({ source: "all", model_match: "prefix" }),
+    [query, setQuery] = useState<Record<string, string>>({ source: "all", model_match: "prefix" }),
     [cursors, setCursors] = useState<string[]>([""]),
     [data, setData] = useState<LogPage | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState(""),
     [refresh, setRefresh] = useState(0);
+  const retentionDays = data?.retention_days ?? p.draft.config.settings.request_log_retention_days ?? 7;
   const before = cursors.at(-1) || "";
   useEffect(() => {
     let active = true;
@@ -333,7 +334,7 @@ export function LogsWorkspace(p: Props) {
           <div className="log-action-health">
             <span>
               <Clock3 size={14} />
-              快照留存：7 天
+              快照留存：{retentionDays} 天
             </span>
             <Gap health={data.health} compact />
           </div>
@@ -422,28 +423,26 @@ export function LogsWorkspace(p: Props) {
               <option value="model_test">模型测试</option>
             </select>
           </label>
-          {[
-            ["id", "请求 ID"],
-            ["model", "模型名称"],
-          ].map(([v, n]) => (
-            <label key={v}>
-              <span className="log-filter-label">
-                {n}
-                {v === "id" && <small>前缀匹配</small>}
-              </span>
-              <input
-                placeholder={v === "id" ? "前几位或完整 ID" : n}
-                aria-label={`日志${n}`}
-                autoComplete={v === "id" ? "off" : undefined}
-                spellCheck={v === "id" ? false : undefined}
-                list={v === "model" ? "log-model-options" : undefined}
-                value={filters[v] || ""}
-                onChange={(e) =>
-                  setFilters({ ...filters, [v]: e.target.value })
-                }
-              />
-            </label>
-          ))}
+          <label>
+            <span className="log-filter-label">请求 ID <small>前缀匹配</small></span>
+            <input placeholder="前几位或完整 ID" aria-label="日志请求 ID" autoComplete="off" spellCheck={false}
+              value={filters.id || ""} onChange={e => setFilters({...filters, id: e.target.value})}/>
+          </label>
+          <div className="log-model-filter">
+            <div className="log-filter-label">
+              <label htmlFor="log-model-search">模型名称</label>
+              <button type="button" className="log-match-mode"
+                aria-label="切换模型名称匹配方式"
+                aria-pressed={filters.model_match === "prefix"}
+                title={filters.model_match === "prefix" ? "点击切换为精确匹配，再点击筛选生效" : "点击切换为前缀匹配，再点击筛选生效"}
+                onClick={() => setFilters({...filters, model_match: filters.model_match === "prefix" ? "exact" : "prefix"})}>
+                {filters.model_match === "prefix" ? "前缀匹配" : "精确匹配"}
+              </button>
+            </div>
+            <input id="log-model-search" aria-label="日志模型名称" list="log-model-options" spellCheck={false}
+              placeholder={filters.model_match === "prefix" ? "模型名前缀或完整名称" : "完整模型名称"}
+              value={filters.model || ""} onChange={e => setFilters({...filters, model: e.target.value})}/>
+          </div>
           <datalist id="log-model-options">
             {p.draft.config.models.map((m) => (
               <option key={m.id} value={m.public_name} />
@@ -551,8 +550,8 @@ export function LogsWorkspace(p: Props) {
               aria-label="重置筛选"
               disabled={busy}
               onClick={() => {
-                setFilters({ source: "all" });
-                setQuery({ source: "all" });
+                setFilters({ source: "all", model_match: "prefix" });
+                setQuery({ source: "all", model_match: "prefix" });
                 setCursors([""]);
               }}
             >
@@ -605,7 +604,7 @@ export function LogsWorkspace(p: Props) {
       </section>
       <div className="log-summary">
         <span>
-          <Clock3 size={14} /> 请求与快照保留策略：7 天
+          <Clock3 size={14} /> 请求与快照保留策略：{retentionDays} 天
         </span>
         <span>成功正文不保存，失败快照保留认证头原值。</span>
       </div>

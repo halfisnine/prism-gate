@@ -53,11 +53,16 @@ func (s *Server) manageModels(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	if path == "models" && r.Method == http.MethodGet {
+		order := r.URL.Query().Get("sort")
+		if len(r.URL.Query()["sort"]) > 1 || order != "" && order != "name_asc" && order != "name_desc" {
+			writeError(w, 400, "invalid_sort", "模型排序参数无效。")
+			return true
+		}
 		limit, offset, rev, ok := modelCursor(w, r)
 		if !ok {
 			return true
 		}
-		result, err := s.repo.Models(ctx, r.URL.Query().Get("channel_id"), r.URL.Query().Get("query"), limit, offset, rev)
+		result, err := s.repo.Models(ctx, r.URL.Query().Get("channel_id"), r.URL.Query().Get("query"), limit, offset, rev, order)
 		if err != nil {
 			s.managementError(w, err)
 		} else {

@@ -23,7 +23,7 @@ export function DiagnosticBodyViewer(p:{id:string;attempt:number;kind:string;tit
  async function rawBody(signal:AbortSignal){
   const response=await fetch(`/api/admin/${path}/body?attempt=${p.attempt}&kind=${encodeURIComponent(p.kind)}`,{headers:{Authorization:`Bearer ${p.credential}`},credentials:'omit',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
   if(response.status===401){p.onUnauthorized();throw new Error('登录已失效。');}
-  if(!response.ok)throw new Error(response.status===410?'正文已超过7天保留期。':response.status===404?'正文未保存、尚未落盘或已不可用。':'正文读取或校验失败，请稍后重试。');
+  if(!response.ok)throw new Error(response.status===410?'正文已超过当前设置的保留期。':response.status===404?'正文未保存、尚未落盘或已不可用。':'正文读取或校验失败，请稍后重试。');
   const reader=response.body?.getReader();if(!reader)throw new Error('响应正文不可用。');const chunks:Uint8Array[]=[];let size=0;
   try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>limit)throw new Error('读取内容超过8 MiB上限。');chunks.push(next.value);}}catch(e){await reader.cancel().catch(()=>{});throw e;}
   if(size!==p.body.original_bytes)throw new Error('正文长度与已保存记录不一致。');const result=new Uint8Array(size);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length;}
