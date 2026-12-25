@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -191,10 +192,13 @@ func writeModelConfig(c *domain.BusinessConfig, id string, req domain.ModelWrite
 func (s *SQLStore) DeleteModel(ctx context.Context, id string, rev domain.DraftRevision) (domain.Draft, error) {
 	return s.DeleteEntities(ctx, "model", domain.BatchDeleteRequest{DraftRevision: rev, IDs: []string{id}})
 }
-func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, offset int, expected domain.DraftRevision) (domain.ModelPage, error) {
+func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, offset int, expected domain.DraftRevision, order string) (domain.ModelPage, error) {
 	page := domain.ModelPage{Items: []domain.ModelRow{}}
 	if limit < 1 || limit > 100 || offset < 0 {
 		return page, domain.Invalid("pagination", "invalid")
+	}
+	if order != "" && order != "name_asc" && order != "name_desc" {
+		return page, domain.Invalid("sort", "invalid")
 	}
 	tx, err := s.config.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -235,6 +239,25 @@ func (s *SQLStore) Models(ctx context.Context, channel, query string, limit, off
 		channelNames[ch.ID] = strings.ToLower(ch.Name)
 	}
 	query = strings.ToLower(query)
+	// Only reorder this request's decoded configuration, never the saved model
+	// order used by existing clients. Sort before slicing pages so nearby names
+	// remain adjacent across the full result set.
+	if order != "" {
+		sort.Slice(c.Models, func(i, j int) bool {
+			a, b := c.Models[i], c.Models[j]
+			comparison := strings.Compare(strings.ToLower(a.PublicName), strings.ToLower(b.PublicName))
+			if comparison == 0 {
+				comparison = strings.Compare(a.PublicName, b.PublicName)
+			}
+			if comparison == 0 {
+				comparison = strings.Compare(a.ID, b.ID)
+			}
+			if order == "name_desc" {
+				return comparison > 0
+			}
+			return comparison < 0
+		})
+	}
 	for _, m := range c.Models {
 		match := strings.Contains(strings.ToLower(m.PublicName), query) || strings.Contains(strings.ToLower(m.DisplayName), query)
 		for _, b := range m.Bindings() {

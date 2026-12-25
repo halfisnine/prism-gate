@@ -69,7 +69,7 @@ export function TestResult({ result, credential, draft, onError, compact }: {
       <pre className="log-code">{result.response_body || result.error_body || "未收到响应正文"}</pre>
     </details>
     {result.truncated && <p className="hint">响应超出 32 KiB 展示限制，内容已截断。</p>}
-    <p className="hint">测试已提交请求日志，保留 7 天，不计入业务统计；异步采集可能有缺口。请求 ID：{result.request_id}</p>
+    <p className="hint">测试已提交请求日志，保留 {draft.config.settings.request_log_retention_days ?? 7} 天，不计入业务统计；异步采集可能有缺口。请求 ID：{result.request_id}</p>
     </details>
     <ProbeLogButton requestID={result.request_id} credential={credential} draft={draft} onError={onError}/>
   </section>;

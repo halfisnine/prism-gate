@@ -2613,6 +2613,9 @@
               "type": "null"
             }
           ]
+        },
+        "retention_days": {
+          "type": "integer"
         }
       },
       "required": [
@@ -6549,6 +6552,20 @@
               "type": "null"
             }
           ]
+        },
+        "request_log_retention_days": {
+          "anyOf": [
+            {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 7,
+          "description": "Request logs, failure snapshots and persistent diagnostics retention in days. Omitted/null in stored config uses 7; settings PATCH omission/null preserves current value. Active policy applies dynamically to reads and bounded cleanup; deleted records cannot be restored by extending it."
         },
         "timeouts": {
           "$ref": "#/$defs/Timeouts"

@@ -77,7 +77,7 @@ func routingPolicyContract(t *testing.T, a, b *SQLStore) {
 	if !reflect.DeepEqual(d.Config.Models[0].RoutingPolicy, policy) || d.Config.Models[0].Routes[0].ID != m.Routes[0].ID {
 		t.Fatal("old client reset policy or target")
 	}
-	page, err := b.Models(ctx, "", "", 50, 0, 0)
+	page, err := b.Models(ctx, "", "", 50, 0, 0, "")
 	must(err)
 	if !reflect.DeepEqual(page.Items[0].RoutingPolicy, policy) {
 		t.Fatal("DTO lost policy")

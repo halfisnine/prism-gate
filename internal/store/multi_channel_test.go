@@ -53,11 +53,11 @@ func multiChannelContract(t *testing.T, a, b *SQLStore) {
 	if original.ChannelBindings[0].Routes[0].ID == binding.Routes[0].ID {
 		t.Fatal("targets across channels share ID")
 	}
-	page, err := b.Models(ctx, ids[1], "", 50, 0, 0)
+	page, err := b.Models(ctx, ids[1], "", 50, 0, 0, "")
 	if err != nil || page.Total != 2 {
 		t.Fatal(page, err)
 	}
-	page, err = b.Models(ctx, "", "B", 50, 0, 0)
+	page, err = b.Models(ctx, "", "B", 50, 0, 0, "")
 	if err != nil || page.Total != 2 {
 		t.Fatal("channel name search", page, err)
 	}

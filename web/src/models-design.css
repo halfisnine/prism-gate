@@ -220,6 +220,32 @@
   font-size: 10px;
   color: #276174;
 }
+.model-summary-table .model-name-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.model-summary-table .model-name-sort:hover:not(:disabled) {
+  color: var(--green);
+}
+.model-summary-table .model-name-sort:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.model-summary-table .model-name-sort:disabled {
+  cursor: wait;
+}
+.model-summary-table .model-name-sort svg {
+  flex: none;
+}
 .model-summary-table th:first-child {
   width: 28px;
 }

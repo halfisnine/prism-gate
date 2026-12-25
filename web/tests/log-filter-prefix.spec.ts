@@ -21,7 +21,7 @@ test("请求 ID 前缀定位、时间范围与紧凑筛选在桌面和手机可�
   await page.getByLabel("管理员 Key", { exact: true }).fill(admin);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   const form = page.locator(".log-filters");
-  await expect(form.getByText("前缀匹配", { exact: true })).toBeVisible();
+  await expect(form.locator('label').filter({has: page.getByLabel("日志请求 ID", {exact: true})}).getByText("前缀匹配", {exact: true})).toBeVisible();
   const input = page.getByLabel("日志请求 ID", { exact: true });
   await input.fill(` ${id.slice(0, 8).toUpperCase()} `);
   const filtered = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/live/logs" && new URL(r.url()).searchParams.has("id"));

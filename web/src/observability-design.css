@@ -546,7 +546,8 @@
   border-radius: 8px;
   margin: 12px 0;
 }
-.page-logs .log-filters > label {
+.page-logs .log-filters > label,
+.page-logs .log-filters > .log-model-filter {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -561,7 +562,7 @@
 }
 .page-logs .log-filters > label:has([aria-label="请求来源"]) { order: 0; }
 .page-logs .log-filters > label:has([aria-label="日志请求 ID"]) { order: 1; }
-.page-logs .log-filters > label:has([aria-label="日志模型名称"]) { order: 2; }
+.page-logs .log-filters > .log-model-filter { order: 2; }
 .page-logs .log-filters > label:has([aria-label="日志渠道"]) { order: 3; }
 .page-logs .log-filters > label:has([aria-label="日志Key"]) { order: 4; }
 .page-logs .log-filters > label:has([aria-label="日志协议"]) { order: 5; }
@@ -581,6 +582,30 @@
   line-height: 17px;
   font-weight: 400;
 }
+.page-logs .log-model-filter .log-filter-label > label {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  line-height: 18px;
+}
+.page-logs .log-match-mode {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 0;
+  height: 17px;
+  padding: 0 4px;
+  border: 1px solid #c9dfd2;
+  border-radius: 3px;
+  background: #eaf4ee;
+  color: #23745a;
+  font: inherit;
+  font-size: 10px;
+  line-height: 15px;
+  cursor: pointer;
+}
+.page-logs .log-match-mode:hover { border-color: #23745a; }
+.page-logs .log-match-mode:focus-visible { outline: 2px solid #23745a; outline-offset: 2px; }
 .page-logs .log-filters input,
 .page-logs .log-filters select {
   width: 100%;

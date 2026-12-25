@@ -95,6 +95,9 @@ func (g *generator) underlying(t reflect.Type) any {
 			if name == "model_discovery_cache_minutes" {
 				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "integer", "minimum": 1, "maximum": 1440}, map[string]any{"type": "null"}}, "default": 20, "description": "Browser-session channel model discovery cache lifetime in minutes. Omitted/null uses 20."}
 			}
+			if name == "request_log_retention_days" {
+				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "integer", "minimum": 1, "maximum": domain.MaxRequestLogRetentionDays}, map[string]any{"type": "null"}}, "default": domain.DefaultRequestLogRetentionDays, "description": "Request logs, failure snapshots and persistent diagnostics retention in days. Omitted/null in stored config uses 7; settings PATCH omission/null preserves current value. Active policy applies dynamically to reads and bounded cleanup; deleted records cannot be restored by extending it."}
+			}
 			if name == "target_failover_statuses" {
 				props[name] = map[string]any{"anyOf": []any{map[string]any{"type": "array", "maxItems": 200, "items": map[string]any{"type": "integer", "minimum": 400, "maximum": 599}}, map[string]any{"type": "null"}}, "description": "Omitted/null uses 429,500,502,503,504; [] disables HTTP target switching. Duplicate statuses are normalized."}
 			}

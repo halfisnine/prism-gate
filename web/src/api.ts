@@ -138,6 +138,8 @@ function managementMessage(error?: {
   }
   if(field?.field==="pricing_export") return field.code==="legacy_usd_requires_migration"?"旧换算设置已停用，正式报价直接同步银月。":"旧换算设置已停用，正式报价直接同步银月。";
 
+  if (field?.field === "request_log_retention_days")
+    return "请求日志保留天数请填写1至365天的整数。";
   if (field?.field === "model_discovery_cache_minutes")
     return "下游模型发现缓存时间请填写1至1440分钟的整数。";
   if (field?.field === "error_rules")

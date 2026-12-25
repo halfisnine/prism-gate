@@ -152,6 +152,10 @@ func (s *SQLStore) Diagnostics(ctx context.Context, id string) ([]domain.Diagnos
 	if s.diagnostics == nil {
 		return nil, domain.ErrNotFound
 	}
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, e := s.diagnostics.QueryContext(ctx, `SELECT record_json,started_at FROM diagnostic_records WHERE request_id=? OR trace_id=? OR caller_id=? ORDER BY started_at,request_id,attempt LIMIT 101`, id, id, id)
 	if e != nil {
 		return nil, e
@@ -164,7 +168,7 @@ func (s *SQLStore) Diagnostics(ctx context.Context, id string) ([]domain.Diagnos
 		if e = rows.Scan(&raw, &at); e != nil {
 			return nil, e
 		}
-		if at <= s.logCutoff() {
+		if at <= cutoff {
 			expired = true
 			continue
 		}
@@ -192,13 +196,17 @@ func (s *SQLStore) DiagnosticBody(ctx context.Context, id string, attempt int, k
 	if s.diagnostics == nil {
 		return nil, domain.ErrNotFound
 	}
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var record, at string
 	if e := s.diagnostics.QueryRowContext(ctx, `SELECT record_json,started_at FROM diagnostic_records WHERE request_id=? AND attempt=?`, id, attempt).Scan(&record, &at); errors.Is(e, sql.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	} else if e != nil {
 		return nil, e
 	}
-	if at <= s.logCutoff() {
+	if at <= cutoff {
 		return nil, ErrLogExpired
 	}
 	var d domain.Diagnostic
@@ -226,15 +234,19 @@ func (s *SQLStore) DiagnosticPreview(ctx context.Context, id string, attempt int
 	if s.diagnostics == nil {
 		return out, domain.ErrNotFound
 	}
+	cutoff, err := s.logCutoff(ctx)
+	if err != nil {
+		return out, err
+	}
 	var record, at string
-	err := s.diagnostics.QueryRowContext(ctx, `SELECT record_json,started_at FROM diagnostic_records WHERE request_id=? AND attempt=?`, id, attempt).Scan(&record, &at)
+	err = s.diagnostics.QueryRowContext(ctx, `SELECT record_json,started_at FROM diagnostic_records WHERE request_id=? AND attempt=?`, id, attempt).Scan(&record, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, domain.ErrNotFound
 	}
 	if err != nil {
 		return out, err
 	}
-	if at <= s.logCutoff() {
+	if at <= cutoff {
 		return out, ErrLogExpired
 	}
 	var d domain.Diagnostic
@@ -270,6 +282,11 @@ func (s *SQLStore) CleanupDiagnostics(ctx context.Context, now time.Time) (int, 
 	if s.diagnostics == nil {
 		return 0, nil
 	}
+	retention, release, policyErr := s.cleanupRetention(ctx)
+	if policyErr != nil {
+		return 0, policyErr
+	}
+	defer release()
 	tx, e := s.diagnostics.BeginTx(ctx, nil)
 	if e != nil {
 		return 0, e
@@ -279,7 +296,7 @@ func (s *SQLStore) CleanupDiagnostics(ctx context.Context, now time.Time) (int, 
 	if tx.pg {
 		sizeExpr = "octet_length(record_json)"
 	}
-	rows, e := tx.QueryContext(ctx, `SELECT request_id,attempt,`+sizeExpr+` FROM diagnostic_records WHERE started_at<=? ORDER BY started_at LIMIT 200`, now.UTC().Add(-RequestRetention).Format(storedTime))
+	rows, e := tx.QueryContext(ctx, `SELECT request_id,attempt,`+sizeExpr+` FROM diagnostic_records WHERE started_at<=? ORDER BY started_at LIMIT 200`, now.UTC().Add(-retention).Format(storedTime))
 	if e != nil {
 		return 0, e
 	}

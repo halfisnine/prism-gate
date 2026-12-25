@@ -13,10 +13,10 @@ export function RequestDiagnostics(p:{id:string;credential:string;onUnauthorized
  const generation=useRef(0);
  const [viewer,setViewer]=useState<{record:Diagnostic;kind:"inbound"|"outbound"|"response"}|null>(null);
  useEffect(()=>{generation.current++;setViewer(null);setRecords(null);setError("");setBusy(false);return()=>{generation.current++;};},[p.id,p.credential]);
- async function load(){const token=++generation.current;setBusy(true);setError("");try{const result=await get<{records:Diagnostic[]}>(`diagnostics/${p.id}`,p.credential);if(token===generation.current)setRecords(result.records);}catch(e){if(token===generation.current){if(e instanceof ApiError&&e.status===401)p.onUnauthorized();setError(e instanceof ApiError&&e.status===404?"没有找到持久诊断记录：可能发生于功能启用前，或存在采集缺口。":e instanceof ApiError&&e.status===410?"诊断记录已超过 7 天保留期。":e instanceof Error?e.message:"读取诊断失败。");}}finally{if(token===generation.current)setBusy(false);}}
+ async function load(){const token=++generation.current;setBusy(true);setError("");try{const result=await get<{records:Diagnostic[]}>(`diagnostics/${p.id}`,p.credential);if(token===generation.current)setRecords(result.records);}catch(e){if(token===generation.current){if(e instanceof ApiError&&e.status===401)p.onUnauthorized();setError(e instanceof ApiError&&e.status===404?"没有找到持久诊断记录：可能发生于功能启用前，或存在采集缺口。":e instanceof ApiError&&e.status===410?"诊断记录已超过当前设置的保留期。":e instanceof Error?e.message:"读取诊断失败。");}}finally{if(token===generation.current)setBusy(false);}}
  return <><details className="log-section persistent-diagnostics" onToggle={e=>{if(e.currentTarget.open&&records===null&&!busy&&!error)void load();}}>
   <summary>持久诊断 <span className="hint">分段耗时、连接中断与正文保存情况</span></summary>
-  <div className="diagnostic-actions"><button className="button" disabled={busy} onClick={()=>void load()}>{busy?"读取中…":"重新读取诊断"}</button><span className="hint" title="目标保留 7 天，受独立存储配额限制；写入成功仅表示交给连接，不代表客户已读取。">目标保留 7 天；写入成功不代表客户已读取。</span></div>
+  <div className="diagnostic-actions"><button className="button" disabled={busy} onClick={()=>void load()}>{busy?"读取中…":"重新读取诊断"}</button><span className="hint" title="保留期跟随系统设置，受独立存储配额限制；写入成功仅表示交给连接，不代表客户已读取。">保留期跟随系统设置；写入成功不代表客户已读取。</span></div>
   {error&&<p role="alert" className="hint">{error}</p>}
   {records?.map(d=><details className="persistent-diagnostic-record" key={`${d.request_id}:${d.attempt}`} open>
    <summary title={d.end_reason}>{d.attempt?`转发尝试 ${d.attempt}`:"整次请求"} · {reasons[d.end_reason]||d.end_reason||"未知"}</summary>
