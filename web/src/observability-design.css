@@ -537,7 +537,7 @@
   white-space: nowrap;
 }
 .page-logs .log-filters {
-  grid-template-columns: 90px minmax(130px, 1.2fr) minmax(85px, 1fr) repeat(2, minmax(85px, 1fr)) 94px 116px minmax(380px, 2fr) auto;
+  grid-template-columns: 90px minmax(110px, 1fr) minmax(150px, 1.2fr) minmax(85px, 1fr) repeat(2, minmax(85px, 1fr)) 80px 94px minmax(340px, 2fr) auto;
   align-items: end;
   gap: 10px 8px;
   background: #f8faf9;
@@ -562,11 +562,12 @@
 }
 .page-logs .log-filters > label:has([aria-label="请求来源"]) { order: 0; }
 .page-logs .log-filters > label:has([aria-label="日志请求 ID"]) { order: 1; }
-.page-logs .log-filters > .log-model-filter { order: 2; }
-.page-logs .log-filters > label:has([aria-label="日志渠道"]) { order: 3; }
-.page-logs .log-filters > label:has([aria-label="日志Key"]) { order: 4; }
-.page-logs .log-filters > label:has([aria-label="日志协议"]) { order: 5; }
-.page-logs .log-filters > label:has([aria-label="日志结果"]) { order: 6; }
+.page-logs .log-filters > label:has([aria-label="Silvermoon 请求 ID"]) { order: 2; }
+.page-logs .log-filters > .log-model-filter { order: 3; }
+.page-logs .log-filters > label:has([aria-label="日志渠道"]) { order: 4; }
+.page-logs .log-filters > label:has([aria-label="日志Key"]) { order: 5; }
+.page-logs .log-filters > label:has([aria-label="日志协议"]) { order: 6; }
+.page-logs .log-filters > label:has([aria-label="日志结果"]) { order: 7; }
 .page-logs .log-filter-label {
   display: flex;
   align-items: center;
@@ -632,7 +633,7 @@
   box-shadow: 0 0 0 2px #146c5314;
 }
 .page-logs .log-filter-actions {
-  order: 8;
+  order: 9;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -654,7 +655,7 @@
   border: 1px solid #d9e2dc;
 }
 .page-logs .log-time-range {
-  order: 7;
+  order: 8;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -682,7 +683,7 @@
   color: #62746a;
   font-size: 12px;
 }
-@media (max-width: 1599px) {
+@media (max-width: 1799px) {
   .page-logs .log-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .page-logs .log-time-range { grid-column: span 3; }
 }

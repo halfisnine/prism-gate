@@ -428,6 +428,12 @@ export function LogsWorkspace(p: Props) {
             <input placeholder="前几位或完整 ID" aria-label="日志请求 ID" autoComplete="off" spellCheck={false}
               value={filters.id || ""} onChange={e => setFilters({...filters, id: e.target.value})}/>
           </label>
+          <label>
+            <span className="log-filter-label">Silvermoon 请求 ID <small>精确匹配</small></span>
+            <input placeholder="完整 Silvermoon 请求 ID" aria-label="Silvermoon 请求 ID" autoComplete="off" spellCheck={false} maxLength={128}
+              title="查询保留期内已采集的 Silvermoon 关联 ID；与其他筛选条件组合生效"
+              value={filters.caller_request_id || ""} onChange={e => setFilters({...filters, caller_request_id: e.target.value})}/>
+          </label>
           <div className="log-model-filter">
             <div className="log-filter-label">
               <label htmlFor="log-model-search">模型名称</label>

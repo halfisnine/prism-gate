@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"strconv"
 	"strings"
@@ -393,6 +394,10 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 	if q.ModelMatch != "" && q.ModelMatch != "exact" && q.ModelMatch != "prefix" {
 		return out, domain.Invalid("model_match", "invalid")
 	}
+	q.CallerRequestID = strings.TrimSpace(q.CallerRequestID)
+	if diagnostic.ID(q.CallerRequestID) != q.CallerRequestID {
+		return out, domain.Invalid("caller_request_id", "invalid")
+	}
 	days, err := s.RequestLogRetentionDays(ctx)
 	if err != nil {
 		return out, err
@@ -467,35 +472,24 @@ func (s *SQLStore) Logs(ctx context.Context, q domain.LogQuery) (domain.LogPage,
 		where = append(where, "r.started_at<?")
 		args = append(args, q.To)
 	}
-	args = append(args, q.Limit+1)
-	rows, err := s.logs.QueryContext(ctx, "SELECT r.id,r.log_json FROM requests r WHERE "+strings.Join(where, " AND ")+" ORDER BY r.id DESC LIMIT ?", args...)
+	rows, err := s.filteredLogRows(ctx, q, where, args, cutoff)
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
 	var last int64
-	for rows.Next() {
-		var id int64
-		var raw string
-		if err = rows.Scan(&id, &raw); err != nil {
-			return out, err
-		}
+	for _, row := range rows {
 		if len(out.Items) == q.Limit {
 			cursor := strconv.FormatInt(last, 10)
 			out.NextCursor = &cursor
 			break
 		}
 		var r domain.LogRequest
-		if err = json.Unmarshal([]byte(raw), &r); err != nil {
+		if err = json.Unmarshal([]byte(row.raw), &r); err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, r)
-		last = id
+		last = row.id
 	}
-	if err = rows.Err(); err != nil {
-		return out, err
-	}
-	rows.Close()
 	resolver := logNameResolver{store: s}
 	for i := range out.Items {
 		resolver.request(ctx, &out.Items[i])
