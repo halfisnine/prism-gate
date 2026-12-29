@@ -46,6 +46,8 @@ test("请求 ID 前缀定位、时间范围与紧凑筛选在桌面和手机可�
   expect((await timed).status()).toBe(200);
   await expect(page.locator(".request-row")).toHaveCount(1);
   await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect(page.getByLabel("Silvermoon 请求 ID", { exact: true })).toBeVisible();
+  await expect(form.locator('input, select, .log-filter-actions button')).toHaveCount(12);
   const top = await form.locator('input, select, .log-filter-actions button').evaluateAll(nodes => nodes.map(n => Math.round(n.getBoundingClientRect().top)));
   expect(new Set(top).size).toBe(1);
   for (const [label, max] of [["请求来源", 100], ["日志协议", 100], ["日志结果", 120]] as const) {

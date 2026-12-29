@@ -75,6 +75,7 @@ test("Silvermoon请求ID精确筛选、分页、CSV、组合条件与重置", as
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await expect(input).toBeVisible();
     expect(await page.locator(".log-filters").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await page.locator(".log-filter-label").evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
     await page.screenshot({ path: info.outputPath(`log-caller-${width}.png`), fullPage: true });
   }
   const after = (await (await request.get("/api/admin/live/draft", { headers })).json()).data;

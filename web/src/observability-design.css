@@ -683,7 +683,20 @@
   color: #62746a;
   font-size: 12px;
 }
-@media (max-width: 1799px) {
+@media (min-width: 1600px) and (max-width: 1799px) {
+  .page-logs .log-filters {
+    grid-template-columns: 80px minmax(96px, 1fr) minmax(154px, 1.2fr) minmax(96px, 1fr) repeat(2, minmax(76px, 1fr)) 80px 82px minmax(380px, 2fr) auto;
+    gap: 10px 4px;
+    padding: 12px 8px;
+  }
+  .page-logs .log-filter-actions button { padding: 0 6px; }
+  .page-logs .log-filters input,
+  .page-logs .log-filters select { padding-left: 6px; padding-right: 6px; }
+  .page-logs .log-filter-label { gap: 4px; }
+  .page-logs .log-filter-label small,
+  .page-logs .log-match-mode { font-size: 9px; padding-left: 3px; padding-right: 3px; }
+}
+@media (max-width: 1599px) {
   .page-logs .log-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .page-logs .log-time-range { grid-column: span 3; }
 }

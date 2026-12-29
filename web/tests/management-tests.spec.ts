@@ -96,13 +96,15 @@ test("渠道与已发布模型真实文本测试、成功日志和来源隔离�
         await page.getByRole("button", { name: "重置筛选", exact: true }).click();
         await expect(source).toHaveValue("all");
         await expect(page.locator(".request-row")).toHaveCount(logsBefore.items.length+2);
-        for (const width of [1440, 2048]) {
+        for (const width of [1440, 1600, 2048]) {
             await page.setViewportSize({ width, height: 1000 });
+            await expect(page.getByLabel("日志请求 ID", { exact: true })).toBeVisible();
+            await expect(page.getByLabel("Silvermoon 请求 ID", { exact: true })).toBeVisible();
             const controls = await page.locator(".log-filters input, .log-filters select, .log-filter-actions button").evaluateAll(els => els.map(el => {
                 const box = el.getBoundingClientRect();
                 return { top: box.top, bottom: box.bottom, width: box.width, noWrap: getComputedStyle(el).whiteSpace === "nowrap" };
             }));
-            expect(controls).toHaveLength(11);
+            expect(controls).toHaveLength(12);
             // Wide screens use one row; narrower desktops wrap into aligned
             // rows with the time range and actions kept together.
             const rows = new Map<number, typeof controls>();
