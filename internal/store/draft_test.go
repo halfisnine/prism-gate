@@ -186,7 +186,9 @@ func TestAuditClockMigrationAndIndexedTimeRange(t *testing.T) {
 		}
 	}
 	raw := `{"action":"settings.update","entity_id":"settings","draft_revision":1,"details":{}}`
-	for _, at := range []string{"2026-11-26T00:00:00Z", "2026-11-26T00:00:00.1Z", "2026-11-26T00:00:00.100000001Z"} {
+	// Keep migration precision samples inside the rolling audit-retention window.
+	day := time.Now().UTC().Truncate(24 * time.Hour).Add(-24 * time.Hour)
+	for _, at := range []string{day.Format(time.RFC3339Nano), day.Add(100 * time.Millisecond).Format(time.RFC3339Nano), day.Add(100*time.Millisecond + time.Nanosecond).Format(time.RFC3339Nano)} {
 		if _, err = repo.config.Exec(`INSERT INTO operation_audits(created_at,event_json) VALUES (?,?)`, at, raw); err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +199,7 @@ func TestAuditClockMigrationAndIndexedTimeRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer repo.Close()
-	boundary, _ := time.Parse(time.RFC3339Nano, "2026-11-26T00:00:00.1Z")
+	boundary := day.Add(100 * time.Millisecond)
 	page, err := repo.Audits(ctx, domain.PageQuery{Limit: 20, Since: boundary, Until: boundary})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != 2 {
 		t.Fatal("nanosecond boundary is wrong", page, err)
