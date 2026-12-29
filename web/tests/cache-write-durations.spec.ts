@@ -49,10 +49,39 @@ for(const tiered of [false,true])test(`${tiered?'阶梯':'固定'}来源全部�
 });
 
 test('多时长报价保存409保留所有输入及原配置',async({page,request})=>{
- const {id}=await setup(request);await login(page);const editor=await open(page);await editor.getByRole('button',{name:'按来源生成报价',exact:true}).click();await editor.getByLabel('模型缓存写·1小时报价',{exact:true}).fill('7');
+ const {id}=await setup(request);await login(page);const editor=await open(page);
+ const oneHour=editor.getByLabel('模型缓存写·1小时报价',{exact:true});
+ let releasePreview!:()=>void;
+ const previewGate=new Promise<void>(resolve=>{releasePreview=resolve;});
+ const previewPath=`**/models/${id}/reference/preview`;
+ await page.route(previewPath,async route=>{
+  const response=await route.fetch();
+  await previewGate;
+  await route.fulfill({response});
+ });
+ try {
+  const preview=page.waitForRequest(r=>r.url().endsWith(`/models/${id}/reference/preview`));
+  await editor.getByRole('button',{name:'按来源生成报价',exact:true}).click();
+  await preview;
+  await expect(oneHour).toBeDisabled();
+  await expect(editor.getByLabel('模型缓存写·普通报价',{exact:true})).toBeDisabled();
+  await expect(editor.getByLabel('配置定价',{exact:true})).toBeDisabled();
+  await expect(editor.getByRole('button',{name:'保存定价并生效',exact:true})).toBeDisabled();
+ } finally { releasePreview(); }
+ // A network response alone does not prove React has adopted the generated
+ // quote. Wait for its visible completion before making the manual edit.
+ await expect(editor.getByText('报价已填入下方，可继续修改，保存定价后生效。',{exact:true})).toBeVisible();
+ await expect(oneHour).toHaveValue('2');
+ await expect(oneHour).toBeEnabled();
+ await expect(editor.getByLabel('模型缓存写·普通报价',{exact:true})).toHaveValue('1.25');
+ await expect(editor.getByLabel('模型缓存写·12小时报价',{exact:true})).toHaveValue('0');
+ await oneHour.fill('7');
+ await expect(oneHour).toHaveValue('7');
  const before=await live(request);await write(request,'channels',{draft_revision:before.revision,name:'concurrent',adapter:'newapi',base_url:'https://example.test',enabled:true,protocols:['openai_chat'],timeouts:{},error_rules:[]});
- const response=page.waitForResponse(r=>r.url().endsWith(`/models/${id}/reference`)&&r.request().method()==='PUT');await editor.getByRole('button',{name:'保存定价并生效',exact:true}).click();expect((await response).status()).toBe(409);
- await expect(editor.getByLabel('模型缓存写·1小时报价',{exact:true})).toHaveValue('7');await expect(editor.getByLabel('模型缓存写·普通报价',{exact:true})).toHaveValue('1.25');await expect(editor.getByRole('alert')).toContainText('输入已保留');expect((await live(request)).config.prices).toEqual(before.config.prices);
+ const response=page.waitForResponse(r=>r.url().endsWith(`/models/${id}/reference`)&&r.request().method()==='PUT');await editor.getByRole('button',{name:'保存定价并生效',exact:true}).click();const rejected=await response;expect(rejected.status()).toBe(409);
+ expect(rejected.request().postDataJSON().price.cache_write_1h).toBe('7');
+ await expect(oneHour).toHaveValue('7');await expect(oneHour).toBeEnabled();await expect(editor.getByLabel('模型缓存写·普通报价',{exact:true})).toHaveValue('1.25');await expect(editor.getByLabel('模型缓存写·12小时报价',{exact:true})).toHaveValue('0');await expect(editor.getByRole('alert')).toContainText('输入已保留');
+ const after=await live(request);expect(after.config.prices).toEqual(before.config.prices);expect(after.config.models).toEqual(before.config.models);
 });
 
 test('批量定价完整采用缓存写各时长并保存',async({page,request})=>{

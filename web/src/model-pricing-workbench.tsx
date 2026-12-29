@@ -244,7 +244,11 @@ export function ModelPricingWorkbench({ model, draft, credential, mappingDirty, 
         const source = displaySnapshots[b.channel_id]?.items.find(p => p.model_name === t.downstream_name);
         return source ? [source] : [];
       })) : []),
-    ]}>{children}</PriceVisibilityContext.Provider>
+    ]}>
+      <fieldset disabled={busy} className="model-editor-save-lock">
+        {children}
+      </fieldset>
+    </PriceVisibilityContext.Provider>
     {basis && <p className="hint">正式输入保留已采用建议的来源校验；切换视图或微调金额不会移除该依据。</p>}
     {conflict && <p className="repricing-notice" role="status">{conflict}</p>}{error && <div className="error" role="alert">{error}</div>}{notice && <p role="status">{notice}</p>}
     <div className="dialog-footer"><button className="button" disabled={busy} onClick={onClose}>取消</button><button className="primary" disabled={busy} onClick={() => void save()}>保存定价并生效</button></div>
