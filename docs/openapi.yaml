@@ -384,6 +384,7 @@ paths:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: before, in: query, schema: { type: integer, minimum: 1 } }
         - { name: id, in: query, description: 请求ID的字面前缀或完整值；忽略首尾空格并转小写，通配符无特殊含义，多条匹配沿用分页。, schema: { type: string, maxLength: 256 } }
+        - { name: caller_request_id, in: query, description: Silvermoon 请求ID完整值；忽略首尾空白后区分大小写精确匹配已采集的caller关联，不能使用网关ID或trace ID替代。不读取诊断正文，与其他条件组合后分页；日志及关联诊断均须在当前保留期内。重复参数无效，省略或空值保持旧行为。, schema: { type: string, maxLength: 128, pattern: '^[A-Za-z0-9_.-]*$' } }
         - { name: model, in: query, description: 历史记录中的对外模型名称；匹配方式由model_match指定。, schema: { type: string, maxLength: 256 } }
         - { name: model_match, in: query, description: 省略或空值保持精确匹配；prefix为字面前缀且忽略首尾空白与英文大小写，百分号和下划线无通配含义；不匹配中间片段，重复参数无效。, schema: { type: string, enum: [exact, prefix], default: exact } }
         - { name: protocol, in: query, schema: { type: string, enum: [openai_chat, openai_responses, anthropic_messages, gemini] } }

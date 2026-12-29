@@ -143,6 +143,7 @@ type LogQuery struct {
 	Limit                                                           int
 	Model, Protocol, ChannelID, KeyID, Result, From, To, ID, Source string
 	ModelMatch                                                      string
+	CallerRequestID                                                 string
 }
 type LogPage struct {
 	RetentionDays int          `json:"retention_days,omitempty"`

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/halfisnine/prism-gate/internal/diagnostic"
 	"github.com/halfisnine/prism-gate/internal/domain"
 	"github.com/halfisnine/prism-gate/internal/store"
 	"net/http"
@@ -58,6 +59,11 @@ func (s *Server) manageLogs(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 		q := domain.LogQuery{Source: query.Get("source"), Limit: limit, Model: query.Get("model"), ModelMatch: query.Get("model_match"), Protocol: query.Get("protocol"), ChannelID: query.Get("channel_id"), KeyID: query.Get("key_id"), Result: query.Get("result"), ID: query.Get("id")}
+		q.CallerRequestID = strings.TrimSpace(query.Get("caller_request_id"))
+		if len(query["caller_request_id"]) > 1 || diagnostic.ID(q.CallerRequestID) != q.CallerRequestID {
+			writeError(w, 400, "invalid_filter", "Silvermoon 请求 ID 无效，请输入完整 ID（最多128位字母、数字、短横线、下划线或点）。")
+			return true
+		}
 		if len(query["model_match"]) > 1 || q.ModelMatch != "" && q.ModelMatch != "exact" && q.ModelMatch != "prefix" {
 			writeError(w, 400, "invalid_filter", "模型名称匹配方式无效。")
 			return true
