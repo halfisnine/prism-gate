@@ -1,5 +1,7 @@
 # PrismGate · 棱镜网关
 
+2026-12-29 修正模型异步生成报价时的正式报价输入锁，并补强真实 409 后手工金额保留的确定性回归；不改变计费或保存语义。见[修复记录](docs/workstreams/pricing-generation-input-lock.md)。
+
 2026-12-28 请求日志新增 Silvermoon 请求 ID 完整值精确筛选，复用已有诊断关联索引，与现有条件组合分页；不新增日志存储或改变保留期。见[专项约定](docs/workstreams/log-caller-request-id.md)。
 
 2026-12-25 请求日志保留期改为管理员在系统设置动态维护，默认7天、可设1～365天，统一作用于日志/失败快照/持久诊断及已保存正文；缩短需确认，超期停止展示并分批清理，延长不恢复已删除数据，审计仍30天。见[专项约定](docs/workstreams/log-retention.md)。
